@@ -309,7 +309,9 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
                        _x_items, _ragged, _record_class,
-                       _DictAttribute, _SentinelAttribute, _PropertySetter)
+                       _DictAttribute, _SentinelAttribute, _PropertySetter,
+                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,
+                       _rebuild_from_state, _with_arrays)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -18450,6 +18452,9 @@ class SmallByteLanguageModelTrainer(_Estimator):
         """
         return self._admit(_M_SmallByteLanguageModelTrainer_export_checkpoint_binary, (path,), _D_M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _S_M_SmallByteLanguageModelTrainer_export_checkpoint_binary, ())
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     step_ = _Attribute('step_', 0, 3, 'Number of completed training steps.')
     parameters_ = _Attribute('parameters_', 1, -1, 'A copy of the current flat float32 parameters (an open session downloads them).')
 
@@ -18949,6 +18954,9 @@ class CausalLM(_Estimator):
         """
         return self._admit(_M_CausalLM_blocks, (index,), _D_M_CausalLM_blocks, _S_M_CausalLM_blocks, ())
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     kind = _Attribute('kind', 0, -1, "'transformer', 'mamba1' or 'mamba2'.")
     model_type = _Attribute('model_type', 0, -1, "The config's model_type.")
     d_model = _Attribute('d_model', 0, -1, 'Hidden size.')
@@ -19276,6 +19284,9 @@ class ParallelCausalLM(_Estimator):
             The layer (a negative index counts from the end); n_layers gives the count.
         """
         return self._admit(_M_ParallelCausalLM_blocks, (index,), _D_M_ParallelCausalLM_blocks, _S_M_ParallelCausalLM_blocks, ())
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     kind = _Attribute('kind', 0, -1, "'transformer', 'mamba1' or 'mamba2'.")
     model_type = _Attribute('model_type', 0, -1, "The config's model_type.")
@@ -24950,6 +24961,9 @@ class Mamba1Block(_Estimator):
         self._named(_M_Mamba1Block_to, None, None, None, _given(_D_M_Mamba1Block_to, (device, dtype), _K_M_Mamba1Block_to))
         return self
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from norm.weight.')
     d_inner = _Attribute('d_inner', 0, 3, '2 * d_model.')
     dt_rank = _Attribute('dt_rank', 0, 3, 'ceil(d_model / 16).')
@@ -25171,6 +25185,9 @@ class Mamba2Block(_Estimator):
         """
         self._named(_M_Mamba2Block_to, None, None, None, _given(_D_M_Mamba2Block_to, (device, dtype), _K_M_Mamba2Block_to))
         return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from block_norm.weight.')
     h_last_ = _Attribute('h_last_', 1, -1, 'The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.')
@@ -25408,6 +25425,9 @@ class Mamba3Block(_Estimator):
             Also readable by name (`result.weight_uploads`).
         """
         return self._named(_M_Mamba3Block_session_info, None, None, None, None)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from block_norm.weight.')
     h_last_ = _Attribute('h_last_', 1, -1, 'Report: (B, H, 64, 128).')
@@ -25673,6 +25693,9 @@ class TransformerBlock(_Estimator):
         """
         self._named(_M_TransformerBlock_to, None, None, None, _given(_D_M_TransformerBlock_to, (device, dtype), _K_M_TransformerBlock_to))
         return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension.')
     n_kv_heads_ = _Attribute('n_kv_heads_', 0, 3, 'Key/value heads in use.')
@@ -26489,6 +26512,9 @@ class Conv2d(_Estimator):
         """
         return self._admit(_M_Conv2d_unpin_weights, (), _D_M_Conv2d_unpin_weights, _S_M_Conv2d_unpin_weights, ())
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     weight_ = _Attribute('weight_', 2, -1, 'The weights (out, in / groups, kh, kw), row-major.')
     bias_ = _Attribute('bias_', 1, -1, 'The bias (zeros without one).')
     grad_weight_ = _Attribute('grad_weight_', 2, -1, 'Gradient of the weights from the last backward; None before one.')
@@ -26686,6 +26712,9 @@ class Conv1d(_Estimator):
         """The fitted estimator's `unpin_weights`: the core runs it and returns its output.
         """
         return self._admit(_M_Conv1d_unpin_weights, (), _D_M_Conv1d_unpin_weights, _S_M_Conv1d_unpin_weights, ())
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     weight_ = _Attribute('weight_', 2, -1, 'The weights (out, in / groups, 1, k), row-major.')
     weight1d_ = _Attribute('weight1d_', 2, -1, 'The weights as (out, in / groups, k): the same words.')
@@ -27280,6 +27309,9 @@ class BatchNorm2d(_Estimator):
         """
         return self._admit(_M_BatchNorm2d_load_state_dict, (), _D_M_BatchNorm2d_load_state_dict, _S_M_BatchNorm2d_load_state_dict, state_dict)
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     weight_ = _Attribute('weight_', 1, -1, 'The scale per channel.')
     bias_ = _Attribute('bias_', 1, -1, 'The shift per channel.')
     running_mean_ = _Attribute('running_mean_', 1, -1, 'Running mean; None without track_running_stats.')
@@ -27464,6 +27496,9 @@ class BatchNorm1d(_Estimator):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
         """
         return self._admit(_M_BatchNorm1d_load_state_dict, (), _D_M_BatchNorm1d_load_state_dict, _S_M_BatchNorm1d_load_state_dict, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     weight_ = _Attribute('weight_', 1, -1, 'The scale per channel.')
     bias_ = _Attribute('bias_', 1, -1, 'The shift per channel.')
@@ -27951,6 +27986,9 @@ class BasicBlock(_Estimator):
         """
         return self._admit(_M_BasicBlock_fit, (), _D_M_BasicBlock_fit, _S_M_BasicBlock_fit, (X, y))
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
 
 
@@ -28210,6 +28248,9 @@ class Generator(_Estimator):
         """
         return self._named(_M_Generator_next_stream, None, None, None, None)
 
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
 
 # ---- GCNConv
 
@@ -28343,6 +28384,9 @@ class GCNConv(_Estimator):
         value : bool
         """
         return self._admit(_M_GCNConv_set_cached, (value,), _D_M_GCNConv_set_cached, _S_M_GCNConv_set_cached, ())
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     cached = _PropertySetter('cached', 'set_cached')
 
@@ -28481,6 +28525,9 @@ class SAGEConv(_Estimator):
         value : bool
         """
         return self._admit(_M_SAGEConv_set_cached, (value,), _D_M_SAGEConv_set_cached, _S_M_SAGEConv_set_cached, ())
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     cached = _PropertySetter('cached', 'set_cached')
 
@@ -29129,7 +29176,7 @@ class SGD(_Estimator):
         """
         return self._admit(_M_SGD_state_dict, (), _D_M_SGD_state_dict, _S_M_SGD_state_dict, ())
 
-    def load_state_dict(self, state_dict, state):
+    def load_state_dict(self, state):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -29138,6 +29185,7 @@ class SGD(_Estimator):
             The arrays by name ().
         state : dict
         """
+        state_dict, state = _flatten_dict(state)
         return self._admit(_M_SGD_load_state_dict, (state,), _D_M_SGD_load_state_dict, _S_M_SGD_load_state_dict, state_dict)
 
     def params_resident_available(self):
@@ -29227,6 +29275,9 @@ class SGD(_Estimator):
         which : int, default=2
         """
         return self._admit(_M_SGD_set_exp_avg_sq, (which,), _D_M_SGD_set_exp_avg_sq, _S_M_SGD_set_exp_avg_sq, (value,))
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -29388,7 +29439,7 @@ class Adam(_Estimator):
         """
         return self._admit(_M_Adam_state_dict, (), _D_M_Adam_state_dict, _S_M_Adam_state_dict, ())
 
-    def load_state_dict(self, state_dict, state):
+    def load_state_dict(self, state):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -29397,6 +29448,7 @@ class Adam(_Estimator):
             The arrays by name ().
         state : dict
         """
+        state_dict, state = _flatten_dict(state)
         return self._admit(_M_Adam_load_state_dict, (state,), _D_M_Adam_load_state_dict, _S_M_Adam_load_state_dict, state_dict)
 
     def params_resident_available(self):
@@ -29486,6 +29538,9 @@ class Adam(_Estimator):
         which : int, default=2
         """
         return self._admit(_M_Adam_set_exp_avg_sq, (which,), _D_M_Adam_set_exp_avg_sq, _S_M_Adam_set_exp_avg_sq, (value,))
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -29646,7 +29701,7 @@ class AdamW(_Estimator):
         """
         return self._admit(_M_AdamW_state_dict, (), _D_M_AdamW_state_dict, _S_M_AdamW_state_dict, ())
 
-    def load_state_dict(self, state_dict, state):
+    def load_state_dict(self, state):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -29655,6 +29710,7 @@ class AdamW(_Estimator):
             The arrays by name ().
         state : dict
         """
+        state_dict, state = _flatten_dict(state)
         return self._admit(_M_AdamW_load_state_dict, (state,), _D_M_AdamW_load_state_dict, _S_M_AdamW_load_state_dict, state_dict)
 
     def params_resident_available(self):
@@ -29744,6 +29800,9 @@ class AdamW(_Estimator):
         which : int, default=2
         """
         return self._admit(_M_AdamW_set_exp_avg_sq, (which,), _D_M_AdamW_set_exp_avg_sq, _S_M_AdamW_set_exp_avg_sq, (value,))
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -29855,7 +29914,7 @@ class RMSprop(_Estimator):
         """
         return self._admit(_M_RMSprop_state_dict, (), _D_M_RMSprop_state_dict, _S_M_RMSprop_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -29864,6 +29923,7 @@ class RMSprop(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_RMSprop_load_state_dict, (sd,), _D_M_RMSprop_load_state_dict, _S_M_RMSprop_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -29903,6 +29963,9 @@ class RMSprop(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_RMSprop_set_state, (which,), _D_M_RMSprop_set_state, _S_M_RMSprop_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -30004,7 +30067,7 @@ class Adagrad(_Estimator):
         """
         return self._admit(_M_Adagrad_state_dict, (), _D_M_Adagrad_state_dict, _S_M_Adagrad_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -30013,6 +30076,7 @@ class Adagrad(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Adagrad_load_state_dict, (sd,), _D_M_Adagrad_load_state_dict, _S_M_Adagrad_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -30052,6 +30116,9 @@ class Adagrad(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_Adagrad_set_state, (which,), _D_M_Adagrad_set_state, _S_M_Adagrad_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -30148,7 +30215,7 @@ class Lion(_Estimator):
         """
         return self._admit(_M_Lion_state_dict, (), _D_M_Lion_state_dict, _S_M_Lion_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -30157,6 +30224,7 @@ class Lion(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Lion_load_state_dict, (sd,), _D_M_Lion_load_state_dict, _S_M_Lion_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -30196,6 +30264,9 @@ class Lion(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_Lion_set_state, (which,), _D_M_Lion_set_state, _S_M_Lion_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -30418,7 +30489,7 @@ class LAMB(_Estimator):
         """
         return self._admit(_M_LAMB_state_dict, (), _D_M_LAMB_state_dict, _S_M_LAMB_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -30427,6 +30498,7 @@ class LAMB(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_LAMB_load_state_dict, (sd,), _D_M_LAMB_load_state_dict, _S_M_LAMB_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -30466,6 +30538,9 @@ class LAMB(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_LAMB_set_state, (which,), _D_M_LAMB_set_state, _S_M_LAMB_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -30562,7 +30637,7 @@ class Adamax(_Estimator):
         """
         return self._admit(_M_Adamax_state_dict, (), _D_M_Adamax_state_dict, _S_M_Adamax_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -30571,6 +30646,7 @@ class Adamax(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Adamax_load_state_dict, (sd,), _D_M_Adamax_load_state_dict, _S_M_Adamax_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -30610,6 +30686,9 @@ class Adamax(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_Adamax_set_state, (which,), _D_M_Adamax_set_state, _S_M_Adamax_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -30709,7 +30788,7 @@ class NAdam(_Estimator):
         """
         return self._admit(_M_NAdam_state_dict, (), _D_M_NAdam_state_dict, _S_M_NAdam_state_dict, ())
 
-    def load_state_dict(self, state_dict, sd):
+    def load_state_dict(self, sd):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
 
         Parameters
@@ -30718,6 +30797,7 @@ class NAdam(_Estimator):
             The arrays by name ().
         sd : dict
         """
+        state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_NAdam_load_state_dict, (sd,), _D_M_NAdam_load_state_dict, _S_M_NAdam_load_state_dict, state_dict)
 
     def set_lr(self, value):
@@ -30757,6 +30837,9 @@ class NAdam(_Estimator):
         which : int, default=0
         """
         return self._admit(_M_NAdam_set_state, (which,), _D_M_NAdam_set_state, _S_M_NAdam_set_state, state_dict)
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     lr = _PropertySetter('lr', 'set_lr')
 
@@ -34553,6 +34636,7 @@ class Session(_Estimator):
         clip_grad_value : float or None, default=None
             Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.
         """
+        param_groups = _lift_dicts(param_groups, 'ParamGroup')
         return self._admit(_M_Session_param_group_optimizer, (param_groups, kind, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, alpha, centered, lr_decay, initial_accumulator_value, clip_grad_norm, clip_grad_value), _D_M_Session_param_group_optimizer, _S_M_Session_param_group_optimizer, ())
 
     def learning_rates(self, optimizer):
@@ -37274,6 +37358,9 @@ class BatchSource(_Estimator):
         """The fitted estimator's `next_records`: the core runs it and returns its output.
         """
         return self._admit(_M_BatchSource_next_records, (), _D_M_BatchSource_next_records, _S_M_BatchSource_next_records, ())
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     n_records = _Attribute('n_records', 0, -1, 'The records the source holds.')
     n_batches = _Attribute('n_batches', 0, -1, 'The batches of one epoch.')
@@ -41458,6 +41545,9 @@ class RandomStream(_Estimator):
         counter
         """
         return self._named(_M_RandomStream_load_state_dict, None, None, None, _given(_D_M_RandomStream_load_state_dict, (state,), _K_M_RandomStream_load_state_dict))
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
 
 # ---- Sobol

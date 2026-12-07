@@ -35738,7 +35738,7 @@ pub struct SmallByteLanguageModelTrainerBuilder {
 impl SmallByteLanguageModelTrainerBuilder {
     /// Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required.
     pub fn parameters(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"parameters", value.into());
+        self.params.put_lent_static(c"parameters", value.into());
         self
     }
 
@@ -35801,6 +35801,17 @@ impl SmallByteLanguageModelTrainerBuilder {
     pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.set(name, value);
         self
+    }
+
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
+    /// then handed to `load_parameters`; the core checks both, in Python's words.
+    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<SmallByteLanguageModelTrainer> {
+        self.params.put_static(c"parameters", Value::None);
+        let inner = Estimator::make_static(c"SmallByteLanguageModelTrainer", self.params)?;
+        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
+        inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+        Ok(SmallByteLanguageModelTrainer { inner })
     }
 
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
@@ -36080,7 +36091,7 @@ pub struct LanguageModelInferenceBuilder {
 impl LanguageModelInferenceBuilder {
     /// Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Python default: `None`; required.
     pub fn parameters(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"parameters", value.into());
+        self.params.put_lent_static(c"parameters", value.into());
         self
     }
 
@@ -36107,6 +36118,17 @@ impl LanguageModelInferenceBuilder {
     pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.set(name, value);
         self
+    }
+
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
+    /// then handed to `load_parameters`; the core checks both, in Python's words.
+    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelInference> {
+        self.params.put_static(c"parameters", Value::None);
+        let inner = Estimator::make_static(c"LanguageModelInference", self.params)?;
+        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
+        inner.call_admit(M_LANGUAGEMODELINFERENCE__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+        Ok(LanguageModelInference { inner })
     }
 
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
@@ -36324,6 +36346,8 @@ pub struct CausalLM {
 }
 
 /// The builder of [`CausalLM`]: one setter per parameter of the Python class `CausalLM`.
+///
+/// Parameters whose only value is their default (None) have no setter: `weights`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct CausalLMBuilder {
@@ -36334,12 +36358,6 @@ impl CausalLMBuilder {
     /// What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields). Python default: `None`; required.
     pub fn plan(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"plan", value.into());
-        self
-    }
-
-    /// The weights by checkpoint name: the arrays of load_state_dict, in the plan's checkpoint_names() order, float32. Python default: `None`; required.
-    pub fn weights(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"weights", value.into());
         self
     }
 
@@ -36716,6 +36734,8 @@ pub struct ParallelCausalLM {
 }
 
 /// The builder of [`ParallelCausalLM`]: one setter per parameter of the Python class `ParallelCausalLM`.
+///
+/// Parameters whose only value is their default (None) have no setter: `weights`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct ParallelCausalLMBuilder {
@@ -36726,12 +36746,6 @@ impl ParallelCausalLMBuilder {
     /// What the model assembles from. Python default: `None`; required.
     pub fn plan(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"plan", value.into());
-        self
-    }
-
-    /// The weights by checkpoint name, as CausalLM's. Python default: `None`; required.
-    pub fn weights(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"weights", value.into());
         self
     }
 
@@ -37090,6 +37104,8 @@ pub struct CausalLMState {
 }
 
 /// The builder of [`CausalLMState`]: one setter per parameter of the Python class `CausalLMState`.
+///
+/// Parameters whose only value is their default (None) have no setter: `layers`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct CausalLMStateBuilder {
@@ -37106,12 +37122,6 @@ impl CausalLMStateBuilder {
     /// Positions. Python default: `None`; required.
     pub fn max_tokens(mut self, value: i64) -> Self {
         self.params.put_static(c"max_tokens", Value::Int(value));
-        self
-    }
-
-    /// The layer states as named arrays '<layer>.<attribute>' (Python's layer state attributes): '0.k_cache', '0.v_cache', '0.cached_tokens' (transformer); '0.conv_window', '0.h', '0.absolute_position', '0.profile_id' (Mamba-1); '0.conv_window', '0.h', '0.buffer_xbc', '0.buffer_dtraw', '0.buffered_tokens' (Mamba-2). Every array of every layer is required (float32, the layer's shape); a counter (one integer) left out takes the fresh state's value. Python default: `None`; required.
-    pub fn layers(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"layers", value.into());
         self
     }
 
@@ -37617,14 +37627,14 @@ pub struct TokenizerBuilder {
 
 impl TokenizerBuilder {
     /// Rank-ordered token bytes. Python default: `None`; required.
-    pub fn tokens(mut self, value: &[f64]) -> Self {
-        self.params.put_static(c"tokens", Value::Numbers(value.to_vec()));
+    pub fn tokens(mut self, value: &[&[u8]]) -> Self {
+        self.params.put_static(c"tokens", Value::Bytes(value.iter().map(|b| b.to_vec()).collect()));
         self
     }
 
     /// (left, right) byte pairs. Python default: `None`; required.
-    pub fn merges(mut self, value: &[f64]) -> Self {
-        self.params.put_static(c"merges", Value::Numbers(value.to_vec()));
+    pub fn merges(mut self, value: &[&[u8]]) -> Self {
+        self.params.put_static(c"merges", Value::Bytes(value.iter().map(|b| b.to_vec()).collect()));
         self
     }
 
@@ -39114,8 +39124,8 @@ pub struct TrainedBpeVocabularyBuilder {
 
 impl TrainedBpeVocabularyBuilder {
     /// Token byte strings in rank order. Python default: `None`; required.
-    pub fn tokens(mut self, value: &[f64]) -> Self {
-        self.params.put_static(c"tokens", Value::Numbers(value.to_vec()));
+    pub fn tokens(mut self, value: &[&[u8]]) -> Self {
+        self.params.put_static(c"tokens", Value::Bytes(value.iter().map(|b| b.to_vec()).collect()));
         self
     }
 
@@ -46513,8 +46523,10 @@ impl RadiusNeighborsClassifier {
     }
 
     /// The metric's extra parameters (`[k]`, F64).
-    pub fn effective_metric_params_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"effective_metric_params_")
+    ///
+    /// Python's dict over the manifest's keys of the float64 values read (none: empty).
+    pub fn effective_metric_params_(&self) -> Result<Vec<(String, f64)>> {
+        self.inner.attribute_dict(c"effective_metric_params_", &["p"])
     }
 
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
@@ -46794,8 +46806,10 @@ impl RadiusNeighborsRegressor {
     }
 
     /// The metric's extra parameters (`[k]`, F64).
-    pub fn effective_metric_params_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"effective_metric_params_")
+    ///
+    /// Python's dict over the manifest's keys of the float64 values read (none: empty).
+    pub fn effective_metric_params_(&self) -> Result<Vec<(String, f64)>> {
+        self.inner.attribute_dict(c"effective_metric_params_", &["p"])
     }
 
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
@@ -55021,11 +55035,15 @@ impl From<&AFNO2D> for Value {
 /// Made by [`SGD::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct SGD {
+pub struct SGD<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`SGD`]: one setter per parameter of the Python class `SGD`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct SGDBuilder {
@@ -55033,12 +55051,6 @@ pub struct SGDBuilder {
 }
 
 impl SGDBuilder {
-    /// float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.001`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -55112,11 +55124,14 @@ impl SGDBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<SGD> {
-        Ok(SGD { inner: Estimator::make_static(c"SGD", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<SGD<'p>> {
+        let inner = Estimator::make_static(c"SGD", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_SGD__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(SGD { inner, held: params.to_vec() })
     }
 }
 
@@ -55138,16 +55153,17 @@ static M_SGD__SET_T: MethodCell = MethodCell::new(c"SGD", c"set_t");
 static M_SGD__SET_EXP_AVG: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg");
 static M_SGD__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg_sq");
 
-impl SGD {
+impl<'p> SGD<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> SGDBuilder {
         SGDBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_SGD__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -55157,8 +55173,9 @@ impl SGD {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_SGD__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55166,8 +55183,9 @@ impl SGD {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, params: &[ArrayRef<'_>], microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_SGD__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55210,9 +55228,9 @@ impl SGD {
     /// `params_to_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_device(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_device(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_SGD__PARAMS_TO_DEVICE.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
     }
@@ -55220,9 +55238,9 @@ impl SGD {
     /// `params_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_host(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_host(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_SGD__PARAMS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -55250,8 +55268,9 @@ impl SGD {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_SGD__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55362,43 +55381,59 @@ impl SGD {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn momentum(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"momentum")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn momentum(&self) -> Result<ParamValue> {
+        self.inner.get_param("momentum")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn dampening(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"dampening")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn dampening(&self) -> Result<ParamValue> {
+        self.inner.get_param("dampening")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn weight_decay(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"weight_decay")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn weight_decay(&self) -> Result<ParamValue> {
+        self.inner.get_param("weight_decay")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn nesterov(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"nesterov")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn nesterov(&self) -> Result<ParamValue> {
+        self.inner.get_param("nesterov")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn maximize(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"maximize")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn maximize(&self) -> Result<ParamValue> {
+        self.inner.get_param("maximize")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn accumulation_steps(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"accumulation_steps")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn accumulation_steps(&self) -> Result<ParamValue> {
+        self.inner.get_param("accumulation_steps")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn numeric_mode(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"numeric_mode")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn numeric_mode(&self) -> Result<ParamValue> {
+        self.inner.get_param("numeric_mode")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -55430,7 +55465,7 @@ impl SGD {
 
     /// scikit-learn's `clone`: a new unfitted `SGD` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(SGD { inner: self.inner.clone_unfitted()? })
+        Ok(SGD { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -55449,7 +55484,7 @@ impl SGD {
         if saved.estimator() != "SGD" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no SGD", saved.estimator())));
         }
-        Ok(SGD { inner: Estimator::restore_state(saved)? })
+        Ok(SGD { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -55483,9 +55518,9 @@ impl SGD {
     }
 }
 
-impl From<&SGD> for Value {
+impl<'p> From<&SGD<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &SGD) -> Value {
+    fn from(e: &SGD<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -55495,11 +55530,15 @@ impl From<&SGD> for Value {
 /// Made by [`Adam::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct Adam {
+pub struct Adam<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`Adam`]: one setter per parameter of the Python class `Adam`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct AdamBuilder {
@@ -55507,12 +55546,6 @@ pub struct AdamBuilder {
 }
 
 impl AdamBuilder {
-    /// float32 parameter arrays, updated in place; or parameter groups. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.001`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -55580,11 +55613,14 @@ impl AdamBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<Adam> {
-        Ok(Adam { inner: Estimator::make_static(c"Adam", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adam<'p>> {
+        let inner = Estimator::make_static(c"Adam", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_ADAM__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(Adam { inner, held: params.to_vec() })
     }
 }
 
@@ -55606,16 +55642,17 @@ static M_ADAM__SET_T: MethodCell = MethodCell::new(c"Adam", c"set_t");
 static M_ADAM__SET_EXP_AVG: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg");
 static M_ADAM__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg_sq");
 
-impl Adam {
+impl<'p> Adam<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> AdamBuilder {
         AdamBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAM__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -55625,8 +55662,9 @@ impl Adam {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAM__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55634,8 +55672,9 @@ impl Adam {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, params: &[ArrayRef<'_>], microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAM__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55678,9 +55717,9 @@ impl Adam {
     /// `params_to_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_device(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_device(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAM__PARAMS_TO_DEVICE.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
     }
@@ -55688,9 +55727,9 @@ impl Adam {
     /// `params_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_host(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_host(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAM__PARAMS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -55718,8 +55757,9 @@ impl Adam {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAM__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -55830,38 +55870,52 @@ impl Adam {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn betas(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"betas")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn betas(&self) -> Result<ParamValue> {
+        self.inner.get_param("betas")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn eps(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"eps")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn eps(&self) -> Result<ParamValue> {
+        self.inner.get_param("eps")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn weight_decay(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"weight_decay")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn weight_decay(&self) -> Result<ParamValue> {
+        self.inner.get_param("weight_decay")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn maximize(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"maximize")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn maximize(&self) -> Result<ParamValue> {
+        self.inner.get_param("maximize")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn accumulation_steps(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"accumulation_steps")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn accumulation_steps(&self) -> Result<ParamValue> {
+        self.inner.get_param("accumulation_steps")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn numeric_mode(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"numeric_mode")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn numeric_mode(&self) -> Result<ParamValue> {
+        self.inner.get_param("numeric_mode")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -55893,7 +55947,7 @@ impl Adam {
 
     /// scikit-learn's `clone`: a new unfitted `Adam` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(Adam { inner: self.inner.clone_unfitted()? })
+        Ok(Adam { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -55912,7 +55966,7 @@ impl Adam {
         if saved.estimator() != "Adam" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no Adam", saved.estimator())));
         }
-        Ok(Adam { inner: Estimator::restore_state(saved)? })
+        Ok(Adam { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -55946,9 +56000,9 @@ impl Adam {
     }
 }
 
-impl From<&Adam> for Value {
+impl<'p> From<&Adam<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &Adam) -> Value {
+    fn from(e: &Adam<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -55958,11 +56012,15 @@ impl From<&Adam> for Value {
 /// Made by [`AdamW::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct AdamW {
+pub struct AdamW<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`AdamW`]: one setter per parameter of the Python class `AdamW`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct AdamWBuilder {
@@ -55970,12 +56028,6 @@ pub struct AdamWBuilder {
 }
 
 impl AdamWBuilder {
-    /// float32 parameter arrays, updated in place; or parameter groups. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.001`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -56043,11 +56095,14 @@ impl AdamWBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<AdamW> {
-        Ok(AdamW { inner: Estimator::make_static(c"AdamW", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<AdamW<'p>> {
+        let inner = Estimator::make_static(c"AdamW", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_ADAMW__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(AdamW { inner, held: params.to_vec() })
     }
 }
 
@@ -56069,16 +56124,17 @@ static M_ADAMW__SET_T: MethodCell = MethodCell::new(c"AdamW", c"set_t");
 static M_ADAMW__SET_EXP_AVG: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg");
 static M_ADAMW__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg_sq");
 
-impl AdamW {
+impl<'p> AdamW<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> AdamWBuilder {
         AdamWBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAMW__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -56088,8 +56144,9 @@ impl AdamW {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAMW__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -56097,8 +56154,9 @@ impl AdamW {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, params: &[ArrayRef<'_>], microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAMW__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -56141,9 +56199,9 @@ impl AdamW {
     /// `params_to_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_device(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_device(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAMW__PARAMS_TO_DEVICE.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
     }
@@ -56151,9 +56209,9 @@ impl AdamW {
     /// `params_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn params_to_host(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+    pub fn params_to_host(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAMW__PARAMS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -56181,8 +56239,9 @@ impl AdamW {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_ADAMW__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -56293,38 +56352,52 @@ impl AdamW {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn betas(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"betas")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn betas(&self) -> Result<ParamValue> {
+        self.inner.get_param("betas")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn eps(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"eps")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn eps(&self) -> Result<ParamValue> {
+        self.inner.get_param("eps")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn weight_decay(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"weight_decay")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn weight_decay(&self) -> Result<ParamValue> {
+        self.inner.get_param("weight_decay")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn maximize(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"maximize")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn maximize(&self) -> Result<ParamValue> {
+        self.inner.get_param("maximize")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn accumulation_steps(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"accumulation_steps")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn accumulation_steps(&self) -> Result<ParamValue> {
+        self.inner.get_param("accumulation_steps")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn numeric_mode(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"numeric_mode")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn numeric_mode(&self) -> Result<ParamValue> {
+        self.inner.get_param("numeric_mode")
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -56356,7 +56429,7 @@ impl AdamW {
 
     /// scikit-learn's `clone`: a new unfitted `AdamW` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(AdamW { inner: self.inner.clone_unfitted()? })
+        Ok(AdamW { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -56375,7 +56448,7 @@ impl AdamW {
         if saved.estimator() != "AdamW" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no AdamW", saved.estimator())));
         }
-        Ok(AdamW { inner: Estimator::restore_state(saved)? })
+        Ok(AdamW { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -56409,9 +56482,9 @@ impl AdamW {
     }
 }
 
-impl From<&AdamW> for Value {
+impl<'p> From<&AdamW<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &AdamW) -> Value {
+    fn from(e: &AdamW<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -56421,11 +56494,15 @@ impl From<&AdamW> for Value {
 /// Made by [`RMSprop::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct RMSprop {
+pub struct RMSprop<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`RMSprop`]: one setter per parameter of the Python class `RMSprop`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct RMSpropBuilder {
@@ -56433,12 +56510,6 @@ pub struct RMSpropBuilder {
 }
 
 impl RMSpropBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.01`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -56494,11 +56565,14 @@ impl RMSpropBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<RMSprop> {
-        Ok(RMSprop { inner: Estimator::make_static(c"RMSprop", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<RMSprop<'p>> {
+        let inner = Estimator::make_static(c"RMSprop", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_RMSPROP__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(RMSprop { inner, held: params.to_vec() })
     }
 }
 
@@ -56511,16 +56585,17 @@ static M_RMSPROP__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"RMSprop", c"se
 static M_RMSPROP__SET_T: MethodCell = MethodCell::new(c"RMSprop", c"set_t");
 static M_RMSPROP__SET_STATE: MethodCell = MethodCell::new(c"RMSprop", c"set_state");
 
-impl RMSprop {
+impl<'p> RMSprop<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> RMSpropBuilder {
         RMSpropBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_RMSPROP__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -56530,8 +56605,9 @@ impl RMSprop {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_RMSPROP__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -56654,7 +56730,7 @@ impl RMSprop {
 
     /// scikit-learn's `clone`: a new unfitted `RMSprop` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(RMSprop { inner: self.inner.clone_unfitted()? })
+        Ok(RMSprop { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -56673,7 +56749,7 @@ impl RMSprop {
         if saved.estimator() != "RMSprop" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no RMSprop", saved.estimator())));
         }
-        Ok(RMSprop { inner: Estimator::restore_state(saved)? })
+        Ok(RMSprop { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -56707,9 +56783,9 @@ impl RMSprop {
     }
 }
 
-impl From<&RMSprop> for Value {
+impl<'p> From<&RMSprop<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &RMSprop) -> Value {
+    fn from(e: &RMSprop<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -56719,11 +56795,15 @@ impl From<&RMSprop> for Value {
 /// Made by [`Adagrad::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct Adagrad {
+pub struct Adagrad<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`Adagrad`]: one setter per parameter of the Python class `Adagrad`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct AdagradBuilder {
@@ -56731,12 +56811,6 @@ pub struct AdagradBuilder {
 }
 
 impl AdagradBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.01`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -56786,11 +56860,14 @@ impl AdagradBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<Adagrad> {
-        Ok(Adagrad { inner: Estimator::make_static(c"Adagrad", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adagrad<'p>> {
+        let inner = Estimator::make_static(c"Adagrad", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_ADAGRAD__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(Adagrad { inner, held: params.to_vec() })
     }
 }
 
@@ -56803,16 +56880,17 @@ static M_ADAGRAD__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adagrad", c"se
 static M_ADAGRAD__SET_T: MethodCell = MethodCell::new(c"Adagrad", c"set_t");
 static M_ADAGRAD__SET_STATE: MethodCell = MethodCell::new(c"Adagrad", c"set_state");
 
-impl Adagrad {
+impl<'p> Adagrad<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> AdagradBuilder {
         AdagradBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAGRAD__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -56822,8 +56900,9 @@ impl Adagrad {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAGRAD__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -56941,7 +57020,7 @@ impl Adagrad {
 
     /// scikit-learn's `clone`: a new unfitted `Adagrad` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(Adagrad { inner: self.inner.clone_unfitted()? })
+        Ok(Adagrad { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -56960,7 +57039,7 @@ impl Adagrad {
         if saved.estimator() != "Adagrad" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no Adagrad", saved.estimator())));
         }
-        Ok(Adagrad { inner: Estimator::restore_state(saved)? })
+        Ok(Adagrad { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -56994,9 +57073,9 @@ impl Adagrad {
     }
 }
 
-impl From<&Adagrad> for Value {
+impl<'p> From<&Adagrad<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &Adagrad) -> Value {
+    fn from(e: &Adagrad<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -57006,11 +57085,15 @@ impl From<&Adagrad> for Value {
 /// Made by [`Lion::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct Lion {
+pub struct Lion<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`Lion`]: one setter per parameter of the Python class `Lion`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct LionBuilder {
@@ -57018,12 +57101,6 @@ pub struct LionBuilder {
 }
 
 impl LionBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.0001`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -57061,11 +57138,14 @@ impl LionBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<Lion> {
-        Ok(Lion { inner: Estimator::make_static(c"Lion", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Lion<'p>> {
+        let inner = Estimator::make_static(c"Lion", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_LION__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(Lion { inner, held: params.to_vec() })
     }
 }
 
@@ -57078,16 +57158,17 @@ static M_LION__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Lion", c"set_lr_s
 static M_LION__SET_T: MethodCell = MethodCell::new(c"Lion", c"set_t");
 static M_LION__SET_STATE: MethodCell = MethodCell::new(c"Lion", c"set_state");
 
-impl Lion {
+impl<'p> Lion<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> LionBuilder {
         LionBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_LION__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -57097,8 +57178,9 @@ impl Lion {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_LION__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -57216,7 +57298,7 @@ impl Lion {
 
     /// scikit-learn's `clone`: a new unfitted `Lion` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(Lion { inner: self.inner.clone_unfitted()? })
+        Ok(Lion { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -57235,7 +57317,7 @@ impl Lion {
         if saved.estimator() != "Lion" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no Lion", saved.estimator())));
         }
-        Ok(Lion { inner: Estimator::restore_state(saved)? })
+        Ok(Lion { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -57269,9 +57351,9 @@ impl Lion {
     }
 }
 
-impl From<&Lion> for Value {
+impl<'p> From<&Lion<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &Lion) -> Value {
+    fn from(e: &Lion<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -57281,11 +57363,15 @@ impl From<&Lion> for Value {
 /// Made by [`Adafactor::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct Adafactor {
+pub struct Adafactor<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`Adafactor`]: one setter per parameter of the Python class `Adafactor`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct AdafactorBuilder {
@@ -57293,12 +57379,6 @@ pub struct AdafactorBuilder {
 }
 
 impl AdafactorBuilder {
-    /// float32 parameter arrays of one or two dimensions, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.01`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -57354,11 +57434,14 @@ impl AdafactorBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<Adafactor> {
-        Ok(Adafactor { inner: Estimator::make_static(c"Adafactor", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adafactor<'p>> {
+        let inner = Estimator::make_static(c"Adafactor", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_ADAFACTOR__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(Adafactor { inner, held: params.to_vec() })
     }
 }
 
@@ -57369,16 +57452,17 @@ static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", 
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
 
-impl Adafactor {
+impl<'p> Adafactor<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> AdafactorBuilder {
         AdafactorBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAFACTOR__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -57388,8 +57472,9 @@ impl Adafactor {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAFACTOR__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -57485,7 +57570,7 @@ impl Adafactor {
 
     /// scikit-learn's `clone`: a new unfitted `Adafactor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(Adafactor { inner: self.inner.clone_unfitted()? })
+        Ok(Adafactor { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -57504,7 +57589,7 @@ impl Adafactor {
         if saved.estimator() != "Adafactor" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no Adafactor", saved.estimator())));
         }
-        Ok(Adafactor { inner: Estimator::restore_state(saved)? })
+        Ok(Adafactor { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -57538,9 +57623,9 @@ impl Adafactor {
     }
 }
 
-impl From<&Adafactor> for Value {
+impl<'p> From<&Adafactor<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &Adafactor) -> Value {
+    fn from(e: &Adafactor<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -57550,11 +57635,15 @@ impl From<&Adafactor> for Value {
 /// Made by [`LAMB::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct LAMB {
+pub struct LAMB<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`LAMB`]: one setter per parameter of the Python class `LAMB`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct LAMBBuilder {
@@ -57562,12 +57651,6 @@ pub struct LAMBBuilder {
 }
 
 impl LAMBBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.001`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -57641,11 +57724,14 @@ impl LAMBBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<LAMB> {
-        Ok(LAMB { inner: Estimator::make_static(c"LAMB", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<LAMB<'p>> {
+        let inner = Estimator::make_static(c"LAMB", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_LAMB__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(LAMB { inner, held: params.to_vec() })
     }
 }
 
@@ -57658,16 +57744,17 @@ static M_LAMB__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"LAMB", c"set_lr_s
 static M_LAMB__SET_T: MethodCell = MethodCell::new(c"LAMB", c"set_t");
 static M_LAMB__SET_STATE: MethodCell = MethodCell::new(c"LAMB", c"set_state");
 
-impl LAMB {
+impl<'p> LAMB<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> LAMBBuilder {
         LAMBBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_LAMB__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -57677,8 +57764,9 @@ impl LAMB {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_LAMB__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -57796,7 +57884,7 @@ impl LAMB {
 
     /// scikit-learn's `clone`: a new unfitted `LAMB` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(LAMB { inner: self.inner.clone_unfitted()? })
+        Ok(LAMB { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -57815,7 +57903,7 @@ impl LAMB {
         if saved.estimator() != "LAMB" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no LAMB", saved.estimator())));
         }
-        Ok(LAMB { inner: Estimator::restore_state(saved)? })
+        Ok(LAMB { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -57849,9 +57937,9 @@ impl LAMB {
     }
 }
 
-impl From<&LAMB> for Value {
+impl<'p> From<&LAMB<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &LAMB) -> Value {
+    fn from(e: &LAMB<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -57861,11 +57949,15 @@ impl From<&LAMB> for Value {
 /// Made by [`Adamax::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct Adamax {
+pub struct Adamax<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`Adamax`]: one setter per parameter of the Python class `Adamax`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct AdamaxBuilder {
@@ -57873,12 +57965,6 @@ pub struct AdamaxBuilder {
 }
 
 impl AdamaxBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.002`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -57922,11 +58008,14 @@ impl AdamaxBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<Adamax> {
-        Ok(Adamax { inner: Estimator::make_static(c"Adamax", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adamax<'p>> {
+        let inner = Estimator::make_static(c"Adamax", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_ADAMAX__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(Adamax { inner, held: params.to_vec() })
     }
 }
 
@@ -57939,16 +58028,17 @@ static M_ADAMAX__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adamax", c"set_
 static M_ADAMAX__SET_T: MethodCell = MethodCell::new(c"Adamax", c"set_t");
 static M_ADAMAX__SET_STATE: MethodCell = MethodCell::new(c"Adamax", c"set_state");
 
-impl Adamax {
+impl<'p> Adamax<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> AdamaxBuilder {
         AdamaxBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAMAX__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -57958,8 +58048,9 @@ impl Adamax {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_ADAMAX__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -58072,7 +58163,7 @@ impl Adamax {
 
     /// scikit-learn's `clone`: a new unfitted `Adamax` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(Adamax { inner: self.inner.clone_unfitted()? })
+        Ok(Adamax { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -58091,7 +58182,7 @@ impl Adamax {
         if saved.estimator() != "Adamax" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no Adamax", saved.estimator())));
         }
-        Ok(Adamax { inner: Estimator::restore_state(saved)? })
+        Ok(Adamax { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -58125,9 +58216,9 @@ impl Adamax {
     }
 }
 
-impl From<&Adamax> for Value {
+impl<'p> From<&Adamax<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &Adamax) -> Value {
+    fn from(e: &Adamax<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -58137,11 +58228,15 @@ impl From<&Adamax> for Value {
 /// Made by [`NAdam::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
 #[derive(Debug)]
-pub struct NAdam {
+pub struct NAdam<'p> {
     inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
 }
 
 /// The builder of [`NAdam`]: one setter per parameter of the Python class `NAdam`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct NAdamBuilder {
@@ -58149,12 +58244,6 @@ pub struct NAdamBuilder {
 }
 
 impl NAdamBuilder {
-    /// float32 parameter arrays, updated in place. Python default: `None`; required.
-    pub fn params(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_static(c"params", value.into());
-        self
-    }
-
     /// Learning rate. Python default: `0.002`.
     pub fn lr(mut self, value: f64) -> Self {
         self.params.put_static(c"lr", Value::Float(value));
@@ -58210,11 +58299,14 @@ impl NAdamBuilder {
         self
     }
 
-    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
-    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
-    /// estimator.
-    pub fn build(self) -> Result<NAdam> {
-        Ok(NAdam { inner: Estimator::make_static(c"NAdam", self.params)? })
+    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
+    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<NAdam<'p>> {
+        let inner = Estimator::make_static(c"NAdam", self.params)?;
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
+        inner.call_admit(M_NADAM__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        Ok(NAdam { inner, held: params.to_vec() })
     }
 }
 
@@ -58227,16 +58319,17 @@ static M_NADAM__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"NAdam", c"set_lr
 static M_NADAM__SET_T: MethodCell = MethodCell::new(c"NAdam", c"set_t");
 static M_NADAM__SET_STATE: MethodCell = MethodCell::new(c"NAdam", c"set_state");
 
-impl NAdam {
+impl<'p> NAdam<'p> {
     /// A builder with every parameter at the Python class's default.
     pub fn builder() -> NAdamBuilder {
         NAdamBuilder::default()
     }
 
+    #[allow(dead_code)]
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(params.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_NADAM__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
@@ -58246,8 +58339,9 @@ impl NAdam {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
         self.inner.call_admit(M_NADAM__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
@@ -58360,7 +58454,7 @@ impl NAdam {
 
     /// scikit-learn's `clone`: a new unfitted `NAdam` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
-        Ok(NAdam { inner: self.inner.clone_unfitted()? })
+        Ok(NAdam { inner: self.inner.clone_unfitted()?, held: Vec::new() })
     }
 
     /// The warnings the last fit left, in Python's words.
@@ -58379,7 +58473,7 @@ impl NAdam {
         if saved.estimator() != "NAdam" {
             return Err(Error::adapter("TypeError", format!("a saved {} state is no NAdam", saved.estimator())));
         }
-        Ok(NAdam { inner: Estimator::restore_state(saved)? })
+        Ok(NAdam { inner: Estimator::restore_state(saved)?, held: Vec::new() })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -58413,9 +58507,9 @@ impl NAdam {
     }
 }
 
-impl From<&NAdam> for Value {
+impl<'p> From<&NAdam<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
-    fn from(e: &NAdam) -> Value {
+    fn from(e: &NAdam<'p>) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -58780,8 +58874,10 @@ impl StepLR {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -59005,8 +59101,10 @@ impl ExponentialLR {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -59285,8 +59383,10 @@ impl OneCycleLR {
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -59522,13 +59622,17 @@ impl ConstantLR {
     }
 
     /// 'constant' (the config's kind) (`scalar`, None).
-    pub fn kind(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"kind")
+    ///
+    /// The class's constant (no core read).
+    pub fn kind(&self) -> &'static str {
+        "constant"
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -59764,13 +59868,17 @@ impl WarmupLinearLR {
     }
 
     /// 'linear' (the config's kind) (`scalar`, None).
-    pub fn kind(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"kind")
+    ///
+    /// The class's constant (no core read).
+    pub fn kind(&self) -> &'static str {
+        "linear"
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -60006,13 +60114,17 @@ impl WarmupCosineLR {
     }
 
     /// 'cosine' (the config's kind) (`scalar`, None).
-    pub fn kind(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"kind")
+    ///
+    /// The class's constant (no core read).
+    pub fn kind(&self) -> &'static str {
+        "cosine"
     }
 
     /// As constructed (`scalar`, None).
-    pub fn device(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"device")
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -63757,10 +63869,11 @@ impl ImportedProgram {
         Ok(())
     }
 
+    #[allow(dead_code)]
     /// `io` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn io(&self, options: &Options<'_>) -> Result<Outputs> {
+    fn io(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__IO.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
@@ -68912,8 +69025,10 @@ impl OneHotEncoder {
     }
 
     /// Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).
-    pub fn drop_idx_(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"drop_idx_")
+    ///
+    /// An entry equal to -1 is None (Python's None); an empty read is None.
+    pub fn drop_idx_(&self) -> Result<Option<Vec<Option<i64>>>> {
+        self.inner.attribute_sentinel(c"drop_idx_", -1)
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before

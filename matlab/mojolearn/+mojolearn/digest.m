@@ -1,4 +1,4 @@
-function varargout = digest(varargin)
+function varargout = digest(value, varargin)
 %DIGEST  The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 %   [value] = mojolearn.digest(value, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
@@ -12,5 +12,10 @@ persistent spec;
 if isempty(spec)
     spec = struct('positional', {{'value'}}, 'array_names', {{'value', 'items'}}, 'array_ranks', [12, 13], 'array_lists', logical([0, 1]), 'array_named', logical([0, 0]), 'param_names', {{'structure'}}, 'param_types', {{'str|None'}}, 'output_names', {{'value'}});
 end
-[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, varargin{:});
+[whole, structure, items] = mojolearn.Model.digest_parts(value);
+if ~isempty(whole)
+    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, 'value', whole, varargin{:});
+else
+    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, 'items', items, 'structure', structure, varargin{:});
+end
 end

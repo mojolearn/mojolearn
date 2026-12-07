@@ -82,30 +82,8 @@
 //   TransformerDecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Mamba3State.set_input_states: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   SGD.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   SGD.momentum (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.dampening (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.weight_decay (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.nesterov (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.maximize (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.accumulation_steps (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.numeric_mode (attribute): C++ runtime: dtype None has no C++ element type
-//   SGD.device (attribute): C++ runtime: dtype None has no C++ element type
 //   Adam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Adam.betas (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.eps (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.weight_decay (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.maximize (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.accumulation_steps (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.numeric_mode (attribute): C++ runtime: dtype None has no C++ element type
-//   Adam.device (attribute): C++ runtime: dtype None has no C++ element type
 //   AdamW.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   AdamW.betas (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.eps (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.weight_decay (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.maximize (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.accumulation_steps (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.numeric_mode (attribute): C++ runtime: dtype None has no C++ element type
-//   AdamW.device (attribute): C++ runtime: dtype None has no C++ element type
 //   RMSprop.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Adagrad.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Lion.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
@@ -113,15 +91,6 @@
 //   LAMB.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Adamax.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   NAdam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   StepLR.device (attribute): C++ runtime: dtype None has no C++ element type
-//   ExponentialLR.device (attribute): C++ runtime: dtype None has no C++ element type
-//   OneCycleLR.device (attribute): C++ runtime: dtype None has no C++ element type
-//   ConstantLR.kind (attribute): C++ runtime: dtype None has no C++ element type
-//   ConstantLR.device (attribute): C++ runtime: dtype None has no C++ element type
-//   WarmupLinearLR.kind (attribute): C++ runtime: dtype None has no C++ element type
-//   WarmupLinearLR.device (attribute): C++ runtime: dtype None has no C++ element type
-//   WarmupCosineLR.kind (attribute): C++ runtime: dtype None has no C++ element type
-//   WarmupCosineLR.device (attribute): C++ runtime: dtype None has no C++ element type
 //   Sequential.linear: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   Sequential.relu: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   Sequential.sigmoid: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
@@ -1510,9 +1479,242 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
 
-// LEFT: IPWEstimator: cpp_template: parameter propensity_model has reading 'hook', which the C++ template does not know
+/// Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class IPWEstimator : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str, default 'ate': 'ate' or 'att'.
+        std::optional<Value> estimand;
+        /// str, default 'hajek': 'hajek', 'horvitz_thompson' or 'stabilized'.
+        std::optional<Value> weighting;
+        /// estimator or str or None, default None: A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression().
+        std::optional<Value> propensity_model;
+        /// tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds the propensity scores are clipped to.
+        std::optional<Value> clip_bounds;
+        /// str or None or tuple of numbers or list of numbers or array, default None: Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band.
+        std::optional<Value> trim;
+        /// float, default 0.05: The confidence interval has level 1 - alpha.
+        std::optional<Value> alpha;
+        /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
-// LEFT: DRLearner: cpp_template: parameter model_propensity has reading 'hook', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(7);
+            if (estimand) pack_values.add("estimand", *estimand);
+            if (weighting) pack_values.add("weighting", *weighting);
+            if (propensity_model) pack_values.add("propensity_model", *propensity_model);
+            if (clip_bounds) pack_values.add("clip_bounds", *clip_bounds);
+            if (trim) pack_values.add("trim", *trim);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit IPWEstimator(const Params &params = Params()) : Model("IPWEstimator", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<IPWEstimator>(path)).
+    static constexpr const char *python_class = "IPWEstimator";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<IPWEstimator>(), mojolearn::load<IPWEstimator>), of this class.
+    explicit IPWEstimator(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: IPWEstimator.fit: cpp_template: fit's positional argument treatment has no C++ form
+
+    // LEFT: IPWEstimator.estimate_ate: cpp_template: estimate_ate's positional argument treatment has no C++ form
+
+    // LEFT: IPWEstimator.conf_int: cpp_template: conf_int's positional argument alpha has no C++ form
+
+    /// effect_: Estimated ATE or ATT.
+    double effect_() { return scalar_attribute("effect_"); }
+
+    /// stderr_: Its standard error.
+    double stderr_() { return scalar_attribute("stderr_"); }
+
+    /// pvalue_: Two-sided p-value of zero effect.
+    double pvalue_() { return scalar_attribute("pvalue_"); }
+
+    /// mu1_: Weighted outcome mean of the treated arm.
+    double mu1_() { return scalar_attribute("mu1_"); }
+
+    /// mu0_: Weighted outcome mean of the control arm.
+    double mu0_() { return scalar_attribute("mu0_"); }
+
+    /// n_kept_: Rows kept by the trimming rule.
+    std::int64_t n_kept_() { return integer_attribute("n_kept_"); }
+
+    /// n_iter_: Solver iterations of the propensity fit (0 when scores were given).
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// propensity_: Clipped propensity scores used.
+    template <class T = double>
+    Matrix<T> propensity_() { return attribute<T>("propensity_"); }
+
+    /// weights_: Weight of each row (0 for trimmed rows).
+    template <class T = double>
+    Matrix<T> weights_() { return attribute<T>("weights_"); }
+
+    /// kept_: 1 for rows kept by the trimming rule.
+    Matrix<std::uint8_t> kept_() { return bytes_attribute("kept_"); }
+
+    /// conf_int_: Normal confidence interval at level 1 - alpha.
+    template <class T = double>
+    Matrix<T> conf_int_() { return attribute<T>("conf_int_"); }
+
+    /// trim_bounds_: The trimming band applied ((0, 1) without trimming).
+    template <class T = double>
+    Matrix<T> trim_bounds_() { return attribute<T>("trim_bounds_"); }
+};
+
+/// Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class DRLearner : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator or str or None, default 'auto': A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression().
+        std::optional<Value> model_propensity;
+        /// estimator or str or None, default 'auto': A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression().
+        std::optional<Value> model_regression;
+        /// estimator or None, default None: Must be None: the final model is the least-squares regression.
+        std::optional<Value> model_final;
+        /// estimator or None, default None: Must be None.
+        std::optional<Value> featurizer;
+        /// float, default 1e-06: Propensities are clipped to [min_propensity, 1 - min_propensity].
+        std::optional<Value> min_propensity;
+        /// str, default 'auto': The treatment is 0 or 1.
+        std::optional<Value> categories;
+        /// int, default 2: Number of cross-fitting folds.
+        std::optional<Value> cv;
+        /// None, default None: Must be None (one cross-fitting split).
+        std::optional<Value> mc_iters;
+        /// int or None, default None: Seed of the fold assignment; None uses 0, so a fit is reproducible.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(10);
+            if (model_propensity) pack_values.add("model_propensity", *model_propensity);
+            if (model_regression) pack_values.add("model_regression", *model_regression);
+            if (model_final) pack_values.add("model_final", *model_final);
+            if (featurizer) pack_values.add("featurizer", *featurizer);
+            if (min_propensity) pack_values.add("min_propensity", *min_propensity);
+            if (categories) pack_values.add("categories", *categories);
+            if (cv) pack_values.add("cv", *cv);
+            if (mc_iters) pack_values.add("mc_iters", *mc_iters);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit DRLearner(const Params &params = Params()) : Model("DRLearner", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<DRLearner>(path)).
+    static constexpr const char *python_class = "DRLearner";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<DRLearner>(), mojolearn::load<DRLearner>), of this class.
+    explicit DRLearner(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: DRLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X, sample_weight
+
+    /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64).
+    /// Keywords (by name): T0 (int or float, default 0): Not read (econml's signature).; T1 (int or float, default 1): Not read (econml's signature).; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
+    Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// att_interval(): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64).
+    /// Keywords (by name): alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
+    Outputs att_interval(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// ate_: The cross-fitted AIPW average treatment effect.
+    double ate_() { return scalar_attribute("ate_"); }
+
+    /// ate_stderr_: Its standard error.
+    double ate_stderr_() { return scalar_attribute("ate_stderr_"); }
+
+    /// ate_pvalue_: Its two-sided p-value.
+    double ate_pvalue_() { return scalar_attribute("ate_pvalue_"); }
+
+    /// att_: The doubly robust average treatment effect on the treated.
+    double att_() { return scalar_attribute("att_"); }
+
+    /// att_stderr_: Its standard error.
+    double att_stderr_() { return scalar_attribute("att_stderr_"); }
+
+    /// att_pvalue_: Its two-sided p-value.
+    double att_pvalue_() { return scalar_attribute("att_pvalue_"); }
+
+    /// intercept_: Intercept of the final model (the ATE when fitted without X).
+    double intercept_() { return scalar_attribute("intercept_"); }
+
+    /// n_features_in_: Number of features of X (0 without X).
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// propensity_: Out-of-fold propensities (clipped).
+    template <class T = double>
+    Matrix<T> propensity_() { return attribute<T>("propensity_"); }
+
+    /// mu0_: Out-of-fold control outcome predictions.
+    template <class T = double>
+    Matrix<T> mu0_() { return attribute<T>("mu0_"); }
+
+    /// mu1_: Out-of-fold treated outcome predictions.
+    template <class T = double>
+    Matrix<T> mu1_() { return attribute<T>("mu1_"); }
+
+    /// pseudo_outcome_: The doubly robust pseudo-outcome of each row.
+    template <class T = double>
+    Matrix<T> pseudo_outcome_() { return attribute<T>("pseudo_outcome_"); }
+
+    /// folds_: Fold of each row.
+    template <class T = std::int64_t>
+    Matrix<T> folds_() { return attribute<T>("folds_"); }
+
+    /// coef_: Coefficients of the final CATE model (empty when fitted without X).
+    template <class T = float>
+    Matrix<T> coef_() { return attribute<T>("coef_"); }
+};
 
 /// Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
 ///
@@ -1597,11 +1799,224 @@ public:
     double att_pvalue_() { return scalar_attribute("att_pvalue_"); }
 };
 
-// LEFT: SLearner: cpp_template: parameter overall_model has reading 'hook', which the C++ template does not know
+/// S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class SLearner : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator or str or None, default None: A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression().
+        std::optional<Value> overall_model;
+        /// str, default 'auto': The treatment is 0 or 1.
+        std::optional<Value> categories;
+        /// bool, default False: Must be False.
+        std::optional<Value> allow_missing;
+        /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
-// LEFT: TLearner: cpp_template: parameter models has reading 'hook', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(4);
+            if (overall_model) pack_values.add("overall_model", *overall_model);
+            if (categories) pack_values.add("categories", *categories);
+            if (allow_missing) pack_values.add("allow_missing", *allow_missing);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
 
-// LEFT: XLearner: cpp_template: parameter models has reading 'hook', which the C++ template does not know
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit SLearner(const Params &params = Params()) : Model("SLearner", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SLearner>(path)).
+    static constexpr const char *python_class = "SLearner";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<SLearner>(), mojolearn::load<SLearner>), of this class.
+    explicit SLearner(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: SLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
+
+    /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// models_coef_: The model's coefficients on X and T, then its intercept (one row).
+    template <class T = float>
+    Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }
+
+    /// n_features_in_: Number of features seen in fit.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class TLearner : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator or list of estimators or str or None, default None: A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression().
+        std::optional<Value> models;
+        /// str, default 'auto': The treatment is 0 or 1.
+        std::optional<Value> categories;
+        /// bool, default False: Must be False.
+        std::optional<Value> allow_missing;
+        /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(4);
+            if (models) pack_values.add("models", *models);
+            if (categories) pack_values.add("categories", *categories);
+            if (allow_missing) pack_values.add("allow_missing", *allow_missing);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit TLearner(const Params &params = Params()) : Model("TLearner", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<TLearner>(path)).
+    static constexpr const char *python_class = "TLearner";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<TLearner>(), mojolearn::load<TLearner>), of this class.
+    explicit TLearner(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: TLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
+
+    /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// models_coef_: Rows mu0 and mu1: coefficients then intercept.
+    template <class T = float>
+    Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }
+
+    /// n_features_in_: Number of features seen in fit.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class XLearner : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator or list of estimators or str or None, default None: Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression().
+        std::optional<Value> models;
+        /// estimator or list of estimators or str or None, default None: Models of the imputed effects, as models; None uses models.
+        std::optional<Value> cate_models;
+        /// estimator or str or None, default None: A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression().
+        std::optional<Value> propensity_model;
+        /// str, default 'auto': The treatment is 0 or 1.
+        std::optional<Value> categories;
+        /// bool, default False: Must be False.
+        std::optional<Value> allow_missing;
+        /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(6);
+            if (models) pack_values.add("models", *models);
+            if (cate_models) pack_values.add("cate_models", *cate_models);
+            if (propensity_model) pack_values.add("propensity_model", *propensity_model);
+            if (categories) pack_values.add("categories", *categories);
+            if (allow_missing) pack_values.add("allow_missing", *allow_missing);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit XLearner(const Params &params = Params()) : Model("XLearner", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<XLearner>(path)).
+    static constexpr const char *python_class = "XLearner";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<XLearner>(), mojolearn::load<XLearner>), of this class.
+    explicit XLearner(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: XLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
+
+    /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
+    /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
+    Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
+    Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept.
+    template <class T = float>
+    Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }
+
+    /// n_features_in_: Number of features seen in fit.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
 
 /// Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 ///
@@ -2087,7 +2502,9 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SplitConformalRegressor &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X_train, y_train};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_train);
+        arrays_.push_back(y_train);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2095,7 +2512,9 @@ public:
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SplitConformalRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
-        std::vector<Input> arrays_{X_conformalize, y_conformalize};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_conformalize);
+        arrays_.push_back(y_conformalize);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2103,14 +2522,16 @@ public:
     /// predict_interval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data), y_pred_intervals (data).
     Outputs predict_interval(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict_interval");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// predict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -2184,7 +2605,9 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SplitConformalClassifier &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X_train, y_train};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_train);
+        arrays_.push_back(y_train);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2192,7 +2615,9 @@ public:
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SplitConformalClassifier &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
-        std::vector<Input> arrays_{X_conformalize, y_conformalize};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_conformalize);
+        arrays_.push_back(y_conformalize);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2200,14 +2625,16 @@ public:
     /// predict_set: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data), y_pred_set (data).
     Outputs predict_set(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict_set");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// predict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -2278,7 +2705,9 @@ public:
     /// fit_conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     CrossConformalRegressor &fit_conformalize(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit_conformalize");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2286,14 +2715,16 @@ public:
     /// predict_interval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data), y_pred_intervals (data).
     Outputs predict_interval(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict_interval");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// predict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -2353,7 +2784,9 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     ConformalizedQuantileRegressor &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X_train, y_train};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_train);
+        arrays_.push_back(y_train);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2361,7 +2794,9 @@ public:
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     ConformalizedQuantileRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
-        std::vector<Input> arrays_{X_conformalize, y_conformalize};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X_conformalize);
+        arrays_.push_back(y_conformalize);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -2369,14 +2804,16 @@ public:
     /// predict_interval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data), y_pred_intervals (data).
     Outputs predict_interval(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict_interval");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// predict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y_pred (data).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "predict");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -3308,63 +3745,67 @@ public:
     /// train_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: losses (data), completed_steps (data), logical_shards (data), reduction (data).
     Outputs train_step(const Input &shards, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train_step");
-        std::vector<Input> arrays_{shards};
+        std::vector<Input> arrays_;
+        arrays_.push_back(shards);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data"}, keywords).outputs;
     }
 
     /// train_step_from: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: losses (data), completed_steps (data), logical_shards (data), reduction (data).
     Outputs train_step_from(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train_step_from");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data), parameters (data), m (data), v (data), flags (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data", "data"}, keywords).outputs;
     }
 
     /// export_raw: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data), m (data), v (data), flags (data).
     Outputs export_raw(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export_raw");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data"}, keywords).outputs;
     }
 
     /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: lr (data).
     Outputs set_lr(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_lr");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// export_gradients: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: gradients (data).
     Outputs export_gradients(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export_gradients");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// shard_gradient: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (data), gradient (data).
     Outputs shard_gradient(const Input &ids, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shard_gradient");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// apply_gradient: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: completed_steps (data).
     Outputs apply_gradient(const Input &total, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "apply_gradient");
-        std::vector<Input> arrays_{total};
+        std::vector<Input> arrays_;
+        arrays_.push_back(total);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fold_reset: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     ParallelByteLanguageModelTrainer &fold_reset(const Input &prefix = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fold_reset");
-        std::vector<Input> arrays_{prefix};
+        std::vector<Input> arrays_;
+        arrays_.push_back(prefix);
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -3372,14 +3813,16 @@ public:
     /// shard_gradient_fold: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (data).
     Outputs shard_gradient_fold(const Input &ids, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shard_gradient_fold");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fold_add: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     ParallelByteLanguageModelTrainer &fold_add(const Input &gradient, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fold_add");
-        std::vector<Input> arrays_{gradient};
+        std::vector<Input> arrays_;
+        arrays_.push_back(gradient);
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -3387,28 +3830,28 @@ public:
     /// fold_export: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total (data).
     Outputs fold_export(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fold_export");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// optimizer_ownership: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ownership (data), fields (data).
     Outputs optimizer_ownership(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "optimizer_ownership");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// model_ownership: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ownership (data), fields (data).
     Outputs model_ownership(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "model_ownership");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
     /// checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     ParallelByteLanguageModelTrainer &checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "checkpoint");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -3416,7 +3859,7 @@ public:
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     ParallelByteLanguageModelTrainer &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -3527,14 +3970,14 @@ public:
     /// run: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: committed (data).
     Outputs run(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// drain_events: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: step (data), state (data), total_sha256 (data), losses (data), hash_scheme (data), state_sha256 (data), gradient_sha256 (data), lr_f32_hex (data), losses_f32_hex (data), hash_seconds (data), seconds (data), checkpoint_path (data), checkpoint_sha256 (data), checkpoint_seconds (data), expected_mismatch (data), total_bytes (data).
     Outputs drain_events(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "drain_events");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data", "data"}, keywords).outputs;
     }
 
@@ -6650,21 +7093,23 @@ public:
     /// shap_values: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shap_values (data).
     Outputs shap_values(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shap_values");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// shap_interaction_values: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shap_interaction_values (data).
     Outputs shap_interaction_values(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shap_interaction_values");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     TreeExplainer &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -6733,7 +7178,8 @@ public:
     /// shap_values: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shap_values (data).
     Outputs shap_values(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shap_values");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -6798,7 +7244,8 @@ public:
     /// shap_values: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shap_values (data).
     Outputs shap_values(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shap_values");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -13539,7 +13986,7 @@ public:
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
-            if (parameters) pack_values.add("parameters", *parameters);
+            if (parameters) pack_values.add("parameters", *parameters, true);
             if (data_schedule) pack_values.add("data_schedule", *data_schedule);
             if (lr) pack_values.add("lr", *lr);
             if (betas) pack_values.add("betas", *betas);
@@ -13555,6 +14002,11 @@ public:
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit SmallByteLanguageModelTrainer(const Params &params) : Model("SmallByteLanguageModelTrainer", params.pack()) {
+    }
+
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
+    SmallByteLanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("SmallByteLanguageModelTrainer", params.pack()) {
+        deliver_named("load_parameters", parameters);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SmallByteLanguageModelTrainer>(path)).
@@ -13640,7 +14092,7 @@ public:
     /// load_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SmallByteLanguageModelTrainer &load_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -13648,7 +14100,11 @@ public:
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SmallByteLanguageModelTrainer &load_state_dict(const Input &parameters, const Input &m, const Input &v, const Input &flags, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{parameters, m, v, flags};
+        std::vector<Input> arrays_;
+        arrays_.push_back(parameters);
+        arrays_.push_back(m);
+        arrays_.push_back(v);
+        arrays_.push_back(flags);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -13656,7 +14112,7 @@ public:
     /// save_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     SmallByteLanguageModelTrainer &save_checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "save_checkpoint");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -13664,7 +14120,7 @@ public:
     /// export_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     SmallByteLanguageModelTrainer &export_checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -13672,7 +14128,7 @@ public:
     /// export_checkpoint_binary: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: sha256 (data).
     Outputs export_checkpoint_binary(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint_binary");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -13707,7 +14163,7 @@ public:
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
-            if (parameters) pack_values.add("parameters", *parameters);
+            if (parameters) pack_values.add("parameters", *parameters, true);
             if (shape) pack_values.add("shape", *shape);
             if (threaded) pack_values.add("threaded", *threaded);
             if (threads) pack_values.add("threads", *threads);
@@ -13717,6 +14173,11 @@ public:
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit LanguageModelInference(const Params &params) : Model("LanguageModelInference", params.pack()) {
+    }
+
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
+    LanguageModelInference(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelInference", params.pack()) {
+        deliver_named("load_parameters", parameters);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelInference>(path)).
@@ -13768,7 +14229,7 @@ public:
     /// load_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     LanguageModelInference &load_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -13784,11 +14245,549 @@ public:
     std::vector<Estimator> shape() { return estimators_attribute("shape"); }
 };
 
-// LEFT: CausalLM: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
+/// A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class CausalLM : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator, required: What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields).
+        std::optional<Value> plan;
+        /// str, default 'float32': 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words.
+        std::optional<Value> weight_format;
+        /// int or None, default None: The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model.
+        std::optional<Value> max_positions;
+        /// str or None, default None: None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+        /// str or dict or None, default None: The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form.
+        std::optional<Value> numeric_profile;
 
-// LEFT: ParallelCausalLM: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(5);
+            if (plan) pack_values.add("plan", *plan);
+            if (weight_format) pack_values.add("weight_format", *weight_format);
+            if (max_positions) pack_values.add("max_positions", *max_positions);
+            if (device) pack_values.add("device", *device);
+            if (numeric_profile) pack_values.add("numeric_profile", *numeric_profile);
+            return pack_values;
+        }
+    };
 
-// LEFT: CausalLMState: cpp_template: parameter layers has reading 'named_arrays', which the C++ template does not know
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<CausalLM>(path)).
+    static constexpr const char *python_class = "CausalLM";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<CausalLM>(), mojolearn::load<CausalLM>), of this class.
+    explicit CausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    // LEFT: CausalLM.load: cpp_template: constructor CausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class CausalLM
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    CausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("CausalLM", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
+    Outputs forward(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "forward");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
+    Outputs step(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// allocate_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (state CausalLMState).
+    mojolearn::Estimator allocate_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "allocate_state");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// reset_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    CausalLM &reset_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "reset_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// generate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ids (data).
+    Outputs generate(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "generate");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// stream: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator stream(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "stream");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// generate_text: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: text (data).
+    Outputs generate_text(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "generate_text");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// stream_text: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator stream_text(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "stream_text");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// resume_generation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator resume_generation(const std::vector<std::pair<std::string, Input>> &checkpoint, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "resume_generation");
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : checkpoint) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        AdmitResult r_ = call_admit(method_, arrays_, keys_, {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "parameters");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    CausalLM &load_state_dict(const std::vector<Input> &state_dict, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), state_dict.begin(), state_dict.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    // LEFT: CausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class CausalLM
+
+    // LEFT: CausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class CausalLM
+
+    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    CausalLM &check(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "check");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
+    mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "blocks");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// kind: 'transformer', 'mamba1' or 'mamba2'.
+    std::string kind() { return text_attribute("kind"); }
+
+    /// model_type: The config's model_type.
+    std::string model_type() { return text_attribute("model_type"); }
+
+    /// numeric_profile: The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset.
+    std::string numeric_profile() { return text_attribute("numeric_profile"); }
+
+    /// device: 'cpu' or 'gpu'.
+    std::string device() { return text_attribute("device"); }
+
+    /// weight_format: 'float32', 'bfloat16' or 'int8'.
+    std::string weight_format() { return text_attribute("weight_format"); }
+
+    /// digest_: The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read).
+    std::string digest_() { return text_attribute("digest_"); }
+
+    /// plan: The ModelPlan as JSON.
+    /// A JSON document's text (the core's bytes).
+    std::string plan() {
+        const Matrix<std::uint8_t> b = bytes_attribute("plan");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+
+    /// d_model: Hidden size.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// vocab_size: Vocabulary size.
+    std::int64_t vocab_size() { return integer_attribute("vocab_size"); }
+
+    /// n_layers: Layer count.
+    std::int64_t n_layers() { return integer_attribute("n_layers"); }
+
+    /// max_positions: The position limit, or None.
+    std::int64_t max_positions() { return integer_attribute("max_positions"); }
+
+    /// norm_eps: The final norm's epsilon.
+    double norm_eps() { return scalar_attribute("norm_eps"); }
+
+    /// unused_names: Checkpoint tensors the plan did not use (a JSON list).
+    /// A JSON document's text (the core's bytes).
+    std::string unused_names() {
+        const Matrix<std::uint8_t> b = bytes_attribute("unused_names");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+
+    /// config: The configuration (JSON).
+    /// A JSON document's text (the core's bytes).
+    std::string config() {
+        const Matrix<std::uint8_t> b = bytes_attribute("config");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+};
+
+/// Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ParallelCausalLM : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator, required: What the model assembles from.
+        std::optional<Value> plan;
+        /// list of numbers, required: One device index per checkpoint layer.
+        std::optional<Value> layer_devices;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(2);
+            if (plan) pack_values.add("plan", *plan);
+            if (layer_devices) pack_values.add("layer_devices", *layer_devices);
+            return pack_values;
+        }
+    };
+
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<ParallelCausalLM>(path)).
+    static constexpr const char *python_class = "ParallelCausalLM";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<ParallelCausalLM>(), mojolearn::load<ParallelCausalLM>), of this class.
+    explicit ParallelCausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    // LEFT: ParallelCausalLM.load: cpp_template: constructor ParallelCausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class ParallelCausalLM
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
+    Outputs forward(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "forward");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
+    Outputs step(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// allocate_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (state CausalLMState).
+    mojolearn::Estimator allocate_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "allocate_state");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// reset_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    ParallelCausalLM &reset_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "reset_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// generate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ids (data).
+    Outputs generate(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "generate");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// stream: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator stream(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "stream");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// generate_text: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: text (data).
+    Outputs generate_text(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "generate_text");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// stream_text: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator stream_text(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "stream_text");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// resume_generation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: stream (state GenerationStream).
+    mojolearn::Estimator resume_generation(const std::vector<std::pair<std::string, Input>> &checkpoint, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "resume_generation");
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : checkpoint) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        AdmitResult r_ = call_admit(method_, arrays_, keys_, {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "parameters");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    ParallelCausalLM &load_state_dict(const std::vector<Input> &state_dict, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), state_dict.begin(), state_dict.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    // LEFT: ParallelCausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class ParallelCausalLM
+
+    // LEFT: ParallelCausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class ParallelCausalLM
+
+    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    ParallelCausalLM &check(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "check");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
+    mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "blocks");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// kind: 'transformer', 'mamba1' or 'mamba2'.
+    std::string kind() { return text_attribute("kind"); }
+
+    /// model_type: The config's model_type.
+    std::string model_type() { return text_attribute("model_type"); }
+
+    /// numeric_profile: The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset.
+    std::string numeric_profile() { return text_attribute("numeric_profile"); }
+
+    /// device: 'cpu' or 'gpu'.
+    std::string device() { return text_attribute("device"); }
+
+    /// weight_format: 'float32', 'bfloat16' or 'int8'.
+    std::string weight_format() { return text_attribute("weight_format"); }
+
+    /// digest_: The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read).
+    std::string digest_() { return text_attribute("digest_"); }
+
+    /// plan: The ModelPlan as JSON.
+    /// A JSON document's text (the core's bytes).
+    std::string plan() {
+        const Matrix<std::uint8_t> b = bytes_attribute("plan");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+
+    /// d_model: Hidden size.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// vocab_size: Vocabulary size.
+    std::int64_t vocab_size() { return integer_attribute("vocab_size"); }
+
+    /// n_layers: Layer count.
+    std::int64_t n_layers() { return integer_attribute("n_layers"); }
+
+    /// max_positions: The position limit, or None.
+    std::int64_t max_positions() { return integer_attribute("max_positions"); }
+
+    /// norm_eps: The final norm's epsilon.
+    double norm_eps() { return scalar_attribute("norm_eps"); }
+
+    /// unused_names: Checkpoint tensors the plan did not use (a JSON list).
+    /// A JSON document's text (the core's bytes).
+    std::string unused_names() {
+        const Matrix<std::uint8_t> b = bytes_attribute("unused_names");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+
+    /// config: The configuration (JSON).
+    /// A JSON document's text (the core's bytes).
+    std::string config() {
+        const Matrix<std::uint8_t> b = bytes_attribute("config");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+};
+
+/// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class CausalLMState : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Sequences.
+        std::optional<Value> batch_size;
+        /// int, required: Positions.
+        std::optional<Value> max_tokens;
+        /// estimator or None, default None: The model the state belongs to (held by the state). Required through the C library: its layers' shapes are the model's (None is refused naming CausalLM.allocate_state).
+        std::optional<Value> owner;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(3);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_tokens) pack_values.add("max_tokens", *max_tokens);
+            if (owner) pack_values.add("owner", *owner);
+            return pack_values;
+        }
+    };
+
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<CausalLMState>(path)).
+    static constexpr const char *python_class = "CausalLMState";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<CausalLMState>(), mojolearn::load<CausalLMState>), of this class.
+    explicit CausalLMState(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Makes it with layers (Python's dict of arrays by name, handed through load_layers); the core checks both, in Python's words (a refusal of the second frees the state).
+    CausalLMState(const Params &params, const std::vector<std::pair<std::string, Input>> &layers) : Model("CausalLMState", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : layers) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_layers"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// load_layers: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    CausalLMState &load_layers(const std::vector<std::pair<std::string, Input>> &layers, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_layers");
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : layers) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"none"}, keywords);
+        return *this;
+    }
+
+    /// batch_size: Sequences.
+    std::int64_t batch_size() { return integer_attribute("batch_size"); }
+
+    /// max_tokens: The capacity the caches were allocated for.
+    std::int64_t max_tokens() { return integer_attribute("max_tokens"); }
+
+    /// positions: Tokens consumed per row.
+    std::int64_t positions() { return integer_attribute("positions"); }
+
+    /// n_layers: len(layers).
+    std::int64_t n_layers() { return integer_attribute("n_layers"); }
+};
 
 /// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
 ///
@@ -13824,21 +14823,21 @@ public:
     /// read: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs read(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "read");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// info: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs info(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "info");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: checkpoint (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 };
@@ -13881,14 +14880,14 @@ public:
     /// names: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
     Outputs names(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "names");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// info: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: info (state TensorInfo).
     mojolearn::Estimator info(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "info");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -13898,14 +14897,14 @@ public:
     /// read: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (data).
     Outputs read(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "read");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     SafetensorsFile &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -13921,9 +14920,9 @@ class Tokenizer : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// list of numbers, required: Rank-ordered token bytes.
+        /// list of numbers, required: Rank-ordered token bytes. Byte strings: Value::bytes(items).
         std::optional<Value> tokens;
-        /// list of numbers, required: (left, right) byte pairs.
+        /// list of numbers, required: (left, right) byte pairs. Byte strings: Value::bytes(items).
         std::optional<Value> merges;
         /// str, required: A name in PATTERNS.
         std::optional<Value> pattern;
@@ -13984,35 +14983,40 @@ public:
     /// encode: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ids (data).
     Outputs encode(const Input &data = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "encode");
-        std::vector<Input> arrays_{data};
+        std::vector<Input> arrays_;
+        arrays_.push_back(data);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// encode_bytes: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ids (data).
     Outputs encode_bytes(const Input &data = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "encode_bytes");
-        std::vector<Input> arrays_{data};
+        std::vector<Input> arrays_;
+        arrays_.push_back(data);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// decode: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: text (data).
     Outputs decode(const Input &ids, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "decode");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// decode_bytes: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: data (data).
     Outputs decode_bytes(const Input &ids, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "decode_bytes");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// pretokenize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: bytes (data).
     Outputs pretokenize(const Input &data = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pretokenize");
-        std::vector<Input> arrays_{data};
+        std::vector<Input> arrays_;
+        arrays_.push_back(data);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -14105,14 +15109,14 @@ public:
     /// get: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs get(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// __getitem__: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs at(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "getitem");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -14121,14 +15125,14 @@ public:
     /// keys: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: keys (data).
     Outputs keys(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "keys");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// to_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs to_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "to_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -14234,14 +15238,14 @@ public:
     /// layer_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
     Outputs layer_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "layer_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// checkpoint_names: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
     Outputs checkpoint_names(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "checkpoint_names");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -14573,7 +15577,7 @@ class TrainedBpeVocabulary : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// list of numbers, required: Token byte strings in rank order.
+        /// list of numbers, required: Token byte strings in rank order. Byte strings: Value::bytes(items).
         std::optional<Value> tokens;
         /// list of numbers or array, required: (left_id, right_id, new_id) in the order the merges were made.
         std::optional<Value> merges;
@@ -15246,7 +16250,162 @@ public:
     std::vector<Matrix<double>> graph_() { return list_attribute("graph_"); }
 };
 
-// LEFT: GEE: cpp_template: parameter family has reading 'hook', which the C++ template does not know
+/// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GEE : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or list of numbers or None, required: The response, shape (n_samples,).
+        std::optional<Value> endog;
+        /// array or list of numbers or None, required: The design matrix, shape (n_samples, n_params) (include a column of ones for an intercept); a vector is one column.
+        std::optional<Value> exog;
+        /// array or list of numbers or None, required: The group (cluster) label of each row: numbers or text.
+        std::optional<Value> groups;
+        /// array or list of numbers or None, default None: Orders the rows of each group for the autoregressive working correlation (ties keep the input order); None uses the input order.
+        std::optional<Value> time;
+        /// str or None or estimator, default None: The distribution family with its canonical link: Gaussian, Binomial, Poisson (a specification) or 'gaussian' / 'binomial' / 'poisson'; None is Gaussian.
+        std::optional<Value> family;
+        /// str or None or estimator, default None: The working correlation: Independence, Exchangeable, Autoregressive (a specification) or 'independence' / 'exchangeable' / 'autoregressive'; None is Independence.
+        std::optional<Value> cov_struct;
+        /// str, default 'none': Must be 'none': rows with missing values are refused.
+        std::optional<Value> missing;
+        /// array or list of numbers or None, default None: Added to the linear predictor.
+        std::optional<Value> offset;
+        /// array or list of numbers or None, default None: Positive; its logarithm is added to the linear predictor.
+        std::optional<Value> exposure;
+        /// None or array or list of numbers or float or int or str or bool or dict or tuple of numbers, default None: Must be None.
+        std::optional<Value> dep_data;
+        /// None or array or list of numbers or float or int or str or bool or dict or tuple of numbers, default None: Must be None.
+        std::optional<Value> constraint;
+        /// bool, default True: Whether the working correlation's parameter is estimated; False keeps it at 0.
+        std::optional<Value> update_dep;
+        /// None or array or list of numbers or float or int or str or bool or dict or tuple of numbers, default None: Must be None.
+        std::optional<Value> weights;
+        /// str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(14);
+            if (endog) pack_values.add("endog", *endog);
+            if (exog) pack_values.add("exog", *exog);
+            if (groups) pack_values.add("groups", *groups);
+            if (time) pack_values.add("time", *time);
+            if (family) pack_values.add("family", *family);
+            if (cov_struct) pack_values.add("cov_struct", *cov_struct);
+            if (missing) pack_values.add("missing", *missing);
+            if (offset) pack_values.add("offset", *offset);
+            if (exposure) pack_values.add("exposure", *exposure);
+            if (dep_data) pack_values.add("dep_data", *dep_data);
+            if (constraint) pack_values.add("constraint", *constraint);
+            if (update_dep) pack_values.add("update_dep", *update_dep);
+            if (weights) pack_values.add("weights", *weights);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GEE(const Params &params) : Model("GEE", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GEE>(path)).
+    static constexpr const char *python_class = "GEE";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<GEE>(), mojolearn::load<GEE>), of this class.
+    explicit GEE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: GEE.fit: cpp_template: fit's positional argument maxiter has no C++ form
+
+    // LEFT: GEE.conf_int: cpp_template: conf_int's positional argument alpha has no C++ form
+
+    /// cov_params(): answers, every output by name, in the outputs' order (Outputs: cov_params F64).
+    Outputs cov_params(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords);
+    }
+
+    // LEFT: GEE.predict: cpp_template: predict's positional argument exog has no C++ form
+
+    /// params: The coefficients.
+    template <class T = double>
+    Matrix<T> params() { return attribute<T>("params"); }
+
+    /// bse: Standard errors (from the covariance chosen by cov_type).
+    template <class T = double>
+    Matrix<T> bse() { return attribute<T>("bse"); }
+
+    /// tvalues: z statistics.
+    template <class T = double>
+    Matrix<T> tvalues() { return attribute<T>("tvalues"); }
+
+    /// pvalues: Two-sided normal p-values.
+    template <class T = double>
+    Matrix<T> pvalues() { return attribute<T>("pvalues"); }
+
+    /// cov_params_default: The covariance chosen by cov_type.
+    template <class T = double>
+    Matrix<T> cov_params_default() { return attribute<T>("cov_params_default"); }
+
+    /// cov_robust: The robust (sandwich) covariance.
+    template <class T = double>
+    Matrix<T> cov_robust() { return attribute<T>("cov_robust"); }
+
+    /// cov_naive: The naive (model-based) covariance.
+    template <class T = double>
+    Matrix<T> cov_naive() { return attribute<T>("cov_naive"); }
+
+    /// cov_type: 'robust' or 'naive'.
+    std::string cov_type() { return text_attribute("cov_type"); }
+
+    /// scale: The scale: the Pearson estimate for the Gaussian family, 1 for the binomial and Poisson families.
+    double scale() { return scalar_attribute("scale"); }
+
+    /// dep_params: The working correlation's parameter (0 for independence).
+    double dep_params() { return scalar_attribute("dep_params"); }
+
+    /// fittedvalues: The fitted means.
+    template <class T = double>
+    Matrix<T> fittedvalues() { return attribute<T>("fittedvalues"); }
+
+    /// resid: endog - fittedvalues.
+    template <class T = double>
+    Matrix<T> resid() { return attribute<T>("resid"); }
+
+    /// converged: Whether the score norm fell below ctol.
+    bool converged() { return flag_attribute("converged"); }
+
+    /// n_iter: Iterations run.
+    std::int64_t n_iter() { return integer_attribute("n_iter"); }
+
+    /// score_norm: The norm of the estimating function at the start of the last iteration.
+    double score_norm() { return scalar_attribute("score_norm"); }
+
+    /// nobs: Observations.
+    std::int64_t nobs() { return integer_attribute("nobs"); }
+
+    /// n_groups: Groups.
+    std::int64_t n_groups() { return integer_attribute("n_groups"); }
+
+    /// groups_: The group labels, sorted, as they were given: numbers or text.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry groups_() { return stored_attribute("groups_"); }
+
+    /// family_code_: The family's code: 0 Gaussian, 1 binomial, 2 Poisson.
+    std::int64_t family_code_() { return integer_attribute("family_code_"); }
+
+    /// model: The model that was fitted (an unfitted model with the same data and settings).
+    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.
+    std::vector<Estimator> model() { return estimators_attribute("model"); }
+};
 
 /// Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 ///
@@ -15414,7 +16573,165 @@ public:
     std::vector<Estimator> model() { return estimators_attribute("model"); }
 };
 
-// LEFT: MixedGLM: cpp_template: parameter family has reading 'hook', which the C++ template does not know
+/// Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class MixedGLM : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or list of numbers or None, required: The response: 0 and 1 for the binomial family, non-negative integers for the Poisson family.
+        std::optional<Value> endog;
+        /// array or list of numbers or None, required: The fixed-effects design (include a column of ones for an intercept).
+        std::optional<Value> exog;
+        /// array or list of numbers or None, required: The group label of each row: numbers or text.
+        std::optional<Value> groups;
+        /// array or list of numbers or None, default None: The random-effects design; None is a random intercept.
+        std::optional<Value> exog_re;
+        /// str or None or estimator, default None: Binomial or Poisson (a specification) or 'binomial' / 'poisson'.
+        std::optional<Value> family;
+        /// str, default 'none': Must be 'none'.
+        std::optional<Value> missing;
+        /// str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(7);
+            if (endog) pack_values.add("endog", *endog);
+            if (exog) pack_values.add("exog", *exog);
+            if (groups) pack_values.add("groups", *groups);
+            if (exog_re) pack_values.add("exog_re", *exog_re);
+            if (family) pack_values.add("family", *family);
+            if (missing) pack_values.add("missing", *missing);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit MixedGLM(const Params &params) : Model("MixedGLM", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<MixedGLM>(path)).
+    static constexpr const char *python_class = "MixedGLM";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<MixedGLM>(), mojolearn::load<MixedGLM>), of this class.
+    explicit MixedGLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: MixedGLM.fit: cpp_template: fit's positional argument method has no C++ form
+
+    // LEFT: MixedGLM.conf_int: cpp_template: conf_int's positional argument alpha has no C++ form
+
+    /// cov_params(): answers, every output by name, in the outputs' order (Outputs: cov_params F64).
+    Outputs cov_params(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords);
+    }
+
+    // LEFT: MixedGLM.predict: cpp_template: predict's positional argument exog has no C++ form
+
+    /// fe_params: The fixed-effect coefficients.
+    template <class T = double>
+    Matrix<T> fe_params() { return attribute<T>("fe_params"); }
+
+    /// params: The fixed effects.
+    template <class T = double>
+    Matrix<T> params() { return attribute<T>("params"); }
+
+    /// bse_fe: Standard errors of the fixed effects.
+    template <class T = double>
+    Matrix<T> bse_fe() { return attribute<T>("bse_fe"); }
+
+    /// bse: Standard errors of the fixed effects.
+    template <class T = double>
+    Matrix<T> bse() { return attribute<T>("bse"); }
+
+    /// tvalues: z statistics.
+    template <class T = double>
+    Matrix<T> tvalues() { return attribute<T>("tvalues"); }
+
+    /// pvalues: Two-sided normal p-values.
+    template <class T = double>
+    Matrix<T> pvalues() { return attribute<T>("pvalues"); }
+
+    /// cov_params_default: The inverse of the fixed effects' information with the random effects integrated out at their modes.
+    template <class T = double>
+    Matrix<T> cov_params_default() { return attribute<T>("cov_params_default"); }
+
+    /// cov_re: The covariance of the random effects.
+    template <class T = double>
+    Matrix<T> cov_re() { return attribute<T>("cov_re"); }
+
+    /// random_effects: The conditional modes of each group's random effects, rows in the order of groups_.
+    template <class T = double>
+    Matrix<T> random_effects() { return attribute<T>("random_effects"); }
+
+    /// groups_: The group labels, sorted, as they were given: numbers or text.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry groups_() { return stored_attribute("groups_"); }
+
+    /// fittedvalues: The conditional means.
+    template <class T = double>
+    Matrix<T> fittedvalues() { return attribute<T>("fittedvalues"); }
+
+    /// resid: endog - fittedvalues.
+    template <class T = double>
+    Matrix<T> resid() { return attribute<T>("resid"); }
+
+    /// llf: The Laplace approximation of the log-likelihood.
+    double llf() { return scalar_attribute("llf"); }
+
+    /// aic: Akaike's criterion.
+    double aic() { return scalar_attribute("aic"); }
+
+    /// bic: The Bayesian criterion.
+    double bic() { return scalar_attribute("bic"); }
+
+    /// deviance: -2 times the Laplace log-likelihood without the Poisson log y! constant (the minimized objective).
+    double deviance() { return scalar_attribute("deviance"); }
+
+    /// approximation: 'laplace'.
+    std::string approximation() { return text_attribute("approximation"); }
+
+    /// converged: Whether the optimizer's tolerances stopped it (False: maxiter).
+    bool converged() { return flag_attribute("converged"); }
+
+    /// n_iter: Optimizer iterations.
+    std::int64_t n_iter() { return integer_attribute("n_iter"); }
+
+    /// n_eval: Objective evaluations.
+    std::int64_t n_eval() { return integer_attribute("n_eval"); }
+
+    /// theta_: The lower-triangular factor L of cov_re = L L', row by row.
+    template <class T = double>
+    Matrix<T> theta_() { return attribute<T>("theta_"); }
+
+    /// k_fe: Fixed effects.
+    std::int64_t k_fe() { return integer_attribute("k_fe"); }
+
+    /// k_re: Random effects per group.
+    std::int64_t k_re() { return integer_attribute("k_re"); }
+
+    /// nobs: Observations.
+    std::int64_t nobs() { return integer_attribute("nobs"); }
+
+    /// n_groups: Groups.
+    std::int64_t n_groups() { return integer_attribute("n_groups"); }
+
+    /// family_code_: The family's code: 1 binomial, 2 Poisson.
+    std::int64_t family_code_() { return integer_attribute("family_code_"); }
+
+    /// model: The model that was fitted (an unfitted model with the same data and settings).
+    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.
+    std::vector<Estimator> model() { return estimators_attribute("model"); }
+};
 
 /// The Gaussian family with the identity link (a specification: pass it as GEE's family).
 ///
@@ -17272,8 +18589,8 @@ public:
     std::string effective_metric_() { return text_attribute("effective_metric_"); }
 
     /// effective_metric_params_: The metric's extra parameters.
-    template <class T = double>
-    Matrix<T> effective_metric_params_() { return attribute<T>("effective_metric_params_"); }
+    /// Python's dict over the keys p of the float64 values read (none read: empty).
+    std::vector<std::pair<std::string, double>> effective_metric_params_() { return dict_attribute("effective_metric_params_", {"p"}); }
 
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
@@ -17376,8 +18693,8 @@ public:
     std::string effective_metric_() { return text_attribute("effective_metric_"); }
 
     /// effective_metric_params_: The metric's extra parameters.
-    template <class T = double>
-    Matrix<T> effective_metric_params_() { return attribute<T>("effective_metric_params_"); }
+    /// Python's dict over the keys p of the float64 values read (none read: empty).
+    std::vector<std::pair<std::string, double>> effective_metric_params_() { return dict_attribute("effective_metric_params_", {"p"}); }
 
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
@@ -17882,13 +19199,519 @@ public:
     }
 };
 
-// LEFT: Mamba1Block: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
+/// One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Mamba1Block : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or None, default None: 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
-// LEFT: Mamba2Block: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(2);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
 
-// LEFT: Mamba3Block: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
 
-// LEFT: TransformerBlock: cpp_template: parameter weights has reading 'named_arrays', which the C++ template does not know
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Mamba1Block>(path)).
+    static constexpr const char *python_class = "Mamba1Block";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Mamba1Block>(), mojolearn::load<Mamba1Block>), of this class.
+    explicit Mamba1Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    Mamba1Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba1Block", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator or None, default None): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state..
+    template <class T = float>
+    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator, required): The state, updated in place..
+    template <class T = float>
+    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, x_proj.weight F32, dt_proj.weight F32, dt_proj.bias F32, A_log F32, D F32, out_proj.weight F32).
+    Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
+    }
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, x_proj.weight F32, dt_proj.weight F32, dt_proj.bias F32, A_log F32, D F32, out_proj.weight F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// parameters(): answers, every output by name, in the outputs' order (Outputs: norm.weight F32).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// named_parameters(): answers, every output by name, in the outputs' order (Outputs: norm.weight F32).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
+    /// Keywords (by name): batch_size (int, required): Number of sequences B..
+    Outputs allocate_state(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
+    /// Keywords (by name): state (estimator, required): The state to decode from; held by the session until it closes..
+    Outputs decode_session(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// d_model: Model dimension, read from norm.weight.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// d_inner: 2 * d_model.
+    std::int64_t d_inner() { return integer_attribute("d_inner"); }
+
+    /// dt_rank: ceil(d_model / 16).
+    std::int64_t dt_rank() { return integer_attribute("dt_rank"); }
+
+    /// weight_format: The weights' format (the C path takes float32 arrays).
+    std::string weight_format() { return text_attribute("weight_format"); }
+};
+
+/// One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Mamba2Block : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// tuple of numbers or list of numbers or None, default None: Clamp (lo, hi) applied to dt; None is (0.0, inf).
+        std::optional<Value> dt_limit;
+        /// str or None, default None: 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(3);
+            if (dt_limit) pack_values.add("dt_limit", *dt_limit);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Mamba2Block>(path)).
+    static constexpr const char *python_class = "Mamba2Block";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Mamba2Block>(), mojolearn::load<Mamba2Block>), of this class.
+    explicit Mamba2Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    Mamba2Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba2Block", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba2State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
+    template <class T = float>
+    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator, required): The state, updated in place..
+    template <class T = float>
+    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, dt_bias F32, A_log F32, D F32, norm.weight F32, out_proj.weight F32).
+    Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
+    }
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, dt_bias F32, A_log F32, D F32, norm.weight F32, out_proj.weight F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// parameters(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// named_parameters(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
+    /// Keywords (by name): batch_size (int, required): Number of sequences B..
+    Outputs allocate_state(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
+    /// Keywords (by name): state (estimator, required): The state to decode from..
+    Outputs decode_session(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// d_model: Model dimension, read from block_norm.weight.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// h_last_: The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.
+    template <class T = float>
+    Matrix<T> h_last_() { return attribute<T>("h_last_"); }
+
+    /// weight_format: The weights' format.
+    std::string weight_format() { return text_attribute("weight_format"); }
+};
+
+/// One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Mamba3Block : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or None, default None: 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(2);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Mamba3Block>(path)).
+    static constexpr const char *python_class = "Mamba3Block";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Mamba3Block>(), mojolearn::load<Mamba3Block>), of this class.
+    explicit Mamba3Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    Mamba3Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba3Block", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba3State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
+    template <class T = float>
+    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator, required): The state, updated in place..
+    template <class T = float>
+    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, dt_bias F32, B_norm.weight F32, C_norm.weight F32, B_bias F32, C_bias F32, D F32, out_proj.weight F32).
+    Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
+    }
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32, in_proj.weight F32, dt_bias F32, B_norm.weight F32, C_norm.weight F32, B_bias F32, C_bias F32, D F32, out_proj.weight F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// parameters(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// named_parameters(): answers, every output by name, in the outputs' order (Outputs: block_norm.weight F32).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
+    /// Keywords (by name): batch_size (int, required): Number of sequences B..
+    Outputs allocate_state(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
+    /// Keywords (by name): state (estimator, required): The state to decode from..
+    Outputs decode_session(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// session_info(): answers, every output by name, in the outputs' order (Outputs: weight_uploads I64, weight_recopies I64, weight_reuses I64, backward_reuses I64, backward_recomputes I64, stages_held I64).
+    Outputs session_info(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// d_model: Model dimension, read from block_norm.weight.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// h_last_: Report: (B, H, 64, 128).
+    template <class T = float>
+    Matrix<T> h_last_() { return attribute<T>("h_last_"); }
+
+    /// k_last_: Report: (B, H, 128).
+    template <class T = float>
+    Matrix<T> k_last_() { return attribute<T>("k_last_"); }
+
+    /// v_last_: Report: (B, H, 64).
+    template <class T = float>
+    Matrix<T> v_last_() { return attribute<T>("v_last_"); }
+
+    /// theta_last_: Report: (B, H, 32).
+    template <class T = float>
+    Matrix<T> theta_last_() { return attribute<T>("theta_last_"); }
+
+    /// weight_format: The weights' format.
+    std::string weight_format() { return text_attribute("weight_format"); }
+};
+
+/// One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class TransformerBlock : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of attention heads. Required, keyword-only.
+        std::optional<Value> n_heads;
+        /// int or None, default None: Key/value heads (grouped-query attention); None means n_heads.
+        std::optional<Value> n_kv_heads;
+        /// int or None, default None: Head dimension; None means d_model // n_heads.
+        std::optional<Value> head_dim;
+        /// int, default 0: 0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots.
+        std::optional<Value> window;
+        /// float, default 10000.0: RoPE base.
+        std::optional<Value> rope_theta;
+        /// dict or None, default None: None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n}.
+        std::optional<Value> rope_scaling;
+        /// int or None, default None: Rotary dimensions (partial rotary); None means head_dim.
+        std::optional<Value> rope_dim;
+        /// int, default 8192: Ceiling on absolute positions.
+        std::optional<Value> max_positions;
+        /// bool, default False: q/k/v projection biases (Qwen2).
+        std::optional<Value> qkv_bias;
+        /// bool, default False: An output projection bias.
+        std::optional<Value> o_bias;
+        /// str, default 'rmsnorm': 'rmsnorm', 'layernorm' or 'rmsnorm_offset' (Gemma's 1 + w).
+        std::optional<Value> norm;
+        /// float, default 1e-06: Normalization epsilon.
+        std::optional<Value> norm_eps;
+        /// bool, default False: LayerNorm biases (with norm='layernorm').
+        std::optional<Value> norm_bias;
+        /// str, default 'swiglu': MLP type.
+        std::optional<Value> mlp;
+        /// bool, default False: MLP biases.
+        std::optional<Value> mlp_bias;
+        /// bool, default False: RMS-normalize queries and keys over head_dim before RoPE (Qwen3).
+        std::optional<Value> qk_norm;
+        /// float or None, default None: Tanh softcap of the attention scores (Gemma2).
+        std::optional<Value> attn_softcap;
+        /// str or dict or None, default None: Arithmetic profile. None and 'fp32_v1' are float32. 'fixed15_v1' quantizes the projection weights once to 15-bit fixed point and is inference only. A dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'attn_scores': 'fp32_v1'}.
+        std::optional<Value> numeric_profile;
+        /// str or None, default None: 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(20);
+            if (n_heads) pack_values.add("n_heads", *n_heads);
+            if (n_kv_heads) pack_values.add("n_kv_heads", *n_kv_heads);
+            if (head_dim) pack_values.add("head_dim", *head_dim);
+            if (window) pack_values.add("window", *window);
+            if (rope_theta) pack_values.add("rope_theta", *rope_theta);
+            if (rope_scaling) pack_values.add("rope_scaling", *rope_scaling);
+            if (rope_dim) pack_values.add("rope_dim", *rope_dim);
+            if (max_positions) pack_values.add("max_positions", *max_positions);
+            if (qkv_bias) pack_values.add("qkv_bias", *qkv_bias);
+            if (o_bias) pack_values.add("o_bias", *o_bias);
+            if (norm) pack_values.add("norm", *norm);
+            if (norm_eps) pack_values.add("norm_eps", *norm_eps);
+            if (norm_bias) pack_values.add("norm_bias", *norm_bias);
+            if (mlp) pack_values.add("mlp", *mlp);
+            if (mlp_bias) pack_values.add("mlp_bias", *mlp_bias);
+            if (qk_norm) pack_values.add("qk_norm", *qk_norm);
+            if (attn_softcap) pack_values.add("attn_softcap", *attn_softcap);
+            if (numeric_profile) pack_values.add("numeric_profile", *numeric_profile);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<TransformerBlock>(path)).
+    static constexpr const char *python_class = "TransformerBlock";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<TransformerBlock>(), mojolearn::load<TransformerBlock>), of this class.
+    explicit TransformerBlock(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
+    TransformerBlock(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("TransformerBlock", params.pack()) {
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : weights) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
+    }
+
+    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator or None, default None): None: a fresh prefill; a TransformerState's cache is read and updated.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
+    template <class T = float>
+    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): state (estimator, required): The state, updated in place..
+    template <class T = float>
+    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32).
+    Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
+    }
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32, q_proj.bias F32, k_proj.bias F32, v_proj.bias F32, o_proj.bias F32, input_layernorm.bias F32, post_attention_layernorm.bias F32, up_proj.bias F32, down_proj.bias F32, gate_proj.bias F32, q_norm.weight F32, k_norm.weight F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// parameters(): answers, every output by name, in the outputs' order (Outputs: input_layernorm.weight F32).
+    Outputs parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// named_parameters(): answers, every output by name, in the outputs' order (Outputs: input_layernorm.weight F32).
+    Outputs named_parameters(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
+    /// Keywords (by name): batch_size (int, required): Number of sequences.; max_tokens (int, required): Maximum total positions per sequence..
+    Outputs allocate_state(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
+    /// Keywords (by name): state (estimator, required): The state to decode..
+    Outputs decode_session(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// d_model: Model dimension.
+    std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// n_kv_heads_: Key/value heads in use.
+    std::int64_t n_kv_heads_() { return integer_attribute("n_kv_heads_"); }
+
+    /// head_dim_: Head dimension in use.
+    std::int64_t head_dim_() { return integer_attribute("head_dim_"); }
+
+    /// intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
+    std::int64_t intermediate() { return integer_attribute("intermediate"); }
+};
 
 /// Token-by-token decoding on one Mamba1Block and one Mamba1State.
 ///
@@ -18559,28 +20382,34 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Input &x = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out, x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18588,7 +20417,9 @@ public:
     /// set_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv2d &set_weights(const Input &weight, const Input &bias = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_weights");
-        std::vector<Input> arrays_{weight, bias};
+        std::vector<Input> arrays_;
+        arrays_.push_back(weight);
+        arrays_.push_back(bias);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18596,28 +20427,28 @@ public:
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv2d &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18625,7 +20456,7 @@ public:
     /// pin_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv2d &pin_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pin_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18633,7 +20464,7 @@ public:
     /// unpin_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv2d &unpin_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "unpin_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18745,28 +20576,34 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Input &x = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out, x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv1d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18774,7 +20611,9 @@ public:
     /// set_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv1d &set_weights(const Input &weight, const Input &bias = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_weights");
-        std::vector<Input> arrays_{weight, bias};
+        std::vector<Input> arrays_;
+        arrays_.push_back(weight);
+        arrays_.push_back(bias);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18782,28 +20621,28 @@ public:
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv1d &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18811,7 +20650,7 @@ public:
     /// pin_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv1d &pin_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pin_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18819,7 +20658,7 @@ public:
     /// unpin_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Conv1d &unpin_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "unpin_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -18923,28 +20762,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     MaxPool2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19016,28 +20860,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     AvgPool2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19102,28 +20951,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     MaxPool1d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19192,28 +21046,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     AvgPool1d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19278,7 +21137,7 @@ public:
     /// train: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm2d &train(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19286,7 +21145,7 @@ public:
     /// eval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm2d &eval(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "eval");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19294,28 +21153,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19323,28 +21187,28 @@ public:
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm2d &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19442,7 +21306,7 @@ public:
     /// train: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm1d &train(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19450,7 +21314,7 @@ public:
     /// eval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm1d &eval(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "eval");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19458,28 +21322,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm1d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19487,28 +21356,28 @@ public:
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BatchNorm1d &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19597,7 +21466,7 @@ public:
     /// train: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Dropout2d &train(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19605,7 +21474,7 @@ public:
     /// eval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Dropout2d &eval(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "eval");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19613,28 +21482,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Dropout2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19700,28 +21574,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     AdaptiveAvgPool2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19774,28 +21653,33 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     AdaptiveMaxPool2d &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19864,7 +21748,7 @@ public:
     /// train: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BasicBlock &train(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19872,7 +21756,7 @@ public:
     /// eval: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BasicBlock &eval(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "eval");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19880,42 +21764,44 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data).
     Outputs forward(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BasicBlock &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -19923,14 +21809,17 @@ public:
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
-        std::vector<Input> arrays_{X};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     BasicBlock &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{X, y};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -20146,42 +22035,46 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: out (data).
     Outputs forward(const Input &x, const Input &edge_index, const Input &edge_weight = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x, edge_index, edge_weight};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
+        arrays_.push_back(edge_index);
+        arrays_.push_back(edge_weight);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: grad_x (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state_dict (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: named_parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     GCNConv &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -20189,7 +22082,7 @@ public:
     /// set_cached: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     GCNConv &set_cached(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_cached");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -20288,42 +22181,45 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: out (data).
     Outputs forward(const Input &x, const Input &edge_index, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{x, edge_index};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
+        arrays_.push_back(edge_index);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: grad_x (data).
     Outputs backward(const Input &grad_out, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{grad_out};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state_dict (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: named_parameters (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SAGEConv &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -20331,7 +22227,7 @@ public:
     /// set_cached: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     SAGEConv &set_cached(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_cached");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -20441,14 +22337,16 @@ public:
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
     Outputs backward(const Input &x, const Input &dy, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{x, dy};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
+        arrays_.push_back(dy);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     MoEBlock &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -20469,7 +22367,8 @@ public:
     /// to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
     std::int64_t to_device(const Input &a, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "to_device");
-        std::vector<Input> arrays_{a};
+        std::vector<Input> arrays_;
+        arrays_.push_back(a);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
@@ -20595,21 +22494,26 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (data), tensor (tensor).
     AdmitResult forward(const Input &ids, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "tensor"}, keywords);
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dW (data), tensor (tensor).
     AdmitResult backward(const Input &ids, const Input &dy = Input(), const Input &grad = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{ids, dy, grad};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        arrays_.push_back(dy);
+        arrays_.push_back(grad);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "tensor"}, keywords);
     }
 
     /// set_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Embedding &set_weights(const Input &weight, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_weights");
-        std::vector<Input> arrays_{weight};
+        std::vector<Input> arrays_;
+        arrays_.push_back(weight);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -20617,7 +22521,8 @@ public:
     /// to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
     std::int64_t to_device(const Input &a, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "to_device");
-        std::vector<Input> arrays_{a};
+        std::vector<Input> arrays_;
+        arrays_.push_back(a);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
@@ -20917,25 +22822,1817 @@ public:
     explicit AFNO2D(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 };
 
-// LEFT: SGD: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+/// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class SGD : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group.
+        std::vector<Input> params;
+        /// float, default 0.001: Learning rate.
+        std::optional<Value> lr;
+        /// float, default 0.0: Momentum factor.
+        std::optional<Value> momentum;
+        /// float, default 0.0: Dampening of the momentum.
+        std::optional<Value> dampening;
+        /// float, default 0.0: L2 penalty, added to the gradient.
+        std::optional<Value> weight_decay;
+        /// bool, default False: Nesterov momentum; needs momentum > 0 and dampening == 0.
+        std::optional<Value> nesterov;
+        /// estimator or None, default None: ConstantLR, WarmupLinearLR or WarmupCosineLR (any built-in schedule); sets lr before every step. Read once here.
+        std::optional<Value> lr_schedule;
+        /// int, default 1: Microbatches combined by step_accumulated; a power of two >= 1.
+        std::optional<Value> accumulation_steps;
+        /// bool, default False: Maximize the objective (the gradient's sign flipped inside the step).
+        std::optional<Value> maximize;
+        /// bool or None, default None: Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays.
+        std::optional<Value> resident;
+        /// str or None, default None: Numeric mode: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
-// LEFT: Adam: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(11);
+            if (lr) pack_values.add("lr", *lr);
+            if (momentum) pack_values.add("momentum", *momentum);
+            if (dampening) pack_values.add("dampening", *dampening);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (nesterov) pack_values.add("nesterov", *nesterov);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (accumulation_steps) pack_values.add("accumulation_steps", *accumulation_steps);
+            if (maximize) pack_values.add("maximize", *maximize);
+            if (resident) pack_values.add("resident", *resident);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
 
-// LEFT: AdamW: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit SGD(const Params &params) : Model("SGD", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
 
-// LEFT: RMSprop: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SGD>(path)).
+    static constexpr const char *python_class = "SGD";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<SGD>(), mojolearn::load<SGD>), of this class.
+    explicit SGD(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-// LEFT: Adagrad: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
 
-// LEFT: Lion: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
 
-// LEFT: Adafactor: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// step_accumulated: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_accumulated(const std::vector<Input> &microbatch_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_accumulated");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), microbatch_grads.begin(), microbatch_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
 
-// LEFT: LAMB: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// zero_grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &zero_grad(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "zero_grad");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
 
-// LEFT: Adamax: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
 
-// LEFT: NAdam: cpp_template: parameter params has reading 'held_arrays', which the C++ template does not know
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// params_resident_available: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: available (data).
+    Outputs params_resident_available(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_resident_available");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// params_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    SGD &params_to_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// params_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: params (none).
+    SGD &params_to_host(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    SGD &grads_to_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: grads (none).
+    SGD &grads_to_host(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// step_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &set_exp_avg(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg_sq: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SGD &set_exp_avg_sq(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg_sq");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate read at every step.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// lr_: The learning rate the last step used; None before a step.
+    double lr_() { return scalar_attribute("lr_"); }
+
+    /// total_norm_: The pre-clip total norm of the last step; None without a clip.
+    double total_norm_() { return scalar_attribute("total_norm_"); }
+
+    /// clip_coef_: The clip coefficient of the last step; None without a clip.
+    double clip_coef_() { return scalar_attribute("clip_coef_"); }
+
+    /// packed_: Whether the last step packed the tensors into one flat buffer; None before a step.
+    bool packed_() { return flag_attribute("packed_"); }
+
+    /// resident_: True once the optimizer state lives on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// n_total: Floats in the parameter registry.
+    std::int64_t n_total() { return integer_attribute("n_total"); }
+
+    /// exp_avg: First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).
+    template <class T = float>
+    Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }
+
+    /// exp_avg_sq: Second moment, flat over all parameters.
+    template <class T = float>
+    Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }
+
+    /// buf_initialized: Per tensor: whether its momentum buffer was initialized.
+    template <class T = std::int32_t>
+    Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }
+
+    /// momentum: As constructed.
+    /// The construction value (get_params()["momentum"]: the record, no fitted read).
+    Value momentum() { return param_attribute("momentum"); }
+
+    /// dampening: As constructed.
+    /// The construction value (get_params()["dampening"]: the record, no fitted read).
+    Value dampening() { return param_attribute("dampening"); }
+
+    /// weight_decay: As constructed.
+    /// The construction value (get_params()["weight_decay"]: the record, no fitted read).
+    Value weight_decay() { return param_attribute("weight_decay"); }
+
+    /// nesterov: As constructed.
+    /// The construction value (get_params()["nesterov"]: the record, no fitted read).
+    Value nesterov() { return param_attribute("nesterov"); }
+
+    /// maximize: As constructed.
+    /// The construction value (get_params()["maximize"]: the record, no fitted read).
+    Value maximize() { return param_attribute("maximize"); }
+
+    /// accumulation_steps: As constructed.
+    /// The construction value (get_params()["accumulation_steps"]: the record, no fitted read).
+    Value accumulation_steps() { return param_attribute("accumulation_steps"); }
+
+    /// numeric_mode: As constructed.
+    /// The construction value (get_params()["numeric_mode"]: the record, no fitted read).
+    Value numeric_mode() { return param_attribute("numeric_mode"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
+};
+
+/// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Adam : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place; or parameter groups.
+        std::vector<Input> params;
+        /// float, default 0.001: Learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.999): Decay rates of the moments, each in [0, 1).
+        std::optional<Value> betas;
+        /// float, default 1e-08: Added to sqrt(v).
+        std::optional<Value> eps;
+        /// float, default 0.0: L2 penalty, added to the gradient.
+        std::optional<Value> weight_decay;
+        /// estimator or None, default None: A built-in schedule; sets lr before every step.
+        std::optional<Value> lr_schedule;
+        /// int, default 1: A power of two >= 1.
+        std::optional<Value> accumulation_steps;
+        /// bool, default False: Maximize the objective.
+        std::optional<Value> maximize;
+        /// bool or None, default None: Keep the state on the device (None or True).
+        std::optional<Value> resident;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(10);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (accumulation_steps) pack_values.add("accumulation_steps", *accumulation_steps);
+            if (maximize) pack_values.add("maximize", *maximize);
+            if (resident) pack_values.add("resident", *resident);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Adam(const Params &params) : Model("Adam", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adam>(path)).
+    static constexpr const char *python_class = "Adam";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Adam>(), mojolearn::load<Adam>), of this class.
+    explicit Adam(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// step_accumulated: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_accumulated(const std::vector<Input> &microbatch_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_accumulated");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), microbatch_grads.begin(), microbatch_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// zero_grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &zero_grad(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "zero_grad");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// params_resident_available: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: available (data).
+    Outputs params_resident_available(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_resident_available");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// params_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adam &params_to_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// params_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: params (none).
+    Adam &params_to_host(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adam &grads_to_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: grads (none).
+    Adam &grads_to_host(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// step_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &set_exp_avg(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg_sq: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adam &set_exp_avg_sq(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg_sq");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate read at every step.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// lr_: The learning rate the last step used.
+    double lr_() { return scalar_attribute("lr_"); }
+
+    /// total_norm_: The pre-clip total norm of the last step.
+    double total_norm_() { return scalar_attribute("total_norm_"); }
+
+    /// clip_coef_: The clip coefficient of the last step.
+    double clip_coef_() { return scalar_attribute("clip_coef_"); }
+
+    /// packed_: Whether the last step packed the tensors.
+    bool packed_() { return flag_attribute("packed_"); }
+
+    /// resident_: True once the state lives on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// n_total: Floats in the registry.
+    std::int64_t n_total() { return integer_attribute("n_total"); }
+
+    /// exp_avg: First moment.
+    template <class T = float>
+    Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }
+
+    /// exp_avg_sq: Second moment.
+    template <class T = float>
+    Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }
+
+    /// buf_initialized: Per-tensor init words.
+    template <class T = std::int32_t>
+    Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }
+
+    /// betas: As constructed.
+    /// The construction value (get_params()["betas"]: the record, no fitted read).
+    Value betas() { return param_attribute("betas"); }
+
+    /// eps: As constructed.
+    /// The construction value (get_params()["eps"]: the record, no fitted read).
+    Value eps() { return param_attribute("eps"); }
+
+    /// weight_decay: As constructed.
+    /// The construction value (get_params()["weight_decay"]: the record, no fitted read).
+    Value weight_decay() { return param_attribute("weight_decay"); }
+
+    /// maximize: As constructed.
+    /// The construction value (get_params()["maximize"]: the record, no fitted read).
+    Value maximize() { return param_attribute("maximize"); }
+
+    /// accumulation_steps: As constructed.
+    /// The construction value (get_params()["accumulation_steps"]: the record, no fitted read).
+    Value accumulation_steps() { return param_attribute("accumulation_steps"); }
+
+    /// numeric_mode: As constructed.
+    /// The construction value (get_params()["numeric_mode"]: the record, no fitted read).
+    Value numeric_mode() { return param_attribute("numeric_mode"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
+};
+
+/// AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class AdamW : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place; or parameter groups.
+        std::vector<Input> params;
+        /// float, default 0.001: Learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.999): Decay rates of the moments, each in [0, 1).
+        std::optional<Value> betas;
+        /// float, default 1e-08: Added to sqrt(v).
+        std::optional<Value> eps;
+        /// float, default 0.01: L2 penalty, added to the gradient.
+        std::optional<Value> weight_decay;
+        /// estimator or None, default None: A built-in schedule; sets lr before every step.
+        std::optional<Value> lr_schedule;
+        /// int, default 1: A power of two >= 1.
+        std::optional<Value> accumulation_steps;
+        /// bool, default False: Maximize the objective.
+        std::optional<Value> maximize;
+        /// bool or None, default None: Keep the state on the device (None or True).
+        std::optional<Value> resident;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(10);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (accumulation_steps) pack_values.add("accumulation_steps", *accumulation_steps);
+            if (maximize) pack_values.add("maximize", *maximize);
+            if (resident) pack_values.add("resident", *resident);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit AdamW(const Params &params) : Model("AdamW", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<AdamW>(path)).
+    static constexpr const char *python_class = "AdamW";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<AdamW>(), mojolearn::load<AdamW>), of this class.
+    explicit AdamW(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// step_accumulated: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_accumulated(const std::vector<Input> &microbatch_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_accumulated");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), microbatch_grads.begin(), microbatch_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// zero_grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &zero_grad(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "zero_grad");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// params_resident_available: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: available (data).
+    Outputs params_resident_available(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_resident_available");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// params_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    AdamW &params_to_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// params_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: params (none).
+    AdamW &params_to_host(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "params_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    AdamW &grads_to_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// grads_to_host: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: grads (none).
+    AdamW &grads_to_host(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "grads_to_host");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// step_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
+    Outputs step_device(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_device");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &set_exp_avg(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_exp_avg_sq: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdamW &set_exp_avg_sq(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_exp_avg_sq");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate read at every step.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// lr_: The learning rate the last step used.
+    double lr_() { return scalar_attribute("lr_"); }
+
+    /// total_norm_: The pre-clip total norm of the last step.
+    double total_norm_() { return scalar_attribute("total_norm_"); }
+
+    /// clip_coef_: The clip coefficient of the last step.
+    double clip_coef_() { return scalar_attribute("clip_coef_"); }
+
+    /// packed_: Whether the last step packed the tensors.
+    bool packed_() { return flag_attribute("packed_"); }
+
+    /// resident_: True once the state lives on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// n_total: Floats in the registry.
+    std::int64_t n_total() { return integer_attribute("n_total"); }
+
+    /// exp_avg: First moment.
+    template <class T = float>
+    Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }
+
+    /// exp_avg_sq: Second moment.
+    template <class T = float>
+    Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }
+
+    /// buf_initialized: Per-tensor init words.
+    template <class T = std::int32_t>
+    Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }
+
+    /// betas: As constructed.
+    /// The construction value (get_params()["betas"]: the record, no fitted read).
+    Value betas() { return param_attribute("betas"); }
+
+    /// eps: As constructed.
+    /// The construction value (get_params()["eps"]: the record, no fitted read).
+    Value eps() { return param_attribute("eps"); }
+
+    /// weight_decay: As constructed.
+    /// The construction value (get_params()["weight_decay"]: the record, no fitted read).
+    Value weight_decay() { return param_attribute("weight_decay"); }
+
+    /// maximize: As constructed.
+    /// The construction value (get_params()["maximize"]: the record, no fitted read).
+    Value maximize() { return param_attribute("maximize"); }
+
+    /// accumulation_steps: As constructed.
+    /// The construction value (get_params()["accumulation_steps"]: the record, no fitted read).
+    Value accumulation_steps() { return param_attribute("accumulation_steps"); }
+
+    /// numeric_mode: As constructed.
+    /// The construction value (get_params()["numeric_mode"]: the record, no fitted read).
+    Value numeric_mode() { return param_attribute("numeric_mode"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
+};
+
+/// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RMSprop : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.01: Learning rate.
+        std::optional<Value> lr;
+        /// float, default 0.99: Smoothing constant.
+        std::optional<Value> alpha;
+        /// float, default 1e-08: Term added to the denominator.
+        std::optional<Value> eps;
+        /// float, default 0.0: L2 penalty.
+        std::optional<Value> weight_decay;
+        /// float, default 0.0: Momentum factor.
+        std::optional<Value> momentum;
+        /// bool, default False: Normalize by the estimated gradient variance.
+        std::optional<Value> centered;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(8);
+            if (lr) pack_values.add("lr", *lr);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (momentum) pack_values.add("momentum", *momentum);
+            if (centered) pack_values.add("centered", *centered);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RMSprop(const Params &params) : Model("RMSprop", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RMSprop>(path)).
+    static constexpr const char *python_class = "RMSprop";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<RMSprop>(), mojolearn::load<RMSprop>), of this class.
+    explicit RMSprop(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    RMSprop &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    RMSprop &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    RMSprop &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    RMSprop &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    RMSprop &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    RMSprop &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    RMSprop &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate read at every step.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// square_avg: Running average of squared gradients.
+    template <class T = float>
+    Matrix<T> square_avg() { return attribute<T>("square_avg"); }
+
+    /// state: The state buffers, synchronized from the device.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+
+    /// n_total: Floats over all parameters.
+    std::int64_t n_total() { return integer_attribute("n_total"); }
+};
+
+/// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Adagrad : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.01: Learning rate.
+        std::optional<Value> lr;
+        /// float, default 0.0: Learning-rate decay per step.
+        std::optional<Value> lr_decay;
+        /// float, default 0.0: L2 penalty.
+        std::optional<Value> weight_decay;
+        /// float, default 0.0: Starting value of the squared-gradient sum.
+        std::optional<Value> initial_accumulator_value;
+        /// float, default 1e-10: Term added to the denominator.
+        std::optional<Value> eps;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(7);
+            if (lr) pack_values.add("lr", *lr);
+            if (lr_decay) pack_values.add("lr_decay", *lr_decay);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (initial_accumulator_value) pack_values.add("initial_accumulator_value", *initial_accumulator_value);
+            if (eps) pack_values.add("eps", *eps);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Adagrad(const Params &params) : Model("Adagrad", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adagrad>(path)).
+    static constexpr const char *python_class = "Adagrad";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Adagrad>(), mojolearn::load<Adagrad>), of this class.
+    explicit Adagrad(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adagrad &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adagrad &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adagrad &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adagrad &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adagrad &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adagrad &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adagrad &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// sum: Accumulated squared gradients.
+    template <class T = float>
+    Matrix<T> sum() { return attribute<T>("sum"); }
+
+    /// state: The state buffers.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
+
+/// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Lion : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.0001: Learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.99): Interpolation factor and momentum decay.
+        std::optional<Value> betas;
+        /// float, default 0.0: Decoupled weight decay.
+        std::optional<Value> weight_decay;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(5);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Lion(const Params &params) : Model("Lion", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Lion>(path)).
+    static constexpr const char *python_class = "Lion";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Lion>(), mojolearn::load<Lion>), of this class.
+    explicit Lion(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Lion &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Lion &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Lion &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Lion &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Lion &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Lion &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Lion &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// exp_avg: Momentum buffer.
+    template <class T = float>
+    Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }
+
+    /// state: The state buffers.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
+
+/// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Adafactor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays of one or two dimensions, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.01: Learning rate.
+        std::optional<Value> lr;
+        /// float, default -0.8: Decay of the second moment; <= 0.
+        std::optional<Value> beta2_decay;
+        /// tuple of numbers, default None: (eps0 or None, eps1).
+        std::optional<Value> eps;
+        /// float, default 1.0: Clipping threshold of the update's RMS; >= 1.
+        std::optional<Value> d;
+        /// float, default 0.0: Decoupled weight decay; >= 0.
+        std::optional<Value> weight_decay;
+        /// bool, default False: Ascend the gradient.
+        std::optional<Value> maximize;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(8);
+            if (lr) pack_values.add("lr", *lr);
+            if (beta2_decay) pack_values.add("beta2_decay", *beta2_decay);
+            if (eps) pack_values.add("eps", *eps);
+            if (d) pack_values.add("d", *d);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (maximize) pack_values.add("maximize", *maximize);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Adafactor(const Params &params) : Model("Adafactor", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adafactor>(path)).
+    static constexpr const char *python_class = "Adafactor";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Adafactor>(), mojolearn::load<Adafactor>), of this class.
+    explicit Adafactor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adafactor &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adafactor &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adafactor &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adafactor &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adafactor &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
+    Adafactor &state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
+
+/// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LAMB : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.001: Learning rate.
+        std::optional<Value> lr;
+        /// bool, default True: Adam's bias correction.
+        std::optional<Value> bias_correction;
+        /// tuple of numbers, default (0.9, 0.999): Moment decays, each in [0, 1).
+        std::optional<Value> betas;
+        /// float, default 1e-06: Term added to the denominator.
+        std::optional<Value> eps;
+        /// float, default 0.01: Weight decay.
+        std::optional<Value> weight_decay;
+        /// bool, default True: Average the gradient into the first moment.
+        std::optional<Value> grad_averaging;
+        /// float or None, default 1.0: Clip the global gradient norm to this value; None does not clip.
+        std::optional<Value> max_grad_norm;
+        /// bool, default False: Cap the trust ratio at 1.
+        std::optional<Value> trust_clip;
+        /// bool, default False: Apply the trust ratio also without weight decay.
+        std::optional<Value> always_adapt;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(11);
+            if (lr) pack_values.add("lr", *lr);
+            if (bias_correction) pack_values.add("bias_correction", *bias_correction);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (grad_averaging) pack_values.add("grad_averaging", *grad_averaging);
+            if (max_grad_norm) pack_values.add("max_grad_norm", *max_grad_norm);
+            if (trust_clip) pack_values.add("trust_clip", *trust_clip);
+            if (always_adapt) pack_values.add("always_adapt", *always_adapt);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LAMB(const Params &params) : Model("LAMB", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LAMB>(path)).
+    static constexpr const char *python_class = "LAMB";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LAMB>(), mojolearn::load<LAMB>), of this class.
+    explicit LAMB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    LAMB &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    LAMB &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// flags: bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip.
+    std::int64_t flags() { return integer_attribute("flags"); }
+
+    /// state: The state buffers.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
+
+/// Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Adamax : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.002: Learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.999): Each in [0, 1).
+        std::optional<Value> betas;
+        /// float, default 1e-08: Term added to the norm.
+        std::optional<Value> eps;
+        /// float, default 0.0: L2 penalty.
+        std::optional<Value> weight_decay;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(6);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Adamax(const Params &params) : Model("Adamax", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adamax>(path)).
+    static constexpr const char *python_class = "Adamax";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Adamax>(), mojolearn::load<Adamax>), of this class.
+    explicit Adamax(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adamax &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adamax &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adamax &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adamax &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adamax &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adamax &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adamax &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// state: The state buffers.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
+
+/// NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class NAdam : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// params: the arrays the model keeps and updates in place (the caller's buffers, viewed; they outlive the model). float32 parameter arrays, updated in place.
+        std::vector<Input> params;
+        /// float, default 0.002: Learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.999): Moment decays.
+        std::optional<Value> betas;
+        /// float, default 1e-08: Term added to the denominator.
+        std::optional<Value> eps;
+        /// float, default 0.0: Weight decay.
+        std::optional<Value> weight_decay;
+        /// float, default 0.004: Momentum schedule decay; >= 0.
+        std::optional<Value> momentum_decay;
+        /// bool, default False: Decoupled (AdamW-style) weight decay.
+        std::optional<Value> decoupled_weight_decay;
+        /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(8);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (momentum_decay) pack_values.add("momentum_decay", *momentum_decay);
+            if (decoupled_weight_decay) pack_values.add("decoupled_weight_decay", *decoupled_weight_decay);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit NAdam(const Params &params) : Model("NAdam", params.pack()) {
+        bind_held("bind_params", params.params);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<NAdam>(path)).
+    static constexpr const char *python_class = "NAdam";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<NAdam>(), mojolearn::load<NAdam>), of this class.
+    explicit NAdam(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+private:
+    /// bind_params: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    NAdam &bind_params(const std::vector<Input> &params, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "bind_params");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+public:
+
+    /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    NAdam &step(const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), held().begin(), held().end());
+        arrays_.insert(arrays_.end(), grads.begin(), grads.end());
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    NAdam &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_lr: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    NAdam &set_lr(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_lr_schedule: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    NAdam &set_lr_schedule(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_lr_schedule");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    NAdam &set_t(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    NAdam &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// t: Number of steps taken.
+    std::int64_t t() { return integer_attribute("t"); }
+
+    /// lr: The learning rate.
+    double lr() { return scalar_attribute("lr"); }
+
+    /// resident_: Whether the state is resident on the device.
+    bool resident_() { return flag_attribute("resident_"); }
+
+    /// state: The state buffers.
+    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+};
 
 /// One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
 ///
@@ -21091,6 +24788,10 @@ public:
 
     /// gamma: Decay factor, as stored.
     double gamma() { return scalar_attribute("gamma"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.
@@ -21163,6 +24864,10 @@ public:
 
     /// gamma: Decay per step, as stored.
     double gamma() { return scalar_attribute("gamma"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
@@ -21265,6 +24970,10 @@ public:
 
     /// three_phase: As given.
     bool three_phase() { return flag_attribute("three_phase"); }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
@@ -21353,6 +25062,14 @@ public:
 
     /// min_lr: 0.0 (ConstantLR does not use it).
     double min_lr() { return scalar_attribute("min_lr"); }
+
+    /// kind: 'constant' (the config's kind).
+    /// The class's constant (no core read).
+    static constexpr const char *kind() noexcept { return "constant"; }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
@@ -21441,6 +25158,14 @@ public:
 
     /// min_lr: As stored (float32-rounded).
     double min_lr() { return scalar_attribute("min_lr"); }
+
+    /// kind: 'linear' (the config's kind).
+    /// The class's constant (no core read).
+    static constexpr const char *kind() noexcept { return "linear"; }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
@@ -21529,6 +25254,14 @@ public:
 
     /// min_lr: As stored (float32-rounded).
     double min_lr() { return scalar_attribute("min_lr"); }
+
+    /// kind: 'cosine' (the config's kind).
+    /// The class's constant (no core read).
+    static constexpr const char *kind() noexcept { return "cosine"; }
+
+    /// device: As constructed.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
 };
 
 /// scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
@@ -21672,56 +25405,78 @@ public:
     /// get_latent_representation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: latent (data), mean (data), variance (data).
     Outputs get_latent_representation(const Input &X, const Input &batch = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_latent_representation");
-        std::vector<Input> arrays_{X, batch};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data"}, keywords).outputs;
     }
 
     /// get_normalized_expression: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: expression (data).
     Outputs get_normalized_expression(const Input &X, const Input &batch = Input(), const Input &labels = Input(), const Input &gene_list = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_normalized_expression");
-        std::vector<Input> arrays_{X, batch, labels, gene_list};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
+        arrays_.push_back(labels);
+        arrays_.push_back(gene_list);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// posterior_predictive_sample: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: samples (data).
     Outputs posterior_predictive_sample(const Input &X, const Input &batch = Input(), const Input &labels = Input(), const Input &gene_list = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "posterior_predictive_sample");
-        std::vector<Input> arrays_{X, batch, labels, gene_list};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
+        arrays_.push_back(labels);
+        arrays_.push_back(gene_list);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// get_elbo: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: elbo (scalar), elbo (data).
     AdmitResult get_elbo(const Input &X, const Input &batch = Input(), const Input &labels = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_elbo");
-        std::vector<Input> arrays_{X, batch, labels};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
+        arrays_.push_back(labels);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar", "data"}, keywords);
     }
 
     /// get_reconstruction_error: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: reconstruction_loss (data).
     Outputs get_reconstruction_error(const Input &X, const Input &batch = Input(), const Input &labels = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_reconstruction_error");
-        std::vector<Input> arrays_{X, batch, labels};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
+        arrays_.push_back(labels);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// get_marginal_ll: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: marginal_ll (scalar), marginal_ll (data).
     AdmitResult get_marginal_ll(const Input &X, const Input &batch = Input(), const Input &labels = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_marginal_ll");
-        std::vector<Input> arrays_{X, batch, labels};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(batch);
+        arrays_.push_back(labels);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar", "data"}, keywords);
     }
 
     /// get_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: params (data), n_genes (data), n_batch (data), n_labels (data), n_epochs (data), loss_curve (data), validation_curve (data).
     Outputs get_state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "get_state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data", "data", "data", "data"}, keywords).outputs;
     }
 
     /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     SCVI &set_state(const Input &params, const Input &loss_curve, const Input &validation_curve = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_state");
-        std::vector<Input> arrays_{params, loss_curve, validation_curve};
+        std::vector<Input> arrays_;
+        arrays_.push_back(params);
+        arrays_.push_back(loss_curve);
+        arrays_.push_back(validation_curve);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21812,7 +25567,7 @@ public:
     /// residual_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &residual_block(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "residual_block");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21820,7 +25575,7 @@ public:
     /// parallel: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &parallel(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parallel");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21828,7 +25583,7 @@ public:
     /// gated: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &gated(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gated");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21836,7 +25591,7 @@ public:
     /// transformer_encoder: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &transformer_encoder(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transformer_encoder");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21844,7 +25599,7 @@ public:
     /// transformer_decoder: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &transformer_decoder(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transformer_decoder");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21884,28 +25639,41 @@ public:
     /// train_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (scalar).
     double train_step(const Input &X, const Input &y, const Input &lengths = Input(), const Input &target_lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train_step");
-        std::vector<Input> arrays_{X, y, lengths, target_lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
+        arrays_.push_back(lengths);
+        arrays_.push_back(target_lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// train_steps: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: losses (data).
     Outputs train_steps(const Input &X, const Input &y, const Input &lengths = Input(), const Input &target_lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "train_steps");
-        std::vector<Input> arrays_{X, y, lengths, target_lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
+        arrays_.push_back(lengths);
+        arrays_.push_back(target_lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// loss_and_grads: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (scalar), grads (data).
     AdmitResult loss_and_grads(const Input &X, const Input &y, const Input &lengths = Input(), const Input &target_lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "loss_and_grads");
-        std::vector<Input> arrays_{X, y, lengths, target_lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
+        arrays_.push_back(lengths);
+        arrays_.push_back(target_lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar", "data"}, keywords);
     }
 
     /// apply_gradients: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &apply_gradients(const Input &grads, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "apply_gradients");
-        std::vector<Input> arrays_{grads};
+        std::vector<Input> arrays_;
+        arrays_.push_back(grads);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21913,28 +25681,36 @@ public:
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (data).
     Outputs forward(const Input &X, const Input &lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "forward");
-        std::vector<Input> arrays_{X, lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// evaluate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (scalar).
     double evaluate(const Input &X, const Input &y, const Input &lengths = Input(), const Input &target_lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "evaluate");
-        std::vector<Input> arrays_{X, y, lengths, target_lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(y);
+        arrays_.push_back(lengths);
+        arrays_.push_back(target_lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// next_tokens: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tokens (data).
     Outputs next_tokens(const Input &X, const Input &lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "next_tokens");
-        std::vector<Input> arrays_{X, lengths};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -21954,21 +25730,21 @@ public:
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// named_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs named_parameters(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "named_parameters");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// to: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
     Sequential &to(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "to");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
@@ -21976,7 +25752,7 @@ public:
     /// save_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     Sequential &save_checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "save_checkpoint");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -21984,7 +25760,7 @@ public:
     /// export: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     Sequential &export_(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -21992,7 +25768,9 @@ public:
     /// sliding_window_inference: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (data).
     Outputs sliding_window_inference(const Input &X, const Input &roi_weight_map = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sliding_window_inference");
-        std::vector<Input> arrays_{X, roi_weight_map};
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(roi_weight_map);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -22088,7 +25866,7 @@ public:
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -22098,7 +25876,7 @@ public:
     /// free: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &free(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "free");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -22106,14 +25884,14 @@ public:
     /// gradient_report: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     Outputs gradient_report(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gradient_report");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// execution_profile_begin: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &execution_profile_begin(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "execution_profile_begin");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -22121,14 +25899,14 @@ public:
     /// execution_profile_end: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: profile (data).
     Outputs execution_profile_end(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "execution_profile_end");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// profile_reset: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &profile_reset(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "profile_reset");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -22136,581 +25914,585 @@ public:
     /// profile_report: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     Outputs profile_report(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "profile_report");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// tensor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t tensor(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "tensor");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ids: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ids(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ids");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t state(const Input &x, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state");
-        std::vector<Input> arrays_{x};
+        std::vector<Input> arrays_;
+        arrays_.push_back(x);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// shape: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shape (data).
     Outputs shape(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shape");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// numpy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: array (data).
     Outputs numpy(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "numpy");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// scalar: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (scalar).
     double scalar(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scalar");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// full: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t full(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "full");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// copy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t copy(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "copy");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// detach: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t detach(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "detach");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// matmul: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t matmul(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "matmul");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// add: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t add(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "add");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sub: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sub(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sub");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mul: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mul(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mul");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// div: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t div(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "div");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// relu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t relu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "relu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sigmoid: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sigmoid(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sigmoid");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// tanh: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t tanh(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "tanh");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// exp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t exp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "exp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// log: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t log(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "log");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sqrt: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sqrt(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sqrt");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// scale: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t scale(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scale");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// transpose: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t transpose(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transpose");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// permute: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t permute(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "permute");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// reshape: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t reshape(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "reshape");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// flatten: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t flatten(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "flatten");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// squeeze: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t squeeze(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "squeeze");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// unsqueeze: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t unsqueeze(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "unsqueeze");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mean: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mean(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mean");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// max: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t max(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "max");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// softmax: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t softmax(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "softmax");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// log_softmax: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t log_softmax(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "log_softmax");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// concat: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t concat(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "concat");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// split: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: views (tensors).
     Outputs split(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "split");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// take: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t take(const Input &indices = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "take");
-        std::vector<Input> arrays_{indices};
+        std::vector<Input> arrays_;
+        arrays_.push_back(indices);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// max_pool2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t max_pool2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "max_pool2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// avg_pool2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t avg_pool2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "avg_pool2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// erf: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t erf(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "erf");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// gelu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t gelu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gelu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// softplus: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t softplus(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "softplus");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// silu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t silu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "silu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// leaky_relu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t leaky_relu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "leaky_relu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// elu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t elu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "elu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// hard_sigmoid: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t hard_sigmoid(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "hard_sigmoid");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// hard_swish: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t hard_swish(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "hard_swish");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// clip: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t clip(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "clip");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// abs: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t abs(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "abs");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// floor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t floor(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "floor");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ceil: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ceil(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ceil");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// round: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t round(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "round");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sin: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sin(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sin");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cos: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cos(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cos");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sign: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sign(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sign");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// reciprocal: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t reciprocal(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "reciprocal");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// pow: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t pow(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pow");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// pow_scalar: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t pow_scalar(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pow_scalar");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// minimum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t minimum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "minimum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// maximum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t maximum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "maximum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// where: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t where(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "where");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// equal: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t equal(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "equal");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// not_equal: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t not_equal(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "not_equal");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// greater: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t greater(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "greater");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// greater_equal: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t greater_equal(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "greater_equal");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// less: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t less(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "less");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// less_equal: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t less_equal(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "less_equal");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// logical_not: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t logical_not(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "logical_not");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// logical_and: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t logical_and(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "logical_and");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// logical_or: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t logical_or(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "logical_or");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// expand: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t expand(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "expand");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// argmax: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t argmax(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "argmax");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// pad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t pad(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pad");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// any: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t any(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "any");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// all: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t all(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "all");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cumsum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cumsum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cumsum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// index: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t index(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "index");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// linear: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t linear(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "linear");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// layer_norm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t layer_norm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "layer_norm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// dropout: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t dropout(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "dropout");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rms_norm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rms_norm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rms_norm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rotary: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rotary(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rotary");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mamba_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (data).
     Outputs mamba_block(const std::vector<Input> &weights, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mamba_block");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), weights.begin(), weights.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -22718,14 +26500,14 @@ public:
     /// mamba_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mamba_step(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mamba_step");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// attention_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (data).
     Outputs attention_block(const std::vector<Input> &weights, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "attention_block");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), weights.begin(), weights.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -22733,168 +26515,169 @@ public:
     /// attention_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t attention_step(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "attention_step");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// small_mlp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t small_mlp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "small_mlp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lm_head_loss: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t lm_head_loss(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lm_head_loss");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lstm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (tensor), state (tensors).
     AdmitResult lstm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lstm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensors"}, keywords);
     }
 
     /// gru: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (tensor), state (tensors).
     AdmitResult gru(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gru");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensors"}, keywords);
     }
 
     /// rnn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (tensor), state (tensors).
     AdmitResult rnn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rnn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensors"}, keywords);
     }
 
     /// conv_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv_block(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv_block");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv_linear: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv_linear(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv_linear");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lm_embedding: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t lm_embedding(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lm_embedding");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lm_rows: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: rows (tensor).
     std::int64_t lm_rows(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lm_rows");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lm_pick: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t lm_pick(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lm_pick");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// lm_alive: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t lm_alive(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lm_alive");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// permutation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t permutation(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "permutation");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// gather_rows: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t gather_rows(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gather_rows");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// embedding: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t embedding(const Input &ids = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "embedding");
-        std::vector<Input> arrays_{ids};
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mse: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mse(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mse");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mae: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mae(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mae");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// huber: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t huber(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "huber");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// bce_with_logits: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t bce_with_logits(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "bce_with_logits");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cross_entropy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cross_entropy(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cross_entropy");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// accuracy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (scalar).
     double accuracy(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "accuracy");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// log_loss: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (scalar).
     double log_loss(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "log_loss");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// roc_auc: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (scalar).
     double roc_auc(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "roc_auc");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &backward(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "backward");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -22902,42 +26685,42 @@ public:
     /// grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: array (data).
     Outputs grad(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "grad");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// grad_tensor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t grad_tensor(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "grad_tensor");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// vjp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: gradients (tensors).
     Outputs vjp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "vjp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// jvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t jvp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "jvp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// hvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: products (tensors).
     Outputs hvp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "hvp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// capture: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state Program).
     mojolearn::Estimator capture(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "capture");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -22945,7 +26728,7 @@ public:
     /// run: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data).
     Outputs run(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -22953,35 +26736,35 @@ public:
     /// scan: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: ys (tensor), final_state (tensors).
     AdmitResult scan(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scan");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensors"}, keywords);
     }
 
     /// checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (tensors).
     Outputs checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "checkpoint");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// load_control: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: body (state Program), condition (state Program), otherwise (state Program), kind (data), max_iterations (data), optimizer (data), seed (int).
     AdmitResult load_control(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_control");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"state", "state", "state", "data", "data", "data", "int"}, keywords);
     }
 
     /// load_training: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state Program), optimizer (int), parameters (tensors).
     AdmitResult load_training(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_training");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"state", "int", "tensors"}, keywords);
     }
 
     /// load_program: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state Program).
     mojolearn::Estimator load_program(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_program");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -22989,7 +26772,7 @@ public:
     /// load_partitioned: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state PartitionedProgram).
     mojolearn::Estimator load_partitioned(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_partitioned");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -22997,7 +26780,7 @@ public:
     /// load_distributed: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state DistributedProgram).
     mojolearn::Estimator load_distributed(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_distributed");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -23005,7 +26788,7 @@ public:
     /// save_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &save_state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "save_state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -23013,21 +26796,21 @@ public:
     /// load_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: params (tensors), seed (int), epoch (int), step (int).
     AdmitResult load_state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors", "int", "int", "int"}, keywords);
     }
 
     /// load_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: handles (tensors).
     Outputs load_weights(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_weights");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// zero_grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &zero_grad(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "zero_grad");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -23035,14 +26818,14 @@ public:
     /// optimizer: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: optimizer (int).
     std::int64_t optimizer(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "optimizer");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
     }
 
     /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &step(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "step");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -23050,7 +26833,7 @@ public:
     /// scheduler_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &scheduler_step(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scheduler_step");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -23058,21 +26841,21 @@ public:
     /// learning_rate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (scalar).
     double learning_rate(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "learning_rate");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
 
     /// optimizer_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs optimizer_state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "optimizer_state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_optimizer_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &load_optimizer_state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_optimizer_state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -23080,35 +26863,35 @@ public:
     /// attention: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t attention(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "attention");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// param_group_optimizer: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: optimizer (int).
     std::int64_t param_group_optimizer(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "param_group_optimizer");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
     }
 
     /// learning_rates: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: learning_rates (data).
     Outputs learning_rates(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "learning_rates");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// optimizer_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state_dict (data).
     Outputs optimizer_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "optimizer_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_optimizer_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     Session &load_optimizer_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_optimizer_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -23116,315 +26899,315 @@ public:
     /// scatter_add: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t scatter_add(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scatter_add");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// segment_sum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t segment_sum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "segment_sum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// segment_mean: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t segment_mean(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "segment_mean");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// segment_max: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t segment_max(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "segment_max");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// custom_op: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: op (int).
     std::int64_t custom_op(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "custom_op");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
     }
 
     /// custom: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (tensors).
     Outputs custom(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "custom");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
     /// interpolate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t interpolate(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "interpolate");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// pixel_shuffle: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t pixel_shuffle(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pixel_shuffle");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// pixel_unshuffle: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t pixel_unshuffle(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "pixel_unshuffle");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv3d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv3d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv3d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv_transpose1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv_transpose1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv_transpose1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv_transpose2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv_transpose2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv_transpose2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// conv_transpose3d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t conv_transpose3d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conv_transpose3d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// max_pool1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t max_pool1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "max_pool1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// avg_pool1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t avg_pool1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "avg_pool1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// max_pool3d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t max_pool3d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "max_pool3d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// avg_pool3d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t avg_pool3d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "avg_pool3d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// adaptive_avg_pool1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t adaptive_avg_pool1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "adaptive_avg_pool1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// adaptive_avg_pool2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t adaptive_avg_pool2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "adaptive_avg_pool2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// adaptive_avg_pool3d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t adaptive_avg_pool3d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "adaptive_avg_pool3d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// adaptive_max_pool1d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t adaptive_max_pool1d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "adaptive_max_pool1d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// adaptive_max_pool2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t adaptive_max_pool2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "adaptive_max_pool2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// sequence_mask: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t sequence_mask(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sequence_mask");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// topk: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: values (tensor), indices (tensor).
     AdmitResult topk(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "topk");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensor"}, keywords);
     }
 
     /// gather: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t gather(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gather");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// logsumexp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t logsumexp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "logsumexp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// flip: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t flip(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "flip");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// einsum: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t einsum(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "einsum");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// stack: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t stack(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "stack");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// slice: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t slice(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "slice");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// index_select: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t index_select(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "index_select");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// roll: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t roll(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "roll");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// tile: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t tile(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "tile");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// repeat: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t repeat(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "repeat");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// repeat_interleave: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t repeat_interleave(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "repeat_interleave");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// tril: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t tril(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "tril");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// triu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t triu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "triu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// masked_fill: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t masked_fill(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "masked_fill");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// clamp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t clamp(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "clamp");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// logical_xor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t logical_xor(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "logical_xor");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// one_hot: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t one_hot(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "one_hot");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// min: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t min(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "min");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// argmin: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t argmin(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "argmin");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// var: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t var(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "var");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
@@ -23433,378 +27216,378 @@ public:
     /// sort: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: values (tensor), indices (tensor).
     AdmitResult sort(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "sort");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensor"}, keywords);
     }
 
     /// argsort: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t argsort(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "argsort");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cumprod: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cumprod(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cumprod");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cummax: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cummax(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cummax");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// cummin: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t cummin(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "cummin");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// scatter: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t scatter(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scatter");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// scatter_reduce: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t scatter_reduce(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scatter_reduce");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// neg: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t neg(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "neg");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// square: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t square(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "square");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rsqrt: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rsqrt(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rsqrt");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// outer: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t outer(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "outer");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// arange: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t arange(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "arange");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// eye: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t eye(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "eye");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// scatter_nd: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t scatter_nd(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "scatter_nd");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// non_max_suppression: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: selected (tensor), count (tensor).
     AdmitResult non_max_suppression(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "non_max_suppression");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "tensor"}, keywords);
     }
 
     /// lgamma: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t lgamma(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "lgamma");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// digamma: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t digamma(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "digamma");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// randn_like: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t randn_like(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "randn_like");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// nb_log_prob: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t nb_log_prob(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "nb_log_prob");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// zinb_log_prob: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t zinb_log_prob(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "zinb_log_prob");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// poisson_log_prob: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t poisson_log_prob(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "poisson_log_prob");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// gamma_sample: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t gamma_sample(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "gamma_sample");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// poisson_sample: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t poisson_sample(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "poisson_sample");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// fft: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t fft(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fft");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ifft: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ifft(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ifft");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rfft: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rfft(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rfft");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// irfft: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t irfft(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "irfft");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// fftn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t fftn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fftn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ifftn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ifftn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ifftn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rfftn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rfftn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rfftn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// irfftn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t irfftn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "irfftn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// fft2: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t fft2(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fft2");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ifft2: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ifft2(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ifft2");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// rfft2: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t rfft2(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "rfft2");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// irfft2: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t irfft2(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "irfft2");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// afno2d: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t afno2d(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "afno2d");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// batch_norm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t batch_norm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "batch_norm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// group_norm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t group_norm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "group_norm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// instance_norm: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t instance_norm(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "instance_norm");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// prelu: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t prelu(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "prelu");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mish: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mish(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mish");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// multi_head_attention: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t multi_head_attention(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "multi_head_attention");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// positional_encoding: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t positional_encoding(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "positional_encoding");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// smooth_l1_loss: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t smooth_l1_loss(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "smooth_l1_loss");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// nll_loss: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t nll_loss(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "nll_loss");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// kl_div: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t kl_div(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "kl_div");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// binary_cross_entropy_with_logits: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t binary_cross_entropy_with_logits(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "binary_cross_entropy_with_logits");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ctc_loss: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ctc_loss(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ctc_loss");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// selective_scan: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t selective_scan(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "selective_scan");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// ssd_scan: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t ssd_scan(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "ssd_scan");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// trapezoid_scan: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t trapezoid_scan(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "trapezoid_scan");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// nn_conv: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t nn_conv(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "nn_conv");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// dmpnn: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t dmpnn(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "dmpnn");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// mesh_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     std::int64_t mesh_block(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "mesh_block");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 };
@@ -23843,7 +27626,7 @@ public:
     /// run: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data).
     Outputs run(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -23851,14 +27634,14 @@ public:
     /// inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     Outputs inspect(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "inspect");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// profile: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), profile (data).
     Outputs profile(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "profile");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
@@ -23866,7 +27649,7 @@ public:
     /// run_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data).
     Outputs run_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run_if");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -23874,7 +27657,7 @@ public:
     /// run_dynamic: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), profile (data).
     Outputs run_dynamic(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run_dynamic");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
@@ -23882,7 +27665,7 @@ public:
     /// vjp_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int).
     AdmitResult vjp_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "vjp_if");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int"}, keywords);
     }
@@ -23890,7 +27673,7 @@ public:
     /// vjp_while: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int).
     AdmitResult vjp_while(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "vjp_while");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int"}, keywords);
     }
@@ -23898,7 +27681,7 @@ public:
     /// while_loop: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), iterations (int), stopped (int).
     AdmitResult while_loop(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "while_loop");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "int", "int"}, keywords);
     }
@@ -23906,7 +27689,7 @@ public:
     /// decode: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), tokens (data), iterations (int).
     AdmitResult decode(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "decode");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "int"}, keywords);
     }
@@ -23914,7 +27697,7 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self), loss_curve_ (data), n_iter_ (int).
     AdmitResult fit(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"self", "data", "int"}, keywords);
     }
@@ -23922,7 +27705,7 @@ public:
     /// fit_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self), loss_curve_ (data), n_iter_ (int).
     AdmitResult fit_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit_if");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"self", "data", "int"}, keywords);
     }
@@ -23930,7 +27713,7 @@ public:
     /// partition: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state PartitionedProgram).
     mojolearn::Estimator partition(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "partition");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -23938,7 +27721,7 @@ public:
     /// distribute: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state DistributedProgram).
     mojolearn::Estimator distribute(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "distribute");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
         return mojolearn::Estimator(std::move(r_.states[0]));
     }
@@ -23946,14 +27729,14 @@ public:
     /// save_control: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: bytes (int).
     std::int64_t save_control(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "save_control");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
     }
 
     /// save_training: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: bytes (int).
     std::int64_t save_training(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "save_training");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
     }
 
@@ -23962,7 +27745,7 @@ public:
     /// free: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Program &free(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "free");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -24023,16 +27806,24 @@ public:
     /// free: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     ImportedProgram &free(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "free");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
 
+private:
     /// io: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: io (data).
     Outputs io(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "io");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+public:
+    /// The JSON document holding Python's attributes inputs, outputs (each a key of it).
+    std::string io_json() {
+        const Outputs doc_ = io();
+        const std::vector<std::string> &t_ = doc_.texts("io");
+        return t_.empty() ? std::string() : t_[0];
     }
 };
 
@@ -24070,7 +27861,7 @@ public:
     /// data_bytes: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: data (data).
     Outputs data_bytes(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "data_bytes");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
@@ -24143,7 +27934,8 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss_curve (data).
     Outputs fit(const Input &targets, const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{targets};
+        std::vector<Input> arrays_;
+        arrays_.push_back(targets);
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -24151,7 +27943,7 @@ public:
     /// run: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (data).
     Outputs run(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -24159,14 +27951,14 @@ public:
     /// state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int).
     AdmitResult state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int", "int", "int"}, keywords);
     }
 
     /// residency: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: devices (data), optimizer_elements_per_rank (data), optimizer_ranges (data), n_params (int), parameter_residency (data), optimizer_residency (data), logical_shards (int), transport (data).
     AdmitResult residency(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "residency");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "data", "data", "int", "data"}, keywords);
     }
 
@@ -24175,7 +27967,7 @@ public:
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     DistributedProgram &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -24215,7 +28007,8 @@ public:
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss_curve (data).
     Outputs fit(const Input &targets, const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
-        std::vector<Input> arrays_{targets};
+        std::vector<Input> arrays_;
+        arrays_.push_back(targets);
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -24223,7 +28016,7 @@ public:
     /// run: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: output (data).
     Outputs run(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "run");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
@@ -24231,14 +28024,14 @@ public:
     /// state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_stages (int), tensor_shards (int), microbatches (int).
     AdmitResult state(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int", "int", "int", "int", "int"}, keywords);
     }
 
     /// residency: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: devices (data), parameter_elements_per_rank (data), parameter_owner_devices (data), node_devices (data), parameter_residency (data), optimizer_residency (data), activation_residency (data), logical_stages (int), tensor_shards (int), microbatches (int), partitioned_products (int).
     AdmitResult residency(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "residency");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data", "data", "data", "data", "int", "int", "int", "int"}, keywords);
     }
 
@@ -24247,7 +28040,7 @@ public:
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     PartitionedProgram &close(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "close");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -24255,7 +28048,7 @@ public:
     /// profile: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: events (data).
     Outputs profile(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "profile");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 };
@@ -24316,14 +28109,14 @@ public:
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     BatchSource &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
@@ -24331,7 +28124,7 @@ public:
     /// next_records: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: records (tensors).
     Outputs next_records(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "next_records");
-        std::vector<Input> arrays_{};
+        std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs;
     }
 
@@ -26122,8 +29915,8 @@ public:
     std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
 
     /// drop_idx_: Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
-    template <class T = std::int64_t>
-    Matrix<T> drop_idx_() { return attribute<T>("drop_idx_"); }
+    /// Each entry equal to -1 is Python's None (std::nullopt); an empty read is std::nullopt.
+    std::optional<std::vector<std::optional<std::int64_t>>> drop_idx_() { return sentinel_attribute("drop_idx_", -1LL); }
 };
 
 /// Encode numeric categorical features by the target mean of each category.
@@ -28456,17 +32249,1154 @@ public:
     explicit UserStateSpace(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 };
 
-// LEFT: LSTMRegressor: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+/// LSTM sequence regressor: recurrent layers under a linear head.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LSTMRegressor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Unused by this model; accepted for a common signature.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
-// LEFT: LSTMClassifier: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
 
-// LEFT: GRURegressor: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LSTMRegressor(const Params &params = Params()) : Model("LSTMRegressor", params.pack()) {
+    }
 
-// LEFT: GRUClassifier: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LSTMRegressor>(path)).
+    static constexpr const char *python_class = "LSTMRegressor";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LSTMRegressor>(), mojolearn::load<LSTMRegressor>), of this class.
+    explicit LSTMRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-// LEFT: RNNRegressor: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    LSTMRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
 
-// LEFT: RNNClassifier: cpp_template: parameter lr_schedule has reading 'hook', which the C++ template does not know
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    LSTMRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: LSTMRegressor.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// LSTM sequence classifier: recurrent layers under a linear head.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LSTMClassifier : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Unused by this model; accepted for a common signature.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LSTMClassifier(const Params &params = Params()) : Model("LSTMClassifier", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LSTMClassifier>(path)).
+    static constexpr const char *python_class = "LSTMClassifier";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LSTMClassifier>(), mojolearn::load<LSTMClassifier>), of this class.
+    explicit LSTMClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    LSTMClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    LSTMClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: LSTMClassifier.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// classes_: Sorted class labels.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// GRU sequence regressor: recurrent layers under a linear head.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GRURegressor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Unused by this model; accepted for a common signature.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GRURegressor(const Params &params = Params()) : Model("GRURegressor", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GRURegressor>(path)).
+    static constexpr const char *python_class = "GRURegressor";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<GRURegressor>(), mojolearn::load<GRURegressor>), of this class.
+    explicit GRURegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    GRURegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    GRURegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: GRURegressor.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// GRU sequence classifier: recurrent layers under a linear head.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GRUClassifier : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Unused by this model; accepted for a common signature.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GRUClassifier(const Params &params = Params()) : Model("GRUClassifier", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GRUClassifier>(path)).
+    static constexpr const char *python_class = "GRUClassifier";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<GRUClassifier>(), mojolearn::load<GRUClassifier>), of this class.
+    explicit GRUClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    GRUClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    GRUClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: GRUClassifier.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// classes_: Sorted class labels.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Elman RNN sequence regressor: recurrent layers under a linear head.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RNNRegressor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Activation of the recurrence, as `nn.RNN`.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RNNRegressor(const Params &params = Params()) : Model("RNNRegressor", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RNNRegressor>(path)).
+    static constexpr const char *python_class = "RNNRegressor";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<RNNRegressor>(), mojolearn::load<RNNRegressor>), of this class.
+    explicit RNNRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    RNNRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    RNNRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: RNNRegressor.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Elman RNN sequence classifier: recurrent layers under a linear head.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RNNClassifier : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 16: Size of the hidden state of each recurrent layer.
+        std::optional<Value> hidden_size;
+        /// int, default 1: Number of stacked recurrent layers.
+        std::optional<Value> num_layers;
+        /// str, default 'adam': Optimizer, with PyTorch's update rule and defaults.
+        std::optional<Value> optimizer;
+        /// float, default 0.001: Learning rate, used when `lr_schedule` is None.
+        std::optional<Value> learning_rate;
+        /// int, default 32: Minibatch size (capped at n_samples).
+        std::optional<Value> batch_size;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> max_epochs;
+        /// bool, default True: Reshuffle the rows every epoch.
+        std::optional<Value> shuffle;
+        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        std::optional<Value> random_state;
+        /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+        std::optional<Value> optimizer_options;
+        /// str, default 'tanh': Activation of the recurrence, as `nn.RNN`.
+        std::optional<Value> nonlinearity;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// int, default 4096: Rows processed per chunk at prediction time.
+        std::optional<Value> predict_chunk;
+        /// estimator or None or int or float or bool or str or tuple of numbers or list of numbers or array or dict, default None: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+        std::optional<Value> lr_schedule;
+        /// str, default 'final': 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step).
+        std::optional<Value> output;
+        /// bool, default False: Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+        std::optional<Value> bidirectional;
+        /// float, default 0.0: Dropout on the output of every layer but the last, during fit only.
+        std::optional<Value> dropout;
+        /// bool, default True: False: the recurrent layers have no biases (the head keeps its own).
+        std::optional<Value> bias;
+        /// float or None, default None: Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+        std::optional<Value> clip_grad_norm;
+        /// dict or str or None, default None: Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+        std::optional<Value> class_weight;
+        /// bool, default False: Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+        std::optional<Value> early_stopping;
+        /// float, default 0.1: Share of the sequences held out by ``early_stopping``.
+        std::optional<Value> validation_fraction;
+        /// int, default 10: Epochs without improvement before ``early_stopping`` stops.
+        std::optional<Value> n_iter_no_change;
+        /// float, default 0.0001: The improvement of the validation loss that counts for ``early_stopping``.
+        std::optional<Value> tol;
+        /// bool, default False: Start `fit` from the fitted parameters when the shapes allow.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(25);
+            if (hidden_size) pack_values.add("hidden_size", *hidden_size);
+            if (num_layers) pack_values.add("num_layers", *num_layers);
+            if (optimizer) pack_values.add("optimizer", *optimizer);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (batch_size) pack_values.add("batch_size", *batch_size);
+            if (max_epochs) pack_values.add("max_epochs", *max_epochs);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (optimizer_options) pack_values.add("optimizer_options", *optimizer_options);
+            if (nonlinearity) pack_values.add("nonlinearity", *nonlinearity);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (predict_chunk) pack_values.add("predict_chunk", *predict_chunk);
+            if (lr_schedule) pack_values.add("lr_schedule", *lr_schedule);
+            if (output) pack_values.add("output", *output);
+            if (bidirectional) pack_values.add("bidirectional", *bidirectional);
+            if (dropout) pack_values.add("dropout", *dropout);
+            if (bias) pack_values.add("bias", *bias);
+            if (clip_grad_norm) pack_values.add("clip_grad_norm", *clip_grad_norm);
+            if (class_weight) pack_values.add("class_weight", *class_weight);
+            if (early_stopping) pack_values.add("early_stopping", *early_stopping);
+            if (validation_fraction) pack_values.add("validation_fraction", *validation_fraction);
+            if (n_iter_no_change) pack_values.add("n_iter_no_change", *n_iter_no_change);
+            if (tol) pack_values.add("tol", *tol);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RNNClassifier(const Params &params = Params()) : Model("RNNClassifier", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RNNClassifier>(path)).
+    static constexpr const char *python_class = "RNNClassifier";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<RNNClassifier>(), mojolearn::load<RNNClassifier>), of this class.
+    explicit RNNClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
+    RNNClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
+    RNNClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
+    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
+    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: RNNClassifier.step: cpp_template: step's positional argument state has no C++ form
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords);
+    }
+
+    /// classes_: Sorted class labels.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_iter_: Number of optimizer steps taken.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// n_timesteps_: Sequence length seen in `fit`.
+    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+
+    /// params_: All parameters as one flat float32 array.
+    template <class T = float>
+    Matrix<T> params_() { return attribute<T>("params_"); }
+
+    /// loss_curve_: Training loss at every optimizer step.
+    template <class T = float>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// validation_loss_: With validation, the validation loss after every epoch.
+    template <class T = float>
+    Matrix<T> validation_loss_() { return attribute<T>("validation_loss_"); }
+
+    /// best_epoch_: With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
+
+    /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_outputs_: Number of head outputs.
+    std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
+
+    /// n_features_in_: Number of input features.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
 
 /// Linear classifier fitted by stochastic gradient descent.
 ///

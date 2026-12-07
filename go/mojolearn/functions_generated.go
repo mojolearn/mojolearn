@@ -16625,21 +16625,15 @@ func NumericProfileMeasuredVendorNone() Option {
 var fnDigest = &function{path: "digest"}
 
 // Digest is digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
-// Its arrays: value (F32/F64/I32/I64, nil: not given).
-// Its options: DigestStructure.
+// value is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, an Array, []any, a map[string]any, a DigestDict or a DigestRecord, nested; the arrays inside are passed by view.
 // It returns the function's outputs by name: value (data).
-func Digest(value Array, opts ...Option) (Outputs, error) {
-	return fnDigest.call([]fnArray{{"value", value, rank1or2}}, opts)
-}
-
-// DigestStructure sets structure: The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one encoder. Default: None.
-func DigestStructure(v string) Option {
-	return With("structure", Str(v))
-}
-
-// DigestStructureNone sets structure to None.
-func DigestStructureNone() Option {
-	return With("structure", None())
+func Digest(value any, opts ...Option) (Outputs, error) {
+	whole_, structure_, items_ := digestParts(value)
+	if whole_ != nil {
+		return fnDigest.call([]fnArray{{"value", whole_, rankAsGiven}}, opts)
+	}
+	arrays_ := appendList(nil, "items", items_, rankAsGiven)
+	return fnDigest.call(arrays_, append([]Option{With("structure", Str(structure_))}, opts...))
 }
 
 var fnSetNumericMode = &function{path: "set_numeric_mode"}

@@ -31,6 +31,8 @@ pub type MonteCarloResult = crate::Outputs;
 
 #[allow(unused_imports)]
 use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+#[allow(unused_imports)]
+use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
 /// Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 ///
@@ -3906,8 +3908,9 @@ static F_NUMERIC_PROFILE_MEASURED: FunctionCell = FunctionCell::new(c"numeric_pr
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 ///
 /// Its outputs: `value` (data). Optional arguments through [`Digest`].
-pub fn digest<'a>() -> Digest<'a> {
-    let call = FunctionCall::new();
+pub fn digest<'a>(value: &DigestValue<'a>) -> Digest<'a> {
+    let mut call = FunctionCall::new();
+    match digest_parts(value) { DigestParts::Whole(a) => call.array(c"value", a), DigestParts::Parts { structure, items } => { for a in items { call.array(c"items", a); } call.value(c"structure", Value::Text(structure)); } }
     Digest { call }
 }
 
@@ -3918,13 +3921,6 @@ pub struct Digest<'a> {
 }
 
 impl<'a> Digest<'a> {
-    /// the array `value` (F32/F64/I32/I64).
-    pub fn value(mut self, value: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"value", value.into());
-        self
-    }
-
     /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
     pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.call.keyword(name, value.into());
@@ -6055,6 +6051,8 @@ static F_SELECT_D: FunctionCell = FunctionCell::new(c"select_d");
 pub mod astro {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
     ///
@@ -7820,6 +7818,8 @@ pub mod astro {
 pub mod bayes {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
     ///
@@ -8038,6 +8038,8 @@ pub mod bayes {
 pub mod ecg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.
     ///
@@ -8330,6 +8332,8 @@ pub mod ecg {
 pub mod survival {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).
     ///
@@ -8770,6 +8774,8 @@ pub mod survival {
 pub mod causal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
     ///
@@ -9192,6 +9198,8 @@ pub mod causal {
 pub mod chem {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
     ///
@@ -9528,6 +9536,8 @@ pub mod chem {
 pub mod conformal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Split conformal prediction intervals for regression (MAPIE's split method).
     ///
@@ -10080,6 +10090,8 @@ pub mod conformal {
 pub mod covariance {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
     ///
@@ -10317,6 +10329,8 @@ pub mod covariance {
 pub mod cross_vendor {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
     ///
@@ -10442,6 +10456,8 @@ pub mod cross_vendor {
 pub mod ensemble {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
     ///
@@ -10490,6 +10506,8 @@ pub mod ensemble {
 pub mod fft {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
     ///
@@ -11681,6 +11699,8 @@ pub mod fft {
 pub mod image {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
     ///
@@ -12303,6 +12323,8 @@ pub mod image {
 pub mod linalg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
     ///
@@ -13154,6 +13176,8 @@ pub mod linalg {
 pub mod linalg_fast {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
     ///
@@ -13409,6 +13433,8 @@ pub mod linalg_fast {
 pub mod lm_corpus {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
     ///
@@ -13564,6 +13590,8 @@ pub mod lm_corpus {
 pub mod models {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
     ///
@@ -13693,6 +13721,8 @@ pub mod models {
     pub mod tokenizer {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
         /// The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.
         ///
@@ -13770,6 +13800,8 @@ pub mod models {
 pub mod lowbit {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
     ///
@@ -14174,6 +14206,8 @@ pub mod lowbit {
 pub mod manifold {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
     ///
@@ -14312,6 +14346,8 @@ pub mod manifold {
 pub mod mcrisk {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The Black-Scholes price of a European call or put (py_vollib's black_scholes).
     ///
@@ -15593,6 +15629,8 @@ pub mod mcrisk {
 pub mod medimg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
     ///
@@ -17069,6 +17107,8 @@ pub mod medimg {
 pub mod metrics {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).
     ///
@@ -21188,6 +21228,8 @@ pub mod metrics {
 pub mod model_selection {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
     ///
@@ -21961,6 +22003,8 @@ pub mod model_selection {
 pub mod neuralops {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
     ///
@@ -22849,6 +22893,8 @@ pub mod neuralops {
 pub mod importers {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
     ///
@@ -22883,6 +22929,8 @@ pub mod importers {
     pub mod onnx {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
         /// Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
         ///
@@ -22922,6 +22970,8 @@ pub mod importers {
 pub mod ops {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
     ///
@@ -23033,6 +23083,8 @@ pub mod ops {
 pub mod training {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
     ///
@@ -23702,6 +23754,8 @@ pub mod training {
 pub mod optimize {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
     ///
@@ -24116,6 +24170,8 @@ pub mod optimize {
 pub mod parallel_classical {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
     ///
@@ -25194,6 +25250,8 @@ pub mod parallel_classical {
 pub mod parallel_ensemble {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
     ///
@@ -25497,6 +25555,8 @@ pub mod parallel_ensemble {
 pub mod parallel_forecasting {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
     ///
@@ -25732,6 +25792,8 @@ pub mod parallel_forecasting {
 pub mod parallel_gaussian_process {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
     ///
@@ -25823,6 +25885,8 @@ pub mod parallel_gaussian_process {
 pub mod parallel_graph {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
     ///
@@ -25906,6 +25970,8 @@ pub mod parallel_graph {
 pub mod parallel_model_selection {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
     ///
@@ -25974,6 +26040,8 @@ pub mod parallel_model_selection {
 pub mod parallel_preprocessing {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
     ///
@@ -26085,6 +26153,8 @@ pub mod parallel_preprocessing {
 pub mod pde {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
     ///
@@ -26522,6 +26592,8 @@ pub mod pde {
 pub mod pharmacometrics {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Simulate compartment amounts from NONMEM-style dosing and observation records.
     ///
@@ -27127,6 +27199,8 @@ pub mod pharmacometrics {
 pub mod pharmadev {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
     ///
@@ -27663,6 +27737,8 @@ pub mod pharmadev {
 pub mod portfolio {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
     ///
@@ -28436,6 +28512,8 @@ pub mod portfolio {
 pub mod resample {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
     ///
@@ -28854,6 +28932,8 @@ pub mod resample {
 pub mod signal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
     /// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
     ///

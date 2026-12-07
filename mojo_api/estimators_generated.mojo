@@ -414,8 +414,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
    Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
    Sequential.add: a method without X: Mojo's method forms take X (List[Float32])
-   Session.load_control: a "state" output beside other outputs (body, condition, otherwise, kind, max_iterations, optimizer, seed): Mojo's form returns the new Member alone
-   Session.load_training: a "state" output beside other outputs (program, optimizer, parameters): Mojo's form returns the new Member alone
    ParallelQueries.query: its keywords method, n_neighbors, radius have no Mojo form here (the core's defaults hold)
    ReferenceShardedNeighbors.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
@@ -902,6 +900,7 @@ from mojo_api.member import (
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
     named_tensors, named_bytes,
+    named_none, named_tuple_texts, SparseInput, CSRAnswer,
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
@@ -16983,10 +16982,15 @@ struct SmallByteLanguageModelTrainer(Movable):
 
     var member: Member
 
-    def __init__(out self, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None) raises:
         """FP32 decoder language model trainer (AdamW, mean cross-entropy) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        keys.append(String("parameters"))
+        if parameters:
+            values.append(named_array(parameters.value(), parameters_cols))
+        else:
+            values.append(named_none())
         if data_schedule:
             keys.append(String("data_schedule"))
             values.append(data_schedule.value().named())
@@ -17008,6 +17012,10 @@ struct SmallByteLanguageModelTrainer(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("SmallByteLanguageModelTrainer"), keys^, values^)
+        if parameters_keys and parameters_arrays:
+            var words_ = List[Int64]()
+            var flags_ = List[Bool]()
+            _ = self.member.call_admit_named(MEMBER_OP_PREDICT, 14, List[String](), List[SchemaValue](), parameters_arrays.value(), parameters_keys.value(), flags_, words_)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SmallByteLanguageModelTrainer (`load`, `clone`)."""
@@ -17177,15 +17185,24 @@ struct LanguageModelInference(Movable):
 
     var member: Member
 
-    def __init__(out self, *, threaded: Bool = True, threads: Optional[Int] = None) raises:
+    def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, threaded: Bool = True, threads: Optional[Int] = None) raises:
         """Run a trained decoder language model on the CPU, with no GPU (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        keys.append(String("parameters"))
+        if parameters:
+            values.append(named_array(parameters.value(), parameters_cols))
+        else:
+            values.append(named_none())
         keys.append(String("threaded"))
         values.append(named_bool(threaded))
         keys.append(String("threads"))
         values.append(named_opt_int(threads))
         self.member = Member(String("LanguageModelInference"), keys^, values^)
+        if parameters_keys and parameters_arrays:
+            var words_ = List[Int64]()
+            var flags_ = List[Bool]()
+            _ = self.member.call_admit_named(MEMBER_OP_PREDICT, 25, List[String](), List[SchemaValue](), parameters_arrays.value(), parameters_keys.value(), flags_, words_)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelInference (`load`, `clone`)."""
@@ -17526,15 +17543,17 @@ struct CausalLM(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
-    def blocks(mut self, *, index: Optional[Int] = None) raises -> Member:
-        """`blocks` (the Python method blocks): a typed core admission answering a NEW  as a Member this caller owns (`(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+    def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
+        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         if index:
             keys.append(String("index"))
             values.append(named_int(index.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 16, keys, values, arrays_, String(""))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -17888,15 +17907,17 @@ struct ParallelCausalLM(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
-    def blocks(mut self, *, index: Optional[Int] = None) raises -> Member:
-        """`blocks` (the Python method blocks): a typed core admission answering a NEW  as a Member this caller owns (`(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+    def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
+        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         if index:
             keys.append(String("index"))
             values.append(named_int(index.value()))
-        return self.member.call_admit_state(MEMBER_OP_PREDICT, 16, keys, values, arrays_, String(""))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -22909,8 +22930,9 @@ struct RadiusNeighborsClassifier(Movable):
         return self.member.attribute_text(String("effective_metric_"))
 
     def effective_metric_params_(self) raises -> List[Float64]:
-        """The metric's extra parameters (shape [k], F64)."""
-        return self.member.attribute_f64(String("effective_metric_params_"))
+        """The metric's extra parameters: Python's dict over the keys p, its values in that order."""
+        var keys: List[String] = ["p"]
+        return self.member.attribute_dict(String("effective_metric_params_"), keys)
 
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
@@ -23044,8 +23066,9 @@ struct RadiusNeighborsRegressor(Movable):
         return self.member.attribute_text(String("effective_metric_"))
 
     def effective_metric_params_(self) raises -> List[Float64]:
-        """The metric's extra parameters (shape [k], F64)."""
-        return self.member.attribute_f64(String("effective_metric_params_"))
+        """The metric's extra parameters: Python's dict over the keys p, its values in that order."""
+        var keys: List[String] = ["p"]
+        return self.member.attribute_dict(String("effective_metric_params_"), keys)
 
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
@@ -27957,7 +27980,7 @@ struct SGD(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.001, momentum: Float64 = 0.0, dampening: Float64 = 0.0, weight_decay: Float64 = 0.0, nesterov: Bool = False, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, momentum: Float64 = 0.0, dampening: Float64 = 0.0, weight_decay: Float64 = 0.0, nesterov: Bool = False, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -27983,13 +28006,14 @@ struct SGD(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("SGD"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGD (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28000,13 +28024,13 @@ struct SGD(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28014,13 +28038,13 @@ struct SGD(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def step_accumulated(mut self, params: List[MemberMatrix], microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_accumulated(mut self, microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(microbatch_grads)):  # driver-loop: over the caller's arrays
             arrays_.append(microbatch_grads[k_])
         var flags_ = List[Bool]()
@@ -28070,25 +28094,25 @@ struct SGD(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def params_to_device(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_device(mut self) raises -> NamedOutputs:
         """`params_to_device` (the Python method params_to_device): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def params_to_host(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_host(mut self) raises -> NamedOutputs:
         """`params_to_host` (the Python method params_to_host): a typed core admission. Outputs: params (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28118,13 +28142,13 @@ struct SGD(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 10, keys, values, arrays_, flags_, words_)
 
-    def step_device(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_device(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_device` (the Python method step_device): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28244,37 +28268,37 @@ struct SGD(Movable):
         """The schedule given, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def momentum(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("momentum"))[0]
+    def momentum(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("momentum"))
 
-    def dampening(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("dampening"))[0]
+    def dampening(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("dampening"))
 
-    def weight_decay(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("weight_decay"))[0]
+    def weight_decay(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("weight_decay"))
 
-    def nesterov(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("nesterov"))[0]
+    def nesterov(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("nesterov"))
 
-    def maximize(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("maximize"))[0]
+    def maximize(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("maximize"))
 
-    def accumulation_steps(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("accumulation_steps"))[0]
+    def accumulation_steps(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("accumulation_steps"))
 
-    def numeric_mode(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("numeric_mode"))[0]
+    def numeric_mode(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("numeric_mode"))
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SGD of the same parameters."""
@@ -28314,7 +28338,7 @@ struct Adam(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28340,13 +28364,14 @@ struct Adam(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adam"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adam (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28357,13 +28382,13 @@ struct Adam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28371,13 +28396,13 @@ struct Adam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def step_accumulated(mut self, params: List[MemberMatrix], microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_accumulated(mut self, microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(microbatch_grads)):  # driver-loop: over the caller's arrays
             arrays_.append(microbatch_grads[k_])
         var flags_ = List[Bool]()
@@ -28427,25 +28452,25 @@ struct Adam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def params_to_device(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_device(mut self) raises -> NamedOutputs:
         """`params_to_device` (the Python method params_to_device): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def params_to_host(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_host(mut self) raises -> NamedOutputs:
         """`params_to_host` (the Python method params_to_host): a typed core admission. Outputs: params (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28475,13 +28500,13 @@ struct Adam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 10, keys, values, arrays_, flags_, words_)
 
-    def step_device(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_device(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_device` (the Python method step_device): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28601,33 +28626,33 @@ struct Adam(Movable):
         """The schedule given, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def betas(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("betas"))[0]
+    def betas(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("betas"))
 
-    def eps(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("eps"))[0]
+    def eps(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("eps"))
 
-    def weight_decay(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("weight_decay"))[0]
+    def weight_decay(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("weight_decay"))
 
-    def maximize(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("maximize"))[0]
+    def maximize(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("maximize"))
 
-    def accumulation_steps(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("accumulation_steps"))[0]
+    def accumulation_steps(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("accumulation_steps"))
 
-    def numeric_mode(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("numeric_mode"))[0]
+    def numeric_mode(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("numeric_mode"))
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Adam of the same parameters."""
@@ -28667,7 +28692,7 @@ struct AdamW(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -28693,13 +28718,14 @@ struct AdamW(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("AdamW"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdamW (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28710,13 +28736,13 @@ struct AdamW(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28724,13 +28750,13 @@ struct AdamW(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def step_accumulated(mut self, params: List[MemberMatrix], microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_accumulated(mut self, microbatch_grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(microbatch_grads)):  # driver-loop: over the caller's arrays
             arrays_.append(microbatch_grads[k_])
         var flags_ = List[Bool]()
@@ -28780,25 +28806,25 @@ struct AdamW(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def params_to_device(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_device(mut self) raises -> NamedOutputs:
         """`params_to_device` (the Python method params_to_device): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, words_)
 
-    def params_to_host(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+    def params_to_host(mut self) raises -> NamedOutputs:
         """`params_to_host` (the Python method params_to_host): a typed core admission. Outputs: params (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28828,13 +28854,13 @@ struct AdamW(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 10, keys, values, arrays_, flags_, words_)
 
-    def step_device(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step_device(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step_device` (the Python method step_device): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -28954,33 +28980,33 @@ struct AdamW(Movable):
         """The schedule given, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def betas(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("betas"))[0]
+    def betas(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("betas"))
 
-    def eps(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("eps"))[0]
+    def eps(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("eps"))
 
-    def weight_decay(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("weight_decay"))[0]
+    def weight_decay(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("weight_decay"))
 
-    def maximize(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("maximize"))[0]
+    def maximize(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("maximize"))
 
-    def accumulation_steps(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("accumulation_steps"))[0]
+    def accumulation_steps(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("accumulation_steps"))
 
-    def numeric_mode(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("numeric_mode"))[0]
+    def numeric_mode(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("numeric_mode"))
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdamW of the same parameters."""
@@ -29020,7 +29046,7 @@ struct RMSprop(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.01, alpha: Float64 = 0.99, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum: Float64 = 0.0, centered: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, alpha: Float64 = 0.99, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum: Float64 = 0.0, centered: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29041,13 +29067,14 @@ struct RMSprop(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("RMSprop"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RMSprop (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29058,13 +29085,13 @@ struct RMSprop(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -29211,7 +29238,7 @@ struct Adagrad(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.01, lr_decay: Float64 = 0.0, weight_decay: Float64 = 0.0, initial_accumulator_value: Float64 = 0.0, eps: Float64 = 1e-10, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, lr_decay: Float64 = 0.0, weight_decay: Float64 = 0.0, initial_accumulator_value: Float64 = 0.0, eps: Float64 = 1e-10, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29230,13 +29257,14 @@ struct Adagrad(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adagrad"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adagrad (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29247,13 +29275,13 @@ struct Adagrad(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -29396,7 +29424,7 @@ struct Lion(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.0001, betas: Optional[Tuple[Float64, Float64]] = None, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.0001, betas: Optional[Tuple[Float64, Float64]] = None, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.99))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29413,13 +29441,14 @@ struct Lion(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Lion"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lion (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29430,13 +29459,13 @@ struct Lion(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -29579,7 +29608,7 @@ struct Adafactor(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.01, beta2_decay: Float64 = -0.8, eps: Optional[List[Float64]] = None, d: Float64 = 1.0, weight_decay: Float64 = 0.0, maximize: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, beta2_decay: Float64 = -0.8, eps: Optional[List[Float64]] = None, d: Float64 = 1.0, weight_decay: Float64 = 0.0, maximize: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: eps=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29601,13 +29630,14 @@ struct Adafactor(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adafactor"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adafactor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29618,13 +29648,13 @@ struct Adafactor(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -29739,7 +29769,7 @@ struct LAMB(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.001, bias_correction: Bool = True, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-06, weight_decay: Float64 = 0.01, grad_averaging: Bool = True, max_grad_norm: Optional[Float64] = 1.0, trust_clip: Bool = False, always_adapt: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, bias_correction: Bool = True, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-06, weight_decay: Float64 = 0.01, grad_averaging: Bool = True, max_grad_norm: Optional[Float64] = 1.0, trust_clip: Bool = False, always_adapt: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29768,13 +29798,14 @@ struct LAMB(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("LAMB"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LAMB (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29785,13 +29816,13 @@ struct LAMB(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -29934,7 +29965,7 @@ struct Adamax(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """Adamax, as torch.optim.Adamax, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29953,13 +29984,14 @@ struct Adamax(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adamax"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adamax (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -29970,13 +30002,13 @@ struct Adamax(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -30115,7 +30147,7 @@ struct NAdam(Movable):
 
     var member: Member
 
-    def __init__(out self, lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum_decay: Float64 = 0.004, decoupled_weight_decay: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+    def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum_decay: Float64 = 0.004, decoupled_weight_decay: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
         """NAdam, as torch.optim.NAdam, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -30138,13 +30170,14 @@ struct NAdam(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("NAdam"), keys^, values^)
+        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NAdam (`load`, `clone`)."""
         self.member = wrapped^
 
-    def bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
-        """`bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
+    def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
+        """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -30155,13 +30188,13 @@ struct NAdam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+    def step(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         var flags_ = List[Bool]()
@@ -30451,9 +30484,9 @@ struct StepLR(Movable):
         """Decay factor, as stored (shape scalar, F64)."""
         return self.member.attribute_float(String("gamma"))
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StepLR of the same parameters."""
@@ -30555,9 +30588,9 @@ struct ExponentialLR(Movable):
         """Decay per step, as stored (shape scalar, F64)."""
         return self.member.attribute_float(String("gamma"))
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ExponentialLR of the same parameters."""
@@ -30689,9 +30722,9 @@ struct OneCycleLR(Movable):
         """As given (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("three_phase"))[0]
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneCycleLR of the same parameters."""
@@ -30808,13 +30841,13 @@ struct ConstantLR(Movable):
         """0.0 (ConstantLR does not use it) (shape scalar, F64)."""
         return self.member.attribute_float(String("min_lr"))
 
-    def kind(self) raises -> Float64:
-        """'constant' (the config's kind) (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("kind"))[0]
+    def kind(self) -> String:
+        """'constant' (the config's kind): the class's constant."""
+        return String("constant")
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ConstantLR of the same parameters."""
@@ -30929,13 +30962,13 @@ struct WarmupLinearLR(Movable):
         """As stored (float32-rounded) (shape scalar, F64)."""
         return self.member.attribute_float(String("min_lr"))
 
-    def kind(self) raises -> Float64:
-        """'linear' (the config's kind) (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("kind"))[0]
+    def kind(self) -> String:
+        """'linear' (the config's kind): the class's constant."""
+        return String("linear")
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted WarmupLinearLR of the same parameters."""
@@ -31050,13 +31083,13 @@ struct WarmupCosineLR(Movable):
         """As stored (float32-rounded) (shape scalar, F64)."""
         return self.member.attribute_float(String("min_lr"))
 
-    def kind(self) raises -> Float64:
-        """'cosine' (the config's kind) (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("kind"))[0]
+    def kind(self) -> String:
+        """'cosine' (the config's kind): the class's constant."""
+        return String("cosine")
 
-    def device(self) raises -> Float64:
-        """As constructed (a scalar, None, as float64)."""
-        return self.member.attribute_as_f64(String("device"))[0]
+    def device(self) raises -> SchemaValue:
+        """As constructed: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted WarmupCosineLR of the same parameters."""
@@ -33889,6 +33922,38 @@ struct Session(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1119, keys, values, arrays_, flags_, words_)
 
+    def load_control(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None) raises -> NamedOutputs:
+        """`load_control` (the Python method load_control): a typed core admission. Outputs: body (state), condition (state), otherwise (state), kind (data), max_iterations (data), optimizer (data), seed (int); output k's word (a tensor id, an int) is words_[k]; the new states (Program, Program, Program) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if path:
+            keys.append(String("path"))
+            values.append(named_text(path.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, words_, states_)
+
+    def load_training(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None) raises -> NamedOutputs:
+        """`load_training` (the Python method load_training): a typed core admission. Outputs: program (state), optimizer (int), parameters (tensors); output k's word (a tensor id, an int) is words_[k]; the new states (Program) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if path:
+            keys.append(String("path"))
+            values.append(named_text(path.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(True)
+        flags_.append(False)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, words_, states_)
+
     def load_program(mut self, *, path: Optional[String] = None) raises -> Member:
         """`load_program` (the Python method load_program): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
@@ -36691,8 +36756,8 @@ struct ImportedProgram(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2014, keys, values, arrays_, flags_, words_)
 
-    def io(mut self) raises -> NamedOutputs:
-        """`io` (the Python method io): a typed core admission. Outputs: io (data)."""
+    def _io(mut self) raises -> NamedOutputs:
+        """`_io` (the Python method io): a typed core admission. Outputs: io (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -39155,9 +39220,9 @@ struct OneHotEncoder(Movable):
         """The item count of categories_."""
         return self.member.attribute_items(String("categories_"))
 
-    def drop_idx_(self) raises -> List[Float64]:
-        """Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (shape [d], I64)."""
-        return self.member.attribute_as_f64(String("drop_idx_"))
+    def drop_idx_(self) raises -> List[Optional[Int]]:
+        """Index into ``categories_[j]`` of the dropped category of each column (None for no drop): an entry equal to -1 is None (Python's None); an empty list is None."""
+        return self.member.attribute_sentinel(String("drop_idx_"), -1)
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneHotEncoder of the same parameters."""
@@ -39358,6 +39423,18 @@ struct Log1pTransformer(Movable):
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
+    def fit_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
@@ -39445,6 +39522,22 @@ struct ArcsinhTransformer(Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def fit_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def inverse_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`inverse_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_INVERSE_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39536,6 +39629,18 @@ struct TotalCountNormalizer(Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def fit_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39630,6 +39735,18 @@ struct ClippedStandardScaler(Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def fit_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -39865,6 +39982,14 @@ struct HighlyVariableGenes(Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""

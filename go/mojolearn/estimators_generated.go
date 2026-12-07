@@ -250,38 +250,16 @@
 //   SGD.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   SGD.momentum: no typed accessor for dtype None: read it with Attribute
-//   SGD.dampening: no typed accessor for dtype None: read it with Attribute
-//   SGD.weight_decay: no typed accessor for dtype None: read it with Attribute
-//   SGD.nesterov: no typed accessor for dtype None: read it with Attribute
-//   SGD.maximize: no typed accessor for dtype None: read it with Attribute
-//   SGD.accumulation_steps: no typed accessor for dtype None: read it with Attribute
-//   SGD.numeric_mode: no typed accessor for dtype None: read it with Attribute
-//   SGD.device: no typed accessor for dtype None: read it with Attribute
 //   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   Adam.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   Adam.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   Adam.betas: no typed accessor for dtype None: read it with Attribute
-//   Adam.eps: no typed accessor for dtype None: read it with Attribute
-//   Adam.weight_decay: no typed accessor for dtype None: read it with Attribute
-//   Adam.maximize: no typed accessor for dtype None: read it with Attribute
-//   Adam.accumulation_steps: no typed accessor for dtype None: read it with Attribute
-//   Adam.numeric_mode: no typed accessor for dtype None: read it with Attribute
-//   Adam.device: no typed accessor for dtype None: read it with Attribute
 //   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   AdamW.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   AdamW.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   AdamW.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   AdamW.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   AdamW.betas: no typed accessor for dtype None: read it with Attribute
-//   AdamW.eps: no typed accessor for dtype None: read it with Attribute
-//   AdamW.weight_decay: no typed accessor for dtype None: read it with Attribute
-//   AdamW.maximize: no typed accessor for dtype None: read it with Attribute
-//   AdamW.accumulation_steps: no typed accessor for dtype None: read it with Attribute
-//   AdamW.numeric_mode: no typed accessor for dtype None: read it with Attribute
-//   AdamW.device: no typed accessor for dtype None: read it with Attribute
 //   RMSprop.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   RMSprop.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
 //   Adagrad.resident_: no typed accessor for dtype BOOL: read it with Attribute
@@ -296,17 +274,8 @@
 //   Adamax.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
 //   NAdam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   NAdam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   StepLR.device: no typed accessor for dtype None: read it with Attribute
-//   ExponentialLR.device: no typed accessor for dtype None: read it with Attribute
 //   OneCycleLR.anneal_strategy: no typed accessor for dtype text: read it with Attribute
 //   OneCycleLR.three_phase: no typed accessor for dtype BOOL: read it with Attribute
-//   OneCycleLR.device: no typed accessor for dtype None: read it with Attribute
-//   ConstantLR.kind: no typed accessor for dtype None: read it with Attribute
-//   ConstantLR.device: no typed accessor for dtype None: read it with Attribute
-//   WarmupLinearLR.kind: no typed accessor for dtype None: read it with Attribute
-//   WarmupLinearLR.device: no typed accessor for dtype None: read it with Attribute
-//   WarmupCosineLR.kind: no typed accessor for dtype None: read it with Attribute
-//   WarmupCosineLR.device: no typed accessor for dtype None: read it with Attribute
 //   SCVI.save: Go name Save meets the embedded *Model
 //   Sequential.linear: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.relu: Go runtime: an output of form self has no call form in this runtime
@@ -25761,6 +25730,19 @@ func NewSmallByteLanguageModelTrainer(parameters Value, dataSchedule string, opt
 	return &SmallByteLanguageModelTrainer{m_}, nil
 }
 
+// NewSmallByteLanguageModelTrainerNamedParameters makes a SmallByteLanguageModelTrainer with parameters given as named arrays (Python's dict form), handed to load_parameters after the construction; the core checks both, in Python's words.
+func NewSmallByteLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, opts ...Option) (*SmallByteLanguageModelTrainer, error) {
+	m_, err_ := newModel("SmallByteLanguageModelTrainer", append([]Option{With("parameters", None()), SmallByteLanguageModelTrainerDataSchedule(dataSchedule)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.deliverNamed(smallByteLanguageModelTrainerLoadParametersMethod, named); err_ != nil {
+		_ = m_.Close()
+		return nil, err_
+	}
+	return &SmallByteLanguageModelTrainer{m_}, nil
+}
+
 // RestoreSmallByteLanguageModelTrainer makes a SmallByteLanguageModelTrainer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
 func RestoreSmallByteLanguageModelTrainer(s *SavedState) (*SmallByteLanguageModelTrainer, error) {
 	m, err := restoreModel("SmallByteLanguageModelTrainer", s)
@@ -25781,9 +25763,9 @@ func (e *SmallByteLanguageModelTrainer) Clone() (*SmallByteLanguageModelTrainer,
 	return &SmallByteLanguageModelTrainer{m}, nil
 }
 
-// SmallByteLanguageModelTrainerParameters sets parameters (array|dict: give a Value, such as Int, Float, Str, Dict or None): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Required.
+// SmallByteLanguageModelTrainerParameters sets parameters (array|dict: give a Value; an array is lent to the model, never copied): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Required.
 func SmallByteLanguageModelTrainerParameters(v Value) Option {
-	return With("parameters", v)
+	return With("parameters", LentValue(v))
 }
 
 // SmallByteLanguageModelTrainerDataSchedule sets data_schedule: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Required.
@@ -26054,6 +26036,19 @@ func NewLanguageModelInference(parameters Value, opts ...Option) (*LanguageModel
 	return &LanguageModelInference{m_}, nil
 }
 
+// NewLanguageModelInferenceNamedParameters makes a LanguageModelInference with parameters given as named arrays (Python's dict form), handed to load_parameters after the construction; the core checks both, in Python's words.
+func NewLanguageModelInferenceNamedParameters(named map[string]Array, opts ...Option) (*LanguageModelInference, error) {
+	m_, err_ := newModel("LanguageModelInference", append([]Option{With("parameters", None())}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.deliverNamed(languageModelInferenceLoadParametersMethod, named); err_ != nil {
+		_ = m_.Close()
+		return nil, err_
+	}
+	return &LanguageModelInference{m_}, nil
+}
+
 // RestoreLanguageModelInference makes a LanguageModelInference again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
 func RestoreLanguageModelInference(s *SavedState) (*LanguageModelInference, error) {
 	m, err := restoreModel("LanguageModelInference", s)
@@ -26074,9 +26069,9 @@ func (e *LanguageModelInference) Clone() (*LanguageModelInference, error) {
 	return &LanguageModelInference{m}, nil
 }
 
-// LanguageModelInferenceParameters sets parameters (array|dict: give a Value, such as Int, Float, Str, Dict or None): Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required.
+// LanguageModelInferenceParameters sets parameters (array|dict: give a Value; an array is lent to the model, never copied): Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required.
 func LanguageModelInferenceParameters(v Value) Option {
-	return With("parameters", v)
+	return With("parameters", LentValue(v))
 }
 
 // LanguageModelInferenceShape sets shape: Model dimensions; None uses the defaults. Default: None.
@@ -27683,7 +27678,7 @@ func (e *Tokenizer) base() *Model {
 }
 
 // NewTokenizer makes a Tokenizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewTokenizer(tokens []float64, merges []float64, pattern string, opts ...Option) (*Tokenizer, error) {
+func NewTokenizer(tokens [][]byte, merges [][]byte, pattern string, opts ...Option) (*Tokenizer, error) {
 	m_, err_ := newModel("Tokenizer", append([]Option{TokenizerTokens(tokens...), TokenizerMerges(merges...), TokenizerPattern(pattern)}, opts...))
 	if err_ != nil {
 		return nil, err_
@@ -27711,14 +27706,14 @@ func (e *Tokenizer) Clone() (*Tokenizer, error) {
 	return &Tokenizer{m}, nil
 }
 
-// TokenizerTokens sets tokens: Rank-ordered token bytes. Required.
-func TokenizerTokens(v ...float64) Option {
-	return With("tokens", Numbers(v...))
+// TokenizerTokens sets tokens: byte strings (Python's list of bytes). Rank-ordered token bytes. Required.
+func TokenizerTokens(v ...[]byte) Option {
+	return With("tokens", ByteStrings(v...))
 }
 
-// TokenizerMerges sets merges: (left, right) byte pairs. Required.
-func TokenizerMerges(v ...float64) Option {
-	return With("merges", Numbers(v...))
+// TokenizerMerges sets merges: byte strings (Python's list of bytes). (left, right) byte pairs. Required.
+func TokenizerMerges(v ...[]byte) Option {
+	return With("merges", ByteStrings(v...))
 }
 
 // TokenizerPattern sets pattern: A name in PATTERNS. Required.
@@ -28649,7 +28644,7 @@ func (e *TrainedBpeVocabulary) base() *Model {
 }
 
 // NewTrainedBpeVocabulary makes a TrainedBpeVocabulary from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewTrainedBpeVocabulary(tokens []float64, merges Value, stats Value, opts ...Option) (*TrainedBpeVocabulary, error) {
+func NewTrainedBpeVocabulary(tokens [][]byte, merges Value, stats Value, opts ...Option) (*TrainedBpeVocabulary, error) {
 	m_, err_ := newModel("TrainedBpeVocabulary", append([]Option{TrainedBpeVocabularyTokens(tokens...), TrainedBpeVocabularyMerges(merges), TrainedBpeVocabularyStats(stats)}, opts...))
 	if err_ != nil {
 		return nil, err_
@@ -28677,9 +28672,9 @@ func (e *TrainedBpeVocabulary) Clone() (*TrainedBpeVocabulary, error) {
 	return &TrainedBpeVocabulary{m}, nil
 }
 
-// TrainedBpeVocabularyTokens sets tokens: Token byte strings in rank order. Required.
-func TrainedBpeVocabularyTokens(v ...float64) Option {
-	return With("tokens", Numbers(v...))
+// TrainedBpeVocabularyTokens sets tokens: byte strings (Python's list of bytes). Token byte strings in rank order. Required.
+func TrainedBpeVocabularyTokens(v ...[]byte) Option {
+	return With("tokens", ByteStrings(v...))
 }
 
 // TrainedBpeVocabularyMerges sets merges (list|array: give a Value, such as Int, Float, Str, Dict or None): (left_id, right_id, new_id) in the order the merges were made. Required.
@@ -33679,9 +33674,9 @@ func (e *RadiusNeighborsClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters.
-func (e *RadiusNeighborsClassifier) EffectiveMetricParams() ([]float64, error) {
-	return attributeVector[float64](e.base(), "effective_metric_params_")
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's dict over the manifest's keys.
+func (e *RadiusNeighborsClassifier) EffectiveMetricParams() (map[string]float64, error) {
+	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
 }
 
 // OutlierLabel returns the fitted attribute outlier_label_: The label given to a query with no neighbor, per output (None when no outlier rule is set). Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -33882,9 +33877,9 @@ func (e *RadiusNeighborsRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters.
-func (e *RadiusNeighborsRegressor) EffectiveMetricParams() ([]float64, error) {
-	return attributeVector[float64](e.base(), "effective_metric_params_")
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's dict over the manifest's keys.
+func (e *RadiusNeighborsRegressor) EffectiveMetricParams() (map[string]float64, error) {
+	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
 }
 
 var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegressor", fit: radiusNeighborsRegressorFitMethod, methods: []*methodInfo{radiusNeighborsRegressorFitMethod, radiusNeighborsRegressorPredictMethod, radiusNeighborsRegressorScoreMethod, radiusNeighborsRegressorRadiusNeighborsMethod, radiusNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_"}}
@@ -40973,9 +40968,13 @@ func (e *SGD) base() *Model {
 }
 
 // NewSGD makes a SGD from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewSGD(params Value, opts ...Option) (*SGD, error) {
-	m_, err_ := newModel("SGD", append([]Option{SGDParams(params)}, opts...))
+func NewSGD(params []Array, opts ...Option) (*SGD, error) {
+	m_, err_ := newModel("SGD", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(sGDBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &SGD{m_}, nil
@@ -40999,11 +40998,6 @@ func (e *SGD) Clone() (*SGD, error) {
 		return nil, err
 	}
 	return &SGD{m}, nil
-}
-
-// SGDParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group. Required.
-func SGDParams(v Value) Option {
-	return With("params", v)
 }
 
 // SGDLr sets lr: Learning rate. Default: 0.001.
@@ -41083,8 +41077,8 @@ func SGDDeviceNone() Option {
 
 var sGDBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDBindParamsGroups.
-func (e *SGD) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDBindParamsGroups.
+func (e *SGD) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(sGDBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -41103,8 +41097,8 @@ func SGDBindParamsGroupsNone() CallOption {
 var sGDStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDStepMaxNorm; it returns total_norm (data).
-func (e *SGD) Step(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *SGD) Step(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(sGDStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -41128,8 +41122,8 @@ func SGDStepMaxNormNone() CallOption {
 var sGDStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepAccumulated runs the Python method step_accumulated (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDStepAccumulatedTokens, SGDStepAccumulatedMaxNorm; it returns total_norm (data).
-func (e *SGD) StepAccumulated(params []Array, microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, microbatchGrads...), []string(nil)
+func (e *SGD) StepAccumulated(microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), microbatchGrads...), []string(nil)
 	r, err := e.base().callAdmit(sGDStepAccumulatedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{SGDStepAccumulatedTokens(tokens)}, opts...))
 	if err != nil {
 		return nil, err
@@ -41216,8 +41210,8 @@ func (e *SGD) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
 var sGDParamsToDeviceMethod = &methodInfo{name: "params_to_device", op: opPredict, fitOutput: 0, query: 7, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToDevice runs the Python method params_to_device (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *SGD) ParamsToDevice(params []Array, opts ...CallOption) (*SGD, error) {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *SGD) ParamsToDevice(opts ...CallOption) (*SGD, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	if _, err := e.base().callAdmit(sGDParamsToDeviceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -41227,8 +41221,8 @@ func (e *SGD) ParamsToDevice(params []Array, opts ...CallOption) (*SGD, error) {
 var sGDParamsToHostMethod = &methodInfo{name: "params_to_host", op: opPredict, fitOutput: 0, query: 8, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToHost runs the Python method params_to_host (a typed core admission: the values in Python's order, checked by the core).
-func (e *SGD) ParamsToHost(params []Array, opts ...CallOption) error {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *SGD) ParamsToHost(opts ...CallOption) error {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	_, err := e.base().callAdmit(sGDParamsToHostMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
 }
@@ -41256,8 +41250,8 @@ func (e *SGD) GradsToHost(grads []Array, opts ...CallOption) error {
 var sGDStepDeviceMethod = &methodInfo{name: "step_device", op: opPredict, fitOutput: 0, query: 11, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepDevice runs the Python method step_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDStepDeviceMaxNorm; it returns total_norm (data).
-func (e *SGD) StepDevice(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *SGD) StepDevice(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(sGDStepDeviceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -41393,6 +41387,46 @@ func (e *SGD) BufInitialized() ([]int32, error) {
 	return attributeVector[int32](e.base(), "buf_initialized")
 }
 
+// Momentum returns the fitted attribute momentum: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) Momentum() (any, error) {
+	return e.base().Param("momentum")
+}
+
+// Dampening returns the fitted attribute dampening: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) Dampening() (any, error) {
+	return e.base().Param("dampening")
+}
+
+// WeightDecay returns the fitted attribute weight_decay: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) WeightDecay() (any, error) {
+	return e.base().Param("weight_decay")
+}
+
+// Nesterov returns the fitted attribute nesterov: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) Nesterov() (any, error) {
+	return e.base().Param("nesterov")
+}
+
+// Maximize returns the fitted attribute maximize: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) Maximize() (any, error) {
+	return e.base().Param("maximize")
+}
+
+// AccumulationSteps returns the fitted attribute accumulation_steps: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) AccumulationSteps() (any, error) {
+	return e.base().Param("accumulation_steps")
+}
+
+// NumericMode returns the fitted attribute numeric_mode: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) NumericMode() (any, error) {
+	return e.base().Param("numeric_mode")
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *SGD) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
@@ -41408,9 +41442,13 @@ func (e *Adam) base() *Model {
 }
 
 // NewAdam makes a Adam from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdam(params Value, opts ...Option) (*Adam, error) {
-	m_, err_ := newModel("Adam", append([]Option{AdamParams(params)}, opts...))
+func NewAdam(params []Array, opts ...Option) (*Adam, error) {
+	m_, err_ := newModel("Adam", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(adamBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &Adam{m_}, nil
@@ -41434,11 +41472,6 @@ func (e *Adam) Clone() (*Adam, error) {
 		return nil, err
 	}
 	return &Adam{m}, nil
-}
-
-// AdamParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place; or parameter groups. Required.
-func AdamParams(v Value) Option {
-	return With("params", v)
 }
 
 // AdamLr sets lr: Learning rate. Default: 0.001.
@@ -41513,8 +41546,8 @@ func AdamDeviceNone() Option {
 
 var adamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamBindParamsGroups.
-func (e *Adam) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamBindParamsGroups.
+func (e *Adam) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(adamBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -41533,8 +41566,8 @@ func AdamBindParamsGroupsNone() CallOption {
 var adamStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamStepMaxNorm; it returns total_norm (data).
-func (e *Adam) Step(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Adam) Step(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(adamStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -41558,8 +41591,8 @@ func AdamStepMaxNormNone() CallOption {
 var adamStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepAccumulated runs the Python method step_accumulated (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamStepAccumulatedTokens, AdamStepAccumulatedMaxNorm; it returns total_norm (data).
-func (e *Adam) StepAccumulated(params []Array, microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, microbatchGrads...), []string(nil)
+func (e *Adam) StepAccumulated(microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), microbatchGrads...), []string(nil)
 	r, err := e.base().callAdmit(adamStepAccumulatedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{AdamStepAccumulatedTokens(tokens)}, opts...))
 	if err != nil {
 		return nil, err
@@ -41646,8 +41679,8 @@ func (e *Adam) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
 var adamParamsToDeviceMethod = &methodInfo{name: "params_to_device", op: opPredict, fitOutput: 0, query: 7, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToDevice runs the Python method params_to_device (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *Adam) ParamsToDevice(params []Array, opts ...CallOption) (*Adam, error) {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *Adam) ParamsToDevice(opts ...CallOption) (*Adam, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	if _, err := e.base().callAdmit(adamParamsToDeviceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -41657,8 +41690,8 @@ func (e *Adam) ParamsToDevice(params []Array, opts ...CallOption) (*Adam, error)
 var adamParamsToHostMethod = &methodInfo{name: "params_to_host", op: opPredict, fitOutput: 0, query: 8, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToHost runs the Python method params_to_host (a typed core admission: the values in Python's order, checked by the core).
-func (e *Adam) ParamsToHost(params []Array, opts ...CallOption) error {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *Adam) ParamsToHost(opts ...CallOption) error {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	_, err := e.base().callAdmit(adamParamsToHostMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
 }
@@ -41686,8 +41719,8 @@ func (e *Adam) GradsToHost(grads []Array, opts ...CallOption) error {
 var adamStepDeviceMethod = &methodInfo{name: "step_device", op: opPredict, fitOutput: 0, query: 11, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepDevice runs the Python method step_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamStepDeviceMaxNorm; it returns total_norm (data).
-func (e *Adam) StepDevice(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Adam) StepDevice(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(adamStepDeviceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -41823,6 +41856,41 @@ func (e *Adam) BufInitialized() ([]int32, error) {
 	return attributeVector[int32](e.base(), "buf_initialized")
 }
 
+// Betas returns the fitted attribute betas: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) Betas() (any, error) {
+	return e.base().Param("betas")
+}
+
+// Eps returns the fitted attribute eps: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) Eps() (any, error) {
+	return e.base().Param("eps")
+}
+
+// WeightDecay returns the fitted attribute weight_decay: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) WeightDecay() (any, error) {
+	return e.base().Param("weight_decay")
+}
+
+// Maximize returns the fitted attribute maximize: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) Maximize() (any, error) {
+	return e.base().Param("maximize")
+}
+
+// AccumulationSteps returns the fitted attribute accumulation_steps: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) AccumulationSteps() (any, error) {
+	return e.base().Param("accumulation_steps")
+}
+
+// NumericMode returns the fitted attribute numeric_mode: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) NumericMode() (any, error) {
+	return e.base().Param("numeric_mode")
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *Adam) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
@@ -41838,9 +41906,13 @@ func (e *AdamW) base() *Model {
 }
 
 // NewAdamW makes a AdamW from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdamW(params Value, opts ...Option) (*AdamW, error) {
-	m_, err_ := newModel("AdamW", append([]Option{AdamWParams(params)}, opts...))
+func NewAdamW(params []Array, opts ...Option) (*AdamW, error) {
+	m_, err_ := newModel("AdamW", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(adamWBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &AdamW{m_}, nil
@@ -41864,11 +41936,6 @@ func (e *AdamW) Clone() (*AdamW, error) {
 		return nil, err
 	}
 	return &AdamW{m}, nil
-}
-
-// AdamWParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place; or parameter groups. Required.
-func AdamWParams(v Value) Option {
-	return With("params", v)
 }
 
 // AdamWLr sets lr: Learning rate. Default: 0.001.
@@ -41943,8 +42010,8 @@ func AdamWDeviceNone() Option {
 
 var adamWBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWBindParamsGroups.
-func (e *AdamW) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWBindParamsGroups.
+func (e *AdamW) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(adamWBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -41963,8 +42030,8 @@ func AdamWBindParamsGroupsNone() CallOption {
 var adamWStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWStepMaxNorm; it returns total_norm (data).
-func (e *AdamW) Step(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *AdamW) Step(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(adamWStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -41988,8 +42055,8 @@ func AdamWStepMaxNormNone() CallOption {
 var adamWStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepAccumulated runs the Python method step_accumulated (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWStepAccumulatedTokens, AdamWStepAccumulatedMaxNorm; it returns total_norm (data).
-func (e *AdamW) StepAccumulated(params []Array, microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, microbatchGrads...), []string(nil)
+func (e *AdamW) StepAccumulated(microbatchGrads []Array, tokens int64, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), microbatchGrads...), []string(nil)
 	r, err := e.base().callAdmit(adamWStepAccumulatedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{AdamWStepAccumulatedTokens(tokens)}, opts...))
 	if err != nil {
 		return nil, err
@@ -42076,8 +42143,8 @@ func (e *AdamW) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
 var adamWParamsToDeviceMethod = &methodInfo{name: "params_to_device", op: opPredict, fitOutput: 0, query: 7, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToDevice runs the Python method params_to_device (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *AdamW) ParamsToDevice(params []Array, opts ...CallOption) (*AdamW, error) {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *AdamW) ParamsToDevice(opts ...CallOption) (*AdamW, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	if _, err := e.base().callAdmit(adamWParamsToDeviceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -42087,8 +42154,8 @@ func (e *AdamW) ParamsToDevice(params []Array, opts ...CallOption) (*AdamW, erro
 var adamWParamsToHostMethod = &methodInfo{name: "params_to_host", op: opPredict, fitOutput: 0, query: 8, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // ParamsToHost runs the Python method params_to_host (a typed core admission: the values in Python's order, checked by the core).
-func (e *AdamW) ParamsToHost(params []Array, opts ...CallOption) error {
-	arrs_, keys_ := append([]Array{}, params...), []string(nil)
+func (e *AdamW) ParamsToHost(opts ...CallOption) error {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
 	_, err := e.base().callAdmit(adamWParamsToHostMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
 }
@@ -42116,8 +42183,8 @@ func (e *AdamW) GradsToHost(grads []Array, opts ...CallOption) error {
 var adamWStepDeviceMethod = &methodInfo{name: "step_device", op: opPredict, fitOutput: 0, query: 11, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StepDevice runs the Python method step_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWStepDeviceMaxNorm; it returns total_norm (data).
-func (e *AdamW) StepDevice(params []Array, grads []Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *AdamW) StepDevice(grads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	r, err := e.base().callAdmit(adamWStepDeviceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
 		return nil, err
@@ -42253,6 +42320,41 @@ func (e *AdamW) BufInitialized() ([]int32, error) {
 	return attributeVector[int32](e.base(), "buf_initialized")
 }
 
+// Betas returns the fitted attribute betas: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) Betas() (any, error) {
+	return e.base().Param("betas")
+}
+
+// Eps returns the fitted attribute eps: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) Eps() (any, error) {
+	return e.base().Param("eps")
+}
+
+// WeightDecay returns the fitted attribute weight_decay: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) WeightDecay() (any, error) {
+	return e.base().Param("weight_decay")
+}
+
+// Maximize returns the fitted attribute maximize: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) Maximize() (any, error) {
+	return e.base().Param("maximize")
+}
+
+// AccumulationSteps returns the fitted attribute accumulation_steps: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) AccumulationSteps() (any, error) {
+	return e.base().Param("accumulation_steps")
+}
+
+// NumericMode returns the fitted attribute numeric_mode: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) NumericMode() (any, error) {
+	return e.base().Param("numeric_mode")
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *AdamW) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
@@ -42268,9 +42370,13 @@ func (e *RMSprop) base() *Model {
 }
 
 // NewRMSprop makes a RMSprop from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewRMSprop(params Value, opts ...Option) (*RMSprop, error) {
-	m_, err_ := newModel("RMSprop", append([]Option{RMSpropParams(params)}, opts...))
+func NewRMSprop(params []Array, opts ...Option) (*RMSprop, error) {
+	m_, err_ := newModel("RMSprop", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(rMSpropBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &RMSprop{m_}, nil
@@ -42294,11 +42400,6 @@ func (e *RMSprop) Clone() (*RMSprop, error) {
 		return nil, err
 	}
 	return &RMSprop{m}, nil
-}
-
-// RMSpropParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func RMSpropParams(v Value) Option {
-	return With("params", v)
 }
 
 // RMSpropLr sets lr: Learning rate. Default: 0.01.
@@ -42353,8 +42454,8 @@ func RMSpropDeviceNone() Option {
 
 var rMSpropBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *RMSprop) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *RMSprop) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(rMSpropBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -42363,8 +42464,8 @@ func (e *RMSprop) BindParams(params []Array, opts ...CallOption) error {
 var rMSpropStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *RMSprop) Step(params []Array, grads []Array, opts ...CallOption) (*RMSprop, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *RMSprop) Step(grads []Array, opts ...CallOption) (*RMSprop, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(rMSpropStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -42503,9 +42604,13 @@ func (e *Adagrad) base() *Model {
 }
 
 // NewAdagrad makes a Adagrad from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdagrad(params Value, opts ...Option) (*Adagrad, error) {
-	m_, err_ := newModel("Adagrad", append([]Option{AdagradParams(params)}, opts...))
+func NewAdagrad(params []Array, opts ...Option) (*Adagrad, error) {
+	m_, err_ := newModel("Adagrad", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(adagradBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &Adagrad{m_}, nil
@@ -42529,11 +42634,6 @@ func (e *Adagrad) Clone() (*Adagrad, error) {
 		return nil, err
 	}
 	return &Adagrad{m}, nil
-}
-
-// AdagradParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func AdagradParams(v Value) Option {
-	return With("params", v)
 }
 
 // AdagradLr sets lr: Learning rate. Default: 0.01.
@@ -42583,8 +42683,8 @@ func AdagradDeviceNone() Option {
 
 var adagradBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *Adagrad) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *Adagrad) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(adagradBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -42593,8 +42693,8 @@ func (e *Adagrad) BindParams(params []Array, opts ...CallOption) error {
 var adagradStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *Adagrad) Step(params []Array, grads []Array, opts ...CallOption) (*Adagrad, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Adagrad) Step(grads []Array, opts ...CallOption) (*Adagrad, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(adagradStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -42728,9 +42828,13 @@ func (e *Lion) base() *Model {
 }
 
 // NewLion makes a Lion from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewLion(params Value, opts ...Option) (*Lion, error) {
-	m_, err_ := newModel("Lion", append([]Option{LionParams(params)}, opts...))
+func NewLion(params []Array, opts ...Option) (*Lion, error) {
+	m_, err_ := newModel("Lion", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(lionBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &Lion{m_}, nil
@@ -42754,11 +42858,6 @@ func (e *Lion) Clone() (*Lion, error) {
 		return nil, err
 	}
 	return &Lion{m}, nil
-}
-
-// LionParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func LionParams(v Value) Option {
-	return With("params", v)
 }
 
 // LionLr sets lr: Learning rate. Default: 0.0001.
@@ -42798,8 +42897,8 @@ func LionDeviceNone() Option {
 
 var lionBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *Lion) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *Lion) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(lionBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -42808,8 +42907,8 @@ func (e *Lion) BindParams(params []Array, opts ...CallOption) error {
 var lionStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *Lion) Step(params []Array, grads []Array, opts ...CallOption) (*Lion, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Lion) Step(grads []Array, opts ...CallOption) (*Lion, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(lionStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -42943,9 +43042,13 @@ func (e *Adafactor) base() *Model {
 }
 
 // NewAdafactor makes a Adafactor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdafactor(params Value, opts ...Option) (*Adafactor, error) {
-	m_, err_ := newModel("Adafactor", append([]Option{AdafactorParams(params)}, opts...))
+func NewAdafactor(params []Array, opts ...Option) (*Adafactor, error) {
+	m_, err_ := newModel("Adafactor", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(adafactorBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &Adafactor{m_}, nil
@@ -42969,11 +43072,6 @@ func (e *Adafactor) Clone() (*Adafactor, error) {
 		return nil, err
 	}
 	return &Adafactor{m}, nil
-}
-
-// AdafactorParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays of one or two dimensions, updated in place. Required.
-func AdafactorParams(v Value) Option {
-	return With("params", v)
 }
 
 // AdafactorLr sets lr: Learning rate. Default: 0.01.
@@ -43028,8 +43126,8 @@ func AdafactorDeviceNone() Option {
 
 var adafactorBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *Adafactor) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *Adafactor) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(adafactorBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -43038,8 +43136,8 @@ func (e *Adafactor) BindParams(params []Array, opts ...CallOption) error {
 var adafactorStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *Adafactor) Step(params []Array, grads []Array, opts ...CallOption) (*Adafactor, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Adafactor) Step(grads []Array, opts ...CallOption) (*Adafactor, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(adafactorStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -43132,9 +43230,13 @@ func (e *LAMB) base() *Model {
 }
 
 // NewLAMB makes a LAMB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewLAMB(params Value, opts ...Option) (*LAMB, error) {
-	m_, err_ := newModel("LAMB", append([]Option{LAMBParams(params)}, opts...))
+func NewLAMB(params []Array, opts ...Option) (*LAMB, error) {
+	m_, err_ := newModel("LAMB", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(lAMBBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &LAMB{m_}, nil
@@ -43158,11 +43260,6 @@ func (e *LAMB) Clone() (*LAMB, error) {
 		return nil, err
 	}
 	return &LAMB{m}, nil
-}
-
-// LAMBParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func LAMBParams(v Value) Option {
-	return With("params", v)
 }
 
 // LAMBLr sets lr: Learning rate. Default: 0.001.
@@ -43237,8 +43334,8 @@ func LAMBDeviceNone() Option {
 
 var lAMBBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *LAMB) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *LAMB) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(lAMBBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -43247,8 +43344,8 @@ func (e *LAMB) BindParams(params []Array, opts ...CallOption) error {
 var lAMBStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *LAMB) Step(params []Array, grads []Array, opts ...CallOption) (*LAMB, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *LAMB) Step(grads []Array, opts ...CallOption) (*LAMB, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(lAMBStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -43382,9 +43479,13 @@ func (e *Adamax) base() *Model {
 }
 
 // NewAdamax makes a Adamax from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewAdamax(params Value, opts ...Option) (*Adamax, error) {
-	m_, err_ := newModel("Adamax", append([]Option{AdamaxParams(params)}, opts...))
+func NewAdamax(params []Array, opts ...Option) (*Adamax, error) {
+	m_, err_ := newModel("Adamax", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(adamaxBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &Adamax{m_}, nil
@@ -43408,11 +43509,6 @@ func (e *Adamax) Clone() (*Adamax, error) {
 		return nil, err
 	}
 	return &Adamax{m}, nil
-}
-
-// AdamaxParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func AdamaxParams(v Value) Option {
-	return With("params", v)
 }
 
 // AdamaxLr sets lr: Learning rate. Default: 0.002.
@@ -43457,8 +43553,8 @@ func AdamaxDeviceNone() Option {
 
 var adamaxBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *Adamax) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *Adamax) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(adamaxBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -43467,8 +43563,8 @@ func (e *Adamax) BindParams(params []Array, opts ...CallOption) error {
 var adamaxStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *Adamax) Step(params []Array, grads []Array, opts ...CallOption) (*Adamax, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *Adamax) Step(grads []Array, opts ...CallOption) (*Adamax, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(adamaxStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -43597,9 +43693,13 @@ func (e *NAdam) base() *Model {
 }
 
 // NewNAdam makes a NAdam from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewNAdam(params Value, opts ...Option) (*NAdam, error) {
-	m_, err_ := newModel("NAdam", append([]Option{NAdamParams(params)}, opts...))
+func NewNAdam(params []Array, opts ...Option) (*NAdam, error) {
+	m_, err_ := newModel("NAdam", opts)
 	if err_ != nil {
+		return nil, err_
+	}
+	if err_ := m_.bindHeld(nAdamBindParamsMethod, params); err_ != nil {
+		_ = m_.Close()
 		return nil, err_
 	}
 	return &NAdam{m_}, nil
@@ -43623,11 +43723,6 @@ func (e *NAdam) Clone() (*NAdam, error) {
 		return nil, err
 	}
 	return &NAdam{m}, nil
-}
-
-// NAdamParams sets params (array|list: give a Value, such as Int, Float, Str, Dict or None): float32 parameter arrays, updated in place. Required.
-func NAdamParams(v Value) Option {
-	return With("params", v)
 }
 
 // NAdamLr sets lr: Learning rate. Default: 0.002.
@@ -43682,8 +43777,8 @@ func NAdamDeviceNone() Option {
 
 var nAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// BindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
-func (e *NAdam) BindParams(params []Array, opts ...CallOption) error {
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+func (e *NAdam) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := e.base().callAdmit(nAdamBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
@@ -43692,8 +43787,8 @@ func (e *NAdam) BindParams(params []Array, opts ...CallOption) error {
 var nAdamStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *NAdam) Step(params []Array, grads []Array, opts ...CallOption) (*NAdam, error) {
-	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+func (e *NAdam) Step(grads []Array, opts ...CallOption) (*NAdam, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), grads...), []string(nil)
 	if _, err := e.base().callAdmit(nAdamStepMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -44126,6 +44221,11 @@ func (e *StepLR) Gamma() (float64, error) {
 	return attributeScalar[float64](e.base(), "gamma")
 }
 
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *StepLR) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var stepLRInfo = &estimatorInfo{name: "StepLR", fit: nil, methods: []*methodInfo{stepLRLrAtMethod, stepLRLrValuesMethod, stepLRBitsAtMethod, stepLRLrsMethod}, attributes: []string{"base_lr", "step_size", "gamma", "device"}}
 
 // ExponentialLR is The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.
@@ -44245,6 +44345,11 @@ func (e *ExponentialLR) BaseLr() (float64, error) {
 // Gamma returns the fitted attribute gamma: Decay per step, as stored.
 func (e *ExponentialLR) Gamma() (float64, error) {
 	return attributeScalar[float64](e.base(), "gamma")
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *ExponentialLR) Device() (any, error) {
+	return e.base().Param("device")
 }
 
 var exponentialLRInfo = &estimatorInfo{name: "ExponentialLR", fit: nil, methods: []*methodInfo{exponentialLRLrAtMethod, exponentialLRLrValuesMethod, exponentialLRBitsAtMethod, exponentialLRLrsMethod}, attributes: []string{"base_lr", "gamma", "device"}}
@@ -44408,6 +44513,11 @@ func (e *OneCycleLR) FinalDivFactor() (float64, error) {
 	return attributeScalar[float64](e.base(), "final_div_factor")
 }
 
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *OneCycleLR) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var oneCycleLRInfo = &estimatorInfo{name: "OneCycleLR", fit: nil, methods: []*methodInfo{oneCycleLRLrAtMethod, oneCycleLRLrValuesMethod, oneCycleLRBitsAtMethod, oneCycleLRLrsMethod}, attributes: []string{"max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "device"}}
 
 // ConstantLR is peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
@@ -44542,6 +44652,16 @@ func (e *ConstantLR) TotalSteps() (int64, error) {
 // MinLr returns the fitted attribute min_lr: 0.0 (ConstantLR does not use it).
 func (e *ConstantLR) MinLr() (float64, error) {
 	return attributeScalar[float64](e.base(), "min_lr")
+}
+
+// Kind returns the fitted attribute kind: 'constant' (the config's kind). The class's constant (no core read).
+func (e *ConstantLR) Kind() (string, error) {
+	return "constant", nil
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *ConstantLR) Device() (any, error) {
+	return e.base().Param("device")
 }
 
 var constantLRInfo = &estimatorInfo{name: "ConstantLR", fit: nil, methods: []*methodInfo{constantLRLrAtMethod, constantLRLrValuesMethod, constantLRBitsAtMethod, constantLRConfigMethod}, attributes: []string{"peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"}}
@@ -44685,6 +44805,16 @@ func (e *WarmupLinearLR) MinLr() (float64, error) {
 	return attributeScalar[float64](e.base(), "min_lr")
 }
 
+// Kind returns the fitted attribute kind: 'linear' (the config's kind). The class's constant (no core read).
+func (e *WarmupLinearLR) Kind() (string, error) {
+	return "linear", nil
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *WarmupLinearLR) Device() (any, error) {
+	return e.base().Param("device")
+}
+
 var warmupLinearLRInfo = &estimatorInfo{name: "WarmupLinearLR", fit: nil, methods: []*methodInfo{warmupLinearLRLrAtMethod, warmupLinearLRLrValuesMethod, warmupLinearLRBitsAtMethod, warmupLinearLRConfigMethod}, attributes: []string{"peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"}}
 
 // WarmupCosineLR is A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
@@ -44824,6 +44954,16 @@ func (e *WarmupCosineLR) TotalSteps() (int64, error) {
 // MinLr returns the fitted attribute min_lr: As stored (float32-rounded).
 func (e *WarmupCosineLR) MinLr() (float64, error) {
 	return attributeScalar[float64](e.base(), "min_lr")
+}
+
+// Kind returns the fitted attribute kind: 'cosine' (the config's kind). The class's constant (no core read).
+func (e *WarmupCosineLR) Kind() (string, error) {
+	return "cosine", nil
+}
+
+// Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
+func (e *WarmupCosineLR) Device() (any, error) {
+	return e.base().Param("device")
 }
 
 var warmupCosineLRInfo = &estimatorInfo{name: "WarmupCosineLR", fit: nil, methods: []*methodInfo{warmupCosineLRLrAtMethod, warmupCosineLRLrValuesMethod, warmupCosineLRBitsAtMethod, warmupCosineLRConfigMethod}, attributes: []string{"peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"}}
@@ -54688,8 +54828,8 @@ func (e *ImportedProgram) Free(opts ...CallOption) error {
 
 var importedProgramIoMethod = &methodInfo{name: "io", op: opPredict, fitOutput: 0, query: 2020, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Io runs the Python method io (a typed core admission: the values in Python's order, checked by the core); it returns io (data).
-func (e *ImportedProgram) Io(opts ...CallOption) (Array, error) {
+// io runs the Python method io (a typed core admission: the values in Python's order, checked by the core); it returns io (data).
+func (e *ImportedProgram) io(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(importedProgramIoMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
@@ -58103,9 +58243,9 @@ func (e *OneHotEncoder) Categories() ([]float32, error) {
 	return attributeVector[float32](e.base(), "categories_")
 }
 
-// DropIdx returns the fitted attribute drop_idx_: Index into `categories_[j]` of the dropped category of each column (None for no drop).
-func (e *OneHotEncoder) DropIdx() ([]int64, error) {
-	return attributeVector[int64](e.base(), "drop_idx_")
+// DropIdx returns the fitted attribute drop_idx_: Index into `categories_[j]` of the dropped category of each column (None for no drop). An entry equal to -1 is nil (Python's None); an empty read is nil.
+func (e *OneHotEncoder) DropIdx() ([]*int64, error) {
+	return sentinelAttribute(e.base(), "drop_idx_", -1)
 }
 
 var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "drop_idx_"}}
@@ -83801,17 +83941,17 @@ func SmallByteLanguageModelTrainerFromCheckpointBinaryDeviceNone() Option {
 }
 
 // NewSmallByteLanguageModelTrainerFromCheckpointBytes is Python's SmallByteLanguageModelTrainer.from_checkpoint_bytes(...): Restore a trainer from the bytes of a JSON checkpoint.
-func NewSmallByteLanguageModelTrainerFromCheckpointBytes(encoded Value, opts ...Option) (*SmallByteLanguageModelTrainer, error) {
-	m_, err_ := newModel("SmallByteLanguageModelTrainer.from_checkpoint_bytes", append([]Option{SmallByteLanguageModelTrainerFromCheckpointBytesEncoded(encoded)}, opts...))
+func NewSmallByteLanguageModelTrainerFromCheckpointBytes(encoded [][]byte, opts ...Option) (*SmallByteLanguageModelTrainer, error) {
+	m_, err_ := newModel("SmallByteLanguageModelTrainer.from_checkpoint_bytes", append([]Option{SmallByteLanguageModelTrainerFromCheckpointBytesEncoded(encoded...)}, opts...))
 	if err_ != nil {
 		return nil, err_
 	}
 	return &SmallByteLanguageModelTrainer{m_}, nil
 }
 
-// SmallByteLanguageModelTrainerFromCheckpointBytesEncoded sets encoded (array|bytes: give a Value, such as Int, Float, Str, Dict or None): The checkpoint contents (its bytes, 0 .. 255 each). Required.
-func SmallByteLanguageModelTrainerFromCheckpointBytesEncoded(v Value) Option {
-	return With("encoded", v)
+// SmallByteLanguageModelTrainerFromCheckpointBytesEncoded sets encoded: byte strings (Python's list of bytes). The checkpoint contents (its bytes, 0 .. 255 each). Required.
+func SmallByteLanguageModelTrainerFromCheckpointBytesEncoded(v ...[]byte) Option {
+	return With("encoded", ByteStrings(v...))
 }
 
 // SmallByteLanguageModelTrainerFromCheckpointBytesResident sets resident: As for the constructor. Default: None.
@@ -84045,7 +84185,7 @@ func BpeTokenizerFromFilesDeviceNone() Option {
 }
 
 // NewBpeTokenizerFromTokenBytes is Python's BpeTokenizer.from_token_bytes(...): Build a tokenizer from a list of token byte strings; a token's rank (and id) is its index.
-func NewBpeTokenizerFromTokenBytes(tokens []float64, opts ...Option) (*BpeTokenizer, error) {
+func NewBpeTokenizerFromTokenBytes(tokens [][]byte, opts ...Option) (*BpeTokenizer, error) {
 	m_, err_ := newModel("BpeTokenizer.from_token_bytes", append([]Option{BpeTokenizerFromTokenBytesTokens(tokens...)}, opts...))
 	if err_ != nil {
 		return nil, err_
@@ -84053,9 +84193,9 @@ func NewBpeTokenizerFromTokenBytes(tokens []float64, opts ...Option) (*BpeTokeni
 	return &BpeTokenizer{m_}, nil
 }
 
-// BpeTokenizerFromTokenBytesTokens sets tokens: The token byte strings, the 256 single bytes among them. Required.
-func BpeTokenizerFromTokenBytesTokens(v ...float64) Option {
-	return With("tokens", Numbers(v...))
+// BpeTokenizerFromTokenBytesTokens sets tokens: byte strings (Python's list of bytes). The token byte strings, the 256 single bytes among them. Required.
+func BpeTokenizerFromTokenBytesTokens(v ...[]byte) Option {
+	return With("tokens", ByteStrings(v...))
 }
 
 // BpeTokenizerFromTokenBytesDevice sets device: As for the constructor. One of 'gpu', 'cpu'. Default: None.

@@ -33,6 +33,14 @@ s.dict_keys = {};
 s.sentinel_names = cell(1, 0);
 s.sentinels = zeros(1, 0);
 s.compose_specs = {};
+s.held_param = '';
+s.held_method = '';
+s.held_array = '';
+s.dict_param = '';
+s.dict_method = '';
+s.answer_names = cell(1, 0);
+s.answer_forms = cell(1, 0);
+s.answer_values = {};
 s.method_names = {'fit', 'predict_partial_hazard', 'predict_log_partial_hazard', 'predict_cumulative_hazard', ...
     'predict_survival_function', 'predict_median', 'predict_percentile', 'predict_expectation', ...
     'log_likelihood_ratio_test'};

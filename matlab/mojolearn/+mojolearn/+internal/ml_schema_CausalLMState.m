@@ -27,7 +27,15 @@ s.dict_keys = {};
 s.sentinel_names = cell(1, 0);
 s.sentinels = zeros(1, 0);
 s.compose_specs = {};
+s.held_param = '';
+s.held_method = '';
+s.held_array = '';
+s.dict_param = '';
+s.dict_method = '';
+s.answer_names = cell(1, 0);
+s.answer_forms = cell(1, 0);
+s.answer_values = {};
 s.method_names = {'load_layers'};
 s.method_info = cell(1, 1);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'layers'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'layers'}}, 'array_variadic', logical([1]), 'array_dtypes', {{{'F32', 'I64', 'I32'}}}, 'arrays_named', true, 'ragged', false, 'x_dtype', '', 'out_names', {{'none'}}, 'out_kinds', {{'none'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'layers'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'layers'}}, 'array_variadic', logical([1]), 'array_dtypes', {{{'F32', 'I64', 'I32'}}}, 'arrays_named', true, 'ragged', false, 'x_dtype', '', 'out_names', {{'none'}}, 'out_kinds', {{'none'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

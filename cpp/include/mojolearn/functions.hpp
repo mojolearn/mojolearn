@@ -12485,7 +12485,7 @@ namespace training {
 struct residual_dropout_params {
     /// float, default 0.5: Drop probability in [0, 1).
     std::optional<Value> p;
-    /// int or str, default 0: 64-bit seed in [0, 2**64).
+    /// int or str, default 0: 64-bit seed in [0, 2**64). An integer beyond int64: Value::decimal(digits).
     std::optional<Value> seed;
     /// int, default 0: 32-bit stream id.
     std::optional<Value> stream;
@@ -12527,7 +12527,7 @@ namespace training {
 struct residual_dropout_backward_params {
     /// float, default 0.5: The forward's p.
     std::optional<Value> p;
-    /// int or str, default 0: The forward's seed.
+    /// int or str, default 0: The forward's seed. An integer beyond int64: Value::decimal(digits).
     std::optional<Value> seed;
     /// int, default 0: The forward's stream.
     std::optional<Value> stream;
@@ -16268,39 +16268,28 @@ inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &
 
 
 
-/// The parameters of digest (Python's names); a field left unset is not sent: the core's default applies.
-struct digest_params {
-    /// str or None, default None: The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one encoder.
-    std::optional<Value> structure;
-
-    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-    detail::Pack pack() const {
-        detail::Pack pack_values;
-        pack_values.reserve(1);
-        if (structure) pack_values.add("structure", *structure);
-        return pack_values;
-    }
-};
-
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 /// Python: digest(value=None). Returns the array value (U8 [m]).
-inline AnyArray digest(const Input &value = Input(), const std::vector<Input> &items = {}, const digest_params &params = digest_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray digest(const DigestValue &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
+    const detail::DigestParts parts_ = detail::digest_parts(value);  // the one encoder, once
+    const Value structure_(parts_.structure);
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
-    const std::size_t count = 1 + items.size();
+    const std::size_t count = 1 + parts_.items.size();
     names.reserve(count);
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     names.push_back("value");
-    arrays.push_back(value);
-    for (const Input &item : items) {
+    arrays.push_back(parts_.array);
+    for (const Input &item : parts_.items) {
         names.push_back("items");
         arrays.push_back(item);
     }
-    detail::Pack values = params.pack();
+    detail::Pack values;
     values.add_all(keywords);
+    if (!parts_.whole) values.add("structure", structure_);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer.take(0);
 }

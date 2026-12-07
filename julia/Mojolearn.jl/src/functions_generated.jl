@@ -1687,16 +1687,19 @@ numeric_profile_measured(; profile, vendor = Mojolearn._UNSET, kwargs...) = Mojo
 export numeric_profile_measured
 
 """
-    digest(; value, kwargs...)
+    digest(value; kwargs...)
 
 The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 
-- `value`: an array (F32/F64/I32/I64), optional.
-- `structure` (default `nothing`): The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one encoder.
+- `value`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord`, numeric arrays inside (passed as they are).
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-digest(; value = nothing, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_digest, (value = value,), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+function digest(value; kwargs...)
+    whole_, structure_, items_ = Mojolearn._digest_parts(value)
+    whole_ === nothing || return Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_digest, (value = whole_,), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+    return Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_digest, (items = items_,), (structure = structure_,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+end
 
 export digest
 

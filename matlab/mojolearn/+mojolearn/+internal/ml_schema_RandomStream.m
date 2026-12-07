@@ -27,6 +27,14 @@ s.dict_keys = {};
 s.sentinel_names = cell(1, 0);
 s.sentinels = zeros(1, 0);
 s.compose_specs = {};
+s.held_param = '';
+s.held_method = '';
+s.held_array = '';
+s.dict_param = '';
+s.dict_method = '';
+s.answer_names = cell(1, 0);
+s.answer_forms = cell(1, 0);
+s.answer_values = {};
 s.method_names = {'random', 'uniform', 'normal', 'standard_normal', 'exponential', 'standard_exponential', 'gamma', ...
     'standard_gamma', 'integers', 'permutation', 'state_dict', 'load_state_dict'};
 s.method_info = cell(1, 12);
