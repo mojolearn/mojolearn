@@ -1766,13 +1766,27 @@ def _dict_given(given, mapping):
     for k, v in dict(mapping).items():
         out.append((str(k).encode("utf-8"), v, "array"))
     return out
+
+
+def _with_arrays(given, pairs):
     """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
-    descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name."""
-    out = dict(given or {})
+    descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name.
+    (lane parity29: `given` is `_given`'s list of (key bytes, value, vtype), and so is the answer; genfix round 8's
+    `_dict_given` insert had cut this def's line, and its old body read `given` as a dict, which `_given` never makes.)"""
+    out = list(given or [])
     for key, v in pairs:
         if v is not None:
-            out[key] = v
+            out.append((key.encode("utf-8"), v, "array"))
     return out or None
+
+
+def _given_value(kw, name):
+    """The value of keyword `name` among a call's given keywords (`_given`'s (key bytes, value, vtype)), or None."""
+    key = name.encode("utf-8")
+    for k, v, _vtype in kw or ():
+        if k == key:
+            return v
+    return None
 
 
 def _rebuild_from_state(cls, params, state):
@@ -3140,7 +3154,7 @@ class _Estimator:
         fit). A fit method whose outputs are a RESULT is `_named`'s."""
         _usable(slot)
         d = self.__dict__
-        if slot.array_kw and kw and any(kw.get(k) is not None for k in slot.array_kw):
+        if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
@@ -3622,11 +3636,14 @@ class _Estimator:
         d = self.__dict__
         if d["_pending"]:
             self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)
-        pairs, rest = [], {}
-        for key, v in kw.items():
+        # (lane parity29: kw is `_given`'s list of (key bytes, value, vtype); the keywords that are not arrays go on as
+        # that list, `_keywords`' form)
+        pairs, rest = [], []
+        for key_b, v, vtype in kw:
+            key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
             items = slot.array_kw.get(key, -1)
             if items == -1:
-                rest[key] = v
+                rest.append((key_b, v, vtype))
             elif v is None:
                 continue
             elif items:

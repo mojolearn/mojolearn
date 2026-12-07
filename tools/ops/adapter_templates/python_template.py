@@ -487,8 +487,13 @@ def python_method_reason(m):
         # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
         # (lack-a W1: a name Python takes and never reads, "unused", is rendered `name=None` and passes nothing)
         if name not in INPUT_NAMES and name not in keywords and name not in unused(m) and name not in aliases(m) \
-                and name not in fit_keyword_arrays(m):
+                and name not in fit_keyword_arrays(m) and name not in (m.get("python_tuple_keyword") or {}) \
+                and not (m.get("dict_keywords") and name == m.get("python_dict_keyword")):
             # (parity-nn W-NN22: a fit's keyword array may take a position too: fit(X, y, lengths, ...))
+            # (lane parity29: genfix round 8 let a tuple argument of keywords (the recurrent step's `state`) and a dict
+            # argument whose entries are keywords (the recurrent load_state_dict's `state`) through the
+            # python_positional check above but not this one, so both methods were still refused for LSTM / GRU / RNN
+            # x6 although method_lines lays them out: `_tuple_items` / `_dict_given`)
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in offer.flag_methods(m):
         try:
