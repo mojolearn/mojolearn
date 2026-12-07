@@ -124,14 +124,20 @@
     },
     {
       "name": "digest", "python": "bindings/mojolearn/_mode.py digest",
-      "doc": "The hash of an array, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same array (a Result holding it as value_). In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.",
+      "doc": "The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.",
       "signature": ["value"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 9, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
-      "arrays": [{"name": "value", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "pack": {"address": 3}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "doc": "The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ."}],
-      "params": [],
+      "arrays": [
+        {"name": "value", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 3}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "doc": "The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. Absent when the value is not an array (then `structure` is given)."},
+        {"name": "items", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "adapter_filled": "value", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arrays inside a value that is not itself an array (a list or dict holding arrays, a numpy scalar as rank 0), in the order `structure` names them (a<k>;), each in its own dtype, row-major."}
+      ],
+      "params": [
+        {"name": "structure", "type": "ignored", "default": null, "adapter_filled": "value", "kind_texts": ["TypeError: digest(): the structure is a text", "TypeError: digest(): the structure is a text", "TypeError: digest(): the structure is a text", "", "", "TypeError: digest(): the structure is a text", "TypeError: digest(): the structure is a text", "TypeError: digest(): the structure is a text"], "stage": "construct", "value": "str|None", "doc": "The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one encoder."}
+      ],
+      "texts": [{"param": "structure", "address": 1, "length": {"int": 1}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the digest (a JSON string)."}],
-      "note": "Lane misc-b (2026-12-07): served. rank_pack (core/function_call.mojo rank_slot, lane P3-F9 SN7) writes the caller's rank into int 7, which core/runtime_fn_entry.mojo runtime_digest_array reads (shape (n,) for rank 1, (n, k) for rank 2), so the c_pending of P3-F9 went. A fitted model's digest is mojolearn_member_digest (every adapter's digest_), a RESULT's mojolearn_result_digest; Python's digest(value) of a scalar, a text or a container of those has no C form here (an adapter passes an array)."
+      "note": "Lane misc-b (2026-12-07): served for an array. rank_pack (core/function_call.mojo rank_slot, lane P3-F9 SN7) writes the caller's rank into int 7, which core/runtime_fn_entry.mojo runtime_digest_array reads (shape (n,) for rank 1, (n, k) for rank 2). Lane misc-b2 (2026-12-07): every other value through `structure` and `items` (adapter_filled: not in the public signature; the generated digest(value) fills them from its one argument: WIRING W-DIGEST of misc-b2-RESULT.md), hashed by core/runtime_digest_value.mojo exactly as bindings/fitted_digest_door.mojo digest_value_text walks it. A fitted model's digest is mojolearn_member_digest (every adapter's digest_), a RESULT's mojolearn_result_digest."
     },
     {
       "name": "set_numeric_mode", "python": "bindings/mojolearn/_backend.py set_default_mode",

@@ -29,7 +29,9 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
   RUNTIME_OP_SET_PROFILE 6        text a name, int 3 use
   RUNTIME_OP_PROFILES 7           no input
   RUNTIME_OP_MEASURED 8           text a profile, text b vendor (address 0: None)
-  RUNTIME_OP_DIGEST 9             address 3, ints 4-7: one array (Python's `digest(array)`)
+  RUNTIME_OP_DIGEST 9             address 3, ints 4-7: one array (Python's `digest(array)`); or (lane misc-b2) any
+                                  other value: its structure text at address 1 (length int 1) and its arrays in the
+                                  ARRAY LIST at address 4 (core/runtime_digest_value.mojo)
   RUNTIME_OP_SET_NUMERIC_MODE 16  text a the mode (address 1 0: None), its length int 1
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
@@ -56,6 +58,7 @@ from core.member_route_rule import (
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
 from core.fitted_digest import fitted_digest_hex
+from core.runtime_digest_value import runtime_digest_value
 from core.native_archive_write import NativeArchiveMember
 from core.numeric_profile_table import (
     np_json_text, np_default, np_set_default, np_profiles_json, np_measured_json, NP_USE_INFERENCE, NP_USE_TRAINING,
@@ -285,6 +288,11 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return np_measured_json(_text_at(a[1], q[1]) if a[1] else String(""), given,
                                 _text_at(a[2], q[2]) if given else String(""))
     if operation == RUNTIME_OP_DIGEST:
+        if a[1] != 0:
+            # lane misc-b2: any other value (a scalar, a text, None, a container, a result object, arrays inside it):
+            # its structure text at address 1 (length int 1) and its arrays in the ARRAY LIST at address 4
+            # (core/runtime_digest_value.mojo, Python's walk); a structure text is never empty
+            return np_json_text(runtime_digest_value(a[1], q[1], a[4]))
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
