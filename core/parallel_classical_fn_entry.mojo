@@ -94,7 +94,9 @@ from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WO
 from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
 from core.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT,
+)
 from core.device_route import VENDOR_METAL
 from resample.fn_entry import resample_fn_entry_v1, RS_FN_ADDRESSES, RS_FN_INTS, RS_FN_FLOATS
 
@@ -240,26 +242,46 @@ def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def _fast_word(mode: SchemaValue, refusal: String) raises:
+    """fast-refusals (2026-12-07): a `fast` library's mode rule for every driver: absent, or exactly 'fast' (this
+    library's own word). The IDENTICAL-only rule existed for the bit contract, which `fast` does not carry; the
+    driver's multi-device step itself refuses in plain words where `fast` has no kernel for it (cholesky, solver,
+    svm, hierarchy, gbdt, the pinned Gram outputs). A model worded 'identical' belongs to the identical library."""
+    if mode.kind == SCHEMA_VALUE_NONE:
+        return
+    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "fast":
+        return
+    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "identical":
+        raise Error(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT))
+    raise Error("ValueError: " + refusal)
+
+
 def _identical_word(entry: MemberStatePtr, refusal: String) raises:
     """The drivers' `optional` mode policy (bindings/parallel_public_native_run.mojo `public_identical_admit` of the
-    model's own word): absent, or exactly 'identical'."""
+    model's own word): absent, or exactly 'identical'. In a `fast` library (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, refusal)
+        return
     if mode.kind == SCHEMA_VALUE_NONE:
         return
     if mode.kind != SCHEMA_VALUE_TEXT or mode.text != "identical":
         raise Error("ValueError: " + refusal)
 
 
-def _identical_library(refusal: String) raises:
-    """The `default` mode policy (fit_coordinate_descent): the process default, which is this library's mode."""
-    comptime if MEMBER_ROUTE_MODE != 1:
-        raise Error("ValueError: " + refusal)
+# fast-refusals (2026-12-07): `_identical_library` (the `default` policy of fit_coordinate_descent: refuse in every
+# `fast` library) is deleted. Its decision was the bit contract alone; in a `fast` library the fit runs on one device
+# and solver/multi_gpu.mojo refuses several devices in plain words (no fast multi-device dot).
 
 
 def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
     """The direct drivers' rule (bindings/parallel_plan_door.mojo `plan_require_identical`): absent, 'identical', or
-    'fast' where the identical set answers it for the door `family` (core/mode_answer.mojo)."""
+    'fast' where the identical set answers it for the door `family` (core/mode_answer.mojo). In a `fast` library
+    (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, refusal)
+        return
     if mode.kind == SCHEMA_VALUE_NONE:
         return
     if mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(mode.text, family):
@@ -432,8 +454,13 @@ def _fit_kmeans(a: _IP, q: _IP, devices: List[Int]) raises:
 def _fit_cd(a: _IP, q: _IP, devices: List[Int]) raises:
     var entry = _state(q[_I_HANDLE])
     _refuse_class(_is(entry, "Lasso") or _is(entry, "ElasticNet"), "TypeError: requires mojolearn.Lasso")
-    # mode policy `default`: the process default (bindings/mojolearn/_parallel_plans_linear.py mode='default')
-    _identical_library("parallel fit_coordinate_descent requires IDENTICAL numeric mode")
+    # mode policy `default`: the process default (bindings/mojolearn/_parallel_plans_linear.py mode='default'), which
+    # is this library's mode. fast-refusals (2026-12-07): a `fast` library fits on ONE device; its coordinate dot is
+    # gemv_n, which reads no plan (solver/impl/cd.mojo), so several devices are refused here rather than run on one.
+    comptime if MEMBER_ROUTE_MODE != 1:
+        if len(devices) > 1:
+            raise Error("NotImplementedError: parallel fit_coordinate_descent: this fast library has no multi-device "
+                        + "kernel; pass one device, or load the identical library to shard the fit over several")
     _fit_planned(entry, _x(a, q), _y(a, q), MemberMatrix(), devices, _COOPERATIVE)
 
 
