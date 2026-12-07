@@ -642,6 +642,9 @@ def verify_coverage_report() raises -> Int:
         has_fixture.append(Int(flags[5 * k + 2]) - 48)
         has_digest.append(Int(flags[5 * k + 3]) - 48)
         has_reference.append(Int(flags[5 * k + 4]) - 48)
+    for k in range(n):  # small-loop(the listing's rows): "-" marks a row with a lane (no reason)
+        if whys[k] == "-":
+            whys[k] = String("")
     var fields = List[ResultArray]()
     fields.append(_text_field(String("name"), names))
     fields.append(_int_field(String("kind"), kinds))
