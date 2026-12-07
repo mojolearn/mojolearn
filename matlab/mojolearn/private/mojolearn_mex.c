@@ -579,7 +579,7 @@ static int ml_direct(int64_t dtype) {
 }
 
 static mwSize ml_extent(int64_t n, const char *what) {
-    /* mwSize is size_t in MATLAB and Octave's signed octave_idx_type there: its largest value either way (a signed
+    /* mwSize is size_t in MATLAB and Octave's signed octave_idx_type in Octave: its largest value either way (a signed
      * (mwSize)-1 is -1, which as uint64 would let every extent through) */
     const uint64_t most = ((mwSize)(-1) > 0) ? (uint64_t)((mwSize)(-1))
                                              : (((uint64_t)1 << (sizeof(mwSize) * 8 - 1)) - 1);
