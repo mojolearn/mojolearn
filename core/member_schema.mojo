@@ -97,7 +97,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
     # lane wire-core (interface version 13): C52, C58, the BYTES kind
-    SCHEMA_TENSOR, SCHEMA_PATH_NONE, SCHEMA_VALUE_BYTES,
+    SCHEMA_TENSOR, SCHEMA_PATH_NONE, SCHEMA_VALUE_BYTES, SCHEMA_NAMED_ARRAYS,
 )
 from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
@@ -1433,7 +1433,7 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                  mut sink: SchemaPacked, validate: Bool, c_path: Bool, phase: Int) raises -> Bool:
     """The VALUE phase of param `j` over the kind phase's read value (module note). True when refused."""
     ref p = e.params[j]
-    if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR:
+    if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR or p.reads == SCHEMA_NAMED_ARRAYS:
         # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
         # member reads them, the session checks that each is live): nothing packed
         return False
@@ -1787,9 +1787,32 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
         # by name is refused in the spec's words (3.3)
         return _refuse(validate, "TypeError: mojolearn core C API: pass " + p.name + " through mojolearn_estimator_grid")
     if p.reads == SCHEMA_ESTIMATOR:
+        if (value.kind == SCHEMA_VALUE_TEXT and len(p.kind_texts) > SCHEMA_VALUE_TEXT
+                and p.kind_texts[SCHEMA_VALUE_TEXT].byte_length() == 0):
+            # lane LM1 (G7; applied by lane wire-core): an estimator param whose TEXT kind text is "" also takes a
+            # text (a vocabulary's path) or a list of texts (an (encoder.json, vocab.bpe) pair): the function's text
+            # lending carries it (core/function_call.mojo); nothing packed here
+            return False
         if value.kind != SCHEMA_VALUE_ESTIMATOR:
             return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
                 + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))
+        if (p.est_family >= 0 or len(p.est_kinds) > 0) and len(value.nested) > 0:
+            # C53 (lane wire-core, contract B5.2): a borrowed / kept state of the family and classes the param names;
+            # any other refused in the param's own words (its ESTIMATOR kind text, else C53's)
+            ref got = value.nested[0]
+            var fits = p.est_family < 0 or got.family == p.est_family
+            if fits and len(p.est_kinds) > 0:
+                fits = False
+                for k in range(len(p.est_kinds)):  # small-loop(the classes a param takes: a few)
+                    if p.est_kinds[k] == got.name:
+                        fits = True
+            if not fits:
+                var text = p.kind_texts[SCHEMA_VALUE_ESTIMATOR].copy() if len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR else (
+                    String(""))
+                if text.byte_length() == 0:
+                    var wanted = p.est_kinds[0].copy() if len(p.est_kinds) > 0 else String("state of its family")
+                    text = ("TypeError: {estimator}: " + p.name + " must be a " + wanted + " (got a " + got.name + ")")
+                return _refuse(validate, schema_format_at(text, value, e, finals, at))
         if _nested_one(e, p, value, 0, finals, at, validate, p.est_roles):
             return True
         _put_handle(e, p, sink, value)  # a FUNCTION's handle-valued param (audit-p3-f8 R1-F8a')

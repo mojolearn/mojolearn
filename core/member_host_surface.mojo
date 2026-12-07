@@ -87,7 +87,7 @@ from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 from core.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
 from core.trees_member_admit import TREES_IFOREST_NONFINITE
-from core.device_plan import device_plan_current
+from core.device_plan import device_plan_current, device_plan_size
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -238,6 +238,12 @@ def member_host_iforest_one_device() raises:
     column reads no plan (the host image read none): compile-time nothing there. Cost: once per C fit on a GPU column,
     the environment read once per process (`_env_once`) and a list of the plan's ranks."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return
+    # lane P1b (W5; applied by lane wire-core): a plan BOUND on this thread is the C function's own
+    # (parallel_ensemble.fit_isolation_forest binds its devices with device_plan_enter and hands the member the same
+    # list in `call.devices`), so the fit runs over it; only the environment's request without a bound plan stays
+    # refused. One plan-size read per C fit on a GPU column (the bound-plan test this function made anyway)
+    if device_plan_size() > 0:
         return
     var plan = device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
     if plan.count > 1:

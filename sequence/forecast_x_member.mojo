@@ -93,7 +93,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
     MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT, MEMBER_IMPORT_DONE,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
     member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1278,31 +1278,18 @@ def _export(slot: _SlotP, call: _CallP) raises:
     call[].out_cols = 3 if _croston(kind) else 2  # (lane lack-a2) Croston's walk carries mean_ (its fit keeps no series)
 
 
-def _hw_import(slot: _SlotP, call: _CallP) raises:
-    """THE SERIES IMPORT (module note at FX_BLOCK_HW_COMPS; lane p1b2): one block copied in. SCALARS starts a state
-    ([kind, ts_num, n, seasonal_periods, ...]: the previous fit and its resident copy go), then FAMILY (the series,
-    ts_num x n), the raw components, statistics and flags; MEMBER_IMPORT_DONE checks every size against the scalars
-    and makes the state fitted. One copy per block, once per import (a driver's device copy, made once per fit)."""
+def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
+    """THE SERIES IMPORT's raw blocks (module note at FX_BLOCK_HW_COMPS; lane p1b2): one of the components, statistics
+    and flags copied in, after SCALARS (the seven exported words) and FAMILY (the series, ts_num x n), which `_import`
+    copies as every import's; MEMBER_IMPORT_DONE on the flags checks every size against the scalars and makes the state
+    fitted from the imported words (no refit; the previous fit's resident copy and results go). One copy per block,
+    once per import (a driver's device copy, made once per fit). (lane wire-core2: lane p1b2's whole-import body and
+    lane lack-a2/a3's `_import` were two IMPORT paths for the HW kind, the second unreachable; one now, the raw
+    blocks told apart by their numbers, lack-a3's model file by its empty endog, lack-a2's refit by neither.)"""
     var block = call[].block
     var x = call[].x
     var count = x.rows * x.cols
-    if block == MEMBER_BLOCK_SCALARS:
-        if not x.dense_host(MEMBER_F64) or count < 4:
-            raise Error("member ABI: an ExponentialSmoothing import's scalars are float64 [kind, ts_num, n, "
-                + "seasonal_periods, ...]")
-        var w = _F64P(unsafe_from_address=x.data)
-        if Int(w[0]) != FX_KIND_HW:
-            raise Error("member ABI: the scalars block holds another FORECAST_X kind")
-        _release_resident(slot, call)
-        _drop_results(slot)
-        slot[].batch = Int(w[1])
-        slot[].n = Int(w[2])
-        slot[].width = Int(w[3])
-    elif block == MEMBER_BLOCK_FAMILY:
-        _dense_in(x, "the imported series", "ExponentialSmoothing")
-        slot[].series = List[Float32](length=count, fill=0.0)
-        _copy(x.data, Int(slot[].series.unsafe_ptr()), count)
-    elif block == FX_BLOCK_HW_COMPS:
+    if block == FX_BLOCK_HW_COMPS:
         _dense_in(x, "the imported components", "ExponentialSmoothing")
         slot[].b1 = List[Float32](length=count, fill=0.0)
         _copy(x.data, Int(slot[].b1.unsafe_ptr()), count)
@@ -1320,13 +1307,20 @@ def _hw_import(slot: _SlotP, call: _CallP) raises:
         raise Error("member ABI: an ExponentialSmoothing state imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    var b = slot[].batch
-    var n = slot[].n
-    var period = slot[].width
+    if len(slot[].scalars) != _SCALAR_WORDS or Int(slot[].scalars[0]) != FX_KIND_HW:
+        raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars block first")
+    var b = Int(slot[].scalars[1])
+    var n = Int(slot[].scalars[2])
+    var period = Int(slot[].scalars[3])
     if (b < 1 or n <= period or len(slot[].series) != b * n or len(slot[].b1) != 3 * (n - period) * b
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
         raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
+    _release_resident(slot, call)
+    _drop_results(slot)
+    slot[].batch = b
+    slot[].n = n
+    slot[].width = period
     slot[].made = 0
     _scalars(slot, period, 0, 0, 0)
     slot[].fitted = True
@@ -1598,6 +1592,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].b1 = words^
     elif kind == FX_KIND_HW and block >= MEMBER_BLOCK_FAMILY + 4 and block <= FX_BLOCK_HW_COMPONENTS:
         _hw_import_block(slot, call, block - MEMBER_BLOCK_FAMILY, count)
+    elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
+        _hw_raw_import(slot, call)  # lane p1b2's series import (its DONE finishes there)
+        return
     else:
         raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1671,8 +1668,6 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
             _outputs(call, slot[].batch if slot[].fitted else 0)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
-    elif operation == MEMBER_OP_IMPORT and slot[].kind == FX_KIND_HW:
-        _hw_import(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
     else:

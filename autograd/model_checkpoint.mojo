@@ -65,6 +65,7 @@ from autograd.arg_words import cast_in_words, fptr_word, fval_word
 from training.checkpoint import (
     CKPT_REFUSE_SHAPE, CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, Checkpoint,
     read_checkpoint_unchecked,
+    read_checkpoint_bytes,
     save_checkpoint,
     save_checkpoint_sha256,
 )
@@ -362,6 +363,17 @@ def model_save_checkpoint(
     """Write a Sequential checkpoint to `file` (model_save_checkpoint_py's
     contract; `classes` the converted classes_ descriptor, empty when the
     class count is 0). Returns the file's byte count."""
+    var ck = model_checkpoint_build(words, addrs, ip, fp, classes)
+    var h = save_checkpoint(file, ck)
+    return h.bytes
+
+
+def model_checkpoint_build(
+    words: List[Int], addrs: List[Int], ip: List[Int], fp: List[Float64], classes: List[Int],
+) raises -> Checkpoint:
+    """The Sequential checkpoint of model_save_checkpoint's words, built in memory: the one builder of the path form
+    (above) and of the C library's bytes and path forms (sequence/sequential_member.mojo, lane NN2a2, 2026-12-07).
+    Every check in the writer's order and words."""
     if (len(addrs) != 5 and len(addrs) != 6) or len(ip) != SEQ_SAVE_INTS or len(fp) < SEQ_FIT_FLOATS + 1:
         raise Error("model_save_checkpoint: requires 5 addresses (6 with the third optimizer state buffer), "
                     + String(SEQ_SAVE_INTS) + " integers and 9 floats plus one per layer")
@@ -484,8 +496,7 @@ def model_save_checkpoint(
             xf.append(third[i])
     ck.ext_ints = xi^
     ck.ext_floats = xf^
-    var h = save_checkpoint(file, ck)
-    return h.bytes
+    return ck^
 
 
 struct SeqCheckpointInfo(Movable):
@@ -519,6 +530,25 @@ struct SeqCheckpointInfo(Movable):
 
 def model_checkpoint_info(file: String) raises -> SeqCheckpointInfo:
     var ck = _read_sequential(file)
+    return model_checkpoint_info_of(ck, file)
+
+
+def model_checkpoint_read_bytes(var raw: List[UInt8], name: String) raises -> Checkpoint:
+    """A Sequential checkpoint from bytes in memory (the C library's mojolearn_model_load and Sequential.from_checkpoint
+    read through it; lane NN2a2, 2026-12-07), its layout checked against the description it carries: `_read_sequential`
+    over memory, every refusal in its order, `name` in the refusals' place of the path."""
+    var ck = read_checkpoint_bytes(raw^, name)
+    var r = _seq_record(ck, name)
+    var spec = parse_model(r.prog, r.table)
+    var offsets = List[Int]()
+    var names = List[String]()
+    model_layout(spec, offsets, names)
+    _check_layout(ck, offsets, names, name)
+    return ck^
+
+
+def model_checkpoint_info_of(ck: Checkpoint, file: String) raises -> SeqCheckpointInfo:
+    """`model_checkpoint_info` of a checkpoint already read (one body for the path and the bytes forms)."""
     var r = _seq_record(ck, file)
     var spec = parse_model(r.prog, r.table)
     var out = SeqCheckpointInfo()
@@ -564,6 +594,13 @@ def model_load_checkpoint(file: String, addrs: List[Int]) raises -> Int:
     if len(addrs) != 6 and len(addrs) != 7:
         raise Error("model_load_checkpoint: requires 6 addresses (7 with the third optimizer state buffer)")
     var ck = _read_sequential(file)
+    return model_load_checkpoint_of(ck, file, addrs)
+
+
+def model_load_checkpoint_of(ck: Checkpoint, file: String, addrs: List[Int]) raises -> Int:
+    """`model_load_checkpoint` from a checkpoint already read (one body for the path and the bytes forms)."""
+    if len(addrs) != 6 and len(addrs) != 7:
+        raise Error("model_load_checkpoint: requires 6 addresses (7 with the third optimizer state buffer)")
     var r = _seq_record(ck, file)
     # lane stream-fits: centered RMSprop's third optimizer state buffer (record version 4)
     if r.third > 0:

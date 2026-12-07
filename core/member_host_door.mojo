@@ -137,8 +137,9 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    member_family_name,
+    MEMBER_FAMILY_SEQUENCE, member_family_name,
 )
+from core.host_parallel import host_parallelize
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
 from core.member_host_sparse import (
@@ -360,6 +361,51 @@ def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, ta
     except error:
         _ = error
         return MEMBER_DTYPE_UNSAID
+
+
+def _member_cols(plan: MemberPlan, state: Int, operation: Int, features: Int) -> Int:
+    """The member's own column count of `operation`'s output for its live `state` (MEMBER_OP_OUTPUTS `out_cols`), 1
+    when it does not answer: a recurrent classifier fitted with output='sequence' answers its steps per row
+    (sequence/sequence_member.mojo `_outputs`; lane mlpseq WIRING 2). Once per composed score of a SEQUENCE state."""
+    try:
+        var ask = MemberCall(plan.route, state)
+        ask.flags = operation
+        ask.x.cols = features
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        return max(1, ask.out_cols)
+    except error:
+        _ = error
+        return 1
+
+
+def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Float32]) raises -> Int:
+    """A per-step score's sample_weight (lane mlpseq WIRING 2; Python's `xseq_rnn_sequence_score` over
+    `xseq_run_step_weights` without lengths: every step valid): n T words (one per step, a vector or dense n x T rows)
+    admitted as given, or n words (one per sequence) admitted by the score's rule (`_score_weights`), then each repeated
+    over its sequence's `per` steps into `held` (row tasks across the host's cores). Returns the n T float32 words'
+    address. Once per score."""
+    var w = call.weights
+    var count = w.rows * max(w.cols, 1)
+    if count == rows * per and (w.rows != rows or w.cols != 1):
+        if w.stride != w.cols or w.offset != 0 or ((w.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and w.rows > 1
+                                                   and w.cols > 1):
+            raise Error("ValueError: sample_weight must have shape (n_samples,) or (n_samples, n_timesteps)")
+        call.weights = MemberMatrix(w.data, rows * per, 1, w.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1))
+        return _score_weights(call, rows * per, "accuracy_score", held)
+    var first = _score_weights(call, rows, "accuracy_score", held)
+    var steps = List[Float32](unsafe_uninit_length=rows * per)
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=first)
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(steps.unsafe_ptr()))
+    var tasks = (rows + 4095) // 4096
+
+    def task(worker: Int) {imm src, imm dst, imm rows, imm per}:
+        for r in range(worker * 4096, min((worker + 1) * 4096, rows)):
+            for t in range(per):
+                dst[r * per + t] = src[r]
+
+    host_parallelize(task, tasks)
+    swap(held, steps)  # the expanded words are read from here on; the admitted cast (if any) leaves with `steps`
+    return Int(held.unsafe_ptr())
 
 
 def _out_open(dst: MemberMatrix, labels: Bool, said: Int) raises -> _Out:
@@ -1022,7 +1068,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if named >= 0 and len(record.fit_words) > 0 and call.classes > 0:
         # a DICT class_weight (audit-p3-m-trees SN3): its keys matched to THIS fit's classes, the table after its
         # option word (one pass over the estimator's params; nothing for a state without a dict class_weight)
-        _class_weight_table(e, named_read, classes, labels, call.classes, options)
+        if partial and labels and len(classes) == 0:
+            # a later partial_fit on labels (lane mlpseq WIRING 1, applied by lane wire-core): the dict's keys match the
+            # FIRST call's classes, the record's (read in place); one compare per such fit
+            _class_weight_table(e, named_read, record.labels, labels, call.classes, options)
+        else:
+            _class_weight_table(e, named_read, classes, labels, call.classes, options)
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
         # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
         # Genes' batch count); the member's reading of it is pass 2's
@@ -2038,7 +2089,24 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     member_host_admit(plan.family, record.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0,
                       est, deferred)
     var rows = call.x.rows
-    if call.y.rows != rows:
+    # output='sequence' (lane mlpseq WIRING 2, applied by lane wire-core): a recurrent classifier fitted with one label
+    # per step predicts `per` codes per sequence; Python scores every step (bindings/xseq_neural_native_door.mojo
+    # `xseq_rnn_sequence_score`): y and the prediction flattened to n T rows, the steps' weights. One OUTPUTS call per
+    # score of a SEQUENCE state; one compare for every other family
+    var per = 1
+    if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY:
+        per = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
+    if per > 1:
+        var count = call.y.rows * max(call.y.cols, 1)
+        if count != rows * per:
+            # the door's reshape of y to one row per step (`xseq_reshape(y, (n T,))`), NumPy's words
+            raise Error("ValueError: cannot reshape array of size " + String(count) + " into shape ("
+                + String(rows * per) + ",)")
+        if call.y.cols > 1:
+            if call.y.stride != call.y.cols or call.y.offset != 0 or (call.y.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0:
+                raise Error("ValueError: mojolearn core: " + est + ".score takes a per-step y as dense rows")
+            call.y = MemberMatrix(call.y.data, rows * per, 1, call.y.dtype)
+    elif call.y.rows != rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
             + String(call.y.rows) + "]")
     var weights = 0
@@ -2059,11 +2127,12 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if (y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_I32 or y.cols != 1:
                 raise Error("TypeError: mojolearn core: " + est + ".score takes y as int32 class codes (one column) "
                     + "or, for a fit on numeric labels, the labels")
-            codes = List[Int32](unsafe_uninit_length=rows)
+            codes = List[Int32](unsafe_uninit_length=rows * per)
             member_convert(y.data + y.offset * y.stride * 4, MEMBER_I32, y.stride, Int(codes.unsafe_ptr()), MEMBER_I32,
-                           rows, 1, False)
-        var predicted = List[Int32](unsafe_uninit_length=rows)
-        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, 1, MEMBER_I32)
+                           rows * per, 1, False)
+        var predicted = List[Int32](unsafe_uninit_length=rows * per)
+        # n x T codes for a per-step classifier (lane mlpseq; the member's `_predict_options_body`), n x 1 otherwise
+        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, per, MEMBER_I32)
         try:
             _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
             if member_host_sparse_retry(predict, sp_held, plan.family):
@@ -2072,15 +2141,16 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        weights = _score_weights(call, rows, "accuracy_score", w_held)
+        weights = _step_weights(call, rows, per, w_held) if (per > 1 and call.weights.given()) else _score_weights(
+            call, rows, "accuracy_score", w_held)
         if weights != 0:
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = record.labels[0].count() if labelled else member_host_shape(plan, call.state, mask, record.kind,
                                                                                 record.fitted_shape)[2]
-            call.value = member_score_accuracy_weighted(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, k,
-                                                        weights)
+            call.value = member_score_accuracy_weighted(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()),
+                                                        rows * per, k, weights)
         else:
-            call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows)
+            call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows * per)
         _ = len(predicted)
     else:
         # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
@@ -2632,7 +2702,26 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.kind = e.kind
     record.name = e.name.copy()
     record.keys = keys.copy()  # the named values the fit stages read (was the C library's own named store)
-    record.values = values.copy()
+    # lane LM2 (2) (c), applied by lane wire-core: a param marked "keep": false (`keep_value`) is not kept once packed
+    # (its words are the state's; the byte LM's parameters array would otherwise live in the record for the state's
+    # life, and be copied here): the record holds None for it, never a copy. One compare per param per construction
+    var dropped = List[String]()
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+        if not e.params[j].keep_value:
+            dropped.append(e.params[j].name.copy())
+    if len(dropped) == 0:
+        record.values = values.copy()
+    else:
+        record.values = List[SchemaValue](capacity=len(values))
+        for k in range(len(values)):  # small-loop(the given values, once per construction)
+            var drop = False
+            for d in range(len(dropped)):  # small-loop(the dropped params: one)
+                if keys[k] == dropped[d]:
+                    drop = True
+            if drop:
+                record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+            else:
+                record.values.append(values[k].copy())
     record.words = words.copy()
     record.fit_words = packed.fit_words.copy()
     record.fit_flags = packed.fit_flags

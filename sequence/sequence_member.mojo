@@ -184,7 +184,7 @@ from autograd.batch_source import (
     batch_source_class_scan, batch_source_part_of, source_part_load, program_training_source_refuse,
 )
 from autograd.session_member import (
-    session_batch_source_spec, session_batch_source_open, session_batch_source_position_out,
+    session_batch_source_spec, session_batch_source_open_at, session_batch_source_position_out,
 )
 from std.memory import bitcast
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
@@ -1212,7 +1212,7 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var dirs = 2 if raw[0] != 0.0 else 1
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     # the source's figures (the kept source at the slot's position; a resume moves it below)
-    var src = BatchSourcePtr(unsafe_from_address=session_batch_source_open(handle, "fit(source=)", spec.epoch,
+    var src = BatchSourcePtr(unsafe_from_address=session_batch_source_open_at(handle, "fit(source=)", spec.epoch,
                                                                           spec.consumed))
     var width = src[].width
     var longest = src[].max_len

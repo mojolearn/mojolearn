@@ -47,7 +47,16 @@ from std.memory import unsafe_memcpy
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
-from core.member_host_door import MemberNamed
+from core.member_host_door import MemberNamed, member_host_adopt
+# lane wire-core (lane LM2 W5): the byte language model's JSON checkpoint as its model file
+from core.member_families import MEMBER_FAMILY_LM_BYTE
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from training.byte_lm_member import (
+    byte_lm_model_save, byte_lm_model_format_is, byte_lm_trainer_from_checkpoint_bytes,
+)
+
+comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
@@ -75,6 +84,31 @@ from core.archive_member_neighbors import (
 )
 from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
+from core.archive_member_common import ArchiveBlock
+from core.member_abi import MEMBER_U8
+# lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
+# ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
+from sequence.sequential_member import sequential_model_bytes, SEQ_BLOCK_CHECKPOINT
+
+#: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
+comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
+
+
+def _is_mlckpt(bytes: Int, length: Int) -> Bool:
+    """The bytes begin with the MLCKPT01 magic (4D 4C 43 4B 50 54 30 31). Eight compares, once per load."""
+    if length < 8 or bytes == 0:
+        return False
+    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)
+    var magic: List[Int] = [0x4D, 0x4C, 0x43, 0x4B, 0x50, 0x54, 0x30, 0x31]
+    for k in range(8):  # small-loop(8: the magic's bytes)
+        if Int(p[k]) != magic[k]:
+            return False
+    return True
+
+
+def _sequential_class(name: String) -> Bool:
+    """A state made by Sequential or one of its named constructors (C56)."""
+    return name == "Sequential" or name == "UNet" or name == "LanguageModel"
 from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
 from core.archive_member_forecast import archive_save_arima, archive_load_arima
 from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
@@ -114,6 +148,8 @@ def archive_class_format(name: String) -> String:
     Pure; one compare chain, once per ask."""
     if name == "KMeans":
         return String("mojolearn-kmeans-1")
+    if name == "SmallByteLanguageModelTrainer" or name == "LanguageModelTrainer":
+        return String(_BYTE_LM_FORMAT)  # lane LM2 (W5): its JSON checkpoint
     if name == "StandardScaler" or name == "MinMaxScaler":
         return String("mojolearn-scaler-1")
     if name == "LinearRegression" or name == "Ridge":
@@ -173,6 +209,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-umap-1")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
+    if _sequential_class(name):
+        return String(ARCHIVE_SEQUENTIAL_TAG)
     if name == "ARIMA":
         return String("mojolearn-arima-1")  # (arima-2 when fitted with regressors: the same family)
     if name == "GaussianProcessRegressor":
@@ -192,6 +230,10 @@ def _not_held(saved: String, tag: String) -> Error:
 
 def archive_model_format(bytes: Int, length: Int) raises -> String:
     """The format tag of the model file `bytes[0 .. length)` (borrowed for the call), without loading it."""
+    if byte_lm_model_format_is(bytes, length):
+        return String(_BYTE_LM_FORMAT)  # lane LM2 (W5): a JSON checkpoint is no zip archive
+    if _is_mlckpt(bytes, length):
+        return String(ARCHIVE_SEQUENTIAL_TAG)
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
     _ = members
@@ -279,6 +321,15 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a state made by mojolearn_member_new has no estimator class, "
             + "whose save format the file is; make it with mojolearn_estimator_new_named")
+    if plan.family == MEMBER_FAMILY_LM_BYTE:
+        # lane LM2 (W5; applied by lane wire-core): the trainer's file is its JSON checkpoint (Python's
+        # export_checkpoint bytes, format "mojolearn.small-byte-lm-json-checkpoint.v1"); the inference and the config
+        # have none. One compare for every other family
+        if record.kind != 0:
+            raise Error("AttributeError: '" + record.name + "' object has no model file (save the trainer's checkpoint)")
+        return byte_lm_model_save(state)
+    if _sequential_class(record.name):
+        return sequential_model_bytes(plan.route, state)
     var members = _save_members(plan, record, state)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
@@ -462,6 +513,22 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
     it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
     model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
+    if byte_lm_model_format_is(bytes, length):
+        # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a SmallByteLanguageModelTrainer on
+        # this library's column (its route resolved once), its record the class's by name with no values
+        # (core/member_host_door.mojo `member_host_adopt`). One test of the first bytes for every other file
+        var index = schema_find(String("SmallByteLanguageModelTrainer"))
+        if index < 0:
+            raise Error("RuntimeError: mojolearn core: SmallByteLanguageModelTrainer is not in this library's schema")
+        var plan = member_route(MEMBER_FAMILY_LM_BYTE, 0, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        var trainer = byte_lm_trainer_from_checkpoint_bytes(bytes, length, -1, plan.route)
+        return member_host_adopt(index, plan^, trainer)
+    if _is_mlckpt(bytes, length):
+        # a Sequential checkpoint or export: a Sequential made by name, its whole file imported as one block (read by
+        # the core's one MLCKPT01 reader in the member: autograd/model_checkpoint.mojo `model_checkpoint_read_bytes`)
+        var load = ArchiveLoad(String("Sequential"))
+        load.block(ArchiveBlock(SEQ_BLOCK_CHECKPOINT, bytes, 1, length, MEMBER_U8))
+        return archive_load_state(load^, device)
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
     var saved = archive_saved_text(members, String("estimator"))

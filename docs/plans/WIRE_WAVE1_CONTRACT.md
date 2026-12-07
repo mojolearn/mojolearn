@@ -145,11 +145,15 @@ SchemaEstimator:
 
 ## A5. Functions (core/function_call.mojo, core/function_route.mojo)
 
-- An ESTIMATOR param of a function may take a TEXT or TEXTS value where its `kind_texts[3]` / `[12]` is "" (lm1 G7):
-  lent as text entries (address a, int k) as lm1's RESULT G7 says.
-- A function's "state" output (nn2b import_model / onnx.read, lm1 prepare / tokenizer_for): the entry writes the
-  member handle and kind to `FunctionRun.out_state` / `out_state_kind` (two new words of the run); the C library
-  mints it through `member_state_output_mint` (A3.5) and answers (family, handle) in the output's field.
+- An ESTIMATOR param of a function may take a TEXT value where its `kind_texts[3]` (TEXT) is "" (lm1 G7; a TEXTS value
+  is decoded into the core's TEXT kind, so the same kind text admits it): GEN lists the param in the function's
+  "texts" (address a, length {"int": k}); a pair of texts (encoder.json, vocab.bpe) is lent as item 0 at (a, k) and
+  item 1 at (a + 1, k + 1): the entry's layout reserves both.
+- A function's "state" output (nn2b import_model / onnx.read, lm1 prepare / tokenizer_for, causal's p_model): the
+  ENTRY mints the state itself (core/member_state_ops.mojo `member_state_output_mint`, the one mint; lm1's
+  `tok_state_mint` is its LM_TOKENIZER body) and answers its C HANDLE as the output's value (a scalar I64 output with
+  "result": true, lm1's and causal's form). No new function word. The manifest marks such an output
+  `"state": {"family": F}` so a template wraps the handle as an estimator object of that family.
 - `"inplace": true` on a list param whose items are float32 (nn2b W7): the entry writes the caller's items; the C
   form is unchanged (the header documents the items as written).
 
@@ -170,7 +174,39 @@ SchemaEstimator:
   index for later calls.
 - FIXTURES: `text` = 10 (lm1 G8: X = U8 1 x 44, the two documents back to back; y = I64 [22, 22]); `sequence_d8` = 11
   (B 2, L 6, d_model 8, ramp X as rank 3); `sequence_d32` = 12 (B 1, L 5, d_model 32). A lane whose call's output is
-  a STATE digests the minted state's `member_digest_hex` and frees it.
+  a STATE digests the minted state's `member_digest_hex` and frees it. `VerifyFixture` gains `bytes` (List[UInt8]),
+  `lengths` (List[Int64]) and `steps` (Int, the L of a rank-3 X): the generated `verify_fixture` sets them after the
+  constructor (`fx.bytes = ...`).
+- THE C FUNCTION SMOKE (capi/tests/function_smoke.c, lane P1a W3 / W4): `mojolearn_function_case` gains a trailing
+  `int64_t gpu` (1: a case of capi/tests/function_gpu_cases_<lane>.json, skipped on the CPU library); the estimator
+  cases of capi/tests/function_estimator_cases_<lane>.json are emitted as `MOJOLEARN_FUNCTION_ESTIMATOR_CASES[]` /
+  `MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT` in the field order of `mojolearn_function_estimator_case` (function,
+  fixture, gpu, estimator, n_construct, construct_keys / _kinds / _numbers / _integers / _texts, fit_x, fit_rows,
+  fit_cols, fit_x_dtype, fit_y, fit_y_rows, fit_y_cols, fit_y_dtype, fit_classes, n_values, keys, kinds, numbers,
+  integers, texts, n_arrays, array_keys, arrays, ranks, shapes, dtypes, same_fit, same_op, same_flags, same_x,
+  same_rows, same_cols, same_x_dtype, same_y, same_y_rows, same_y_cols, same_y_dtype, field, same_field).
+
+## A9. Agreement with B (wire-core, after reading wire-gen's half at 153fd611d5)
+
+Taken as B writes them (core side done on lane/wire-core): B5.1 `SCHEMA_NAMED_ARRAYS = 23` + `SchemaParam.delivered_by`
+(the reader packs nothing for it); B5.2 `SchemaParam.est_family` / `est_kinds` (the reader refuses another family or
+class in the param's ESTIMATOR kind text, else "TypeError: {estimator}: <param> must be a <class> (got a <class>)");
+B5.3 `SchemaAttribute.ragged_block`; B5.4 `SCHEMA_SPARSE_OUTPUT_CSR = 2`; B5.5 `out_when` a method keyword index (the
+core skips a state output the member did not make, so it reads no `out_when` today); B5.6 fixtures text 14,
+sequence_d8 15, sequence_d32 16 (the core verify reads `VerifyFixture.bytes` / `lengths` / `steps`, never a number);
+B5.7 `names_rule` gone (A8); B6 `FUNCTION_OUTPUT_STATE = 3` with `FunctionOutputSpec.state_family` / `state_kind`
+(the spec stores it as an entry-minted DATA field, `is_state`), `FunctionTextSpec.pair`, `mojolearn_function_case`'s
+last field `column`, and `mojolearn_function_estimator_case` in B6's order (capi/tests/function_smoke.c defines it before
+the include; the n_same_* blocks named same_array_keys / same_arrays / same_rows / same_cols / same_dtypes and
+same_keyword_keys / _kinds / _numbers / _integers / _texts / _tuples). A5's "result word" form is replaced by B6's
+RESULT field [family, handle].
+
+## A8. One feature-names rule (FOLLOWUPS "DUPLICATE MECHANISM")
+
+`SchemaMethod.names_kind` is THE rule (lane lack-b's field and numbers); lane lack-a's `names_rule` field is GONE.
+GEN writes `mK.names_kind = <n>` for every non-prefixed rule: one_to_one 0, prefixed 1 (default, no line), masked 2
+(RFE and the selectors: one body), onehot 3, polynomial 4, spline 5, kbins 6, keep_indicator 7, target 8, voting 9
+(SCHEMA_NAMES_VOTING), trees_embedding 11 (SCHEMA_NAMES_TREES_EMBEDDING), knn_imputer 12, additive_chi2 13.
 
 ## A7. Header (capi/mojolearn_core.h)
 

@@ -61,12 +61,13 @@ struct VerifyMake(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var refs: List[VerifyRef]
-    # lane p1b2 (2026-12-07): the make is FITTED before the states that reference it are made (a holder's or a
-    # function's estimator must be fitted: ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex,
-    # ParallelForestPredictor, the prediction functions of the parallel modules): an estimator lane fits it on the
-    # lane's fixture as the C smoke fits a conformance case; a function lane on its arrays "X" and "y"
+    # interface version 13 (lane wire-core; contract A6; lane P1b V1 / p1b2, lane P1a W3): the make is FITTED before
+    # the states that reference it are made (a holder's or a function's estimator must be fitted: ParallelQueries,
+    # ReferenceShardedNeighbors, DistributedIVFIndex, ParallelForestPredictor, the prediction functions of the
+    # parallel modules): on its own `fit_arrays` when given, else an estimator lane's make on the lane's fixture (as
+    # the C smoke fits a conformance case) and a function lane's on its arrays "X" and "y"; False: made only
     var fit: Bool
-    # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: a function lane's own X and y
+    # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: as `fit` says
     var fit_arrays: List[VerifyArray]
 
     def __init__(out self, var estimator: String):
@@ -108,6 +109,40 @@ struct VerifyArray(Copyable, Movable):
         self.bytes = bytes^
 
 
+#: A VerifyArray of a call filled by lane NN3's ramp over its shape (contract A6): element k of array j is
+#: ((k * 37 + j * 11) % 17 - 8) / 256, + 1 for array 0; float32.
+comptime VERIFY_FILL_RAMP = -7
+#: VerifyCall.on: the lane's own state; -2 - j make j; k >= 0 the state call k made.
+comptime VERIFY_ON_LANE = -1
+
+
+struct VerifyCall(Copyable, Movable):
+    """ONE CALL of THE MULTI-CALL FORM (interface version 13, lane wire-core; contract A6: lane NN1's W9, lane NN3's
+    conformance_verify keys written in it by the generator): `method` (a method name of the state `on` names), its
+    values (`keys` / `values`; a key listed in `slot_keys` takes, as an INT value, the tensor id or state handle call
+    `slot_refs[i]` produced), its array block (`arrays`, in the method's declared order; dtype VERIFY_FILL_RAMP: filled
+    by the ramp rule over its shape), and `digest`: this call's outputs (or the state it made) are the lane's digest
+    (the last such call wins)."""
+    var method: String
+    var on: Int
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var slot_keys: List[String]
+    var slot_refs: List[Int]
+    var arrays: List[VerifyArray]
+    var digest: Bool
+
+    def __init__(out self, var method: String):
+        self.method = method^
+        self.on = VERIFY_ON_LANE
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.slot_keys = List[String]()
+        self.slot_refs = List[Int]()
+        self.arrays = List[VerifyArray]()
+        self.digest = False
+
+
 struct VerifyLane(Movable):
     """One lane: its name (the estimator's class name, or the function's path), kind, recorded reference digest ("":
     OWED), whether its kernels exist on a GPU column only, and its inputs. An estimator lane: its fixture, fit form,
@@ -139,6 +174,11 @@ struct VerifyLane(Movable):
     var call_input: Int
     var call_keys: List[String]
     var call_values: List[SchemaValue]
+    # interface version 13 (lane wire-core; contract A6): a FUNCTION lane's makes are handed to its params through
+    # `refs` (misc-a W-VERIFY-1, P1a W3) and `digest_make` >= 0 digests make k after the call (a function that fits a
+    # state in place) instead of the call's outputs; `calls` THE MULTI-CALL FORM (NN1 W9, NN3), run after the fit
+    var digest_make: Int
+    var calls: List[VerifyCall]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -162,11 +202,13 @@ struct VerifyLane(Movable):
         self.call_input = VERIFY_INPUT_NONE
         self.call_keys = List[String]()
         self.call_values = List[SchemaValue]()
+        self.digest_make = -1
+        self.calls = List[VerifyCall]()
 
     def builds(self) -> Bool:
-        """The lane makes other states first, or hands its state a grid (run serially: module note of
-        core/core_verify.mojo, PARALLEL PLAN)."""
-        return len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0
+        """The lane makes other states first, or hands its state a grid, or runs several calls (run serially: module
+        note of core/core_verify.mojo, PARALLEL PLAN)."""
+        return len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
 
 
 struct VerifyFixture(Movable):
@@ -179,6 +221,12 @@ struct VerifyFixture(Movable):
     var y: List[Float32]
     var codes: List[Int32]
     var classes: Int
+    # interface version 13 (lane wire-core; contract A6): the TEXT fixture (lane LM1 G8, fixture 10): `bytes` the
+    # documents' UTF-8 bytes back to back (X: U8 1 x len), `lengths` each document's byte count (y: I64 d x 1); the
+    # SEQUENCE fixtures (lane NN3, 11 / 12): `steps` the L of a rank-3 X (rows B, cols L * d). Empty / 0 otherwise
+    var bytes: List[UInt8]
+    var lengths: List[Int64]
+    var steps: Int
 
     def __init__(out self, var name: String, rows: Int, cols: Int, var x: List[Float32], var y: List[Float32],
                  var codes: List[Int32], classes: Int):
@@ -189,6 +237,9 @@ struct VerifyFixture(Movable):
         self.y = y^
         self.codes = codes^
         self.classes = classes
+        self.bytes = List[UInt8]()
+        self.lengths = List[Int64]()
+        self.steps = 0
 
 
 @always_inline

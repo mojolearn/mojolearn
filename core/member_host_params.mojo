@@ -39,7 +39,15 @@ from core.member_schema_types import (
 from core.member_schema import schema_check_on
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+)
+# wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
+from core.member_schema_types import SCHEMA_FITTED_PREFIT
+from core.meta_admit_result import meta_fitted_clone
+from core.member_state_table import member_state_mint, member_state_release
+from core.meta_admit_causal import meta_admit_causal_release
+from core.host_forest_admit import host_forest_serves, host_forest_new_named
 from core.ensemble_member import meta_state_view, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
@@ -78,6 +86,9 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
         return made^
     except error:
         meta_admit_release(kept)
+        # lane causal (W7; applied by lane wire-core): admitted causal settings of a construction refused after the
+        # admission and before the member's NEW took them (a taken handle is ignored); one compare for other plans
+        meta_admit_causal_release(kept)
         raise error^
 
 
@@ -85,9 +96,71 @@ def member_host_named_state(index: Int, keys: List[String], values: List[SchemaV
     """THE construction by name of any estimator: a META's (`member_host_meta_new_named`) or any other's
     (core/member_host_door.mojo `member_host_new_named`). Once per construction."""
     ref e = schema_estimator_ref(index)[]
-    if e.family == MEMBER_FAMILY_ENSEMBLE:
+    # lane misc-a (W-HOST-1; applied by lane wire-core): HostForest's door checks and load tail (one name compare)
+    if host_forest_serves(e):
+        return host_forest_new_named(index, e, keys, values)
+    # lane causal (W4): a causal class is admitted as a META is (its nested models cloned by handle)
+    if e.family == MEMBER_FAMILY_ENSEMBLE or e.family == MEMBER_FAMILY_CAUSAL:
         return member_host_meta_new_named(index, e, keys, values)
+    if e.family == MEMBER_FAMILY_CONFORMAL or (e.family == MEMBER_FAMILY_EXPLAIN and e.kind <= 2):
+        # lane misc-a (W-META-1; applied by lane wire-core): the conformal classes and the explainers clone their
+        # nested estimator at construction (`_nested_clones`) and receive the CLONE's handle bits in the NEW word its
+        # param packs ({"word": k}, WORD_BITS: the reader's `_put_handle`); the member owns the clone and frees it at
+        # its FREE. Two compares for every other family
+        var clones = List[Int]()
+        var cloned = _nested_clones(e, keys, values, clones)
+        try:
+            return member_host_new_named(index, keys, cloned)
+        except error:
+            for k in range(len(clones)):  # small-loop(the clones of one construction: one)
+                _free_clone(clones[k])
+            raise error^
     return member_host_new_named(index, keys, values)
+
+
+def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                   mut clones: List[Int]) raises -> List[SchemaValue]:
+    """The values with each nested ESTIMATOR handle replaced by its CLONE's (lane misc-a W-META-1): a param marked
+    prefit (C53 "prefit", or an explainer's model) a fitted clone (core/meta_admit_result.mojo `meta_fitted_clone`: the
+    blocks copied once), any other an unfitted one made by name from the nested record's values (a leaf estimator's
+    construction: `member_host_new_named`, then the one mint). The clones' handles are appended to `clones` (the caller
+    frees them on a refusal; the member owns them after). Once per construction; one compare per value otherwise."""
+    var out = values.copy()
+    for k in range(len(values)):  # small-loop(the given values)
+        if values[k].kind != SCHEMA_VALUE_ESTIMATOR or len(values[k].handles) == 0:
+            continue
+        var prefit = e.family == MEMBER_FAMILY_EXPLAIN
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+            if e.params[j].name == keys[k] and (e.params[j].est_prefit or e.params[j].est_fitted == SCHEMA_FITTED_PREFIT):
+                prefit = True
+        var src = member_state_find(Int(values[k].handles[0]))
+        if not src[].record.named():
+            raise Error("ValueError: mojolearn core C API: " + e.name + "." + keys[k] + " names a state made by "
+                + "mojolearn_member_new; make it by name")
+        var handle: Int
+        if prefit:
+            handle = meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
+                                       src[].state, src[].record.labels)
+        else:
+            var made = member_host_new_named(src[].record.index, src[].record.keys, src[].record.values)
+            var record = MemberSchemaRecord()
+            swap(record, made.record)
+            handle = member_state_mint(made.plan.copy(), made.state, record^)
+        clones.append(handle)
+        out[k].handles[0] = Int64(handle)
+        out[k].integer = Int64(handle)
+    return out^
+
+
+def _free_clone(handle: Int):
+    """A clone of a refused construction freed (its member FREE, its entry released); never raises."""
+    try:
+        var entry = member_state_find(handle)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
+        member_state_release(handle)
+    except:
+        pass
 
 
 def _has_param(e: SchemaEstimator, name: String) -> Bool:

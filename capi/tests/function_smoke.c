@@ -152,7 +152,65 @@ typedef struct {
     const char *const *etexts;     /* per expectation its exact TEXT (a TEXT field compared byte for byte up to its
                                       first NUL: THE ONE LIST row 5), or NULL */
     const int64_t *edtypes;        /* per expectation the field's MOJOLEARN_DTYPE_* the RESULT must answer, or -1 */
+    /* interface version 13 (lane wire-core with lane wire-gen, contract B6; lane P1a W4): 1 a GPU-only case
+       (capi/tests/function_gpu_cases_<lane>.json, "column": "gpu"), skipped and counted on the CPU library; 0 (a header
+       generated before it) every case runs */
+    int64_t column;
 } mojolearn_function_case;
+
+/* interface version 13 (contract B6, lane wire-gen's field order; lane P1a W3): a function case that MAKES its
+   estimator state first (capi/tests/function_estimator_cases_<lane>.json), replayed by `replay_estimator_case` */
+typedef struct {
+    const char *function;
+    const char *source;
+    int64_t column;                 /* 1: a GPU library's case */
+    const char *estimator;          /* the make */
+    const char *estimator_key;      /* the function's value that takes the made state */
+    int64_t compare;                /* 0: the two states' digests; 1: the listed outputs bit for bit */
+    int64_t n_construct;
+    const char *const *construct_keys;
+    const int64_t *construct_kinds;
+    const double *construct_numbers;
+    const int64_t *construct_integers;
+    const char *const *construct_texts;
+    const double *const *construct_tuples;
+    int64_t n_prefit;               /* -1: no prefit; else its keyed arrays ("X", "y") */
+    const char *const *prefit_keys;
+    const void *const *prefit_arrays;
+    const int64_t *prefit_rows;
+    const int64_t *prefit_cols;
+    const int64_t *prefit_dtypes;
+    int64_t n_values;               /* the function's values (the made state is added by the runner) */
+    const char *const *keys;
+    const int64_t *kinds;
+    const double *numbers;
+    const int64_t *integers;
+    const char *const *texts;
+    const double *const *tuples;
+    int64_t n_arrays;
+    const char *const *array_keys;
+    const void *const *arrays;
+    const int64_t *rows;
+    const int64_t *cols;
+    const int64_t *dtypes;
+    const char *same_method;        /* the twin's plain method */
+    int64_t n_same_arrays;
+    const char *const *same_array_keys;
+    const void *const *same_arrays;
+    const int64_t *same_rows;
+    const int64_t *same_cols;
+    const int64_t *same_dtypes;
+    int64_t n_same_keywords;
+    const char *const *same_keyword_keys;
+    const int64_t *same_keyword_kinds;
+    const double *same_keyword_numbers;
+    const int64_t *same_keyword_integers;
+    const char *const *same_keyword_texts;
+    const double *const *same_keyword_tuples;
+    int64_t n_outputs;
+    const char *const *outputs;
+    const char *const *output_methods;
+} mojolearn_function_estimator_case;
 
 #if defined(__has_include)
 #if __has_include("function_conformance.h")
@@ -593,6 +651,186 @@ static void roc_case(void) {
                  "TypeError: roc_curve() got an unexpected keyword argument 'bogus'");
 }
 
+/* ---- ESTIMATOR CASES (interface version 13, lane wire-core applying lane P1a's W3 / W4; the struct before the
+ * generated include is lane wire-gen's form, docs/plans/WIRE_WAVE1_CONTRACT.md B6). Per case: the make (by name, with
+ * its construct values) twice, A and B; both fitted on the prefit arrays (n_prefit >= 0; keys "X" / "y"); the function
+ * called with A as its value `estimator_key` (kind ESTIMATOR); B runs the plain `same_method` (a fit:
+ * mojolearn_member_fit; else mojolearn_member_call_named with a RESULT) on the twin arrays and keywords; compare 0: the
+ * two states' digests are equal; compare 1: each listed output (all of the function's when n_outputs is 0) equals the
+ * method's output of the listed name bit for bit. A case with `column` 1 runs on a GPU library only. */
+
+#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
+/* the X / y of a keyed array pair ("X", "y"; anything else ignored), as mojolearn_member_fit and call_named take them */
+typedef struct {
+    const void *x;
+    int64_t rows, cols, x_dtype;
+    const void *y;
+    int64_t y_rows, y_cols, y_dtype;
+} case_xy;
+
+static case_xy case_pair(int64_t n, const char *const *keys, const void *const *arrays, const int64_t *rows,
+                         const int64_t *cols, const int64_t *dtypes) {
+    case_xy p = {NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32};
+    for (int64_t i = 0; i < n; i++) {
+        if (!strcmp(keys[i], "X")) {
+            p.x = arrays[i];
+            p.rows = rows[i];
+            p.cols = cols[i] > 0 ? cols[i] : 1;
+            p.x_dtype = dtypes[i];
+        } else if (!strcmp(keys[i], "y")) {
+            p.y = arrays[i];
+            p.y_rows = rows[i];
+            p.y_cols = cols[i] > 0 ? cols[i] : 1;
+            p.y_dtype = dtypes[i];
+        }
+    }
+    return p;
+}
+
+/* a classifier's numeric y is handed as labels (the generated adapters' form) */
+static int64_t case_classes(const case_xy *p) {
+    return (p->y != NULL && (p->y_dtype == MOJOLEARN_DTYPE_I32 || p->y_dtype == MOJOLEARN_DTYPE_I64))
+               ? MOJOLEARN_CLASSES_LABELS : 0;
+}
+#endif
+
+#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
+static int64_t case_make(const mojolearn_function_estimator_case *c, int64_t *family) {
+    int64_t state = 0;
+    if (mojolearn_estimator_new_named(c->estimator, c->n_construct, c->construct_keys, c->construct_kinds,
+                                      c->construct_numbers, c->construct_integers, c->construct_texts,
+                                      c->construct_tuples, family, &state) != 0)
+        return 0;
+    if (c->n_prefit >= 0) {
+        case_xy p = case_pair(c->n_prefit, c->prefit_keys, c->prefit_arrays, c->prefit_rows, c->prefit_cols,
+                              c->prefit_dtypes);
+        if (mojolearn_member_fit(*family, state, p.x, p.rows, p.cols, p.x_dtype, p.y, p.y_rows, p.y_cols, p.y_dtype,
+                                 NULL, 0, MOJOLEARN_DTYPE_F32, case_classes(&p), 0, 0, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
+                                 0, NULL, NULL, NULL, NULL, NULL, NULL) != 0) {
+            mojolearn_member_free(*family, state);
+            return 0;
+        }
+    }
+    return state;
+}
+
+/* a RESULT field's float64 elements (malloc'd; NULL absent) */
+static double *case_field(int64_t result, const char *name, int64_t *count) {
+    int64_t r0 = 0, c0 = 0, t0 = -1;
+    *count = -1;
+    if (result == 0 || mojolearn_result_get(result, name, NULL, 0, -1, &r0, &c0, &t0) != 0) return NULL;
+    int64_t n = r0 * (c0 > 0 ? c0 : 1);
+    double *v = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
+    if (mojolearn_result_get(result, name, v, (int64_t)sizeof(double) * n, MOJOLEARN_DTYPE_F64, &r0, &c0, &t0) != 0) {
+        free(v);
+        return NULL;
+    }
+    *count = n;
+    return v;
+}
+
+static void replay_estimator_case(const mojolearn_function_estimator_case *c, int on_gpu, int64_t *skipped) {
+    if (c->column && !on_gpu) {
+        (*skipped)++;
+        return;
+    }
+    int64_t fid = -1;
+    if (mojolearn_function_find(c->function, &fid) != 0) {
+        CHECK(0, "%s: no such function (%s)", c->function, last_error());
+        return;
+    }
+    int64_t fa = 0, fb = 0;
+    int64_t a = case_make(c, &fa);
+    int64_t b = case_make(c, &fb);
+    CHECK(a != 0 && b != 0, "%s: its make %s was refused (%s)", c->function, c->estimator, last_error());
+    if (a == 0 || b == 0) {
+        if (a) mojolearn_member_free(fa, a);
+        if (b) mojolearn_member_free(fb, b);
+        return;
+    }
+    /* the values with the made state appended as `estimator_key` (kind ESTIMATOR: its handle in integers) */
+    int64_t n = c->n_values + 1;
+    const char **keys = calloc((size_t)n, sizeof(char *));
+    int64_t *kinds = calloc((size_t)n, sizeof(int64_t));
+    double *numbers = calloc((size_t)n, sizeof(double));
+    int64_t *integers = calloc((size_t)n, sizeof(int64_t));
+    const char **texts = calloc((size_t)n, sizeof(char *));
+    const double **tuples = calloc((size_t)n, sizeof(double *));
+    for (int64_t i = 0; i < c->n_values; i++) {
+        keys[i] = c->keys[i];
+        kinds[i] = c->kinds[i];
+        numbers[i] = c->numbers ? c->numbers[i] : 0.0;
+        integers[i] = c->integers ? c->integers[i] : 0;
+        texts[i] = c->texts ? c->texts[i] : NULL;
+        tuples[i] = c->tuples ? c->tuples[i] : NULL;
+    }
+    keys[n - 1] = c->estimator_key ? c->estimator_key : "estimator";
+    kinds[n - 1] = MOJOLEARN_VALUE_ESTIMATOR;
+    integers[n - 1] = a;
+    ranked_arrays rr;
+    double values[64] = {0};
+    int64_t result = 0;
+    int64_t rc = mojolearn_function_call(fid, n, keys, kinds, numbers, integers, texts, tuples, NULL, c->n_arrays,
+                                         c->array_keys, c->arrays,
+                                         ranked(c->n_arrays, c->rows, c->cols, &rr)->ranks, rr.shapes, c->dtypes, 0,
+                                         NULL, NULL, NULL, NULL, values, 64, &result);
+    CHECK(rc == 0, "%s: the call was refused (%s)", c->function, last_error());
+    int64_t op = -1, fit_output = 0, query = -1;
+    if (rc == 0 && mojolearn_estimator_method(c->estimator, c->same_method, -1, NULL, 0, NULL, &op, &fit_output, NULL,
+                                              NULL, NULL, NULL, &query) != 0) {
+        CHECK(0, "%s: %s has no method %s (%s)", c->function, c->estimator, c->same_method, last_error());
+        rc = 1;
+    }
+    case_xy p = case_pair(c->n_same_arrays, c->same_array_keys, c->same_arrays, c->same_rows, c->same_cols,
+                          c->same_dtypes);
+    if (rc == 0 && op == MOJOLEARN_OP_FIT) {
+        OK(mojolearn_member_fit(fb, b, p.x, p.rows, p.cols, p.x_dtype, p.y, p.y_rows, p.y_cols, p.y_dtype, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, case_classes(&p), 0, 0, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
+                                c->n_same_keywords, c->same_keyword_keys, c->same_keyword_kinds,
+                                c->same_keyword_numbers, c->same_keyword_integers, c->same_keyword_texts,
+                                c->same_keyword_tuples));
+    }
+    if (rc == 0 && c->compare == 0) {
+        char da[128], db[128];
+        int64_t la = 0, lb = 0;
+        OK(mojolearn_member_digest(fa, a, da, (int64_t)sizeof da, &la));
+        OK(mojolearn_member_digest(fb, b, db, (int64_t)sizeof db, &lb));
+        CHECK(la == lb && !strncmp(da, db, (size_t)la), "%s: the state it fitted differs from %s.%s's", c->function,
+              c->estimator, c->same_method);
+    } else if (rc == 0) {
+        int64_t plain = 0;
+        double v = 0.0;
+        if (op != MOJOLEARN_OP_FIT)
+            OK(mojolearn_member_call_named(fb, b, op, p.x, p.rows, p.cols, p.x_dtype, p.y, p.y_rows, p.y_cols,
+                                           p.y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, c->n_same_keywords,
+                                           c->same_keyword_keys, c->same_keyword_kinds, c->same_keyword_numbers,
+                                           c->same_keyword_integers, c->same_keyword_texts, c->same_keyword_tuples,
+                                           NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                           query >= 0 ? query + 1 : 0, &v, &plain));
+        for (int64_t k = 0; k < c->n_outputs; k++) {
+            int64_t ca = 0, cb = 0;
+            double *va = read_output(fid, c->outputs[k], values, result, &ca);
+            double *vb = case_field(plain, c->output_methods[k], &cb);
+            CHECK(va != NULL && vb != NULL && ca == cb && !memcmp(va, vb, sizeof(double) * (size_t)ca),
+                  "%s: its %s differs from %s.%s's %s", c->function, c->outputs[k], c->estimator, c->same_method,
+                  c->output_methods[k]);
+            free(va);
+            free(vb);
+        }
+        if (plain) mojolearn_result_free(plain);
+    }
+    if (result) mojolearn_result_free(result);
+    mojolearn_member_free(fa, a);
+    mojolearn_member_free(fb, b);
+    free(keys);
+    free(kinds);
+    free(numbers);
+    free(integers);
+    free(texts);
+    free(tuples);
+}
+#endif
+
 /* ---- the surface ------------------------------------------------------------------------------------------- */
 
 static void surface_case(void) {
@@ -663,12 +901,34 @@ int main(int argc, char **argv) {
                        (long long)i, setup->function);
             replay_case(setup);
         }
+        int64_t column_device = 0, gpu_skipped = 0;
+        mojolearn_core_column(&column_device, NULL, NULL);
         for (int64_t i = from; i < to; i++) {
+            if (MOJOLEARN_FUNCTION_CASES[i].column && column_device == MOJOLEARN_DEVICE_CPU) {
+                gpu_skipped++;  /* lane P1a W4: a GPU-only case on the CPU library */
+                continue;
+            }
             if (trace && trace[0] == '1')
                 printf("function_smoke: case %lld %s\n", (long long)i, MOJOLEARN_FUNCTION_CASES[i].function);
             replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
         }
+        if (gpu_skipped)
+            printf("function_smoke: %lld GPU-only cases skipped on the CPU library\n", (long long)gpu_skipped);
         printf("function_smoke: replayed %lld generated cases\n", (long long)(to - from));
+#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
+        /* interface version 13 (lane wire-core; lane P1a W3 / W4): the cases that make their estimator state first, and
+           the GPU-only ones (skipped, counted, on the CPU library) */
+        int64_t device = 0, skipped = 0;
+        mojolearn_core_column(&device, NULL, NULL);
+        for (int64_t i = 0; i < MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT; i++) {
+            if (trace && trace[0] == '1')
+                printf("function_smoke: estimator case %lld %s\n", (long long)i,
+                       MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i].function);
+            replay_estimator_case(&MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i], device != MOJOLEARN_DEVICE_CPU, &skipped);
+        }
+        printf("function_smoke: replayed %lld estimator cases (%lld GPU-only skipped on this column)\n",
+               (long long)MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT, (long long)skipped);
+#endif
     }
 #else
     if (!part || !strcmp(part, "generated"))

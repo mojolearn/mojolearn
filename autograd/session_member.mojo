@@ -2113,6 +2113,29 @@ def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         return 1
 
 
+# ---------------------------------------------------------------- a BatchSource read by another member (lane NN2a2)
+
+
+def session_batch_source_open(handle: Int, what: String) raises -> Tuple[Int, Int]:
+    """(the BatchSource slot's address, the kept opened source's address) of the C state handle `handle` (a
+    `source=` value read by another member: Sequential.fit(source=), sequence/sequential_member.mojo; lane NN2a2,
+    2026-12-07): resolved through the C state table once per call, then this store; refused in the door's words when
+    it names no BatchSource. The opened source is this store's (`_source_open`: reused while it stands at the
+    handle's position), so a Program fit and a Sequential fit of one handle continue the same position. Once per
+    fit call."""
+    var slot = _source_of_handle(handle, what)
+    var src = _source_open(slot)
+    return (Int(slot), Int(src))
+
+
+def session_batch_source_moved(slot_address: Int, epoch: Int, consumed: Int):
+    """The consumed position a streamed fit of another member reached (the door's `batch_source_position_out`): the
+    handle's position words, the kept source standing there already. Once per fit call."""
+    var slot = _SlotPtr(unsafe_from_address=slot_address)
+    slot[].spec.epoch = epoch
+    slot[].spec.consumed = consumed
+
+
 # ---------------------------------------------------------------- a BatchSource state for another family's fit
 # Lane lack-b3 (2026-12-07): the recurrent estimators' fit(source=) / partial_fit(source=, steps=) through the C
 # library (sequence/sequence_member.mojo `_fit_c_source`) take a BatchSource STATE (the C handle a `source` keyword
@@ -2128,8 +2151,9 @@ def session_batch_source_spec(handle: Int, what: String) raises -> BatchSourceSp
     return slot[].spec.copy()
 
 
-def session_batch_source_open(handle: Int, what: String, epoch: Int, consumed: Int) raises -> Int:
-    """The address of the BatchSource state's kept opened source, moved to the consumed position (epoch, consumed)
+def session_batch_source_open_at(handle: Int, what: String, epoch: Int, consumed: Int) raises -> Int:
+    """(lane wire-core2: renamed from lane lack-b3's `session_batch_source_open`, which lane NN2a2's two-argument
+    form of the same name already is) The address of the BatchSource state's kept opened source, moved to the consumed position (epoch, consumed)
     (a resumed partial_fit's saved position, else the slot's own); the state keeps it alive past the call."""
     var slot = _source_of_handle(handle, what)
     var src = _source_open(slot)

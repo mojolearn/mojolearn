@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
+--- a/x_cnn/nn_cnn_layers.mojo
++++ b/x_cnn/nn_cnn_layers.mojo
+@@ -245,7 +245,7 @@
+         var xp_addr = nn_addr(xp) if self.explicit else x
+         try:
+             conv_layer_forward_host_run(entry, x, xp_addr, self.explicit, pad_words, nn_addr(self.weight),
+-                                        nn_addr(self.bias_), y, ps, oshape, self.groups, cg, og, self.per_group(), prm,
++                                        nn_addr(self.weight), y, ps, oshape, self.groups, cg, og, self.per_group(), prm,  # SABOTAGE faults-nncnn-conv-bias (lane nn-cnn, 2026-12-07): the forward adds the first weights as its bias (both columns)
+                                         False)
+         except error:
+             raise nn_cnn_py_error(error)

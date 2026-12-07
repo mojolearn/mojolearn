@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
+--- a/x_cnn/nn_cnn_layers.mojo
++++ b/x_cnn/nn_cnn_layers.mojo
+@@ -472,7 +472,7 @@
+     p.one = kind == NN_CNN_MAXPOOL1D or kind == NN_CNN_AVGPOOL1D
+     p.maxed = kind == NN_CNN_MAXPOOL2D or kind == NN_CNN_MAXPOOL1D
+     p.settings = PoolSettings(Int(words[1]), Int(words[2]), Int(words[3]), Int(words[4]), Int(words[5]),
+-                              Int(words[6]), Int(words[7]), Int(words[8]), words[10] != 0.0, words[9] != 0.0,
++                              Int(words[6]), Int(words[7]), Int(words[8]), words[10] == 0.0, words[9] != 0.0,  # SABOTAGE faults-nncnn-pool-include-pad (lane nn-cnn, 2026-12-07): count_include_pad inverted (both columns)
+                               Int(words[11]))
+     var rank = Int(words[12])
+     for k in range(rank):  # small-loop(the input shape's dimensions)

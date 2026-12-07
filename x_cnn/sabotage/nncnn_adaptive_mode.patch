@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
+--- a/x_cnn/nn_cnn_layers.mojo
++++ b/x_cnn/nn_cnn_layers.mojo
+@@ -798,7 +798,7 @@
+             self.has_inner = True
+             return
+         self.has_inner = False
+-        var prm = pool_run_adaptive_words(xs, o, self.maxed, False)
++        var prm = pool_run_adaptive_words(xs, o, not self.maxed, False)  # SABOTAGE faults-nncnn-adaptive-mode (lane nn-cnn, 2026-12-07): a non-dividing adaptive forward runs the other pool (both columns)
+         var idx = List[Int32](length=xcnn_size(oshape), fill=Int32(0))
+         nn_zero(y, xcnn_size(oshape))
+         try:

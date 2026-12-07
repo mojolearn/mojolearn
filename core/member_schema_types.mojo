@@ -89,6 +89,9 @@ comptime SCHEMA_PROGRAM = 21               # "type": "program": a captured ops p
 #: decoded into NUMBERS whose `exact` holds the ids). Accepted by its kind texts; packs nothing (the value stays in the
 #: method's finals, which the admit member reads); the session checks that an id is live.
 comptime SCHEMA_TENSOR = 22
+#: "type": "named_arrays" (lane NN3; contract B5.1): a constructor's dict of arrays that travels as method
+#: `delivered_by`'s named array block (the adapter's second call); the reader reads and packs nothing for it.
+comptime SCHEMA_NAMED_ARRAYS = 23
 #: C53 `est_fitted`: how a receiving state treats a nested state param.
 comptime SCHEMA_FITTED_CLONE = 0
 comptime SCHEMA_FITTED_PREFIT = 1
@@ -204,7 +207,7 @@ comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight
 # forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
 comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 
-#: A NAMES method's rule (SchemaMethod.names_rule; lane lack-a), numbered as Python's names kinds
+#: Names kinds of lane lack-a's rules (SchemaMethod.names_kind, the one names rule: lane wire-core), numbered as Python's names kinds
 #: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
 comptime SCHEMA_NAMES_PREFIXED = 1
 comptime SCHEMA_NAMES_MASKED = 2
@@ -315,6 +318,8 @@ comptime SCHEMA_SPARSE_HOOK_SPECTRAL = 4     # "spectral": affinity 'precomputed
 # SchemaMethod.sparse_output ("output" of C60)
 comptime SCHEMA_SPARSE_OUTPUT_DENSE = 0      # a dense dst, as for a dense X
 comptime SCHEMA_SPARSE_OUTPUT_SAME = 1       # the result has X's structure: a mojolearn_sparse dst, nnz values
+comptime SCHEMA_SPARSE_OUTPUT_CSR = 2        # a NEW CSR structure: RESULT fields data / indices / indptr / shape
+                                             # (contract A3.6; its member side is lane sparse2's)
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
@@ -730,6 +735,12 @@ struct SchemaParam(Copyable, Movable):
     var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
     var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
     var state_word: Int        # nn3 "pack": {"state_words": k}: words k..k+4 of a nested state (-1 none)
+    var delivered_by: Int      # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
+    var est_family: Int        # C53 "family": the member family a borrowed / kept state must have (-1 any)
+    var est_kinds: List[String]  # C53 "kinds": the classes it may be (empty: any of the family)
+    # lane LM2 (2) (c), lane wire-core: "keep": false: the state's record does not keep this param's value once it is
+    # packed (the byte LM's parameters array: n_total float64 for the state's life, 1.3 GB at 162M); True: kept
+    var keep_value: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -879,6 +890,10 @@ struct SchemaParam(Copyable, Movable):
         self.path = SCHEMA_PATH_NONE
         self.takes_bytes = False
         self.state_word = -1
+        self.delivered_by = -1
+        self.est_family = -1
+        self.est_kinds = List[String]()
+        self.keep_value = True
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1113,12 +1128,11 @@ struct SchemaMethod(Copyable, Movable):
     var sparse_hook: Int
     var sparse_sorted: Bool
     var sparse_output: Int
-    # lane lack-a: the names RULE (bindings/feature_names_pack.mojo kinds): SCHEMA_NAMES_PREFIXED (the default, the
-    # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
-    # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
-    var names_rule: Int
-    # lane lack-b: the names RULE (core/member_names_rules.mojo NAMES_KIND_*: 0 one-to-one, 1 prefixed (the default,
-    # core/member_names.mojo), 2 masked, 5 spline; the old package's bindings/mojolearn/_feature_names.py numbers)
+    # THE ONE names RULE (lane lack-b's field; lane wire-core folded lane lack-a's `names_rule` into it, FOLLOWUPS
+    # "DUPLICATE MECHANISM"): core/member_names_rules.mojo NAMES_KIND_* (0 one-to-one, 1 prefixed (the default,
+    # core/member_names.mojo), 2 masked (RFE and the selectors too), 5 spline, 3/4/6/7/8/12/13 lack-b2's) and
+    # SCHEMA_NAMES_VOTING 9 / SCHEMA_NAMES_TREES_EMBEDDING 11 (lane lack-a's); the old package's
+    # bindings/mojolearn/_feature_names.py numbers
     var names_kind: Int
     # lane lack-b2: the member EXPORT BLOCK a names rule reads in place of an attribute (-1: the attribute): the
     # selectors' support mask (SelectorMixin's `_get_support_mask`, core/select_member.mojo SELECT_BLOCK_SUPPORT),
@@ -1174,7 +1188,6 @@ struct SchemaMethod(Copyable, Movable):
         self.sparse_hook = SCHEMA_SPARSE_HOOK_NONE
         self.sparse_sorted = False
         self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
-        self.names_rule = SCHEMA_NAMES_PREFIXED
         self.names_kind = 1
         self.names_block = -1
         self.names_word = -1
@@ -1280,6 +1293,9 @@ struct SchemaAttribute(Copyable, Movable):
     # SN-STATE: CoxPHFitter's fitters_ of a survival model)
     var state_family: Int
     var state_fitted: Int
+    # lane LM1 G5 (contract B5.3, lane wire-core): a U8 attribute that is a list of byte strings, split by the I64 lengths
+    # export block `ragged_block` (-1 none)
+    var ragged_block: Int
     # (lane lack-a3, W14) a SCHEMA_ATTR_STATE attribute whose fitted blocks are NOT consecutive: the import block name
     # of fitted block i (empty: SCALARS, then FAMILY + i - 1, as before). GaussianProcessClassifier.estimators_ (one
     # binary classifier per pair: its pi_ / W_sr_ sit at FAMILY+9 / +10 of the binary GP member, past its other blocks)
@@ -1316,6 +1332,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.list_cycle = False
         self.state_family = -1
         self.state_fitted = 0
+        self.ragged_block = -1
         self.state_blocks = List[Int]()
         self.none_negative = False
 

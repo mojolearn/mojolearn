@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE ROUTE ROWS OF LANE nn-cnn (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8 family 64): the member family
+NN_LAYER (64) on this library's column and mode, with NO Python and NO table a Python image publishes. Same signature
+and meaning as core/member_route_rows_nn2a.mojo; the wiring lane puts `nncnn_route_serves` BEFORE nn2a's in
+core/member_route_resolve.mojo, so NN_LAYER is routed here (RESULT "WIRING").
+
+  family     member                                               route.entry                route.second
+  NN_LAYER   x_cnn/nn_cnn_layer_member.mojo                       the column's x_sequence    the column's x_cnn
+             `nn_layer_family_member_v2` (kinds 0-11 here; the    model entry (LayerNorm's,  entry (the CNN
+             others to sequence/nn_layer_member.mojo)             as nn2a's row)             layers')
+
+  CPU column: model entry sequence/model_host_dispatch.mojo `model_native_v1`, x_cnn entry
+              x_cnn/host/entry_runs_host.mojo `x_cnn_host_entry_v1` (the `_mojolearn_x_cnn_host` image's).
+  GPU column: sequence/model_device_dispatch.mojo `model_native_v1`, x_cnn/entry_runs.mojo `x_cnn_entry_v1`.
+`word` 0: the x_cnn entries keep no workspace (their runs allocate per call, as for the Python doors). A GPU column's
+entries are compiled only in a GPU build (`comptime if not MEMBER_ROUTE_COLUMN_HOST`).
+
+Cost: metadata, once per state's construction. Serial by nature.
+"""
+from core.device_route import DeviceRoute
+from core.entry_table import EntryRef
+from core.member_abi import MemberPlan, MemberRef
+from core.member_families import MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_COUNT
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal,
+    member_route_mode_refusal, member_route_vendor_refusal,
+)
+from core.member_route_rows import member_route_row_device
+from x_cnn.nn_cnn_layer_member import nn_layer_family_member_v2
+from sequence.model_host_dispatch import model_native_v1 as nncnn_model_host_v1
+from sequence.model_device_dispatch import model_native_v1 as nncnn_model_device_v1
+from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
+from x_cnn.entry_runs import x_cnn_entry_v1
+
+comptime NNCNN_ROUTE_FAMILIES = "NnLayer (64)"
+
+
+def nncnn_route_serves(family: Int) -> Bool:
+    return family == MEMBER_FAMILY_NN_LAYER
+
+
+def nncnn_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
+    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+        return "ValueError: mojolearn core: unknown member family " + String(family)
+    if not nncnn_route_serves(family):
+        return ("NotImplementedError: mojolearn core: member family " + String(family)
+            + " is not one of the families these rows route (" + NNCNN_ROUTE_FAMILIES + ")")
+    var refusal = member_route_device_refusal(device)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_vendor_refusal(vendor)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_mode_refusal(mode)
+    if refusal.byte_length() > 0:
+        return refusal^
+    return String("")
+
+
+def nncnn_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    var refusal = nncnn_route_refusal(family, device, mode, vendor)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+    comptime m = MEMBER_ROUTE_MODE
+    comptime v = MEMBER_ROUTE_VENDOR
+    var plan = MemberPlan()
+    plan.family = family
+    var route = DeviceRoute(member_route_row_device(v))
+    route.mode = m
+    route.vendor = v
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        route.entry = EntryRef(nncnn_model_host_v1, 0)
+        route.second = EntryRef(x_cnn_host_entry_v1, 0)
+    else:
+        route.entry = EntryRef(nncnn_model_device_v1, 0)
+        route.second = EntryRef(x_cnn_entry_v1, 0)
+    route.has_second = True
+    plan.route = route^
+    plan.member = MemberRef(EntryRef(nn_layer_family_member_v2, 0), 0)
+    return plan^
