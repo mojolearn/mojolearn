@@ -535,7 +535,10 @@ def _new(call: _Call) raises:
     if source[CSP_W_NCOMP] < 1.0:
         raise Error("ValueError: n_components must be a positive integer, got " + String(Int(source[CSP_W_NCOMP])))
     if Int(source[CSP_W_TRANSFORM]) == CSP_INTO_SPACE and Int(source[CSP_W_LOG]) != CSP_LOG_NONE:
-        raise Error("ValueError: log must be a None if transform_into == \"csp_space\".")
+        # MNE 1.13.2's words (checks/oracle_fixtures/signal_csp_refusal_texts.json log_with_csp_space; csp.json's
+        # refuse_when carries the same text): was MNE 1.8's, left here when csp.json moved (1d28be5271)
+        raise Error("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'>"
+                    + " instead.")
     var rank = Int(source[CSP_W_RANK])
     if rank == 0 or rank < CSP_RANK_FULL:
         raise Error("ValueError: rank must be None, 'full', 'info' or a positive int, got " + String(rank))

@@ -412,8 +412,8 @@ static void smoke_new_csp(void) {
               "Xdawn transform [%g .. | %g ..], want [2 .. | 1 ..] up to sign", proj[0], proj[4]);
         OK(mojolearn_member_free(family, state));
     }
-    /* ---- one refusal, MNE's words (mne/decoding/csp.py CSP.__init__: `if not isinstance(n_components, int):
-     * raise ValueError("n_components must be an integer.")`), at construction as MNE raises it */
+    /* ---- one refusal, MNE 1.13.2's words (CSP._validate_params, `_validate_type(n_components, int)`: the TypeError
+     * core/schema/csp.json carries since 1d28be5271; the old text was MNE 1.8's), at construction */
     {
         int64_t family = -1, state = 0;
         const char *keys[1] = {"n_components"};
@@ -421,9 +421,9 @@ static void smoke_new_csp(void) {
         double numbers[1] = {1.5};
         REFUSED(mojolearn_estimator_new_named("CSP", 1, keys, kinds, numbers, NULL, NULL, NULL, &family, &state),
                 "CSP(n_components=1.5)");
-        EXPECT_TEXT("ValueError: n_components must be an integer.");
+        EXPECT_TEXT("TypeError: n_components must be an instance of int, got <class 'float'> instead.");
     }
-    /* ---- and log=True with transform_into='csp_space' (CSP.__init__'s words) */
+    /* ---- and log=True with transform_into='csp_space' (MNE 1.13.2's words, core/schema/csp.json) */
     {
         int64_t family = -1, state = 0;
         const char *keys[2] = {"transform_into", "log"};
@@ -433,7 +433,8 @@ static void smoke_new_csp(void) {
         const char *texts[2] = {"csp_space", NULL};
         REFUSED(mojolearn_estimator_new_named("CSP", 2, keys, kinds, numbers, integers, texts, NULL, &family, &state),
                 "CSP(transform_into='csp_space', log=True)");
-        EXPECT_TEXT("ValueError: log must be a None if transform_into == \"csp_space\".");
+        EXPECT_TEXT("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> "
+                    "instead.");
     }
 }
 
