@@ -138,7 +138,7 @@
     {
       "name": "CausalLM.load", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
       "doc": "Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).",
-      "signature": [],
+      "signature": ["path", "*", "weight_format", "max_positions", "device", "numeric_profile"],
       "constructs": "CausalLM",
       "words": 2, "fixed": {"0": 0.0, "1": 1.0},
       "conformance_verify": {"none": "A loader of a checkpoint directory on disk: the smoke part capi/tests/smoke_p3lm3.h writes a tiny one and loads it."},
@@ -161,7 +161,7 @@
         {"name": "batch_size", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Sequences."},
         {"name": "max_tokens", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Positions."},
         {"name": "layers", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list", "doc": "One block state per layer."},
-        {"name": "owner", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "object|None", "doc": "The model."}
+        {"name": "owner", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "estimator|None", "doc": "The model."}
       ],
       "methods": [],
       "attributes": [
@@ -317,8 +317,8 @@
         {"name": "bos_token_id", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "doc": "The BOS id, or None."},
         {"name": "eos_token_id", "block": "FAMILY+6", "shape": "scalar", "dtype": "I64", "doc": "The EOS id, or None."},
         {"name": "unicode_version", "block": "FAMILY+7", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The Unicode version of the normalization tables."},
-        {"name": "bos_ids", "block": "FAMILY+8", "shape": "vector", "dtype": "I64", "doc": "Template ids before the text."},
-        {"name": "eos_ids", "block": "FAMILY+9", "shape": "vector", "dtype": "I64", "doc": "Template ids after the text."},
+        {"name": "bos_ids", "block": "FAMILY+8", "shape": "[b]", "dtype": "I64", "doc": "Template ids before the text."},
+        {"name": "eos_ids", "block": "FAMILY+9", "shape": "[e]", "dtype": "I64", "doc": "Template ids after the text."},
         {"name": "added", "block": "FAMILY+10", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "{content: id} of the added tokens."},
         {"name": "device", "block": "FAMILY+11", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The device as given, or None."}
       ]
@@ -326,7 +326,7 @@
     {
       "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
       "doc": "Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.",
-      "signature": [],
+      "signature": ["path", "*", "device"],
       "constructs": "Tokenizer",
       "words": 2, "fixed": {"0": 5.0, "1": 1.0},
       "conformance_verify": {"none": "A reader of tokenizer.json on disk: the smoke part capi/tests/smoke_p3lm3.h writes one and loads it."},

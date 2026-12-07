@@ -29,7 +29,7 @@
         {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'zeros', 'reflect', 'replicate' or 'circular'."},
         {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the initial weights; None draws one."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["", "", "", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [4, 4]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -44,9 +44,9 @@
         {"name": "pin_weights", "op": "PREDICT", "query": 9, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [], "outputs": [{"name": "self", "kind": "self"}], "note": "the weights resident on the device across calls (a GPU column's state keeps them resident from its first call; nothing on the CPU column)"},
         {"name": "unpin_weights", "op": "PREDICT", "query": 10, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [], "outputs": [{"name": "self", "kind": "self"}], "note": "the pin dropped; the next call pins the weights again"}      ],
       "attributes": [
-        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels, in_channels / groups * kh * kw]", "dtype": "F32", "doc": "The weights (out, in / groups, kh, kw), row-major."},
+        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "The weights (out, in / groups, kh, kw), row-major."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels, in_channels / groups * kh * kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
         {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
@@ -79,7 +79,7 @@
         {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'zeros', 'reflect', 'replicate' or 'circular'."},
         {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the initial weights; None draws one."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, L) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["", "", "", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [3, 3]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -94,10 +94,10 @@
         {"name": "pin_weights", "op": "PREDICT", "query": 9, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [], "outputs": [{"name": "self", "kind": "self"}], "note": "the weights resident on the device across calls (a GPU column's state keeps them resident from its first call; nothing on the CPU column)"},
         {"name": "unpin_weights", "op": "PREDICT", "query": 10, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [], "outputs": [{"name": "self", "kind": "self"}], "note": "the pin dropped; the next call pins the weights again"}      ],
       "attributes": [
-        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels, in_channels / groups * k]", "dtype": "F32", "doc": "The weights (out, in / groups, 1, k), row-major."},
-        {"name": "weight1d_", "block": "FAMILY", "shape": "[out_channels, in_channels / groups * k]", "dtype": "F32", "doc": "The weights as (out, in / groups, k): the same words."},
+        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights (out, in / groups, 1, k), row-major."},
+        {"name": "weight1d_", "block": "FAMILY", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights as (out, in / groups, k): the same words."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels, in_channels / groups * k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
         {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
@@ -125,7 +125,7 @@
         {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|tuple", "doc": "The spacing between window taps."},
         {"name": "ceil_mode", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Round the output size up."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [4, 4]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -134,7 +134,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n, c * oh * ow]", "dtype": "I32", "doc": "The flat h * W + w of each winner of the last forward; None before one."}
+        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The flat h * W + w of each winner of the last forward; None before one."}
       ]
     },
     {
@@ -158,7 +158,7 @@
         {"name": "count_include_pad", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count the zero padding in the divisor."},
         {"name": "divisor_override", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Divide every window by this number instead."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [4, 4]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -188,7 +188,7 @@
         {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|tuple", "doc": "The spacing between window taps."},
         {"name": "ceil_mode", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Round the output size up."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, 1, L) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [3, 3]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -197,7 +197,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n, c * ol]", "dtype": "I32", "doc": "The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one."}
+        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*ol]", "dtype": "I32", "doc": "The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one."}
       ]
     },
     {
@@ -220,7 +220,7 @@
         {"name": "ceil_mode", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Round the output size up."},
         {"name": "count_include_pad", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count the zero padding in the divisor."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, 1, L) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [3, 3]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -250,7 +250,7 @@
         {"name": "affine", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn a scale and a shift per channel."},
         {"name": "track_running_stats", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Keep running statistics for eval mode."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["", "", "", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "train", "op": "PREDICT", "query": 11, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "mode", "type": "truthy", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Training mode (batch statistics) or not."}], "outputs": [{"name": "self", "kind": "self"}]},
@@ -296,7 +296,7 @@
         {"name": "affine", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn a scale and a shift per channel."},
         {"name": "track_running_stats", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Keep running statistics for eval mode."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, L) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["", "", "", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "train", "op": "PREDICT", "query": 11, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "mode", "type": "truthy", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Training mode (batch statistics) or not."}], "outputs": [{"name": "self", "kind": "self"}]},
@@ -339,7 +339,7 @@
         {"name": "p", "type": "hook", "hook": "x_cnn/nn_cnn_admit.mojo nn_cnn_layer_hook", "default": 0.5, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Probability that a channel is zeroed."},
         {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the counter-based mask stream; None is 0."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "train", "op": "PREDICT", "query": 11, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "mode", "type": "truthy", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Training mode (masks drawn) or not."}], "outputs": [{"name": "self", "kind": "self"}]},
@@ -350,7 +350,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "mask_", "block": "FAMILY", "shape": "[n, c * h * w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
+        {"name": "mask_", "block": "FAMILY", "shape": "[n,c*h*w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
         {"name": "p", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Probability that a channel is zeroed."},
         {"name": "calls_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Training forwards so far (the mask stream's counter)."},
         {"name": "training", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."}
@@ -372,7 +372,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this library's column.", "note": "listed FIRST: the doors check the device before every layer argument (lane nn-cnn2; the signature keeps Python's order)"},
         {"name": "output_size", "type": "hook", "hook": "x_cnn/nn_cnn_admit.mojo nn_cnn_layer_hook", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|tuple", "doc": "Height and width of the output."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [4, 4]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -398,7 +398,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this library's column.", "note": "listed FIRST: the doors check the device before every layer argument (lane nn-cnn2; the signature keeps Python's order)"},
         {"name": "output_size", "type": "hook", "hook": "x_cnn/nn_cnn_admit.mojo nn_cnn_layer_hook", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|tuple", "doc": "Height and width of the output."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "TypeError: numeric_mode requires a native string or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "forward", "op": "PREDICT", "query": 0, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [4, 4]}], "params": [], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "any"}]},
@@ -407,7 +407,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n, c * oh * ow]", "dtype": "I32", "doc": "The winners' positions of the last forward; None before one."}
+        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The winners' positions of the last forward; None before one."}
       ]
     },
     {
@@ -430,7 +430,7 @@
         {"name": "downsample", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Use the 1 x 1 convolution on the shortcut; None decides from the shapes."},
         {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the initial weights."},
         {"name": "input_shape", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "(C, H, W) of the rows transform takes."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["", "", "", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."}
       ],
       "methods": [
         {"name": "train", "op": "PREDICT", "query": 11, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "mode", "type": "truthy", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Training mode of the batch norms."}], "outputs": [{"name": "self", "kind": "self"}]},
@@ -448,17 +448,17 @@
         {"name": "inplanes", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "planes", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
         {"name": "training", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."},
-        {"name": "conv1.weight_", "block": "FAMILY", "shape": "[planes, inplanes * 9]", "dtype": "F32", "doc": "conv1's weights (planes, inplanes, 3, 3), row-major.", "note": "lane nn-cnn2: the sublayers' learned arrays, so the core's digest_ hashes them as Python's digest_ enters the sublayers (bindings/mojolearn/_digest_rows_neural.py BasicBlock)"},
+        {"name": "conv1.weight_", "block": "FAMILY", "shape": "[planes,inplanes*9]", "dtype": "F32", "doc": "conv1's weights (planes, inplanes, 3, 3), row-major.", "note": "lane nn-cnn2: the sublayers' learned arrays, so the core's digest_ hashes them as Python's digest_ enters the sublayers (bindings/mojolearn/_digest_rows_neural.py BasicBlock)"},
         {"name": "bn1.weight_", "block": "FAMILY+1", "shape": "[planes]", "dtype": "F32", "doc": "bn1's scale."},
         {"name": "bn1.bias_", "block": "FAMILY+2", "shape": "[planes]", "dtype": "F32", "doc": "bn1's shift."},
         {"name": "bn1.running_mean_", "block": "FAMILY+3", "shape": "[planes]", "dtype": "F32", "doc": "bn1's running mean."},
         {"name": "bn1.running_var_", "block": "FAMILY+4", "shape": "[planes]", "dtype": "F32", "doc": "bn1's running variance."},
-        {"name": "conv2.weight_", "block": "FAMILY+5", "shape": "[planes, planes * 9]", "dtype": "F32", "doc": "conv2's weights (planes, planes, 3, 3), row-major."},
+        {"name": "conv2.weight_", "block": "FAMILY+5", "shape": "[planes,planes*9]", "dtype": "F32", "doc": "conv2's weights (planes, planes, 3, 3), row-major."},
         {"name": "bn2.weight_", "block": "FAMILY+6", "shape": "[planes]", "dtype": "F32", "doc": "bn2's scale."},
         {"name": "bn2.bias_", "block": "FAMILY+7", "shape": "[planes]", "dtype": "F32", "doc": "bn2's shift."},
         {"name": "bn2.running_mean_", "block": "FAMILY+8", "shape": "[planes]", "dtype": "F32", "doc": "bn2's running mean."},
         {"name": "bn2.running_var_", "block": "FAMILY+9", "shape": "[planes]", "dtype": "F32", "doc": "bn2's running variance."},
-        {"name": "downsample.0.weight_", "block": "FAMILY+10", "when_word": {"at": 4, "in": [1]}, "shape": "[planes, inplanes]", "dtype": "F32", "doc": "The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample."},
+        {"name": "downsample.0.weight_", "block": "FAMILY+10", "when_word": {"at": 4, "in": [1]}, "shape": "[planes,inplanes]", "dtype": "F32", "doc": "The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample."},
         {"name": "downsample.1.weight_", "block": "FAMILY+11", "when_word": {"at": 4, "in": [1]}, "shape": "[planes]", "dtype": "F32", "doc": "The shortcut batch norm's scale; only with a downsample."},
         {"name": "downsample.1.bias_", "block": "FAMILY+12", "when_word": {"at": 4, "in": [1]}, "shape": "[planes]", "dtype": "F32", "doc": "The shortcut batch norm's shift; only with a downsample."},
         {"name": "downsample.1.running_mean_", "block": "FAMILY+13", "when_word": {"at": 4, "in": [1]}, "shape": "[planes]", "dtype": "F32", "doc": "The shortcut batch norm's running mean; only with a downsample."},
