@@ -1151,35 +1151,40 @@ def _ivf_merge(holder: _HolderPtr, dist: List[List[Float32]], ids: List[List[Int
     var tasks = (m + _MERGE_ROWS - 1) // _MERGE_ROWS
     var status = List[Int](length=max(tasks, 1), fill=0)
     var status_at = Int(status.unsafe_ptr())
-    var holder_at = Int(holder)
     var dist_at = Int(dist.unsafe_ptr())
     var ids_at = Int(ids.unsafe_ptr())
     var counts_at = Int(counts.unsafe_ptr())
+    # (audit-par) the parts' id-map addresses and row counts are the same for every chunk: built ONCE per search here
+    # and read by every chunk through their addresses (was: two lists rebuilt per 256-row chunk)
+    var sm = List[Int](capacity=parts)
+    var sn = List[Int](capacity=parts)
+    for p in range(parts):  # small-loop(the parts: one per device)
+        sm.append(Int(holder[].id_map.unsafe_ptr()) + 4 * holder[].part_starts[p])
+        sn.append(holder[].part_rows[p])
+    var sm_at = Int(MutPointer(to=sm))
+    var sn_at = Int(MutPointer(to=sn))
 
-    def _chunk(t: Int) {imm status_at, imm holder_at, imm dist_at, imm ids_at, imm counts_at, imm parts, imm m, imm k,
-                        imm od, imm oi, imm oc}:
-        var h = _HolderPtr(unsafe_from_address=holder_at)
+    def _chunk(t: Int) {imm status_at, imm dist_at, imm ids_at, imm counts_at, imm sm_at, imm sn_at, imm parts, imm m,
+                        imm k, imm od, imm oi, imm oc}:
         var lo = t * _MERGE_ROWS
         var hi = min(m, lo + _MERGE_ROWS)
+        ref sm_c = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=sm_at)[]
+        ref sn_c = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=sn_at)[]
         var sd = List[Int](capacity=parts)
         var si = List[Int](capacity=parts)
         var sc = List[Int](capacity=parts)
-        var sm = List[Int](capacity=parts)
-        var sn = List[Int](capacity=parts)
-        for p in range(parts):  # small-loop(the parts: one per device)
+        for p in range(parts):  # small-loop(the parts: one per device; this chunk's first-row addresses)
             sd.append(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at) + p)[]
                           .unsafe_ptr()) + 4 * lo * k)
             si.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at) + p)[]
                           .unsafe_ptr()) + 4 * lo * k)
             sc.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at) + p)[]
                           .unsafe_ptr()) + 4 * lo)
-            sm.append(Int(h[].id_map.unsafe_ptr()) + 4 * h[].part_starts[p])
-            sn.append(h[].part_rows[p])
         var rc = 0
         try:
             var merged = ivf_merge_shards_host(_F32P(unsafe_from_address=od + 4 * lo * k),
                                                _I32P(unsafe_from_address=oi + 4 * lo * k),
-                                               _I32P(unsafe_from_address=oc + 4 * lo), sd, si, sc, sm, sn, parts,
+                                               _I32P(unsafe_from_address=oc + 4 * lo), sd, si, sc, sm_c, sn_c, parts,
                                                hi - lo, k)
             rc = merged[0]
         except:
@@ -1188,6 +1193,8 @@ def _ivf_merge(holder: _HolderPtr, dist: List[List[Float32]], ids: List[List[Int
 
     if tasks > 0:
         host_parallelize(_chunk, tasks)
+    _ = len(sm)  # read through sm_at / sn_at by the chunks: alive past the dispatch
+    _ = len(sn)
     for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
         ivf_merge_admit(status[t])
 
