@@ -126,7 +126,9 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  "mojolearn_estimator_get_param_items", "mojolearn_estimator_describe", "mojolearn_result_count",
                  "mojolearn_result_name",
                  # ABI 11 (lane W2-GEN T-CR; AUDIT-W2-GEN: a RESULT's warnings)
-                 "mojolearn_estimator_class", "mojolearn_result_notice"]
+                 "mojolearn_estimator_class", "mojolearn_result_notice",
+                 # ABI 12 (lane CORE-VERIFY): the verify inside the core (runtime.rs `verify_columns`)
+                 "mojolearn_verify_run", "mojolearn_verify_coverage"]
 
 
 def rust_ident(name, where):
@@ -1537,7 +1539,103 @@ def functions_text(manifest):
             "#![allow(clippy::too_many_arguments)]",
             ""]
     out += emit_functions(tree_of([(f["module"], f) for f in functions], "functions"), "", "functions")
+    out += verify_rust(manifest, {f["name"] for f in functions if not f["module"]})
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+#: the doc line of each verify column (rustdoc: every public field is documented, `#![deny(missing_docs)]`)
+VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the function's path.",
+                     "kind": "\"estimator\" or \"function\".",
+                     "outcome": "\"matched\", \"differs\", \"owed\", \"refused\" or \"not_on_column\".",
+                     "digest": "The digest the lane got (empty: none).",
+                     "expected": "The reference recorded for the lane (empty: none yet).",
+                     "text": "A refusal's or a note's words (empty: none).",
+                     "name": "The estimator's class name or the function's path.",
+                     "fixture": "Whether it has a conformance fixture or succeeding case.",
+                     "reference": "Whether a reference is recorded for its lane.",
+                     "why": "Why it has no lane (empty when it has one)."}
+
+
+def verify_rust(manifest, top_level):
+    """ABI 12 (lane CORE-VERIFY): `functions::verify(tamper)` and `functions::verify_coverage()`, from the manifest's
+    "verify" tables: one call each (src/runtime.rs `verify_columns`: the C call under the process lock, the RESULT's
+    fields read by name), one struct row per lane, the outcome and kind codes as the manifest's words. Nothing is
+    compared or hashed here. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+    clash = sorted(top_level & {"verify", "verify_coverage"})
+    if clash:
+        raise TemplateError("a top-level function named %s collides with the generated verify()" % clash)
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise TemplateError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "[%s]" % ", ".join(rust_str(w) for w, _ in ordered), len(ordered)
+
+    outcomes, n_outcomes = words(manifest["verify_outcomes"])
+    kinds, n_kinds = words(manifest["verify_kinds"])
+    out = ["", "// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.rs verify_columns)", "",
+           "const VERIFY_OUTCOMES: [&str; %d] = %s;" % (n_outcomes, outcomes),
+           "const VERIFY_KINDS: [&str; %d] = %s;" % (n_kinds, kinds),
+           "const VERIFY_TAMPER: i64 = %d;" % manifest["verify_flags"]["tamper"], "",
+           "fn verify_word(words: &[&str], code: i64) -> String {",
+           "    usize::try_from(code).ok().and_then(|i| words.get(i)).map_or_else(|| \"unknown\".to_string(), |w| (*w).to_string())",
+           "}", "",
+           "fn verify_texts(column: Option<&crate::runtime::VerifyColumn>) -> Vec<String> {",
+           "    match column {",
+           "        Some(crate::runtime::VerifyColumn::Texts(texts)) => texts.clone(),",
+           "        _ => Vec::new(),",
+           "    }",
+           "}", "",
+           "fn verify_ints(column: Option<&crate::runtime::VerifyColumn>) -> Vec<i64> {",
+           "    match column {",
+           "        Some(crate::runtime::VerifyColumn::Ints(ints)) => ints.clone(),",
+           "        _ => Vec::new(),",
+           "    }",
+           "}", ""]
+    for func, struct, fields, coverage, doc in (
+            ("verify", "VerifyRow", manifest["verify_report"], False,
+             ["/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small",
+              "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
+              "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
+              "/// its last place first. One row per lane."]),
+            ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has a",
+              "/// verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
+        out += ["/// One row of [`%s`]." % func, "#[derive(Debug, Clone, PartialEq, Eq)]", "pub struct %s {" % struct]
+        for name, kind in fields:
+            rtype = "String" if kind == "text" or name in ("kind", "outcome") else ("bool" if coverage else "i64")
+            out += ["    /// %s" % VERIFY_FIELD_DOCS.get(name, "The `%s` column." % name),
+                    "    pub %s: %s," % (rust_ident(name, "verify column"), rtype)]
+        out += ["}", ""]
+        out += doc
+        signature = "pub fn %s(%s) -> crate::Result<Vec<%s>> {" % (func, "" if coverage else "tamper: bool", struct)
+        flags = "0" if coverage else "if tamper { VERIFY_TAMPER } else { 0 }"
+        out += [signature,
+                "    let columns = crate::runtime::verify_columns(%s, %s, &[%s])?;" % (
+                    "true" if coverage else "false", flags, ", ".join("c%s" % rust_str(n) for n, _ in fields))]
+        first = None
+        for k, (name, kind) in enumerate(fields):
+            reader = "verify_texts" if kind == "text" else "verify_ints"
+            out.append("    let c%d = %s(columns.get(%d));" % (k, reader, k))
+            if first is None:
+                first = "c%d" % k
+        out += ["    Ok((0..%s.len())" % first, "        .map(|i| %s {" % struct]
+        for k, (name, kind) in enumerate(fields):
+            if kind == "text":
+                value = "c%d.get(i).cloned().unwrap_or_default()" % k
+            elif name == "outcome":
+                value = "verify_word(&VERIFY_OUTCOMES, c%d.get(i).copied().unwrap_or(-1))" % k
+            elif name == "kind":
+                value = "verify_word(&VERIFY_KINDS, c%d.get(i).copied().unwrap_or(-1))" % k
+            elif coverage:
+                value = "c%d.get(i).copied().unwrap_or(0) != 0" % k
+            else:
+                value = "c%d.get(i).copied().unwrap_or(0)" % k
+            out.append("            %s: %s," % (rust_ident(name, "verify column"), value))
+        out += ["        })", "        .collect())", "}", ""]
+    return out
 
 
 def const_value(v, where):
