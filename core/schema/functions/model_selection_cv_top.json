@@ -30,7 +30,12 @@
       "outputs": [
         {"name": "scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "One score per fold (float64)."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     }
   ]
 }

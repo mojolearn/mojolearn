@@ -126,6 +126,7 @@ from core.msel_split_spec_run import (
 )
 from core.split_member import split_spec_of_handle
 from core.msel_group_order import MselGroupOrder, msel_group_order
+from core.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from core.msel_fn_entry import (
@@ -846,20 +847,11 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     # Python's rule (scikit-learn `_translate_train_sizes`: the array's dtype kind): an int list is absolute sizes, a
     # float list fractions. The kind survives C (lane misc-a2, D-MSEL-1): an INTEGERS value is lent as its int64
     # words with flag int 2 (`aux_exact`): `[1]` is one row, `[1.0]` every row
-    var exact = q[2] == 1
-    var requested = List[Float64]()
-    var counts = List[Int]()
-    if exact:
-        var words = _I64P(unsafe_from_address=a[6])
-        for i in range(q[17]):  # small-loop(the requested sizes)
-            counts.append(Int(words[i]))
-            requested.append(Float64(Int(words[i])))
-    else:
-        requested = fn_numbers(a[6], q[17])
-    if len(requested) == 0:
+    var asked = msel_requested_sizes(a[6], q[17], q[2] == 1)
+    if len(asked.values) == 0:
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-    var fractions = not exact
-    var got = msel_train_sizes_run(fractions, requested, counts, n_max)
+    var requested = asked.values.copy()
+    var got = msel_train_sizes_run(asked.fractions, requested, asked.counts, n_max)
     if got.status == MSEL_TRAIN_SIZES_FRACTIONS:
         raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of training"
             + " samples and must be within (0, 1], but is within [" + schema_float_fixed(got.low, 6) + ", "
@@ -899,13 +891,9 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         for fo in range(nf):  # small-loop(the folds)
             orders.append(folds.train[fo].copy())
     var units = MselSides()
+    units.train = msel_size_major(sizes, orders)  # lane misc-a2: the pure step (core/msel_cv_units.mojo)
     for si in range(len(sizes)):  # driver-loop: over the train sizes
-        for fo in range(nf):  # driver-loop: over the folds
-            var take = min(sizes[si], len(orders[fo]))  # `train[:n]` of a shorter fold: all its rows
-            var tr = List[Int64](capacity=take)
-            for i in range(take):  # driver-loop: over the unit's train rows
-                tr.append(orders[fo][i])
-            units.train.append(tr^)
+        for fo in range(nf):  # driver-loop: over the folds (each unit's test rows)
             units.test.append(folds.test[fo].copy())
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, _error_score(q, f), True)

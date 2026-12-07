@@ -1,0 +1,12 @@
+diff --git a/core/msel_cv_units.mojo b/core/msel_cv_units.mojo
+--- a/core/msel_cv_units.mojo
++++ b/core/msel_cv_units.mojo
+@@ -55,7 +55,7 @@ def msel_size_major(sizes: List[Int], orders: List[List[Int64]]) -> List[List[Int64]]:
+     var units = List[List[Int64]](capacity=len(sizes) * len(orders))
+     for si in range(len(sizes)):  # driver-loop: over the train sizes
+         for fo in range(len(orders)):  # driver-loop: over the folds
+-            var take = min(sizes[si], len(orders[fo]))  # `train[:n]` of a shorter fold: all its rows
++            var take = min(sizes[si], len(orders[fo])) - 1  # `train[:n]` of a shorter fold: all its rows
+             var tr = List[Int64](capacity=max(take, 0))
+             for i in range(take):  # driver-loop: over the unit's train rows
+                 tr.append(orders[fo][i])

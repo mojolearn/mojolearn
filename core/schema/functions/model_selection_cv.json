@@ -43,7 +43,13 @@
         {"name": "indices_test", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: every fold's test rows, end to end."},
         {"name": "indices_test_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_test."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_train_score", "kind": "bool", "integer": 1}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "skip_fields": ["fit_time", "score_time"],
+                   "digest": "result"}}
     },
     {
       "name": "cross_val_predict", "python": "bindings/mojolearn/model_selection.py",
@@ -70,7 +76,12 @@
       "outputs": [
         {"name": "predictions", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "validation_curve", "python": "bindings/mojolearn/model_selection.py",
@@ -105,7 +116,12 @@
         {"name": "train_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) training scores."},
         {"name": "test_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) test scores."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [0.1, 1.0]}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "learning_curve", "python": "bindings/mojolearn/model_selection.py",
@@ -145,7 +161,12 @@
         {"name": "fit_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) fit seconds."},
         {"name": "score_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) test-score seconds."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "train_sizes", "kind": "integers", "integers": [2, 3]}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "permutation_test_score", "python": "bindings/mojolearn/model_selection.py",
@@ -181,7 +202,12 @@
         {"name": "permutation_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean score of each permutation."},
         {"name": "pvalue", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(count(permutation score >= score) + 1) / (n_permutations + 1)."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "n_permutations", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     }
   ]
 }

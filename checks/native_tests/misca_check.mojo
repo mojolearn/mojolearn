@@ -6,7 +6,9 @@
     [1, 0, 2, 1, 0, 1] -> groups 0: rows 1, 4; 1: rows 0, 3, 5; 2: row 2. A stable sort by code gives the order
     [1, 4, 0, 3, 5, 2], the offsets [0, 2, 5, 6] and the inverse (each row's position) [2, 0, 5, 3, 1, 4];
   * a whole file's bytes as the host model functions read a saved model (core/host_file_read.mojo): the bytes written
-    are the bytes read, and a path that does not exist is refused in Python's open() words.
+    are the bytes read, and a path that does not exist is refused in Python's open() words;
+  * (lane misc-a2) learning_curve's size-major units (core/msel_cv_units.mojo): sizes [2, 3] over fold orders [7, 5, 3]
+    and [4, 6] give [7, 5], [4, 6], [7, 5, 3], [4, 6]; and train_sizes [1] as integers is one row, [1.0] a fraction.
 
 The fault arms of tools/identity_lanes/native_faults.checks (misca-*) each change one step these tests read.
 
@@ -16,6 +18,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.msel_group_order import msel_group_order
 from core.host_file_read import host_file_bytes
+from core.msel_cv_units import msel_size_major, msel_requested_sizes
 
 
 def test_group_order_is_the_stable_sort_by_code() raises:
@@ -51,6 +54,41 @@ def test_host_file_bytes_refuses_a_missing_file() raises:
         refused = String(error)
     require(refused == "FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/misca_check_missing.npz'",
             "refusal: " + refused)
+
+
+def test_learning_units_are_size_major_prefixes() raises:
+    # lane misc-a2: sizes [2, 3] over two folds whose orders are [7, 5, 3] and [4, 6] -> units (size-major)
+    # [7, 5], [4, 6], [7, 5, 3], [4, 6] (a fold shorter than the size gives all its rows)
+    var sizes: List[Int] = [2, 3]
+    var orders = List[List[Int64]]()
+    var first: List[Int64] = [7, 5, 3]
+    var second: List[Int64] = [4, 6]
+    orders.append(first^)
+    orders.append(second^)
+    var units = msel_size_major(sizes, orders)
+    require(len(units) == 4, "four units, got " + String(len(units)))
+    var want: List[Int64] = [7, 5, 4, 6, 7, 5, 3, 4, 6]
+    var lengths: List[Int] = [2, 2, 3, 2]
+    var at = 0
+    for u in range(4):
+        require(len(units[u]) == lengths[u], "unit " + String(u) + " holds " + String(len(units[u])) + " rows")
+        for i in range(len(units[u])):
+            require(units[u][i] == want[at], "unit " + String(u) + " row " + String(i) + " is " + String(units[u][i]))
+            at += 1
+
+
+def test_requested_sizes_keep_int_and_float_kinds() raises:
+    # lane misc-a2 (D-MSEL-1): [1] given as integers is one row (absolute), [1.0] given as floats a fraction
+    var ints: List[Int64] = [1]
+    var by_int = msel_requested_sizes(Int(ints.unsafe_ptr()), 1, True)
+    require(not by_int.fractions, "an int list is absolute")
+    require(len(by_int.counts) == 1 and by_int.counts[0] == 1, "the count is 1")
+    var floats: List[Float64] = [1.0]
+    var by_float = msel_requested_sizes(Int(floats.unsafe_ptr()), 1, False)
+    require(by_float.fractions, "a float list is fractions")
+    require(len(by_float.counts) == 0 and by_float.values[0] == 1.0, "the fraction is 1.0")
+    _ = len(ints)
+    _ = len(floats)
 
 
 def main() raises:
