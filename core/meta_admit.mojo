@@ -246,6 +246,15 @@ def _flags_refused(family: Int, flags: Int) -> Bool:
     return flags != 0
 
 
+def meta_nested_options_refused(family: Int, fit_words: List[Float64], fit_flags: Int,
+                                call_words: List[Float64], served_fit_words: Int) -> Bool:
+    """C_PENDING's one test (lane sfix-meta: one body for a nested handle, a search candidate and a schema default):
+    fit option words the caller does not serve (`_options_refused`, the tree-zero rule), fit flags other than the
+    tree families' schema flags (`_flags_refused`), or any call-stage option word. Once per nested estimator."""
+    return (_options_refused(family, fit_words, served_fit_words) or _flags_refused(family, fit_flags)
+            or len(call_words) > 0)
+
+
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
@@ -255,9 +264,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if (_options_refused(family, entry[].record.fit_words, served_fit_words)
-            or _flags_refused(family, entry[].record.fit_flags)
-            or len(entry[].record.call_words) > 0):
+    if meta_nested_options_refused(family, entry[].record.fit_words, entry[].record.fit_flags,
+                                   entry[].record.call_words, served_fit_words):
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     if len(entry[].record.aux) > 0:
         # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at

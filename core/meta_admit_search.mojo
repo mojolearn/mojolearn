@@ -113,6 +113,7 @@ from core.member_notice_text import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    meta_nested_options_refused,
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
@@ -1010,7 +1011,9 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Fit- or call-stage
     options and lent arrays are refused as for a nested handle."""
     var packed = schema_words_staged_on(ne, keys, values)
-    if len(packed.fit_words) > 0 or packed.fit_flags != 0 or len(packed.call_words) > 0:
+    # one body with a nested handle's test (lane sfix-meta: a tree candidate's zero option words and schema fit
+    # flags are no options; `len(fit_words) > 0 or fit_flags != 0` refused every tree base of a search)
+    if meta_nested_options_refused(ne.family, packed.fit_words, packed.fit_flags, packed.call_words, 0):
         raise Error(String(META_NESTED_OPTIONS) + ne.name)
     if len(packed.aux) > 0:
         raise Error(String(META_NESTED_AUX) + ne.name)
