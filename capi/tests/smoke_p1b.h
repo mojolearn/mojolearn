@@ -245,6 +245,15 @@ static void p1b_queries(void) {
     CHECK(memcmp(d0, d1, sizeof d0) == 0 && memcmp(i0, i1, sizeof i0) == 0,
           "ParallelQueries.query(method='kneighbors') differs from NearestNeighbors.kneighbors");
     OK(mojolearn_result_free(result));
+    /* lane p1b2: the same query again reuses each device's twin of the fit (THE TWIN CACHE): the same answer */
+    OK(mojolearn_member_call_named(hf, holder, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   0, NULL, 0, 0, 1, qkeys, qkinds, qnum, qint, qtexts, NULL, NULL, 0, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, 1 + 1, NULL, &result));
+    OK(mojolearn_result_get(result, "distances", d1, sizeof d1, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+    OK(mojolearn_result_get(result, "indices", i1, sizeof i1, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    CHECK(memcmp(d0, d1, sizeof d0) == 0 && memcmp(i0, i1, sizeof i0) == 0,
+          "a second ParallelQueries.query (the cached twins) differs from NearestNeighbors.kneighbors");
+    OK(mojolearn_result_free(result));
     OK(mojolearn_member_free(hf, holder));
     OK(mojolearn_member_free(fn, nn));
 }
@@ -401,7 +410,7 @@ static void smoke_p1b(void) {
     p1b_cooperative(device == MOJOLEARN_DEVICE_CPU);
     p1b_cross_val_score();
     p1b_queries();
-    p1b_queries();  /* lane p1b2: the second query reuses the device's twin of the fit (THE TWIN CACHE) */
+
     p1b_reference();
     p1b_radius();
     p1b_gpc();
