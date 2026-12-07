@@ -24,9 +24,11 @@ addpath('matlab/mojolearn');
 build_mojolearn          % mex (MATLAB) or mkoctfile --mex (Octave)
 ```
 
-`build_mojolearn` compiles one C MEX file, `+mojolearn/private/mojolearn_mex.<mexext>`, from
+`build_mojolearn` compiles one C MEX file, `+mojolearn/+internal/mojolearn_mex.<mexext>`, from
 `matlab/mojolearn/private/mojolearn_mex.c`, and records the two library directories in it (the environment variables
-above, set when MATLAB starts, win over them). Without the variables it uses the repository's `capi/`, `build/capi/`
+above, set when MATLAB starts, win over them). The MEX and the generated data the classes read
+(`+mojolearn/+internal/ml_generated.m`, `ml_schema_<Estimator>.m`) live in the subpackage `mojolearn.internal`, which
+MATLAB and Octave both resolve from the package's classes; it is not a public interface. Without the variables it uses the repository's `capi/`, `build/capi/`
 and `.pixi/envs/default/lib/`. The MEX opens the core library itself when the first model is made, checks its C API
 version and its schema against the header and against the generated classes, and refuses a mismatch in words.
 
