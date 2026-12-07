@@ -322,8 +322,16 @@ comptime SCHEMA_SPARSE_OUTPUT_CSR = 2        # a NEW CSR structure: RESULT field
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
-comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the adapter maps them back to its labels
+comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the CORE writes them as the fit's labels
+                                           # (lane core-labels-out: numbers in the fit's dtype, TEXT in a RESULT)
 comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (an adapter numbering from 1 adds 1)
+#: SchemaMethod.shape_form (lane core-labels-out, NOT_IN_CORE row 7): the rank rule of a rows output, the form code the
+#: Python template's `output_shape` / `rank3_output` computed in every adapter
+comptime SCHEMA_SHAPE_FORM_UNSET = 0       # a table written before the field: a matrix unless one column
+comptime SCHEMA_SHAPE_FORM_VECTOR = 1      # "[n]": one value per row, rank 1
+comptime SCHEMA_SHAPE_FORM_MATRIX = 2      # "[n,k]": rank 2, one column included
+comptime SCHEMA_SHAPE_FORM_BY_Y = 3        # "[n,t]": rank 1 when one column and the fit's y was a vector, else rank 2
+comptime SCHEMA_SHAPE_FORM_X3 = 4          # "[n,t,f]" of an X "[n,t,f]": rank 3 (n, t, cols / t) of a rank-3 X
 
 #: Where a fitted ATTRIBUTE is stored (core/member_schema_run.mojo `schema_attribute_read`).
 comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_*)
@@ -1172,6 +1180,15 @@ struct SchemaMethod(Copyable, Movable):
     # makes NN_BLOCK states: its kind by `call.out_state_kind`); -1 the calling family. GEN writes one per output of a
     # method with C55 outputs (`mK.out_state_family.append(<family>)`); empty: every state output in the calling family
     var out_state_family: List[Int]
+    # lane core-labels-out (docs/plans/NOT_IN_CORE_2026-12-07.md rows 5-7): THE PRESENTED FORM of the method's outputs,
+    # decided once in core so no adapter decides it. `out_roles[k]` output k's SCHEMA_ROLE_* (empty: output 0 has the
+    # method's `role`, every other SCHEMA_ROLE_VALUES; GEN writes `mK.out_roles.append(<role>)` per output: the
+    # MultiLabelBinarizer.inverse_transform "labels" field is class codes the core writes as the fit's labels).
+    # `shape_form` the rank rule of a rows output (SCHEMA_SHAPE_FORM_*: "[n]" a vector, "[n,k]" a matrix, "[n,t]" a
+    # vector or a matrix by the fit's y, "[n,t,f]" X's rank 3; GEN writes `mK.shape_form = <form>` from the output's
+    # shape; UNSET for a table written before it: core/member_present.mojo answers a matrix unless one column)
+    var out_roles: List[Int]
+    var shape_form: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1222,6 +1239,15 @@ struct SchemaMethod(Copyable, Movable):
         self.out_when = List[Int]()
         self.out_absent_when_empty = 0
         self.out_state_family = List[Int]()
+        self.out_roles = List[Int]()
+        self.shape_form = SCHEMA_SHAPE_FORM_UNSET
+
+    def out_role(self, k: Int) -> Int:
+        """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
+        `role` for output 0 and SCHEMA_ROLE_VALUES for any other. One compare per output."""
+        if k < len(self.out_roles):
+            return self.out_roles[k]
+        return self.role if k == 0 else SCHEMA_ROLE_VALUES
 
     def out_kind(self, k: Int) -> Int:
         """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""
@@ -1331,6 +1357,13 @@ struct SchemaAttribute(Copyable, Movable):
     # zero is Python's None (rows 0, cols 0, as SCHEMA_ATTR_NONE); GradientBoosting best_iteration_ of a loaded model
     # whose file saved None as -1 (bindings/host_archive_native_door.mojo:2301 `None if best < 0`)
     var none_negative: Bool
+    # lane core-labels-out (NOT_IN_CORE row 9; the schema's "none_sentinel", lack-b2 W9: OneHotEncoder.drop_idx_): an
+    # integer vector whose `none_sentinel` entries are Python's None and whose EMPTY value is None. The core answers it
+    # in that form (core/member_present.mojo: an empty one as MOJOLEARN_DTYPE_NONE, one holding the sentinel as an
+    # OPTIONAL list whose sentinel items read as MOJOLEARN_DTYPE_NONE); GEN writes `aK.has_none_sentinel = True` and
+    # `aK.none_sentinel = <int>`
+    var has_none_sentinel: Bool
+    var none_sentinel: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1362,6 +1395,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.ragged_block = -1
         self.state_blocks = List[Int]()
         self.none_negative = False
+        self.has_none_sentinel = False
+        self.none_sentinel = -1
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,
