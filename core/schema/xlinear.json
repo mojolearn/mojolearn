@@ -152,7 +152,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "params": [{"name": "return_std", "type": "ignored", "default": false, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "lane lack-b2: the adapters give Python's predict(X, return_std=True) as the method predict_std (WIRING: python_form), returning (mean, std); the C library refuses return_std=True on predict in words naming predict_std", "doc": "Also return the standard deviation of the posterior predictive distribution."}]},
+        {"name": "predict_std", "op": "PREDICT_STD", "inputs": ["X:F32[n,d]"], "python_form": {"method": "predict", "when": {"return_std": true}, "returns": ["y_mean", "y_std"]}, "note": "lane lack-b2: Python's predict(X, return_std=True) is (y_mean, y_std); here y_std is output 0 (the call's dst) and y_mean output 1 (the second dst), as core/xlinear_member.mojo `_predict_std` writes them (the mean into call.y), one call (WIRING: the template's python_form returns them in Python's order)", "outputs": [{"name": "y_std", "dtype": "F32", "shape": "[n]", "doc": "Predictive standard deviation."}, {"name": "y_mean", "dtype": "F32", "shape": "[n]", "doc": "Predicted values (the predictive mean)."}]},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],
       "attributes": [
@@ -162,7 +163,9 @@
         {"name": "lambda_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The estimated weight precision."},
         {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."}
+        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."},
+        {"name": "sigma_", "block": "FAMILY+11", "shape": "[d,d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_BAYES_SIGMA, formed from the factor block on its first read by the old property's RUN (x_linear/door_run.mojo `xl_bayes_sigma_run`, parallel over the cells)", "doc": "Posterior covariance of the weights."},
+        {"name": "X_scale_", "block": "FAMILY+12", "shape": "[d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_X_SCALE (d ones, as the old PACK wrote them; formed once per state on its first read)", "doc": "Feature scales (ones)."}
       ]
     },
     {
@@ -199,7 +202,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "lambda_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The estimated precision of each weight."},
         {"name": "sigma_", "block": "FAMILY+8", "shape": "[k,k]", "dtype": "F32", "doc": "The posterior covariance over the kept features."},
-        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."}
+        {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."},
+        {"name": "X_scale_", "block": "FAMILY+12", "shape": "[d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_X_SCALE (d ones, as the old PACK wrote them; formed once per state on its first read)", "doc": "Feature scales (ones)."}
       ]
     },
     {
