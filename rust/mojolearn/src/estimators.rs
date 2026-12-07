@@ -6,6 +6,11 @@
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+//!   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   CrossConformalRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   ConformalizedQuantileRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
@@ -74,10 +79,6 @@
 //!   TransformerDecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   TransformerDecodeSession.discard: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba3State.set_input_states: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   LayerNorm.to_device: Rust: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
-//!   SGD.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-//!   Adam.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-//!   AdamW.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //!   Sequential.linear: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.relu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.sigmoid: Rust: returns the estimator from operation TRANSFORM: the header has no such call
@@ -206,7 +207,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 748386632036770567;
+pub const SCHEMA_HASH: i64 = 116200805988381570;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -6592,8 +6593,8 @@ impl SplitConformalClassifier {
     }
 
     /// The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level (`[k]`, F64).
-    pub fn conformity_scores_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"conformity_scores_")
+    pub fn conformity_scores_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"conformity_scores_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -18620,6 +18621,26 @@ impl ImportedTreeModel {
     /// Number of classes of a classifier objective (0: a regressor) (`scalar`, I64).
     pub fn n_classes_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_classes_")
+    }
+
+    /// The objective the model was trained with, as the source library names it (`scalar`, text).
+    pub fn objective_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"objective_")
+    }
+
+    /// The model's format: 'xgboost' or 'lightgbm' (`scalar`, text).
+    pub fn format_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"format_")
+    }
+
+    /// The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given) (`[d]`, text).
+    pub fn feature_names(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"feature_names")
+    }
+
+    /// The class labels 0 .. n_classes_ - 1, for a classifier objective only (`[c]`, I64).
+    pub fn classes_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"classes_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -39226,7 +39247,20 @@ impl BpeTokenizer {
         self.inner.call_result(M_BPETOKENIZER__ENCODE.get()?, x.into(), None, Some(options))
     }
 
-    // LEFT: BpeTokenizer.encode_batch: BpeTokenizer.encode_batch: positional ['X', 'allow_endoftext'] does not name every argument the Rust method takes (X, y)
+    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`). `X`, `allow_endoftext` by name in [`Options`].
+    pub fn encode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_BPETOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`). `X`, `allow_endoftext` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `X` by name, `allow_endoftext` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
+    pub fn encode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_BPETOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
+    }
 
     /// `decode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `bytes`).
     pub fn decode_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
@@ -39253,7 +39287,20 @@ impl BpeTokenizer {
         self.inner.call_result(M_BPETOKENIZER__DECODE_BYTES_BATCH.get()?, x.into(), Some(y.into()), None)
     }
 
-    // LEFT: BpeTokenizer.decode_batch: BpeTokenizer.decode_batch: positional ['X', 'errors'] does not name every argument the Rust method takes (X, y)
+    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`). `X`, `errors` by name in [`Options`].
+    pub fn decode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_BPETOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`). `X`, `errors` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `X` by name, `errors` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it.
+    pub fn decode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_BPETOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
+    }
 
     /// Number of ids: the ranks plus <|endoftext|> (`scalar`, I64).
     pub fn n_vocab(&self) -> Result<i64> {
@@ -55541,6 +55588,9 @@ impl LayerNormBuilder {
 
 static M_LAYERNORM__FORWARD: MethodCell = MethodCell::new(c"LayerNorm", c"forward");
 static M_LAYERNORM__BACKWARD: MethodCell = MethodCell::new(c"LayerNorm", c"backward");
+static M_LAYERNORM__TO_DEVICE: MethodCell = MethodCell::new(c"LayerNorm", c"to_device");
+static M_LAYERNORM__FORWARD_TENSOR: MethodCell = MethodCell::new(c"LayerNorm", c"forward_tensor");
+static M_LAYERNORM__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"LayerNorm", c"backward_tensor");
 
 impl LayerNorm {
     /// A builder with every parameter at the Python class's default.
@@ -55573,6 +55623,18 @@ impl LayerNorm {
     pub fn backward_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_LAYERNORM__BACKWARD.get()?, x.into(), dst, None)
     }
+
+    /// `to_device` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn to_device(&self, a: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(a)];
+        self.inner.call_admit(M_LAYERNORM__TO_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    // LEFT: LayerNorm.forward_tensor: LayerNorm: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: LayerNorm.backward_tensor: LayerNorm: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// Elementwise scale; None without elementwise_affine (`[d]`, F32).
     pub fn weight(&self) -> Result<Matrix<f32>> {
@@ -55810,6 +55872,7 @@ static M_SGD__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"SGD", c"set_lr_sch
 static M_SGD__SET_T: MethodCell = MethodCell::new(c"SGD", c"set_t");
 static M_SGD__SET_EXP_AVG: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg");
 static M_SGD__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg_sq");
+static M_SGD__PARAM_DEVICE: MethodCell = MethodCell::new(c"SGD", c"param_device");
 
 impl<'p> SGD<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -55976,6 +56039,14 @@ impl<'p> SGD<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
         self.inner.call_admit(M_SGD__SET_EXP_AVG_SQ.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `param_device` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SGD__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -56299,6 +56370,7 @@ static M_ADAM__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adam", c"set_lr_s
 static M_ADAM__SET_T: MethodCell = MethodCell::new(c"Adam", c"set_t");
 static M_ADAM__SET_EXP_AVG: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg");
 static M_ADAM__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg_sq");
+static M_ADAM__PARAM_DEVICE: MethodCell = MethodCell::new(c"Adam", c"param_device");
 
 impl<'p> Adam<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -56465,6 +56537,14 @@ impl<'p> Adam<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
         self.inner.call_admit(M_ADAM__SET_EXP_AVG_SQ.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `param_device` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAM__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -56781,6 +56861,7 @@ static M_ADAMW__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"AdamW", c"set_lr
 static M_ADAMW__SET_T: MethodCell = MethodCell::new(c"AdamW", c"set_t");
 static M_ADAMW__SET_EXP_AVG: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg");
 static M_ADAMW__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg_sq");
+static M_ADAMW__PARAM_DEVICE: MethodCell = MethodCell::new(c"AdamW", c"param_device");
 
 impl<'p> AdamW<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -56947,6 +57028,14 @@ impl<'p> AdamW<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
         self.inner.call_admit(M_ADAMW__SET_EXP_AVG_SQ.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `param_device` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAMW__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -90140,6 +90229,7 @@ impl HostForestBuilder {
 }
 
 static M_HOSTFOREST__PREDICT: MethodCell = MethodCell::new(c"HostForest", c"predict");
+static M_HOSTFOREST__PREDICT_PROBA: MethodCell = MethodCell::new(c"HostForest", c"predict_proba");
 
 impl HostForest {
     /// A builder with every parameter at the Python class's default.
@@ -90160,9 +90250,32 @@ impl HostForest {
         self.inner.call_into(M_HOSTFOREST__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
     /// Number of features the model expects (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Number of trees in the model (`scalar`, I64).
+    pub fn n_trees(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_trees")
+    }
+
+    /// SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (`scalar`, text).
+    pub fn model_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"model_sha256")
     }
 
     /// Class labels (classifiers only) (`[c]`, labels).
@@ -105265,6 +105378,14 @@ impl DistributedIVFIndex {
     /// Python's `DistributedIVFIndex.from_index(...)`: Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`. Its parameters (by their Python names, the core checks them): `index`, `devices`.
     pub fn from_index(params: Params) -> Result<DistributedIVFIndex> {
         Ok(DistributedIVFIndex { inner: Estimator::make_static(c"DistributedIVFIndex.from_index", params)? })
+    }
+
+}
+
+impl HostForest {
+    /// Python's `HostForest.from_file(...)`: Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. Its parameters (by their Python names, the core checks them): `path`.
+    pub fn from_file(params: Params) -> Result<HostForest> {
+        Ok(HostForest { inner: Estimator::make_static(c"HostForest.from_file", params)? })
     }
 
 }

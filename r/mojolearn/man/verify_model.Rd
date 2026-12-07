@@ -4,13 +4,15 @@
 \title{Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report}
 \description{Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.}
 \usage{
-verify_model(model, ..., inputs = NULL, expect = NULL, no_sidecar = FALSE)
+verify_model(path, ..., inputs = NULL, expect = NULL, numeric_mode = NULL, device = NULL, no_sidecar = FALSE)
 }
 \arguments{
-\item{model}{The saved model file: a Program file, a Sequential checkpoint or a Sequential export (required).}
+\item{path}{The saved model file: a Program file, a Sequential checkpoint or a Sequential export (required).}
 \item{inputs}{An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0) (default NULL).}
 \item{expect}{A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present (default NULL).}
-\item{no_sidecar}{Do not compare against <model>.verify.json (default FALSE).}
+\item{numeric_mode}{None or this library's own mode (default NULL).}
+\item{device}{Where the model runs: None on this library's column (default NULL).}
+\item{no_sidecar}{Do not compare against <path>.verify.json (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

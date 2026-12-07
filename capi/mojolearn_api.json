@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 13,
-  "schema_hash": 748386632036770567,
+  "schema_hash": 116200805988381570,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -7285,6 +7285,14 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "The absolute residuals of the conformalization rows."
+        },
+        {
+          "name": "estimator_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The fitted estimator.",
+          "result": true
         }
       ],
       "modules": [
@@ -7671,7 +7679,20 @@
           "shape": "[k]",
           "rank": 1,
           "dtype": "F64",
-          "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level."
+          "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.",
+          "shape_by_state": true,
+          "shapes": [
+            "[k]",
+            "[p,k]"
+          ]
+        },
+        {
+          "name": "estimator_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The fitted classifier.",
+          "result": true
         }
       ],
       "modules": [
@@ -8036,6 +8057,22 @@
           "rank": 1,
           "dtype": "I32",
           "doc": "Each row's fold."
+        },
+        {
+          "name": "estimator_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The model fitted on every row.",
+          "result": true
+        },
+        {
+          "name": "estimators_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The fold models.",
+          "result": true
         }
       ],
       "modules": [
@@ -8388,6 +8425,14 @@
           "rank": 2,
           "dtype": "F64",
           "doc": "lo - y and y - hi of each conformalization row."
+        },
+        {
+          "name": "estimators_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The [lower, upper, median] models.",
+          "result": true
         }
       ],
       "modules": [
@@ -22236,6 +22281,34 @@
           "dtype": "F64",
           "doc": "Number of classes of a classifier objective (0: a regressor).",
           "as": "I64"
+        },
+        {
+          "name": "objective_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "The objective the model was trained with, as the source library names it."
+        },
+        {
+          "name": "format_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "The model's format: 'xgboost' or 'lightgbm'."
+        },
+        {
+          "name": "feature_names",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "text",
+          "doc": "The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given)."
+        },
+        {
+          "name": "classes_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The class labels 0 .. n_classes_ - 1, for a classifier objective only."
         }
       ],
       "modules": [],
@@ -31185,7 +31258,8 @@
               "stage": "fit",
               "doc": "Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels.",
               "array_block": true,
-              "tuple_items": 2
+              "tuple_items": 2,
+              "list_one_text": "ValueError: eval_set accepts one (X, y) pair"
             }
           ]
         },
@@ -31860,7 +31934,8 @@
               "stage": "fit",
               "doc": "Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model.",
               "array_block": true,
-              "tuple_items": 2
+              "tuple_items": 2,
+              "list_one_text": "ValueError: eval_set accepts one (X, y) pair"
             }
           ]
         },
@@ -49524,6 +49599,7 @@
           },
           "positional": [
             "X",
+            "y",
             "allow_endoftext"
           ],
           "x_dtype": "U8",
@@ -49745,6 +49821,7 @@
           },
           "positional": [
             "X",
+            "y",
             "errors"
           ],
           "x_dtype": "I64",
@@ -50008,6 +50085,7 @@
           },
           "positional": [
             "X",
+            "y",
             "allow_endoftext"
           ],
           "x_dtype": "U8",
@@ -50229,6 +50307,7 @@
           },
           "positional": [
             "X",
+            "y",
             "errors"
           ],
           "x_dtype": "I64",
@@ -54077,7 +54156,12 @@
       "model_file": false,
       "model_format": null,
       "result_class": {
-        "name": "MixedGLMResults"
+        "name": "MixedGLMResults",
+        "absent": [
+          "scale",
+          "method",
+          "reml"
+        ]
       }
     },
     {
@@ -75745,33 +75829,201 @@
         },
         {
           "name": "to_device",
-          "op": "TRANSFORM",
+          "op": "PREDICT",
           "fit_output": null,
-          "inputs": [
-            {
-              "name": "X",
-              "dtype": "F32",
-              "shape": "[n,d]",
-              "optional": false,
-              "class_codes": false,
-              "labels": false
-            }
-          ],
+          "inputs": [],
+          "call": "admit",
           "output": {
-            "form": "rows",
-            "dtype": "F32",
-            "shape": "[n,d]",
+            "form": "result",
+            "dtype": null,
+            "shape": null,
             "role": "values"
           },
           "positional": [
-            "X"
+            "a"
           ],
-          "input_names": {
-            "X": "a"
-          },
-          "python_idiom": "to_device hands back a resident tensor object of the old Python image that only that image's own LayerNorm.forward takes (on an install without a device path it returns the array itself), so it is that image's idiom and not an operation; the C library's forward and backward take the arrays and give the same values.",
           "query": 2,
-          "c_pending": "NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)"
+          "params": [
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "tensor",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "arrays": [
+            {
+              "name": "a",
+              "role": "input",
+              "dtypes": [
+                "F32",
+                "F64",
+                "I32",
+                "I64",
+                "U8",
+                "I8",
+                "U32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": false
+            }
+          ]
+        },
+        {
+          "name": "forward_tensor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "x"
+          ],
+          "query": 3,
+          "params": [
+            {
+              "name": "x",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "A tensor id of `session`, (..., *normalized_shape).",
+              "required": true,
+              "reading": "tensor",
+              "list": false,
+              "none": false
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds x.",
+              "c_added": "x",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "y",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_name": "forward"
+        },
+        {
+          "name": "backward_tensor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "dy",
+            "dy_tensor"
+          ],
+          "query": 4,
+          "params": [
+            {
+              "name": "dy_tensor",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Python's dy given as a device tensor: a tensor id of the forward's session.",
+              "form_of": "dy",
+              "reading": "tensor",
+              "list": false,
+              "none": true
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session of dy_tensor; None: the forward's (another session is refused).",
+              "c_added": "dy_tensor",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "dx",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_name": "backward",
+          "arrays": [
+            {
+              "name": "dy",
+              "role": "input",
+              "dtypes": [
+                "F32",
+                "F64",
+                "I32",
+                "I64",
+                "U8",
+                "I8",
+                "U32"
+              ],
+              "rank": [
+                1,
+                8
+              ],
+              "optional": true,
+              "variadic": false
+            }
+          ]
         }
       ],
       "attributes": [
@@ -76817,11 +77069,35 @@
               "stage": "call",
               "doc": "",
               "required": true
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
             }
           ],
-          "outputs": [],
-          "c_pending": "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host",
-          "python_idiom": "param_device hands the old Python training image's own forward a TrainDeviceArray, a Python object of that image that no other language and no C call can take, so it is the image's idiom and not an operation; the parameter's values are params_to_host's."
+          "outputs": [
+            {
+              "name": "tensor",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "j"
+          ]
         }
       ],
       "attributes": [
@@ -77984,11 +78260,35 @@
               "stage": "call",
               "doc": "",
               "required": true
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
             }
           ],
-          "outputs": [],
-          "c_pending": "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host",
-          "python_idiom": "param_device hands the old Python training image's own forward a TrainDeviceArray, a Python object of that image that no other language and no C call can take, so it is the image's idiom and not an operation; the parameter's values are params_to_host's."
+          "outputs": [
+            {
+              "name": "tensor",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "j"
+          ]
         }
       ],
       "attributes": [
@@ -79143,11 +79443,35 @@
               "stage": "call",
               "doc": "",
               "required": true
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
             }
           ],
-          "outputs": [],
-          "c_pending": "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host",
-          "python_idiom": "param_device hands the old Python training image's own forward a TrainDeviceArray, a Python object of that image that no other language and no C call can take, so it is the image's idiom and not an operation; the parameter's values are params_to_host's."
+          "outputs": [
+            {
+              "name": "tensor",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "j"
+          ]
         }
       ],
       "attributes": [
@@ -144566,6 +144890,31 @@
           "positional": [
             "X"
           ]
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "rows",
+            "dtype": "F32",
+            "shape": "[n,c]",
+            "role": "values"
+          },
+          "positional": [
+            "X"
+          ],
+          "doc": "Class probabilities, for classifier models only; a regressor model raises AttributeError."
         }
       ],
       "attributes": [
@@ -144575,6 +144924,22 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of features the model expects."
+        },
+        {
+          "name": "n_trees",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "Number of trees in the model.",
+          "as": "I64"
+        },
+        {
+          "name": "model_sha256",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.",
+          "python_method": true
         },
         {
           "name": "classes_",
@@ -144618,6 +144983,42 @@
       "modules": [],
       "model_file": false,
       "model_format": null,
+      "predict_only": true
+    },
+    {
+      "name": "HostForest.from_file",
+      "family": "EXTRA_TREES",
+      "kind": 2,
+      "role": "regressor",
+      "doc": "Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "routed": true,
+      "c_pending": null,
+      "params": [
+        {
+          "name": "path",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The saved model file.",
+          "required": true
+        }
+      ],
+      "methods": [],
+      "attributes": [],
+      "modules": [],
+      "model_file": false,
+      "model_format": null,
+      "constructs": "HostForest",
+      "constructor": "from_file",
       "predict_only": true
     },
     {
@@ -211010,7 +211411,7 @@
       "c_pending": null,
       "signature": [
         {
-          "name": "model",
+          "name": "path",
           "array": false,
           "keyword_only": false
         },
@@ -211025,6 +211426,16 @@
           "keyword_only": true
         },
         {
+          "name": "numeric_mode",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        },
+        {
           "name": "no_sidecar",
           "array": false,
           "keyword_only": true
@@ -211032,7 +211443,7 @@
       ],
       "params": [
         {
-          "name": "model",
+          "name": "path",
           "value": "str",
           "default": null,
           "keyword_only": false,
@@ -211060,12 +211471,37 @@
           "path": "read"
         },
         {
+          "name": "numeric_mode",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "None or this library's own mode.",
+          "choices": [
+            "fast",
+            "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model runs: None on this library's column.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        },
+        {
           "name": "no_sidecar",
           "value": "bool",
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Do not compare against <model>.verify.json."
+          "doc": "Do not compare against <path>.verify.json.",
+          "c_only": true
         }
       ],
       "arrays": [],

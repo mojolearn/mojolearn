@@ -7630,7 +7630,7 @@ def main():
         # (2026-12-07: a deprecated alias the old module serves through its `__getattr__` (tokenizer.GPT2Tokenizer) is
         # in no `__all__`, so the layout cannot list it; its alias check above reads the module's table)
         if (layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py")
-                and not (e.get("deprecated_text") or e.get("public_alias"))):
+                and not ("_alias" in e and not e["_alias"]["fixed"] and not found)):
             text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
             print("MODULES %s" % text)
             drift.append(text)

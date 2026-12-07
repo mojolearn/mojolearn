@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 431
+#define MOJOLEARN_ESTIMATOR_COUNT 432
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 748386632036770567LL
+#define MOJOLEARN_SCHEMA_HASH 116200805988381570LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -748,6 +748,7 @@
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * SplitConformalRegressor attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [n] F64
+ *   estimator_             mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_SPLITCONFORMALCLASSIFIER "SplitConformalClassifier"
@@ -774,6 +775,7 @@
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * SplitConformalClassifier attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [k] F64
+ *   estimator_             mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_CROSSCONFORMALREGRESSOR "CrossConformalRegressor"
@@ -799,6 +801,8 @@
  * CrossConformalRegressor attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [n] F64
  *   folds_                 MOJOLEARN_BLOCK_FAMILY+1 [n] I32
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   estimators_            mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_CONFORMALIZEDQUANTILEREGRESSOR "ConformalizedQuantileRegressor"
@@ -819,6 +823,7 @@
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * ConformalizedQuantileRegressor attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [n,2] F64
+ *   estimators_            mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_GAUSSIANCOPULA "GaussianCopula"
@@ -2109,6 +2114,10 @@
  *   n_trees_               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iterations_          MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_classes_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   objective_             MOJOLEARN_BLOCK_FAMILY+1 scalar text
+ *   format_                MOJOLEARN_BLOCK_FAMILY+2 scalar text
+ *   feature_names          MOJOLEARN_BLOCK_FAMILY+3 [d] text
+ *   classes_               MOJOLEARN_BLOCK_FAMILY+4 [c] I64
  */
 
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER "ExtraTreesClassifier"
@@ -6906,7 +6915,9 @@
  * LayerNorm methods:
  *   forward            MOJOLEARN_OP_TRANSFORM query 0 (X:F32[n,d]) -> F32[n,d]
  *   backward           MOJOLEARN_OP_TRANSFORM query 1 (X:F32[n,d]) -> F32[n,d]
- *   to_device          MOJOLEARN_OP_TRANSFORM query 2 (X:F32[n,d]) -> F32[n,d] (not served yet)
+ *   to_device          MOJOLEARN_OP_PREDICT query 2 admit (a[], *, session=null) -> (tensor tensor)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 3 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 4 admit (dy[], *, dy_tensor=null, *, session=null) -> (dx tensor)
  * LayerNorm attributes:
  *   weight                 MOJOLEARN_BLOCK_FAMILY [d] F32
  *   bias                   MOJOLEARN_BLOCK_FAMILY+1 [d] F32
@@ -6959,7 +6970,7 @@
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
- *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null) -> () (not served yet)
+ *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null, *, session=null) -> (tensor tensor)
  * SGD attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
@@ -7024,7 +7035,7 @@
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
- *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null) -> () (not served yet)
+ *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null, *, session=null) -> (tensor tensor)
  * Adam attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
@@ -7088,7 +7099,7 @@
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
- *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null) -> () (not served yet)
+ *   param_device       MOJOLEARN_OP_PREDICT query 30 admit (, *, j=null, *, session=null) -> (tensor tensor)
  * AdamW attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
@@ -11118,13 +11129,28 @@
  *   inference_engine           ignored                construct default "sequential"
  * HostForest methods:
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  * HostForest attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   n_trees                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   model_sha256           MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   estimator              get_params (the adapter) scalar text
  *   device                 get_params (the adapter) scalar text
  *   inference_engine       get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE "HostForest.from_file"
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE_KIND 2
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE_PARAMS 1
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE_DEVICES 3
+#define MOJOLEARN_EST_HOSTFORESTFROMFILE_MODES 3
+/* HostForest.from_file parameters:
+ *   path                       ignored                construct default null
+ * HostForest.from_file methods:
+ * HostForest.from_file attributes:
  */
 
 #define MOJOLEARN_EST_TSNE "TSNE"

@@ -40,10 +40,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.step: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.decode: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.forward: outputs of form rows through call_named: no Mojo form here yet
-   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
-   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
    HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
@@ -76,6 +72,11 @@ One public call is one member operation (serial by nature; the member's RUN is p
    XLearner.fit: the keywords inference have no Mojo form here
    XLearner.effect: its keywords T0, T1 have no Mojo form here (the core's defaults hold)
    XLearner.ate: its keywords T0, T1 have no Mojo form here (the core's defaults hold)
+   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   CrossConformalRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   ConformalizedQuantileRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GaussianCopula.rvs: its keywords args, random_state have no Mojo form here (the core's defaults hold)
    GaussianCopula.logpdf: its keywords args are not offered (the core's defaults hold)
    GaussianCopula.pdf: its keywords args are not offered (the core's defaults hold)
@@ -143,6 +144,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    ImportedTreeModel.predict: its keywords output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape, training are not offered (the core's defaults hold)
+   ImportedTreeModel.feature_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
    RealSHT.__call__: an output of dtype C64 has no Mojo form here
    InverseRealSHT.__call__: takes X of dtype C64: Mojo's X is List[Float32] (no datetime or complex form in Member)
    RealVectorSHT.__call__: an output of dtype C64 has no Mojo form here
@@ -904,7 +906,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 748386632036770567
+comptime MOJO_API_SCHEMA_HASH = 116200805988381570
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -3860,6 +3862,10 @@ struct SplitConformalClassifier(Movable):
     def conformity_scores_(self) raises -> List[Float64]:
         """The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level (shape [k], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
+
+    def conformity_scores__shape(self) raises -> List[Int]:
+        """[rank, extents...] of conformity_scores_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("conformity_scores_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SplitConformalClassifier of the same parameters."""
@@ -9334,6 +9340,18 @@ struct ImportedTreeModel(Movable):
     def n_classes_(self) raises -> Int:
         """Number of classes of a classifier objective (0: a regressor) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_classes_"))
+
+    def objective_(self) raises -> String:
+        """The objective the model was trained with, as the source library names it (UTF-8 text)."""
+        return self.member.attribute_text(String("objective_"))
+
+    def format_(self) raises -> String:
+        """The model's format: 'xgboost' or 'lightgbm' (UTF-8 text)."""
+        return self.member.attribute_text(String("format_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels 0 .. n_classes_ - 1, for a classifier objective only (shape [c], I64)."""
+        return self.member.attribute_as_f64(String("classes_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ImportedTreeModel of the same parameters."""
@@ -28192,6 +28210,41 @@ struct LayerNorm(Movable):
         """`backward`: X -> F32[n,d]."""
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, x, rows, cols)
 
+    def to_device(mut self, mut words_: List[Int64], a: MemberMatrix) raises -> NamedOutputs:
+        """`to_device` (the Python method to_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(a)
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], dy: MemberMatrix, *, dy_tensor: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(dy)
+        if dy_tensor:
+            keys.append(String("dy_tensor"))
+            values.append(named_int(dy_tensor.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
     def weight(self) raises -> List[Float32]:
         """Elementwise scale; None without elementwise_affine (shape [d], F32)."""
         return self.member.attribute_f32(String("weight"))
@@ -28489,6 +28542,18 @@ struct SGD(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
+
+    def param_device(mut self, mut words_: List[Int64], *, j: Optional[Int] = None) raises -> NamedOutputs:
+        """`param_device` (the Python method param_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if j:
+            keys.append(String("j"))
+            values.append(named_int(j.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
@@ -28848,6 +28913,18 @@ struct Adam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
+    def param_device(mut self, mut words_: List[Int64], *, j: Optional[Int] = None) raises -> NamedOutputs:
+        """`param_device` (the Python method param_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if j:
+            keys.append(String("j"))
+            values.append(named_int(j.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29201,6 +29278,18 @@ struct AdamW(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
+
+    def param_device(mut self, mut words_: List[Int64], *, j: Optional[Int] = None) raises -> NamedOutputs:
+        """`param_device` (the Python method param_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if j:
+            keys.append(String("j"))
+            values.append(named_int(j.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
@@ -47415,13 +47504,30 @@ struct HostForest(Movable):
         """This estimator over a state the core made and named HostForest (`load`, `clone`)."""
         self.member = wrapped^
 
+    @staticmethod
+    def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostForest:
+        """Python's HostForest.from_file(...): made by that constructor's name from named values (its params path; the core checks them)."""
+        return HostForest(wrapped=Member(String("HostForest.from_file"), keys^, values^))
+
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
     def n_features_in_(self) raises -> Int:
         """Number of features the model expects (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def n_trees(self) raises -> Int:
+        """Number of trees in the model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def classes_(self) raises -> List[Float64]:
         """Class labels (classifiers only) (shape [c], the labels' dtype; as float64)."""

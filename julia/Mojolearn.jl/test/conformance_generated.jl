@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 748386632036770567
+const CONFORMANCE_SCHEMA_HASH = 116200805988381570
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -262,6 +262,7 @@ const SKIPPED = Pair{String,String}[
   "LogNormalAFTFitter" => "not offered in Julia (see estimators_generated.jl)",
   "LogLogisticAFTFitter" => "not offered in Julia (see estimators_generated.jl)",
   "HostForest" => "own_smoke",
+  "HostForest.from_file" => "own_smoke",
   "MDS" => "not offered in Julia (see estimators_generated.jl)",
   "AlternatingLeastSquares" => "not offered in Julia (see estimators_generated.jl)"
 ]
@@ -3366,12 +3367,12 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "Python: cross_val_score(X=..., y=...) without its estimator", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0], 1, 4)), Symbol("y") => Float64[0.0, 1.0, 2.0, 3.0]],
       expect = Any[], refusal = "TypeError: cross_val_score() missing 1 required positional argument: 'estimator'"),]),
-  (path = "verify_model", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_model() got an unexpected keyword argument 'bogus'", refusal = (param = "model", value = nothing, stage = "construct", text = "TypeError: verify_model: model is the path of a saved model (str)"),
+  (path = "verify_model", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_model() got an unexpected keyword argument 'bogus'", refusal = (param = "path", value = nothing, stage = "construct", text = "TypeError: verify_model: path is the path of a saved model (str)"),
    cases = Any[
-    (source = "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", values = Pair{Symbol,Any}[Symbol("model") => "mojolearn_conformance_no_such_model.program"], arrays = Pair{Symbol,Any}[],
+    (source = "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", values = Pair{Symbol,Any}[Symbol("path") => "mojolearn_conformance_no_such_model.program"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"),
-    (source = "core/schema/functions/model_verify.json model kind text (a value that is not a path)", values = Pair{Symbol,Any}[Symbol("model") => 3], arrays = Pair{Symbol,Any}[],
-      expect = Any[], refusal = "TypeError: verify_model: model is the path of a saved model (str)"),]),
+    (source = "core/schema/functions/model_verify.json path kind text (a value that is not a path)", values = Pair{Symbol,Any}[Symbol("path") => 3], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "TypeError: verify_model: path is the path of a saved model (str)"),]),
   (path = "neuralops.gcn_conv", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: gcn_conv() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = "tpu", stage = "", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
    cases = Any[
     (source = "GCNConv's definition with normalize=False (no self loops, unit edge weights, sum aggregation): one edge 0 -> 1, x [1, 1], W [[1]]: y [0, 1]", values = Pair{Symbol,Any}[Symbol("normalize") => false], arrays = Pair{Symbol,Any}[Symbol("x") => permutedims(reshape(Float32[1.0, 1.0], 1, 2)), Symbol("edge_index") => permutedims(reshape(Int32[0, 1], 1, 2)), Symbol("weight") => permutedims(reshape(Float32[1.0], 1, 1))],

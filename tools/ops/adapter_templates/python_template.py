@@ -1199,7 +1199,8 @@ def method_lines(e, m):
     for p_arg, items in tuple_kw.items():
         # (genfix round 8: the tuple's items as its keywords in order; one non-tuple value is the first item (a GRU's
         # state is h alone), a missing item keeps its keyword's default)
-        defaults = ", ".join("_D%s[%d]" % (slot, index[k]) for k in items)
+        # (an item that is an ARRAY keyword of the call has no default word: its missing value is None)
+        defaults = ", ".join(("_D%s[%d]" % (slot, index[k])) if k in index else "None" for k in items)
         pre.append("        %s = _tuple_items(%s, (%s,))" % (", ".join(items) + ("," if len(items) == 1 else ""),
                                                           p_arg, defaults))
     for arg, spec in py_ragged.items():

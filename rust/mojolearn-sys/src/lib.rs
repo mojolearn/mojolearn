@@ -688,9 +688,9 @@ pub const MOJOLEARN_VERIFY_OUTCOME_REFUSED: i64 = 3;
 /// `#define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN` of the header.
 pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 431;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 432;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 748386632036770567;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 116200805988381570;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -5259,6 +5259,18 @@ pub const MOJOLEARN_EST_HOSTFOREST_PARAMS: i64 = 12;
 pub const MOJOLEARN_EST_HOSTFOREST_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_HOSTFOREST_MODES` of the header.
 pub const MOJOLEARN_EST_HOSTFOREST_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE: &CStr = c"HostForest.from_file";
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE_FAMILY` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE_FAMILY: i64 = MOJOLEARN_FAMILY_EXTRA_TREES;
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE_KIND` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE_PARAMS` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE_DEVICES` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HOSTFORESTFROMFILE_MODES` of the header.
+pub const MOJOLEARN_EST_HOSTFORESTFROMFILE_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_TSNE` of the header.
 pub const MOJOLEARN_EST_TSNE: &CStr = c"TSNE";
 /// `#define MOJOLEARN_EST_TSNE_FAMILY` of the header.

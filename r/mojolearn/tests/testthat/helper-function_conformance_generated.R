@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "748386632036770567",
+  schema_hash = "116200805988381570",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -3271,19 +3271,19 @@ function_conformance <- list(
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1), nrow = 4L, ncol = 1L, byrow = TRUE), "y" = c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1)),
            expect = list(),
            refusal = "TypeError: cross_val_score() missing 1 required positional argument: 'estimator'"))),
-    list(path = "verify_model", skip = NULL, unknown_keyword = "TypeError: verify_model() got an unexpected keyword argument 'bogus'", refusal = list(param = "model", value = NULL, text = "TypeError: verify_model: model is the path of a saved model (str)"),
+    list(path = "verify_model", skip = NULL, unknown_keyword = "TypeError: verify_model() got an unexpected keyword argument 'bogus'", refusal = list(param = "path", value = NULL, text = "TypeError: verify_model: path is the path of a saved model (str)"),
          required_arrays = 0L, owes_case = FALSE, twice = FALSE,
          cases = list(
       list(source = "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", skip = NULL,
-           values = list("model" = "mojolearn_conformance_no_such_model.program"),
+           values = list("path" = "mojolearn_conformance_no_such_model.program"),
            arrays = list(),
            expect = list(),
            refusal = "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"),
-      list(source = "core/schema/functions/model_verify.json model kind text (a value that is not a path)", skip = NULL,
-           values = list("model" = 3L),
+      list(source = "core/schema/functions/model_verify.json path kind text (a value that is not a path)", skip = NULL,
+           values = list("path" = 3L),
            arrays = list(),
            expect = list(),
-           refusal = "TypeError: verify_model: model is the path of a saved model (str)"))),
+           refusal = "TypeError: verify_model: path is the path of a saved model (str)"))),
     list(path = "neuralops.gcn_conv", skip = NULL, unknown_keyword = "TypeError: gcn_conv() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
          cases = list(
