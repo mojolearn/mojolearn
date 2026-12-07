@@ -328,3 +328,48 @@ checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_regress_weight.p
 checks/native_tests/w3f3_bag_draws.mojo	ensemble/sabotage/bag_counts_weight.patch
 # faults-msel-kfold-ids-host: core/hotpath_impl.mojo:688 (CPU column only; the GPU fold ids are core/hotpath_device.mojo, covered by gate_fold_ids_gpu); default_folds, split_descriptor, check_cv's KFold; C smoke: replay_case default_folds (function_conformance_model_selection.json)
 checks/native_tests/oracle_model_selection.mojo	core/sabotage/faults_msel_kfold_ids_host.patch
+
+# ---- g6b-numerics (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6b-numerics.md)
+# g6b-numerics (lane faults, 2026-12-06): new fault arms. Format: comment lines, then <driver>TAB<patch>.
+# faults-linalg-qr-geqrf-row-cpu: x_decomp/qr_sliced_host.mojo:106 (geqrf trailing update skips row k); names: linalg.qr (complete, reduced wide, raw, wide 'r'); C smoke: not caught
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_cpu.patch
+# faults-linalg-qr-r-tail-cpu: decomposition/host/pca_full_oracle.mojo:201 (reflector tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd(compute_uv=False); C smoke: not caught
+checks/native_tests/oracle_linalg_dense.mojo	decomposition/sabotage/linalg_qr_r_tail_cpu.patch
+# faults-linalg-eigh-uplo-cpu: x_decomp/host.mojo:441 (UPLO triangle swapped); names: linalg.eigh; C smoke: function_conformance_f3a.json eigh UPLO='U' row catches it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_eigh_uplo_cpu.patch
+# faults-linalg-svd-v-cpu: x_decomp/host.mojo:683 (HostExec.svd returns V transposed); names: linalg.svd (compute_uv=True); C smoke: not caught (S only)
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_svd_v_cpu.patch
+# faults-linalg-qr-apply-tail-gpu: core/householder_qr.mojo:571 (qr_apply_kernel tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd; C smoke: not caught
+checks/native_tests/linalg_device_arrays_gpu.mojo	core/sabotage/linalg_qr_apply_tail_gpu.patch
+checks/native_tests/linalg_numpy_contract_gpu.mojo	core/sabotage/linalg_qr_apply_tail_gpu.patch
+# faults-linalg-qr-geqrf-row-gpu: x_decomp/qr_sliced_device.mojo:281 (device geqrf skips row k); names: linalg.qr (complete, raw, reduced wide, wide 'r'); C smoke: not caught
+checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_gpu.patch
+# faults-linalg-eigh-uplo-gpu: x_decomp/device.mojo:3029 (device UPLO mirror swapped); names: linalg.eigh; C smoke: eigh UPLO='U' row catches it
+checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_eigh_uplo_gpu.patch
+# faults-linalg-matmul-k-gpu: gemm/host_entry.mojo:171 (k - 1 terms); names: linalg.matmul (and top-level matmul); C smoke: matmul rows catch it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_k_gpu.patch
+# faults-linalg-matmul-bf16-leaf-gpu: gemm/checks/gemm_lowbit.mojo:264 (first term of each leaf dropped, fused plan); names: linalg.matmul_bf16; C smoke: matmul_bf16 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_bf16_leaf_gpu.patch
+# faults-linalg-matmul-int8-mma-gpu: gemm/checks/gemm_int8_mma.mojo:251 (dequant exponent + 1, MMA plan, NVIDIA/AMD); names: linalg.matmul_int8; C smoke: matmul_int8 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_int8_mma_gpu.patch
+# faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo:503 (dequant exponent + 1, flat plan); names: linalg.matmul_int8
+# APPLE-COLUMN ONLY: on NVIDIA/AMD INT8_MMA_ENABLED sends every shape to the MMA plan, so this line never runs there; row withheld: checks/native_tests/linalg_device_arrays_gpu.mojo <TAB> gemm/sabotage/linalg_matmul_int8_flat_gpu.patch (run it only on the Apple GPU column)
+# faults-linalg-quantize-int15-rowblock-gpu: gemm/checks/gemm_int15.mojo:582 (codes under exponent + 1); names: linalg.quantize_int15 (and matmul_int15 with float operands); C smoke: quantize_int15 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_quantize_int15_rowblock_gpu.patch
+# faults-linalg-dequantize-int15-gpu: gemm/checks/gemm_int15.mojo:362 (planes dequant exponent + 1); names: linalg.dequantize_int15; C smoke: dequantize_int15 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_dequantize_int15_gpu.patch
+# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg_fast.matmul_bf16; device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
+# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch
+checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch
+# faults-pde-sw-y-momentum: pde/pde_body.mojo:523 pde_sw_point, the hv flux difference along y adds the bottom face (both columns, shared body)
+# names: pde.shallow_water; C smoke capi/tests/function_conformance_pde.json:40 (lake at rest, hv 0) also catches it
+checks/native_tests/pde_check.mojo	pde/sabotage/f6b_sw_y_momentum.patch
+# faults-pharmadev-drm-sigma-df: pharmadev/drc_bodies.mojo:445 (pd_drc_curve, residual variance over n - p + 1); names: pharmadev.drm, host and device columns (one body)
+# C smoke: function_conformance_pharmadev.json drm case (curveid, df only): does not catch
+checks/native_tests/pharmadev_check.mojo	pharmadev/sabotage/f6b_drm_sigma_df.patch
+# faults-pharmadev-pbpk-lung-kp: pharmadev/pbpk_bodies.mojo:138 (pb_rate_matrix, lung outflow reads the adipose Kp); names: pharmadev.pbpk_simulate, host and device columns (one body)
+# C smoke: function_conformance_pharmadev.json pbpk_simulate case (subject only): does not catch
+checks/native_tests/pharmadev_check.mojo	pharmadev/sabotage/f6b_pbpk_lung_kp.patch
+# drm / pbpk_simulate device-only (pharmadev/kernels.mojo:29-35, :50-60 are thread-index wrappers over the shared units)
+# NO DEVICE DRIVER: no check compares drm or pbpk device output with host (only be_suite.check_device_column does, for bioequivalence)
+#
