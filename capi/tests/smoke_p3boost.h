@@ -132,8 +132,14 @@ static void bst_score_is_r2(const char *est, int64_t family, int64_t state, cons
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, y, BSTN, 1,
                              MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &value));
     double r2 = 1.0 - ss_res / ss_tot;
-    CHECK(fabs(value - r2) <= 1e-9 * (1.0 + fabs(r2)), "%s.score %.17g, the R^2 of its own predict %.17g", est, value,
-          r2);
+    /* lane sfix-meta: the score is the FLOAT32 R^2 program of the prediction (the Python door's `_regressor_score`,
+     * bindings/trees_public_meta_door.mojo:5058 "the float32 R^2 of the prediction"; the C path's
+     * core/member_host_door.mojo `_score_composed` -> core/member_score.mojo `member_score_r2`, a float64 predict
+     * rounded to float32 once), so its value is a float32 word: the AdaBoostRegressor run answered 0.99979865550994873
+     * (= 16773838 / 2^24) beside this double R^2 0.99979864979421074. The check allows four float32 ulps
+     * (FLT_EPSILON = 2^-23 = 1.1920928955078125e-07), not 1e-9 */
+    CHECK(fabs(value - r2) <= 4.0 * 1.1920928955078125e-07 * (1.0 + fabs(r2)),
+          "%s.score %.17g, the R^2 of its own predict %.17g", est, value, r2);
 }
 
 #endif
