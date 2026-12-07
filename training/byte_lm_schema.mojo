@@ -19,7 +19,12 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
                                  grammar C56 / C58): the path's UTF-8 text (or the checkpoint's bytes), its byte count in
                                  word 10 (trainer) / 4 (inference) and the bytes after word 10 / 4; the file is read and
                                  admitted whole by the member's NEW
+  byte_lm_late_option_hook       (lane lm2b; params `resident` of the trainer's restores, `threaded` / `threads` of
+                                 LanguageModelInference.from_checkpoint) packs them unrefused: the member refuses them
+                                 after the file is read, the door's order
   byte_lm_config_finish          (finish of ByteLanguageModelConfig) the config's __post_init__ rule over its ten words
+  (lane lm2b: `parameters` None in the two tails hooks is the C form of Python's dict of named tensors: word 9 / 4 =
+  -1, the dict follows by load_parameters; from_checkpoint_bytes's `encoded` takes the C BYTES value)
 
 Called by core/member_schema_table.mojo `schema_hook` / `schema_finish` (generated dispatch). `validate` False: pack
 only, never raise. Python-free; once per construction (and per set_params of a parameter they read). The parameter

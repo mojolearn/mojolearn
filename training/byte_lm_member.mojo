@@ -1747,6 +1747,16 @@ def _config_query(state: Int, call: _CallPtr, query: Int) raises:
     raise Error("AttributeError: ByteLanguageModelConfig has no query " + String(query))
 
 
+def byte_lm_config_shape(state: Int) raises -> ByteShape:
+    """The shape of a ByteLanguageModelConfig state word (lane lm2b: the function
+    SmallByteLanguageModelTrainer.parameter_registry(shape), training/byte_lm_fn_entry.mojo); another kind is refused
+    in the door's words (`_shape_argument`)."""
+    var cell = _cell(state)
+    if cell[].kind != LM_KIND_CONFIG:
+        raise Error("TypeError: shape must be a ByteLanguageModelConfig")
+    return _ConfigPtr(unsafe_from_address=cell[].address)[].shape.copy()
+
+
 def _registry_blocks(mut blocks: LmBlocks, shape: ByteShape):
     """`parameter_registry(shape)`: one record per tensor ({name, shape, offset, size}) as columns: names (text),
     offsets, sizes, and the ragged shapes as their flat words and each tensor's end in them."""
