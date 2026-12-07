@@ -313,7 +313,13 @@ def rust_value(p):
 
 def rust_text(spec, estimators):
     L = ["// SPDX-License-Identifier: Apache-2.0", "// %s" % HEADER, "",
-         "use crate::{put, Inputs, Outcome};", "use mojolearn::Value;", ""]
+         "use crate::{put, ArraySpec, Inputs, Outcome};", "use mojolearn::Value;", ""]
+    L.append("pub const ARRAYS: &[ArraySpec] = &[")
+    for name, a in spec["arrays"].items():
+        L.append("    ArraySpec { name: %s, file: %s, dtype: %s, rows: %d, cols: %d, classes: %d }," % (
+            lit(name), lit(a["file"]), lit(a["dtype"]), a["shape"][0], a["shape"][1] if len(a["shape"]) == 2 else 0,
+            a.get("classes", 0)))
+    L += ["];", ""]
     for c in spec["cases"]:
         cid, est, f = c["id"], c["estimator"], c["fit"]
         L.append("pub fn case_%s(inp: &Inputs, out: &str) -> Outcome {" % cid)
