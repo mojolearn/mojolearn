@@ -1887,3 +1887,130 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
     except error:
         ops_session_close[E, KIND](sid)
         raise error^
+
+
+# ---- the function entry of ops.gradcheck (core/schema/functions/nn_ops.json; core/function_rows_nn1.mojo)
+
+#: The entry table the function route row names (one operation).
+comptime NN1_GRADCHECK_ABI = "mojolearn.nn.gradcheck.v1"
+comptime NN1_GRADCHECK_OPERATION_COUNT = 1
+comptime NN1_GRADCHECK_ADDRESSES = 4
+comptime NN1_GRADCHECK_INTS = 8
+comptime NN1_GRADCHECK_FLOATS = 3
+
+
+def _gradcheck_report(result: GradcheckResult) raises -> String:
+    """PACK (the ops door's `_gradcheck_pack`): {passed, message, mismatches, entries} as JSON, one object per
+    float input in input order (input, shape and, for the finite difference, analytical, numerical, difference,
+    tolerance; for an expected rule, difference, tolerance, expected_max, worst), `mismatches` the ones that
+    disagree."""
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, "passed", json_add_bool(doc, result.passed))
+    json_put(doc, root, "message", json_add_string(doc, result.message))
+    var entries = json_add_array(doc)
+    var mismatches = json_add_array(doc)
+    for k in range(len(result.entries)):  # driver-loop: over the checked inputs (PACK)
+        ref e = result.entries[k]
+        for copy in range(2):  # small-loop(the entry, then its mismatch copy)
+            if copy == 1 and e.agrees:
+                break
+            var d = json_add_object(doc)
+            json_put(doc, d, "input", json_add_int(doc, e.input_index))
+            var dims = json_add_array(doc)
+            for j in range(e.shape.ndim):  # small-loop(ndim: tensor rank, at most 8)
+                json_push(doc, dims, json_add_int(doc, e.shape.d[j]))
+            json_put(doc, d, "shape", dims)
+            if result.against_expected:
+                json_put(doc, d, "expected_max", json_add_float(doc, Float64(e.expected_max)))
+                json_put(doc, d, "worst", json_add_int(doc, e.worst))
+            else:
+                json_put(doc, d, "analytical", json_add_float(doc, Float64(e.analytical)))
+                json_put(doc, d, "numerical", json_add_float(doc, Float64(e.numerical)))
+            json_put(doc, d, "difference", json_add_float(doc, e.difference))
+            json_put(doc, d, "tolerance", json_add_float(doc, e.tolerance))
+            json_put(doc, d, "agrees", json_add_bool(doc, e.agrees))
+            json_push(doc, mismatches if copy == 1 else entries, d)
+    json_put(doc, root, "mismatches", mismatches)
+    json_put(doc, root, "entries", entries)
+    return _json_text(doc, root)
+
+
+def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                           context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`mojolearn.ops.gradcheck` (descriptor layout, core/schema/functions/nn_ops.json): addresses [0 the inputs'
+    list table (core/function_call.mojo THE ARRAY LIST, `any_rank` items: [address, cols, dtype, shape block]),
+    1 the report's bytes (JSON), 2 `saved`'s float64 elements, 3 `passed` (one int64)], ints [0 forward handle,
+    1 backward handle, 2 outputs (0: None), 3 expected handle (0: None), 4 seed, 5 saved's count, 6 the report's
+    capacity, 7 raise_exception], floats [eps, atol, rtol]; *result the report's byte count. A disagreement with
+    raise_exception raises "GradcheckError: <message>" (each adapter raises its own GradcheckError class; the
+    mismatches are the report's, returned when raise_exception is False)."""
+    try:
+        if na != NN1_GRADCHECK_ADDRESSES or np != NN1_GRADCHECK_INTS or nf != NN1_GRADCHECK_FLOATS or not aa or not pp or not ff:
+            raise Error("RuntimeError: gradcheck entry: the request layout differs")
+        if operation != 0:
+            raise Error("RuntimeError: unknown gradcheck operation " + String(operation))
+        var a = _IP(unsafe_from_address=aa)
+        var q = _I64P(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        # the inputs' list table: [count, per item address, cols, dtype, shape block address]
+        var pointers = List[Int]()
+        var ranks = List[Int64]()
+        var shapes = List[Int]()
+        var dtypes = List[Int64]()
+        if a[0] != 0:
+            var table = _I64P(unsafe_from_address=a[0])
+            var n = Int(table[0])
+            for j in range(n):  # small-loop(the forward program's inputs, once per call)
+                var block = _I64P(unsafe_from_address=Int(table[1 + 4 * j + 3]))
+                pointers.append(Int(table[1 + 4 * j]))
+                dtypes.append(table[1 + 4 * j + 2])
+                ranks.append(block[0])
+                shapes.append(Int(table[1 + 4 * j + 3]) + 8)
+        var arrays = SessionArrays(Int(pointers.unsafe_ptr()), len(pointers), Int(ranks.unsafe_ptr()),
+                                   Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()))
+        var saved = List[Int]()
+        var saved_count = Int(q[5])
+        if a[2] != 0:
+            var values = _F64P(unsafe_from_address=a[2])
+            for j in range(saved_count):  # small-loop(saved: the forward outputs kept for the backward)
+                var v = values[j]
+                if v != v or v != Float64(Int(v)):
+                    raise Error("TypeError: saved must be an integer")
+                if Int(v) < 0:
+                    raise Error("ValueError: saved must be >= 0")
+                saved.append(Int(v))
+        var eps = f[0]
+        if not (eps > 0.0):
+            raise Error("ValueError: gradcheck: eps must be positive")
+        var checked: GradcheckResult
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            checked = session_gradcheck[HostExec, OPS_HOST](Int(q[0]), Int(q[1]), arrays, saved, a[2] != 0,
+                Int(q[2]), Int(q[3]), eps, f[1], f[2], UInt64(Int(q[4])))
+        else:
+            checked = session_gradcheck[DeviceExec, OPS_DEVICE](Int(q[0]), Int(q[1]), arrays, saved, a[2] != 0,
+                Int(q[2]), Int(q[3]), eps, f[1], f[2], UInt64(Int(q[4])))
+        _ = len(pointers)
+        _ = len(ranks)
+        _ = len(shapes)
+        _ = len(dtypes)
+        if a[3] != 0:
+            _I64P(unsafe_from_address=a[3])[0] = 1 if checked.passed else 0
+        var report = _gradcheck_report(checked)
+        var count = report.byte_length()
+        if a[1] != 0:
+            if count > Int(q[6]):
+                raise Error("RuntimeError: gradcheck: the report (" + String(count) + " bytes) exceeds its buffer of "
+                    + String(Int(q[6])) + " bytes")
+            var dst = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])
+            var bytes = report.as_bytes()
+            for j in range(count):  # parallel-exempt: one copy of a short report (PACK)
+                dst[j] = bytes[j]
+        if result:
+            _IP(unsafe_from_address=result)[] = count
+        if not checked.passed and q[7] != 0:
+            raise Error("GradcheckError: " + checked.message)
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
