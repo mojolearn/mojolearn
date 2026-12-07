@@ -88,7 +88,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2): the Python class of the RESULT
                  # (ONE object form, misc-b / misc-a / causal W8: {"name", "python", "doc", "fields", "parts", "note"});
                  # the names Python requires that the C form defaults (lack-b W3; manifest only)
-                 "result_class", "python_required"}
+                 "result_class", "python_required",
+                 # lane wire-gen2 (lack-b2 W7; manifest only): a Python argument that is a PAIR of two arrays of the C
+                 # form ({python name: [lower array, upper array]}: portfolio's weight_bounds=(0, 1))
+                 "python_pair"}
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
 #: results.info, misc-a W-OPT-1)
 RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
@@ -128,6 +131,9 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # N3); a note (documentation)
               "extents_pack", "sparse", "list", "named", "any_rank", "same_rows", "min_items", "max_items", "min_text",
               "none_positional", "part_of", "note",
+              # lane wire-gen2 (p1b2 W-TUPLE; manifest only): this array is item `item` of the Python tuple argument
+              # `param` (eval_set=(X_eval, y_eval[, group_id]))
+              "python_tuple",
               # W2-GEN (V6 validation: mcrisk's q=0.0, linprog's bounds=(0, None), pbpk_simulate's rate arrays): an
               # optional array whose Python default is a value, not None (its text; the signature check compares it)
               "default_python"}
@@ -365,6 +371,21 @@ def check_function(gen, f):
         pr = f["python_required"]
         if not isinstance(pr, list) or not pr or not all(x in known for x in pr) or len(set(pr)) != len(pr):
             gen.problem(where, "python_required lists params or arrays of the function, each once")
+    if "python_pair" in f:
+        # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
+        arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
+        pp = f["python_pair"]
+        if not isinstance(pp, dict) or not pp or not all(
+                isinstance(v, list) and len(v) == 2 and all(x in arrays for x in v) for v in pp.values()):
+            gen.problem(where, "python_pair is {<Python argument>: [<lower array>, <upper array>]} (arrays of the "
+                               "function)")
+    for a in f["arrays"] if isinstance(f.get("arrays"), list) else []:
+        if isinstance(a, dict) and "python_tuple" in a:
+            pt = a["python_tuple"]
+            if not isinstance(pt, dict) or set(pt) != {"param", "item"} or not isinstance(pt.get("param"), str) \
+                    or not isinstance(pt.get("item"), int) or pt["item"] < 0:
+                gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
+                                                               "\"item\": <its index>} (p1b2 W-TUPLE)")
     if "entry_result" in f and f["entry_result"] is not True:
         # audit-p3-f3b SN2 (W2-GEN, ONE spelling: F3a's {"address": k} form is converted): the entry mints the RESULT
         gen.problem(where, "entry_result takes true (the entry mints the RESULT and returns its handle as the result "
@@ -1523,6 +1544,8 @@ def manifest_function(gen, f):
         out["result_class"] = {k: v for k, v in f["result_class"].items() if k != "note"}
     if "python_required" in f:
         out["python_required"] = list(f["python_required"])
+    if "python_pair" in f:
+        out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     return out
@@ -1578,6 +1601,8 @@ def manifest_array(a):
         out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:
         out["part_of"] = a["part_of"]
+    if "python_tuple" in a:
+        out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
     return out
 
 
@@ -2685,6 +2710,24 @@ def signature_problems(gen, functions):
         names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         # (W2-GEN: a part_of array is a C-only part of another argument, p3-f3a N3: not in Python's signature)
         expected = [n for n in f["signature"] if n not in {a["name"] for a in f["arrays"] if "part_of" in a}]
+        # (lane wire-gen2: a python_pair's two arrays are ONE Python argument, at the first's place (lack-b2 W7); the
+        # arrays that are items of a Python tuple are that tuple argument, at the first item's place (p1b2 W-TUPLE))
+        folded = {}
+        for pname, pair in (f.get("python_pair") or {}).items():
+            for n in pair:
+                folded[n] = pname
+        for a in f["arrays"]:
+            if isinstance(a.get("python_tuple"), dict):
+                folded[a["name"]] = a["python_tuple"]["param"]
+        if folded:
+            seen, regrouped = set(), []
+            for n in expected:
+                p = folded.get(n, n)
+                if p in seen and n in folded:
+                    continue
+                seen.add(p)
+                regrouped.append(p)
+            expected = regrouped
         if names != expected:
             problems.append("%s: Python signature %s, schema %s" % (f["_path"], names, expected))
             continue
@@ -2712,6 +2755,8 @@ def signature_problems(gen, functions):
                         f["_path"], a["name"], ast.unparse(node) if node is not None else "none",
                         a["default_python"]))
                 continue
+            if a["name"] in folded:
+                continue  # (lane wire-gen2: a part of a Python pair / tuple argument: its default is that argument's)
             has_none = isinstance(defaults.get(a["name"]), ast.Constant) and defaults[a["name"]].value is None
             # (lane GENFIX: an optional ARRAY LIST with min_items 0 is optional because an EMPTY list / dict lends no
             # table, lowbit's weight dicts: Python takes it with no default)

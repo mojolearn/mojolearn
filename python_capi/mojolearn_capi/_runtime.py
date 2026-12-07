@@ -4490,6 +4490,15 @@ def _list_fields(result, prefix):
 SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
 
 
+def _item(value, k):
+    """Item k of a Python pair / tuple argument whose items are C arrays (lane wire-gen2: weight_bounds=(0, 1),
+    eval_set=(X_eval, y_eval)); None when the argument or that item is not given. Selection, never computing."""
+    if value is None:
+        return None
+    items = tuple(value)
+    return items[k] if k < len(items) else None
+
+
 def _sparse_fields(result, name):
     """A "sparse" output (ABI 11): its CSR parts NAME.data / .indices / .indptr / .shape, each read once, as one
     SparseOutput (no SciPy: scipy.sparse.csr_matrix((data, indices, indptr), shape=shape) makes it one)."""
