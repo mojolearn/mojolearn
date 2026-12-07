@@ -404,16 +404,21 @@ classdef Model < handle
         end
 
         function v = as_float(x)
-            % mojolearn.Model.as_float(x): the number x sent as Python's float whatever its parameter's type (a
-            % whole double is sent as an int where the parameter takes an int: tol = 2 is 2, tol =
-            % mojolearn.Model.as_float(2) is 2.0). An integer class (int64(2)) is always an int.
+            % mojolearn.Model.as_float(x): the number x sent as Python's float whatever its parameter's type. A
+            % double is sent by its parameter's type: a float where the parameter takes no int (tol = 10 is 10.0); an
+            % int where it takes an int and no float (n_clusters = 3 is 3); where it takes both (max_features), a
+            % whole number above 1 in magnitude is an int (3 features) and 0, 1 or -1 a float (1 is 1.0, all of them,
+            % as a fraction is at most 1). as_float(x) sends 2.0 where 2 would be an int; an integer class (int64(1))
+            % is always an int (one feature).
             v = struct('ml_float', double(x));
         end
 
         function a = shaped(data, shape)
-            % mojolearn.Model.shaped(data, shape): a function array of a stated shape (its logical extents, Python's
-            % shape), where MATLAB's own size does not say it: a vector of rank 1 vs a one-column matrix, a scalar of
-            % rank 0. data is a MATLAB array of that size (rank 1: any vector).
+            % mojolearn.Model.shaped(data, shape): an array of a stated shape (its logical extents, Python's shape),
+            % where MATLAB's own size does not say it, as a function array or as a parameter value: a vector of rank
+            % 1 vs a one-column or one-row matrix ([1 3]: a 1 x 3 matrix, which MATLAB holds as a row vector), a
+            % list of one element ([1]: Python's [5], which MATLAB holds as the number 5), a scalar of rank 0. data is
+            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant).
             a = struct('mojolearn_shaped', true, 'data', {data}, 'shape', double(shape(:)'));
         end
 
