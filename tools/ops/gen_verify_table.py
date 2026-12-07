@@ -180,6 +180,19 @@ def construct_value_lines(var, c, where, owner="lane"):
         hexes = v["bytes"] if isinstance(v, dict) else v
         value = "schema_bytes_value_hex(%s)" % ("_texts([%s])" % ", ".join(
             "String(%s)" % mojo_string(h) for h in hexes) if hexes else "List[String]()")
+    elif kind == "texts":
+        # genfix (round 3): a TEXTS value (BatchSource inputs=('steps', 'lengths')), as function lanes build it
+        value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in v)
+                                      if v else "List[String]()")
+    elif kind == "dict":
+        # genfix (round 3): a DICT of text keys (the schedules' from_config cfg): keys, numbers (NaN for a None or a
+        # text), texts per key ("" for a number), the form training/schedule_schema.mojo reads
+        keys = list(v)
+        nums = [float("nan") if (v[k] is None or isinstance(v[k], str)) else float(v[k]) for k in keys]
+        texts = [v[k] if isinstance(v[k], str) else "" for k in keys]
+        value = "_dict_value(_texts([%s]), _f64([%s]), _texts([%s]))" % (
+            ", ".join("String(%s)" % mojo_string(k) for k in keys), ", ".join(mojo_f64(x) for x in nums),
+            ", ".join("String(%s)" % mojo_string(t) for t in texts))
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
@@ -797,7 +810,7 @@ def table_text(conformance, function_conformance, manifest, references):
            "from std.memory import bitcast",
            "from core.member_schema_types import (",
            "    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,",
-           "    SCHEMA_VALUE_ARRAY,",
+           "    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,",
            ")",
            "from core.verify_types import (",
            "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
@@ -853,7 +866,14 @@ def table_text(conformance, function_conformance, manifest, references):
            "        joined += values[k]",
            "    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)",
            "    listed.texts = values.copy()",
-           "    return listed^", "", ""]
+           "    return listed^", "", "",
+           # genfix (round 3): a DICT case value with text keys, numbers and per-key texts (from_config's cfg)
+           "def _dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) -> SchemaValue:",
+           '    """A DICT value of text keys: `keys`, their numbers (NaN for a None or a text) and their texts ("" for a',
+           '    number), as the C library decodes MOJOLEARN_VALUE_DICT with text values (ABI 13)."""',
+           "    var d = SchemaValue(SCHEMA_VALUE_DICT, numbers.copy(), 0, keys.copy())",
+           "    d.texts = texts.copy()",
+           "    return d^", "", ""]
     out += fixture_lines(conformance, fixture_codes)
     for k, lane in enumerate(lanes):
         out += lane_lines(k, lane)

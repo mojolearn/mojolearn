@@ -378,7 +378,10 @@ SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels|C64)(?:\[([a-z,]+)\])?$")
 VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator, a list of them (named or not)
-               "estimator", "estimator_list"}
+               "estimator", "estimator_list",
+               # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
+               # "bytes" param rule already names (SmallByteLanguageModelTrainer.from_checkpoint_bytes' encoded)
+               "bytes"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
 
@@ -5795,6 +5798,15 @@ def _construct_kind(p, value):
     if (isinstance(value, list) and value and all(isinstance(r, list) and r and all(_is_num(v) for v in r)
                                                   for r in value) and len({len(r) for r in value}) == 1):
         return "array" if "array" in parts else None
+    # genfix (round 3): a list of texts is a TEXTS value (BatchSource inputs=('steps', 'lengths')), a dict of text
+    # keys to numbers / texts / None a DICT value (the schedules' from_config cfg: keys, numbers with NaN for a
+    # None or a text, texts per key, as training/schedule_schema.mojo reads it); the verify table builds both
+    # (tools/ops/gen_verify_table.py construct_value_lines); the C smoke cases have no form for them
+    if isinstance(value, list) and value and all(isinstance(v, str) for v in value):
+        return "texts" if parts & {"tuple", "list"} else None
+    if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
+            and all(v is None or isinstance(v, str) or (_is_num(v) and not isinstance(v, bool)) for v in value.values())):
+        return "dict" if "dict" in parts else None
     return None
 
 
@@ -5820,6 +5832,11 @@ def check_conformance_construct(e, where):
             continue
         if _construct_kind(p, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
+        elif _construct_kind(p, value) in ("texts", "dict"):
+            # (genfix round 3: the C smoke's case arrays (construct_c_lines) carry no TEXTS / DICT value: give it in
+            # conformance_verify's "construct", which the verify table builds)
+            problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
+                name, _construct_kind(p, value)))
 
 
 #: lane SFIX-CORE: the fit forms an estimator may name in conformance_fit "form" (audit-p3-n-surv SN-CONF): "y_column"
@@ -7257,10 +7274,17 @@ def _def_problems(tree, e, consts):
         skip = 0
     else:
         label = e["name"]
-        owner = _class(tree, e["constructs"])
         method = e["name"][len(e["constructs"]) + 1:]
-        fn = next((n for n in (owner.body if owner is not None else [])
-                   if isinstance(n, ast.FunctionDef) and n.name == method), None)
+        # (genfix round 3: the classmethod / staticmethod may be a base's, in this module or imported:
+        # ConstantLR.from_config is _Schedule's staticmethod)
+        fn, seen, todo = None, set(), [_imported_class(tree, e["python"], e["constructs"])]
+        while todo and fn is None:
+            owner, o_tree, o_rel = todo.pop(0)
+            if owner is None or owner.name in seen:
+                continue
+            seen.add(owner.name)
+            fn = next((n for n in owner.body if isinstance(n, ast.FunctionDef) and n.name == method), None)
+            todo += [_imported_class(o_tree, o_rel, b.id) for b in owner.bases if isinstance(b, ast.Name)]
         if fn is None:
             return ["%s: no method %s of class %s in %s" % (e["name"], method, e["constructs"], e["python"])]
         skip = 1  # the classmethod's cls (a staticmethod takes none)

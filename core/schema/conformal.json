@@ -120,7 +120,7 @@
          "outputs": [{"name": "y_pred", "kind": "data", "dtype": "entry", "rank": [1, 2], "doc": "The fitted estimator's predictions."}]}
       ],
       "attributes": [
-        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[...]", "dtype": "F64", "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level."}
+        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.", "note": "genfix: the static rank is 1; Python's 2-D case (RAPS, k_reg None, several confidence levels: bindings/conformal_estimator_door.mojo `passes`) reads through C as its n_confidence_levels * n_conformalize values row-major until a NEW word names `passes` for shape_by_word (open)."}
       ],
       "conformance_verify": {"make": [{"estimator": "LogisticRegression", "construct": {}}], "refs": {"estimator": 0}, "construct": {"confidence_level": 0.8, "prefit": false, "conformity_score": "aps", "random_state": 0}, "fit": false, "fixture": "class_y",
         "calls": [{"method": "fit", "arrays": [{"key": "X_train", "from": "x"}, {"key": "y_train", "from": "y"}]},
