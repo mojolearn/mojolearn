@@ -78,6 +78,8 @@ from core.member_host_door import (
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
+# lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
+from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -605,6 +607,23 @@ struct Member(Movable):
         call.weights = weights
         call.classes = classes
         self._fit(call, fit_keys, fit_values)
+
+    def fit_arrays(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                   fit_keys: List[String], fit_values: List[SchemaValue], array_keys: List[String],
+                   arrays: List[MemberMatrix]) raises:
+        """Lane wire-gen2 (lack-a2 W10; contract A3.1 (b)): `fit` with the fit's keyword ARRAYS (GradientBoosting's
+        eval_set items under the repeated key "eval_set", group_id, pairs, pairs_weight): `array_keys[k]` names
+        `arrays[k]`, a rows x cols view borrowed for the call; the core's one reading (core/member_fit_arrays.mojo
+        `member_fit_arrays`, the C library's) puts them in the call before the fit."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.classes = classes
+        var held = FitArraysHeld()
+        member_fit_arrays(self.record, array_keys, arrays, call, held)
+        self._fit(call, fit_keys, fit_values)
+        _ = len(held.eval_x)  # (read by the member through the call's views: alive past the fit, AGENTS.md part 6)
 
     def _fit(mut self, mut call: MemberCall, fit_keys: List[String], fit_values: List[SchemaValue]) raises:
         """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit. What the
