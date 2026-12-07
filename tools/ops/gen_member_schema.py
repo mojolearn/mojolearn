@@ -106,7 +106,10 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 # lane wire-gen (nn3): a dict of arrays given at construction, delivered to "delivered_by"'s named
                 # array block (the estimator's "construct_with" names the same method)
                 "named_arrays": {"delivered_by"}, "held_arrays": {"delivered_by"},
-                "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
+                "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow",
+                                   # genfix (2026-12-07): C53 per item (an optimizer's ParamGroup states):
+                                   # core/member_schema.mojo checks each item's family / class as the estimator's
+                                   "family", "kinds"},
                 # (W2-GEN, p3-f2a S8 / V3 validation: a function's cv param refuses a specification of another role in
                 # the class's words: core/member_schema.mojo reads p.est_roles on a CV param; its handle travels by the
                 # param's {"int": k} pack, audit-p3-f8 R1-F8a')
@@ -475,6 +478,9 @@ PARAM_KEYS = {
     "range_when", "when", "refuse_when", "forms", "hook", "length_rule", "nonnegative_text", "sum_one_text",
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
+    # genfix (2026-12-07, round 3): a method keyword Python never shows, sent by the adapter at its default (nn2b2's
+    # set_state / set_exp_avg / set_exp_avg_sq share one member query told apart by `which` 0 / 1 / 2)
+    "python_hidden",
     # genfix (2026-12-07): a method keyword that is the C form of a Python argument the method's array block also
     # carries (Tokenizer.encode_bytes(data): a str through "text", bytes through the array "data"): signature_problems
     # reads the Python argument once; the manifest carries it so an adapter maps the one argument onto either form
@@ -1725,6 +1731,11 @@ def check_wave1_param(e, p, t, where, ctx):
         problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
     # lane integ2 (nn2b2 W2; manifest only): a keyword Python takes through **kwargs; a dict value flattened into
     # dotted keys (state dicts); a list of dicts lifted into states of this class (ParamGroup)
+    if "python_hidden" in p and (p["python_hidden"] is not True or not ctx["method"] or p.get("required")
+                                 or p.get("default") is None):
+        # genfix (round 3): the adapter always sends the default, so it has one and is never required
+        problem(where, "python_hidden takes true, on a method keyword with a default the adapter sends (Python shows "
+                       "no such argument)")
     if "python_kwargs" in p and p["python_kwargs"] is not True:
         problem(where, "python_kwargs takes true (Python takes it through **kwargs)")
     if "python_dict_flatten" in p and (p["python_dict_flatten"] is not True
@@ -1980,6 +1991,9 @@ def check_estimator(e, file_doc):
     # an alias's fixed params stay in its params (their fixed value is the default) and leave its signature (C9;
     # lane AUDIT-GEN: without them here every alias was refused as naming other parameters than its params)
     fixed = list(e.get("_alias", {}).get("fixed", {})) if isinstance(e.get("_alias"), dict) else []
+    # (genfix round 3: a "python_kwargs" param is a keyword Python takes through **kwargs, so it is in no signature:
+    # SGD / Adam / AdamW's foreach, fused, capturable, ... refused by name; signature_problems checks the **kwargs)
+    fixed += [str(q.get("name")) for q in e["params"] if isinstance(q, dict) and q.get("python_kwargs")]
     if (e["signature"].count("*") > 1 or sorted(sig + fixed) != sorted(str(q.get("name")) for q in e["params"])
             or len(set(sig)) != len(sig)):
         problem(where, "signature %s names other parameters than params" % e["signature"])
@@ -2328,7 +2342,9 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      "held", "python_nested",
                      # genfix (2026-12-07): the method keyword this array is another form of (Tokenizer.encode(text):
                      # bytes through the array "data", a str through the keyword "text"; manifest_array carries it)
-                     "form_of"}
+                     "form_of",
+                     # genfix: an inout array whose non-float32 dtypes the member refuses by name (check_arrays)
+                     "member_dtype_check"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -2404,12 +2420,20 @@ def check_arrays(e, m, w):
         for key in ("optional", "variadic"):
             if key in a and not isinstance(a[key], bool):
                 problem(wa, "%s is true / false" % key)
-        if a.get("variadic"):
+        if a.get("variadic") and not a.get("held"):
+            # (genfix 2026-12-07: a "held" list is the adapter's leading block, the arrays it keeps from construction
+            # (nn2b2 W1: an optimizer's params), not Python's *args: it is neither counted nor placed last)
             variadic += 1
             if k != len(arrays) - 1:
                 problem(wa, "a variadic array list is the method's last (Python's *args)")
-        if a.get("role") == "inout" and dtypes != ["F32"]:
-            problem(wa, "an inout array is float32 (the core writes it back without a cast)")
+        if "member_dtype_check" in a and (a["member_dtype_check"] is not True or a.get("role") != "inout"):
+            problem(wa, "member_dtype_check takes true, on an inout array")
+        if a.get("role") == "inout" and dtypes != ["F32"] and not a.get("member_dtype_check"):
+            # (genfix 2026-12-07: "member_dtype_check": the member refuses every dtype but float32 in the door's words
+            # before it writes anything (training/optim_member.mojo `_check_f32`: float16 "MIXED PRECISION IS NOT
+            # COVERED"), so the other dtypes are listed only to reach those words; nothing is cast or written back)
+            problem(wa, "an inout array is float32 (the core writes it back without a cast); \"member_dtype_check\": "
+                        "true when the member refuses the others in the door's words")
         if "form_of" in a and a["form_of"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
             problem(wa, "form_of names the method keyword this array is another form of (genfix)")
         if "same_count_as" in a and a["same_count_as"] not in names:
@@ -2514,11 +2538,13 @@ def check_wave1_method(e, m, w):
                                            or "python_property_setter" not in m):
         problem(w, "python_property_deleter takes true, beside python_property_setter (del calls it with None)")
     # lane wire-gen2 (nn-graph W5): the method behind a Python property / attribute assignment
-    own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+    own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict) and not q.get("python_hidden")]
     own_arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
         if isinstance(m.get("arrays"), list) else []
-    if "python_property_setter" in m and (not isinstance(m["python_property_setter"], str)
-                                          or len(own_params) + len(own_arrays) != 1):
+    # (genfix round 3: a python_hidden keyword is not a Python argument; a named array block (`"named": true`, no
+    # listed array: set_state's state.<i> buffers) is the one value assigned)
+    one_value = len(own_params) + len(own_arrays) + (1 if m.get("named") and not own_arrays else 0)
+    if "python_property_setter" in m and (not isinstance(m["python_property_setter"], str) or one_value != 1):
         problem(w, "python_property_setter names the Python property this one-argument method sets")
     if "python_attribute_setters" in m:
         ps = m["python_attribute_setters"]
@@ -4912,6 +4938,8 @@ def manifest_param(p, keyword_only):
         entry["required"] = True
     if p.get("python_pending"):
         entry["python_pending"] = True
+    if p.get("python_hidden"):
+        entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
     if "form_of" in p:
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
@@ -7017,7 +7045,11 @@ def signature_problems(estimators, function_paths=frozenset()):
                     or args.kwarg is None:
                 problems.append("%s: kwargs_init takes true, on an __init__(self, **kw) and nothing else" % e["name"])
             continue
-        if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e):
+        py_kwargs = any(p.get("python_kwargs") for p in e["params"])
+        if args.kwarg is None and py_kwargs:
+            problems.append("%s: a param has \"python_kwargs\", but __init__ takes no **kwargs" % e["name"])
+        if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e and not py_kwargs):
+            # (genfix round 3: **kwargs stated by the params marked "python_kwargs" too: the keywords it takes)
             # (lane W1C-GEN: **kwargs is stated by "kwargs_names", the core function mapping them)
             problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
         pending = {p["name"] for p in e["params"] if p.get("python_pending")}
@@ -7050,8 +7082,8 @@ def signature_problems(estimators, function_paths=frozenset()):
             if by_name[name].get("required"):
                 problems.append("%s.%s: schema required, Python gives a default" % (e["name"], name))
         for name in by_name:
-            if name in pending or name in added:
-                continue
+            if name in pending or name in added or by_name[name].get("python_kwargs"):
+                continue  # (genfix round 3: a **kwargs keyword has no Python default to compare)
             if name not in defaults and not by_name[name].get("required"):
                 problems.append("%s.%s: no default in Python: the schema states it with \"required\": true (C7)" % (
                     e["name"], name))
@@ -7160,7 +7192,8 @@ def signature_problems(estimators, function_paths=frozenset()):
                 if "form_of" in q and q["form_of"] not in [a.get("name") for a in m.get("arrays", [])]:
                     problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
                                                                                          q["name"]))
-            names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q]
+            names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q
+                     and not q.get("python_hidden")]
             # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
             # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
             # python_tuple folds arrays)
@@ -7185,7 +7218,8 @@ def signature_problems(estimators, function_paths=frozenset()):
                 problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))
                 continue
             for q in m["params"]:
-                if q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded:
+                if (q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded
+                        or q.get("python_hidden")):
                     continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:

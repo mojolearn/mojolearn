@@ -1881,6 +1881,25 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 continue
             if _nested_one(e, p, value, k, finals, at, validate, p.est_roles):
                 return True
+            if (p.est_family >= 0 or len(p.est_kinds) > 0) and k < len(value.nested):
+                # genfix (2026-12-07): C53 per item of a list (an optimizer's ParamGroup states, nn_optim.json
+                # bind_params groups): each a state of the family and classes the param names, as the estimator
+                # branch's check of its one state; refused in the param's ESTIMATOR_LIST kind text, else C53's
+                ref got = value.nested[k]
+                var fits = p.est_family < 0 or got.family == p.est_family
+                if fits and len(p.est_kinds) > 0:
+                    fits = False
+                    for j in range(len(p.est_kinds)):  # small-loop(the classes a param takes: a few)
+                        if p.est_kinds[j] == got.name:
+                            fits = True
+                if not fits:
+                    var text = p.kind_texts[SCHEMA_VALUE_ESTIMATOR_LIST].copy() if len(
+                        p.kind_texts) > SCHEMA_VALUE_ESTIMATOR_LIST else String("")
+                    if text.byte_length() == 0:
+                        var wanted = p.est_kinds[0].copy() if len(p.est_kinds) > 0 else String("state of its family")
+                        text = ("TypeError: {estimator}: " + p.name + " items must be " + wanted + " states (got a "
+                            + got.name + ")")
+                    return _refuse(validate, schema_format_at(text, value, e, finals, at))
         return False
     if p.reads == SCHEMA_SCORER:
         # a scorer name (get_scorer_names: the search's own check names an unknown one, core/msel_scorer_run.mojo),
