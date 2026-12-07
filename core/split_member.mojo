@@ -895,25 +895,28 @@ def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     if y.dtype == MEMBER_LABELS_TEXT:
         raise Error("NotImplementedError: mojolearn core C API: " + name + " takes TEXT labels as one column (the C "
                     + "call's TEXT y is y_rows labels x 1); a 2-D TEXT y is c_pending")
-    if y.dtype == MEMBER_F32:
-        for i in range(n * cols):  # small-loop(a float32 target's values: the c_pending test, once per split)
-            var v = _y_at(y, i)
-            if isnan(v) or v != floor(v) or v >= 16777216.0 or v <= -16777216.0:
-                raise Error("NotImplementedError: mojolearn core C API: " + name + " stratifies a 2-D float32 y on "
-                            + "NumPy's float32 str of each value, which the core prints for whole values below 2**24 "
-                            + "only (c_pending); pass y as float64")
     var rows_text = List[String](length=n, fill=String(""))
     var at = Int(rows_text.unsafe_ptr())
     var data = y.data
     var dtype = y.dtype
     var tasks = host_predict_task_count_work(n, n * cols)
     var chunk = host_predict_chunk(n, tasks)
+    # care-functions (2026-12-06): a float32 y's c_pending test (a whole value below 2**24) runs inside the row tasks,
+    # one flag a task (was a serial pre-scan over every value before the parallel join)
+    var pending = List[Int](length=max(tasks, 1), fill=0)
+    var pending_at = Int(pending.unsafe_ptr())
 
-    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n}:
+    def join(t: Int) {imm at, imm data, imm dtype, imm cols, imm chunk, imm n, imm pending_at}:
         var dst = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=at)
         var view = MemberMatrix(data, n, cols, dtype)
         var begin = t * chunk
         var end = min(begin + chunk, n)
+        if dtype == MEMBER_F32:
+            for i in range(begin * cols, end * cols):
+                var v = _y_at(view, i)
+                if isnan(v) or v != floor(v) or v >= 16777216.0 or v <= -16777216.0:
+                    _IntP(unsafe_from_address=pending_at)[t] = 1
+                    return
         for i in range(begin, end):
             var text = String("")
             for j in range(cols):
@@ -927,6 +930,11 @@ def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
             dst[i] = text^
 
     host_parallelize(join, max(tasks, 1))
+    for t in range(len(pending)):  # small-loop(one flag per row task)
+        if pending[t] != 0:
+            raise Error("NotImplementedError: mojolearn core C API: " + name + " stratifies a 2-D float32 y on "
+                        + "NumPy's float32 str of each value, which the core prints for whole values below 2**24 "
+                        + "only (c_pending); pass y as float64")
     var coded = msel_joined_row_codes(rows_text)
     _ = len(rows_text)  # written through its address by the workers above
     return coded^
