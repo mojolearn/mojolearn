@@ -165,6 +165,12 @@ comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight
 # forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
 comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 
+#: A NAMES method's rule (SchemaMethod.names_rule; lane lack-a), numbered as Python's names kinds
+#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
+comptime SCHEMA_NAMES_PREFIXED = 1
+comptime SCHEMA_NAMES_MASKED = 2
+comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
+
 #: The role of an estimator (SchemaEstimator.role; C23).
 comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
 comptime SCHEMA_ESTIMATOR_CLUSTERER = 1
@@ -1011,6 +1017,10 @@ struct SchemaMethod(Copyable, Movable):
     var names_attribute: Int
     var names_axis: Int
     var names_prefix: String
+    # lane lack-a: the names RULE (bindings/feature_names_pack.mojo kinds): SCHEMA_NAMES_PREFIXED (the default, the
+    # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
+    # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
+    var names_rule: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1040,6 +1050,7 @@ struct SchemaMethod(Copyable, Movable):
         self.names_attribute = -1
         self.names_axis = 0
         self.names_prefix = String("")
+        self.names_rule = SCHEMA_NAMES_PREFIXED
 
 
 struct SchemaAttribute(Copyable, Movable):
