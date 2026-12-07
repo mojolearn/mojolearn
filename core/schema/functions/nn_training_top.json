@@ -1,0 +1,100 @@
+{
+  "module": "",
+  "source": "lane NN2b OPTIM-FN (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 14): the top-level training functions of mojolearn (clip_grad_norm_ and cross_entropy of bindings/mojolearn/_training_impl.py, layer_norm_forward / layer_norm_backward of bindings/mojolearn/_x_sequence_norm.py) through the generic C function call, SERVED by the typed entry training/fn_entry_nn2b.mojo (the host routes of bindings/optimizer_public_door.mojo `door_clip`, bindings/training_cross_entropy_native_door.mojo and bindings/sequence_layers_native_door.mojo `_run`, moved into core) on the training image's tables of the library's column (core/function_rows_nn2b.mojo).",
+  "note": "clip_grad_norm_'s grads is an UNNAMED ARRAY LIST of the caller's float32 arrays, scaled IN PLACE as Python scales them (SHARED NEED in nn2b-RESULT.md: the generator's `inplace` on a list whose items are never cast); its total norm is the RESULT field total_norm. Python's **kwargs of clip_grad_norm_ and cross_entropy accept nothing (every keyword is refused): the C call refuses an unknown keyword itself, so `python` names the public path (the signature check reads no **kwargs).",
+  "functions": [
+    {
+      "name": "clip_grad_norm_", "python": "mojolearn.clip_grad_norm_",
+      "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.",
+      "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 9, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grads", "role": "gradient", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.clip_grad_norm_: grads must hold at least one array", "pack": {"address": 8}, "doc": "The float32 gradient arrays, in order (the order fixes the summation), scaled in place."}
+      ],
+      "params": [
+        {"name": "max_norm", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Maximum total norm; must be > 0."},
+        {"name": "norm_type", "type": "number", "default": 2.0, "text_read": "float", "pack": {"float": 3}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Only 2.0 is supported; any other value is refused by name."},
+        {"name": "error_if_nonfinite", "type": "truthy", "default": true, "pack": {"int": 51}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Only True is supported: a non-finite total norm always raises."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "total_norm", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The total gradient norm before clipping (Python's float, rank 0)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cross_entropy", "python": "mojolearn.cross_entropy",
+      "doc": "Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.",
+      "signature": ["logits", "targets", "ignore_index", "reduction", "label_smoothing", "num_items", "return_grad", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 6, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "logits", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: cross_entropy logits require native float32", "doc": "(N, V) float32 logits."},
+        {"name": "targets", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: cross_entropy targets require integer class indices, not probabilities", "doc": "(N,) integer class indices or ignore_index."}
+      ],
+      "params": [
+        {"name": "ignore_index", "type": "number", "default": -100, "truncate": true, "text_read": "int", "pack": {"int": 36}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Targets equal to this are ignored."},
+        {"name": "reduction", "type": "enum", "default": "mean", "pack": {"int": 37}, "spellings": {"none": 0, "sum": 1, "mean": 2}, "enum_text": "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'", "kind_texts": ["ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'", "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'", "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'", "", "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"], "stage": "construct", "value": "str", "doc": "'mean', 'sum' or 'none' ('none' has no gradient)."},
+        {"name": "label_smoothing", "type": "number", "default": 0.0, "text_read": "float", "pack": {"float": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Label smoothing in [0, 1)."},
+        {"name": "num_items", "type": "union", "default": null, "pack": {"int": 38}, "none": 0, "none_flag_word": 39, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'float'", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'str'", ""], "stage": "fit_data", "value": "int|None", "doc": "Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets."},
+        {"name": "return_grad", "type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the gradient with respect to logits."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "loss", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Python's float (float64, rank 0) under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'."},
+        {"name": "dlogits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(N, V); only with return_grad."}
+      ],
+      "conformance": {"refusal": {"param": "reduction", "kind": "str", "value": "avg", "text": "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"}}
+    },
+    {
+      "name": "layer_norm_forward", "python": "bindings/mojolearn/_x_sequence_norm.py",
+      "doc": "Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.",
+      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 16, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "aux_counts": [{"address": 9, "count": {"int": 49}}],
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "float32 input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "Elementwise scale of normalized_shape's size, or None."},
+        {"name": "bias", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "optional": true, "pack": {"address": 2}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "Elementwise shift of normalized_shape's size, or None."}
+      ],
+      "params": [
+        {"name": "normalized_shape", "type": "union", "default": null, "pack": {"address": 9}, "forms": [{"accept": "none", "words": {"48": 0}}, {"accept": "int", "words": {"48": 1, "50": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "TypeError: 'str' object cannot be interpreted as an integer", "", "", "", "TypeError: normalized_shape must be an int, a sequence of ints or None"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Trailing shape to normalize over; None is x's last dimension."},
+        {"name": "eps", "type": "number", "default": 1e-05, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Added to the variance inside the square root."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Normalized output, float32, the shape of x."}]
+    },
+    {
+      "name": "layer_norm_backward", "python": "bindings/mojolearn/_x_sequence_norm.py",
+      "doc": "Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.",
+      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 17, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "aux_counts": [{"address": 9, "count": {"int": 49}}],
+      "arrays": [
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "Gradient of the output, the shape of x."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "The forward input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "optional": true, "pack": {"address": 2}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "The forward's scale, or None."},
+        {"name": "bias", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "optional": true, "pack": {"address": 3}, "dtype_text": "TypeError: sequence layer: float64 is refused; pass float32", "doc": "The forward's shift, or None."}
+      ],
+      "params": [
+        {"name": "normalized_shape", "type": "union", "default": null, "pack": {"address": 9}, "forms": [{"accept": "none", "words": {"48": 0}}, {"accept": "int", "words": {"48": 1, "50": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "TypeError: 'str' object cannot be interpreted as an integer", "", "", "", "TypeError: normalized_shape must be an int, a sequence of ints or None"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Trailing shape normalized over; None is x's last dimension."},
+        {"name": "eps", "type": "number", "default": 1e-05, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The forward's epsilon."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to x."},
+        {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to weight; absent without a weight (Python's None)."},
+        {"name": "dbias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to bias; absent without a bias (Python's None)."}
+      ]
+    }
+  ]
+}

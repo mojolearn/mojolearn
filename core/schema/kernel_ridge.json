@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "KernelRidge",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/kernel_methods.py",

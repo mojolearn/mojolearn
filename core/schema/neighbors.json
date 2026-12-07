@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "NearestNeighbors",
+      "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "transformer",
       "python": "bindings/mojolearn/neighbors.py",
@@ -206,6 +207,7 @@
     },
     {
       "name": "KNeighborsClassifier",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/neighbors.py",
@@ -403,6 +405,7 @@
     },
     {
       "name": "KNeighborsRegressor",
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/neighbors.py",

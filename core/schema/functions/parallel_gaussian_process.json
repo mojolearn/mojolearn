@@ -1,0 +1,55 @@
+{
+  "module": "parallel_gaussian_process",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_gaussian_process.py __all__; the old door bindings/parallel_shard_native_door.mojo `_gpc_admit` :529, `_fit_gpc` :554, `_predict_gpc` :609 and their typed rules core/parallel_shard_native_run.mojo (gpc_*). ONE typed entry: core/parallel_fn_entry.mojo (ops 10, 11), routed by core/function_rows_p1b.mojo. The fit is the member's own one-vs-rest fit under the device plan bound to the tuple; the prediction's row blocks go to the devices, each answered by its own fitted copy.",
+  "functions": [
+    {
+      "name": "fit_gaussian_process_classifier", "python": "bindings/mojolearn/parallel_gaussian_process.py fit_gaussian_process_classifier",
+      "doc": "Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.",
+      "signature": ["estimator", "X", "y", "*", "devices"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 10, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "mismatch_text": "ValueError: y length differs from X rows", "doc": "Class labels (at least two classes)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier"], "stage": "construct", "value": "estimator", "doc": "An unfitted GaussianProcessClassifier (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "predict_gaussian_process_classifier", "python": "bindings/mojolearn/parallel_gaussian_process.py predict_gaussian_process_classifier",
+      "doc": "Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).",
+      "signature": ["estimator", "X", "*", "devices", "method"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 11, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Query rows."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier", "TypeError: requires mojolearn.GaussianProcessClassifier"], "stage": "construct", "value": "estimator", "doc": "A fitted GaussianProcessClassifier made by name (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column: row block r on device r mod len(devices)."},
+        {"name": "method", "type": "enum", "default": "predict", "int_code": true, "pack": {"int": 6},
+         "spellings": {"predict": 0, "predict_proba": 1},
+         "enum_text": "ValueError: method must be predict or predict_proba",
+         "kind_texts": ["ValueError: method must be predict or predict_proba", "ValueError: method must be predict or predict_proba", "ValueError: method must be predict or predict_proba", "", "ValueError: method must be predict or predict_proba"],
+         "stage": "construct", "value": "str", "doc": "'predict' (class labels) or 'predict_proba' (class probabilities)."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The labels (one per row) or the probabilities (rows x classes)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    }
+  ]
+}

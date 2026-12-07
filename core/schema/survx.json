@@ -305,7 +305,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "X may be left out (Python's X=None: the intercept-only model); y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -409,7 +409,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -513,7 +513,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -617,7 +617,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},

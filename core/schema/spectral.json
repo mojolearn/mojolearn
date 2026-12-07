@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "SpectralClustering",
+      "sparse": {"rule": "kernel_or_refuse", "form": "coo", "when": "spectral"},
       "kind": 0,
       "role": "clusterer",
       "python": "bindings/mojolearn/_spectral_impl.py",
@@ -231,7 +232,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "sparse": {"rule": "refuse"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
@@ -378,6 +379,7 @@
     },
     {
       "name": "DiffusionMap",
+      "sparse": {"rule": "kernel", "form": "coo"},
       "kind": 2,
       "role": "transformer",
       "python": "bindings/mojolearn/_spectral_impl.py",

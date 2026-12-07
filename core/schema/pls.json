@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "PLSRegression",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_decomp_pls.py",

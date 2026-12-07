@@ -24,9 +24,11 @@ THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
     bindings/optimize_door.mojo:1031-1032, bit for bit); constraints a (k, n + 2) array (or one row (n + 2,)): each
     row its type (0 'eq', 1 'ineq'), A's row and b (scipy's dict convention fun(x) = A x - b, = 0 or >= 0);
   - minimize's objective: `fun` is a built-in objective's NAME only (Python's rule for a str; any other text is
-    refused in Python's "unknown objective" words); a UserObjective is `user_objective`, the TEXT path of a saved
-    mojolearn.ops program (a program value, spec 5.3), or its record (Python's tuple (int_words, float_words,
-    parameters)) as the three arrays user_objective_int_words / _float_words / _parameters; exactly one form;
+    refused in Python's "unknown objective" words); a UserObjective is `user_objective`, a UserObjective
+    specification's STATE HANDLE (lane misc-a, 2026-12-07: core/schema/optimize_objective.json; its construction
+    lowered the saved program it names, spec 5.3, and this entry reads that plan from the state's words: was the
+    TEXT path of the program), or its record (Python's tuple (int_words, float_words, parameters)) as the three arrays
+    user_objective_int_words / _float_words / _parameters; exactly one form;
   - options: a dict value lent by address with its text keys (audit-p3-f2b S-DICT "aux_keys"): the numbers and the
     keys joined by chr(31). The C value holds numbers, not Python's value kinds: an int option is refused when it is
     not integral, a flag is its truth; a refusal naming the dict prints its keys, not Python's repr of its values;
@@ -37,11 +39,12 @@ THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
 THE REQUEST (descriptor; all words borrowed for the call):
   addresses (OPTIMIZE_FN_ADDRESSES): 0..7 the arrays (solve_qp: P q A l u; linprog: c A_ub b_ub A_eq b_eq bounds;
     minimize: x0 args_0 args_1 constraints bounds user_objective_int_words _float_words _parameters), 8 the options
-    dict's numbers, 9 its keys, 10 the user_objective text, 11 the column's optimize table (the route row's companion)
-  ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter, 73 scaling,
-    74 adaptive_rho, 75 adaptive_rho_interval, 76 check_termination, 77 polish, 78 verbose, 79 method, 80
-    integrality, 81 integrality given, 82 the options' count, 83 its keys' bytes, 84 the user_objective text's bytes,
-    85 args_2 given
+    dict's numbers, 9 its keys, 10 unused (was the user_objective text), 11 the column's optimize table (the route
+    row's companion)
+  ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
+    or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
+    76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
+    count, 83 its keys' bytes, 84 unused (was the user_objective text's bytes), 85 args_2 given
   floats (OPTIMIZE_FN_FLOATS): solve_qp 0..7 rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf,
     adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2
 
@@ -76,6 +79,10 @@ from optimize.opt_run import (
     opt_min_message,
 )
 from usermodel.lower import um_lower_file, um_lower_record
+from core.member_state_table import member_state_find
+from core.member_schema_types import SCHEMA_VALUE_TEXT
+from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from bayes.bayes_schema import BAYES_USER_HEAD
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 4
@@ -86,7 +93,8 @@ comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -"
 
 comptime _A_OPT_VALUES = 8
 comptime _A_OPT_KEYS = 9
-comptime _A_PROGRAM = 10
+#: minimize's UserObjective state handle (lane misc-a: solve_qp's max_iter slot, unread by minimize; 0: none)
+comptime _I_OBJECTIVE = 72
 comptime _A_TABLE = 11
 comptime _I_EXTENTS = 8
 comptime _I_MAX_ITER = 72
@@ -101,7 +109,6 @@ comptime _I_INTEGRALITY = 80
 comptime _I_INTEGRALITY_GIVEN = 81
 comptime _I_OPT_COUNT = 82
 comptime _I_OPT_KEYS = 83
-comptime _I_PROGRAM = 84
 comptime _I_ALPHA_GIVEN = 85
 comptime _F_TOL = 0
 comptime _F_TOL_GIVEN = 1
@@ -881,11 +888,35 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     return block^
 
 
+def _objective_plan(handle: Int, where: String) raises -> List[Float32]:
+    """The plan of a UserObjective SPECIFICATION state (lane misc-a, 2026-12-07; core/schema/optimize_objective.json):
+    its construction ran the program hook (bayes/bayes_schema.mojo `bayes_program_hook`: usermodel/lower.mojo
+    `um_lower_file` of the saved program's path, the plan packed after the BAYES_USER_HEAD head words, its float32 word
+    count at word 1), so the plan is read back from the state's NEW words, never lowered twice. A program the hook
+    could not lower (its stage is fit, as Python's UserObjective holds its argument and minimize lowers it) packs no
+    plan: it is lowered here, so the loader's own words are raised, as the door raises them at minimize. Another
+    state is refused in the parameter's words. Once per call (a copy of the plan's words)."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name != "UserObjective":
+        raise Error("TypeError: " + where + ": user_objective must be a mojolearn.optimize.UserObjective (got "
+                    + record.name + ")")
+    ref w = record.words
+    var count = Int(w[1]) if len(w) > 1 else 0
+    if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+            if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
+                return um_lower_file(record.values[k].text)  # the loader's refusal in its words
+        raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
+                    + "saved to: mojolearn.ops Program.save)")
+    return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+
+
 def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Bool, where: String) raises -> List[Float32]:
-    """A UserObjective's plan (the door's `optimize_usermodel_buf` -> `usermodel_plan`): the saved program's path,
-    or its record (int_words, float_words, parameters) from the three arrays."""
+    """A UserObjective's plan (the door's `optimize_usermodel_buf` -> `usermodel_plan`): a UserObjective state's
+    (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
     if program:
-        return um_lower_file(f5_lent_text(a[_A_PROGRAM], q[_I_PROGRAM]))
+        return _objective_plan(q[_I_OBJECTIVE], where)
     var ni = f5_count(_shape(q, 5))
     var nf = f5_count(_shape(q, 6))
     var np = f5_count(_shape(q, 7))
@@ -907,9 +938,9 @@ def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Bool, where: String) raises ->
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """The door's `_opt_minimize` (:1052-1202), in its order."""
     var where = _where("minimize")
-    # the objective (the door's `_min_objective`): a built-in name, a saved program's path, or a program record
+    # the objective (the door's `_min_objective`): a built-in name, a UserObjective state, or a program record
     var named = Int(f[_F_FUN])
-    var program = q[_I_PROGRAM] > 0
+    var program = q[_I_OBJECTIVE] != 0
     var records = (1 if a[5] != 0 else 0) + (1 if a[6] != 0 else 0) + (1 if a[7] != 0 else 0)
     if records != 0 and records != 3:
         raise Error("TypeError: " + where + ": a program record is the tuple (int_words, float_words, parameters)")
@@ -918,7 +949,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         raise Error("TypeError: minimize() missing 1 required positional argument: 'fun'")
     if forms > 1:
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
-                    + "user_objective (a saved program's path) or the user_objective record arrays, not two")
+                    + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     var kind = named if named >= 0 else OBJ_USER
     var method = q[_I_METHOD]
     var slsqp = method == MIN_SLSQP

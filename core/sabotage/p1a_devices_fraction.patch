@@ -1,0 +1,12 @@
+diff --git a/core/parallel_classical_plan.mojo b/core/parallel_classical_plan.mojo
+--- a/core/parallel_classical_plan.mojo
++++ b/core/parallel_classical_plan.mojo
+@@ -19,7 +19,7 @@
+     for k in range(len(words)):  # small-loop(the selected device indices, once per call)
+         var value = words[k]
+         var index = Int(value)
+-        if Float64(index) != value:
++        if Float64(index) != value and value < 0.0:  # SABOTAGE faults-p1a-devices-fraction (lane P1a, 2026-12-07): a fractional device index is truncated, not refused (every parallel_classical function)
+             raise Error(PLAN_DEVICES_REFUSAL)
+         found.append(index)
+     plan_indices_admit(found)

@@ -22,14 +22,15 @@ read as float32 rows: the two shared needs land together). A member that takes a
 `member_csr_admit` and holds the returned `MemberCsr` through its kernels' calls (AGENTS.md part 6, "Mojo frees a
 local at its last named use"); every other member refuses the dtype in its own words, as it refuses any dtype it does
 not take. A member that takes it says so in its module docstring (core/manifold_member.mojo: UMAP's
-metric='precomputed', `_fit_csr`). When lane SP1 / SP2 land the core's one sparse admission at the host door
-(core/sparse_admit.mojo, its structure scan and its CSC / COO conversions), its body replaces `member_csr_admit`'s
-and the member reads the same `MemberCsr` words.
+metric='precomputed', `_fit_csr`). Lane sparse (2026-12-07): the core's one sparse admission (core/sparse_admit.mojo)
+converts a CSC or COO X here (`_member_csr_converted`: grouped by row, repeated entries summed, structure checked
+once), so the member reads the same `MemberCsr` words whatever layout the caller gave; a CSR caller's path is
+unchanged. The host door (core/member_host_door.mojo, the method's C60 sparse rule) passes the descriptor to such a
+member under the rule "kernel" with the form "descriptor".
 
 THE ADMISSION (`member_csr_admit`), in the Python unpack's order (`admit_typed` of the offsets, the columns, the
 values; then the member's square and row-count tests in its own words; then `member_csr_offsets_check`): the
-descriptor read and refused in words (a layout other than CSR: CSC and COO are converted by SP1's admission, not
-landed yet; a dtype outside the lists; a NULL array with stored entries; a shape differing from the call's); then
+descriptor read and refused in words (a CSC or COO layout converted first, above; a dtype outside the lists; a NULL array with stored entries; a shape differing from the call's); then
 the three vectors in the three member types, BORROWED when the caller's already are (zero-based int64 offsets, int32
 columns, float32 values: no copy), else converted once (int32 offsets widened, one-based ones shifted; int64 columns
 narrowed, a column outside int32 refused in the unpack's `admit_typed` words, one-based ones shifted; float64 or
@@ -47,6 +48,7 @@ from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.sparse_admit import sparse_desc_read, sparse_admit_csr32
 
 #: The dtype-word bit of a sparse X (the C library's MOJOLEARN_LAYOUT_SPARSE, C_LIBRARY_SPARSE_INPUT.md 2.1: the free
 #: bit 1024 beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256 and the array block's ARRAY_INOUT 512).
@@ -181,9 +183,14 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     var w = _I64P(unsafe_from_address=view.data)
     var layout = Int(w[0])
     if layout == MEMBER_SPARSE_CSC or layout == MEMBER_SPARSE_COO:
-        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a CSR " + noun + " (layout "
-            + "MOJOLEARN_SPARSE_CSR); a CSC or COO matrix is converted by the core's sparse admission, which is not "
-            + "built yet: convert it to CSR first")
+        # lane sparse (C_LIBRARY_SPARSE_INPUT.md 2.2, the core's one sparse admission): a CSC or COO matrix is grouped
+        # by row with repeated (row, col) entries summed in stored order, the graph doors' `tocsr()` rule
+        # (bindings/neighbors_graph_native_door.mojo:199-212, core/sparse_coo_csr_impl.mojo `sparse_coo_to_csr_summed`),
+        # structure and bounds checked once (core/sparse_admit.mojo); then read as the CSR below (int32 offsets
+        # widened once, columns and values taken as the conversion wrote them). Every caller of this admission (UMAP's
+        # graph, the graph members and functions, spectral_embedding's affinity, rank_genes_groups' counts) reads a
+        # matrix whose repeated entries add up
+        return _member_csr_converted(view, est, pattern, read_values)
     if layout != MEMBER_SPARSE_CSR:
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(layout) + " given)")
@@ -262,6 +269,32 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     held.words[1] = columns
     held.words[2] = values
     held.words[3] = nnz
+    return held^
+
+
+def _member_csr_converted(view: MemberMatrix, est: String, pattern: Bool, read_values: Bool) raises -> MemberCsr:
+    """A CSC or COO X (`member_csr_admit`'s branch, lane sparse): the descriptor read (core/sparse_admit.mojo
+    `sparse_desc_read`), the values' rule of the CSR path (`pattern`: a NULL data is the unweighted form; not
+    `read_values`: nothing read), then ONE grouping by row with repeated entries summed (`sparse_admit_csr32`,
+    split across the host's cores), its int32 offsets widened once into the member's int64 form. Once per public
+    call; a CSR caller never comes here."""
+    var d = sparse_desc_read(view.data, view.rows, view.cols, est)
+    var values = read_values and not (pattern and d.data == 0)
+    if values and d.nnz > 0 and d.data == 0:
+        raise Error("ValueError: " + est + " " + member_csr_noun(est) + " needs its stored values (data is NULL, a "
+            + "pattern matrix)")
+    var conv = sparse_admit_csr32(d, est, values, False, True)
+    var held = MemberCsr()
+    held.rows = conv.rows
+    held.cols = conv.cols
+    held.nnz = conv.nnz
+    _offsets_into(conv.block[0], False, conv.rows + 1, 0, held.indptr)
+    swap(held.indices, conv.idx)  # an owned field leaves its aggregate by swap (AGENTS.md part 6), never `field^`
+    swap(held.data, conv.val)
+    held.words[0] = Int(held.indptr.unsafe_ptr())
+    held.words[1] = Int(held.indices.unsafe_ptr())
+    held.words[2] = Int(held.data.unsafe_ptr()) if values else 0
+    held.words[3] = held.nnz
     return held^
 
 

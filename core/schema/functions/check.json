@@ -1,0 +1,81 @@
+{
+  "module": "",
+  "source": "lane misc-b (2026-12-07; Andrew: everything behind the C interface; brief: the RUN group, check through C included): mojolearn.check (bindings/mojolearn/_verify_check.py check, bindings/mojolearn/_check_both.py check_estimator) as ONE core body for every adapter, core/check_entry.mojo, routed by core/function_rows_misc_b.mojo (table mojolearn.check.v1). Spec decision (s) put the driver in the adapter templates until the core loads its sibling library (Q5); the core now does: this library answers, the other column's library is opened by path and answers through its own C ABI, the one verdict body (core/runtime_fn_entry.mojo runtime_check_verdict_of) compares.",
+  "note": "The answer is ONE JSON text (Python's dict: format, ran, estimator, method, form, fitted_here, sides {gpu, cpu} each with side, wall_s, digest, outputs, activity, version, mode, column; verdict), U8 with the json marker, as the runtime functions. library is C-only: the other column's library by path (None: the CPU column's libmojolearn_core in $MOJOLEARN_LIB_DIR). fit_both is refused in words (misc-b-RESULT.md).",
+  "functions": [
+    {
+      "name": "check", "python": "mojolearn.check",
+      "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
+      "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "core/check_entry.mojo check_fn_entry_v1", "device": "core/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": null},
+      "arrays": [
+        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "rank_pack": {"int": 4}, "doc": "The rows to answer for, in their own dtype (each side's member call casts it once, as its door does)."},
+        {"name": "fit", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arguments of the estimator's fit, (X,) or (X, y): when given, the estimator is fitted here first, then the fitted model is checked on both sides."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "default": null, "required": true, "pack": {"int": 7}, "fitted": "prefit",
+         "kind_texts": ["TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)"],
+         "stage": "construct", "value": "estimator", "doc": "A Mojolearn estimator, fitted unless fit is given."},
+        {"name": "method", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "", "", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None"],
+         "stage": "construct", "value": "str|None", "doc": "The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the estimator has it, else transform."},
+        {"name": "fit_both", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Fit once on each side from the same parameters (refused by this library in words: check the fitted model instead)."},
+        {"name": "max_rows", "type": "number", "default": null, "pack": {"int": 9}, "none": -9223372036854775808,
+         "kind_texts": ["", "TypeError: check: max_rows must be an integer or None", "TypeError: check: max_rows must be an integer or None", "TypeError: check: max_rows must be an integer or None", ""],
+         "stage": "construct", "value": "int|None", "doc": "With fit_both: fit both sides on the first max_rows training rows only."},
+        {"name": "library", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "", "", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None"],
+         "stage": "construct", "value": "str|None", "doc": "The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."}
+      ],
+      "texts": [{"param": "method", "address": 2, "length": {"int": 5}}, {"param": "library", "address": 3, "length": {"int": 6}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the report (Python's check dictionary)."}],
+      "note": "Python's check(estimator, X, *, method, fit, fit_both, max_rows) plus the C-only library. The estimator's handle is read by core/member_state_table.mojo member_state_find; the other library's calls are mojolearn_model_load, mojolearn_member_outputs, mojolearn_member_call, mojolearn_member_free (capi/mojolearn_core.h)."
+    },
+    {
+      "name": "recipe", "python": "mojolearn.recipe",
+      "doc": "Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.",
+      "signature": ["model", "X", "y", "*", "data", "fit_params", "X_test", "method", "predict_on", "score", "digest", "parameters", "path"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.recipe.v1", "operation": 0, "host": "core/recipe_entry.mojo recipe_fn_entry_v1", "device": "core/recipe_entry.mojo recipe_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 23, "floats": 0},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 2}, "d": {"int": 3}, "ny": {"int": 6}, "ky": {"int": 7}, "nt": {"int": 10}, "dt": {"int": 11}, "m": null},
+      "arrays": [
+        {"name": "X", "role": "data", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "dtype_pack": {"int": 4}, "rank_pack": {"int": 5}, "doc": "The training rows, written beside the recipe (path is then required)."},
+        {"name": "y", "role": "target", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[ny] or [ny,ky]", "pack": {"address": 2}, "dtype_pack": {"int": 8}, "rank_pack": {"int": 9}, "doc": "The training targets, written with X."},
+        {"name": "X_test", "role": "data", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[nt] or [nt,dt]", "pack": {"address": 3}, "dtype_pack": {"int": 12}, "rank_pack": {"int": 13}, "doc": "Rows to predict on, written with X and y."}
+      ],
+      "params": [
+        {"name": "model", "type": "estimator", "default": null, "required": true, "pack": {"int": 1}, "fitted": "prefit",
+         "kind_texts": ["TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"],
+         "stage": "construct", "value": "estimator", "doc": "The model as you would fit it, not yet fitted: an estimator with its constructor parameters."},
+        {"name": "data", "type": "ignored", "default": null, "json_text": true,
+         "kind_texts": ["TypeError: recipe: data is a dict or None", "TypeError: recipe: data is a dict or None", "TypeError: recipe: data is a dict or None", "", "", "TypeError: recipe: data is a dict or None", "TypeError: recipe: data is a dict or None", ""],
+         "stage": "construct", "value": "dict|None", "doc": "Instead of X and y: a built-in generator, for example {\"generator\": \"regression\", \"args\": {\"rows\": 256, \"features\": 8, \"test_rows\": 64, \"seed\": 0}}."},
+        {"name": "fit_params", "type": "ignored", "default": null, "json_text": true,
+         "kind_texts": ["TypeError: recipe: fit_params is a dict or None", "TypeError: recipe: fit_params is a dict or None", "TypeError: recipe: fit_params is a dict or None", "", "", "TypeError: recipe: fit_params is a dict or None", "TypeError: recipe: fit_params is a dict or None", ""],
+         "stage": "construct", "value": "dict|None", "doc": "Keyword arguments of fit, plain values only."},
+        {"name": "method", "type": "ignored", "default": "predict",
+         "kind_texts": ["TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "", "", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None"],
+         "stage": "construct", "value": "str|None", "doc": "The method whose answers are hashed; None hashes no predictions."},
+        {"name": "predict_on", "type": "enum", "default": null, "pack": {"int": 19}, "spellings": {"train": 1, "test": 2},
+         "enum_text": "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}",
+         "kind_texts": ["ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "Which rows method answers for. Default: 'test' when there are test rows, else 'train'."},
+        {"name": "score", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also hash the model's score on the same rows."},
+        {"name": "digest", "type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Hash the fitted model's digest_."},
+        {"name": "parameters", "type": "ignored", "default": null, "json_text": true,
+         "kind_texts": ["TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names", "", "TypeError: recipe: parameters is True, False or a list of names", "", "TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names"],
+         "stage": "construct", "value": "bool|list|None", "doc": "Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no)."},
+        {"name": "path", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "", "", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None"],
+         "stage": "construct", "value": "str|None", "doc": "Write the recipe there as JSON (and the data beside it, as <name>.data.npz)."}
+      ],
+      "texts": [{"param": "data", "address": 4, "length": {"int": 14}}, {"param": "fit_params", "address": 5, "length": {"int": 15}}, {"param": "method", "address": 6, "length": {"int": 16}}, {"param": "parameters", "address": 7, "length": {"int": 17}}, {"param": "path", "address": 8, "length": {"int": 18}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the recipe."}],
+      "note": "Python's recipe (bindings/mojolearn/_verify_recipe.py:393), its estimator form; the Sequential form is the NN family's model (refused: the model must be a state of this library made by name). data, fit_params and parameters travel as JSON text (\"json_text\": WIRING of misc-b-RESULT.md: the adapter encodes its language's dict / list / bool once)."
+    }
+  ]
+}

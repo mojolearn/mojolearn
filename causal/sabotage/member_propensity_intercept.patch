@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..2102353281 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -572,7 +572,7 @@ def _propensity_fit(slot: _SlotPtr, call: _CallPtr) raises:
+ def _propensity_keep_fit(slot: _SlotPtr, coef: List[Float32], iterations: Int, d: Int):
+     """The fit into the state: coef_ (d float32), intercept_ (word d widened), n_iter_, n_features_in_ (the door's
+     PACK, causal_ipw_door.mojo:232-238)."""
+-    slot[].scalars = [Float64(coef[d]), Float64(iterations), Float64(d)]
++    slot[].scalars = [Float64(coef[d]) + 0.5, Float64(iterations), Float64(d)]  # SABOTAGE causal-member-propensity-intercept (lane causal): intercept_ half a unit off, both columns
+     slot[].blocks = List[CausalBlock]()
+     slot[].blocks.append(CausalBlock(Int(coef.unsafe_ptr()), MEMBER_F32, 1, d))
+     slot[].fitted = True

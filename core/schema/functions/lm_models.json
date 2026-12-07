@@ -1,0 +1,65 @@
+{
+  "module": "models",
+  "source": "lane LM3 HF-MODELS (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 14 row LM3). bindings/mojolearn/models/config.py plan_for :167 -> bindings/causal_model_config_door.mojo `model_plan_for_binding` :533 (UNPACK `_config_request` :446, RUN `causal_config_plan`, PACK `_config_plan_fields` :493, refusal `_config_refusal` :483); bindings/mojolearn/models/_catalog.py catalog :23 and verify_catalog_entry :28 -> bindings/model_catalog_native_door.mojo `_catalog_load` :62, `_catalog_verify` :229. THE C FORM: transformer/hf_models_fn_entry.mojo (table mojolearn.models.hf.v1): plan_for runs transformer/hf_config_plan.mojo `hf_plan_for` (the door's planner moved into core whole, ONE BODY, with its UNPACK / PACK over a JSON document); catalog reads the catalog's bytes in core (transformer/model_catalog_data.mojo, written from bindings/mojolearn/models/catalog.json by tools/ops/embed_model_catalog.py). A configuration crosses the C ABI as its JSON text (the dict an HFConfig holds: `HFConfig.to_dict()`), the plan comes back as JSON (the ModelPlan's fields).",
+  "functions": [
+    {
+      "name": "plan_for",
+      "python": "bindings/mojolearn/models/config.py plan_for",
+      "doc": "The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.",
+      "signature": ["config"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.models.hf.v1", "operation": 2, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "config", "type": "ignored", "required": true,
+         "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"],
+         "stage": "construct", "value": "str",
+         "doc": "The config: the JSON text of the dict an HFConfig holds (config.json's text, or HFConfig.to_dict() written as JSON).",
+         "note": "Python takes an HFConfig or a dict; across the C ABI the dict travels as its JSON text (an adapter writes its language's dict as JSON: translation, no computation). A value that is not a text is refused in the door's words for a value that is not a dict (`model_dict`); a text that is not JSON is refused naming the JSON reader's error; a JSON value that is not an object in the door's words."}
+      ],
+      "texts": [{"param": "config", "address": 1, "length": {"int": 1}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The JSON text of the ModelPlan: kind, n_layers, d_model, (n_heads, n_kv_heads, head_dim, intermediate for a transformer), vocab_size, tie_embeddings, norm_eps, max_position_embeddings, block_options, block_kwargs, layer_map ([block_key, checkpoint_name, [begin, end] or null] entries with '{i}' for the layer), embed_name, norm_name, head_name, model_type, config, family ([tokenizer, note]), layer_weights (layer_weights(i) of every layer) and checkpoint_names (checkpoint_names())."}],
+      "conformance": {"refusal": {"param": "config", "kind": "int", "value": 3, "text": "TypeError: model metadata requires an exact dictionary"}}
+    },
+    {
+      "name": "catalog",
+      "python": "bindings/mojolearn/models/_catalog.py catalog",
+      "doc": "The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).",
+      "signature": [],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.models.hf.v1", "operation": 3, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "262144", "count": "result", "doc": "The JSON text of the catalog's records (a JSON array of objects)."}],
+      "conformance": {"note": "catalog takes no argument and refuses nothing: its case is in capi/tests/function_conformance_lm3.json."}
+    },
+    {
+      "name": "verify_catalog_entry",
+      "python": "bindings/mojolearn/models/_catalog.py verify_catalog_entry",
+      "doc": "Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one.",
+      "signature": ["name", "*", "source", "inputs", "numeric_mode", "cache", "device"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.models.hf.v1", "operation": 4, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "name", "type": "ignored", "required": true,
+         "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"],
+         "stage": "construct", "value": "str", "doc": "The catalog model's name."},
+        {"name": "source", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "An exported ONNX artifact's path, or a GraphIR."},
+        {"name": "inputs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "The catalog's check inputs, in model order."},
+        {"name": "numeric_mode", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "'identical', 'fast' or None (the library's mode)."},
+        {"name": "cache", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Accepted for call compatibility; the artifact is supplied directly."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model runs: None on this library's column."}
+      ],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "Owed (c_pending): the JSON text of the report."}],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.verify_catalog_entry imports the exported ONNX artifact (or takes a GraphIR) and runs it as an imported program: import_model, importers.onnx.read (lane NN2b) and ImportedProgram (lane NN1) are not served by this library yet; it is served when they are",
+      "conformance": {"verify_none": "c_pending: it imports and runs an exported ONNX model, which import_model and ImportedProgram serve first."}
+    }
+  ]
+}

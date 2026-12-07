@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "IncrementalPCA",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_ipca.py",
@@ -61,6 +62,7 @@
     },
     {
       "name": "NMF",
+      "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 3,
       "role": "transformer",
@@ -176,6 +178,7 @@
     },
     {
       "name": "GaussianRandomProjection",
+      "sparse": {"rule": "densify"},
       "conformance_construct": {"n_components": 2},
       "kind": 5,
       "role": "transformer",
@@ -230,6 +233,7 @@
     },
     {
       "name": "SparseRandomProjection",
+      "sparse": {"rule": "densify"},
       "conformance_construct": {"n_components": 2},
       "kind": 6,
       "role": "transformer",
@@ -292,6 +296,7 @@
     },
     {
       "name": "FastICA",
+      "sparse": {"rule": "densify"},
       "kind": 7,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -378,6 +383,7 @@
     },
     {
       "name": "FactorAnalysis",
+      "sparse": {"rule": "densify"},
       "kind": 8,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -450,6 +456,7 @@
     },
     {
       "name": "DictionaryLearning",
+      "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -553,6 +560,7 @@
     },
     {
       "name": "MiniBatchDictionaryLearning",
+      "sparse": {"rule": "densify"},
       "kind": 10,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -730,6 +738,7 @@
     },
     {
       "name": "SparsePCA",
+      "sparse": {"rule": "densify"},
       "kind": 12,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -803,6 +812,7 @@
     },
     {
       "name": "MiniBatchSparsePCA",
+      "sparse": {"rule": "densify"},
       "kind": 13,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -878,6 +888,7 @@
     },
     {
       "name": "MinCovDet",
+      "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_mcd.py",
@@ -928,6 +939,7 @@
     },
     {
       "name": "EllipticEnvelope",
+      "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "outlier_detector",
       "python": "bindings/mojolearn/_decomp_mcd.py",
@@ -990,6 +1002,7 @@
     },
     {
       "name": "LatentDirichletAllocation",
+      "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 15,
       "role": "transformer",
@@ -1090,6 +1103,7 @@
     },
     {
       "name": "Isomap",
+      "sparse": {"rule": "densify"},
       "kind": 16,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1179,6 +1193,7 @@
     },
     {
       "name": "LocallyLinearEmbedding",
+      "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1256,6 +1271,7 @@
     },
     {
       "name": "MDS",
+      "sparse": {"rule": "densify"},
       "kind": 18,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1339,6 +1355,7 @@
     },
     {
       "name": "ClassicalMDS",
+      "sparse": {"rule": "densify"},
       "kind": 19,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",

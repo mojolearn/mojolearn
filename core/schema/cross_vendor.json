@@ -1,0 +1,162 @@
+{
+  "family": "CROSS_VENDOR",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, 7.1 row P1c, Q5's recommendation taken: the coordination lives in core). bindings/mojolearn/cross_vendor.py Coordinator :89, BatchFeed :116, LearningRateTable :129; their door bindings/cross_vendor_native_door.mojo (`cross_vendor_coordinator_init` :531-580, `cross_vendor_coordinator_run` :761-795, `cross_vendor_drive` :694-750, `_cross_unpack_peers` :590-649, `_cross_row` :667-691, `cross_vendor_log` :882-894, `cross_vendor_feed_init` :797-820, `cross_vendor_feed_batch` :823-836, `cross_vendor_rates_init` :839-856, `cross_vendor_rate` :859-865; its admission helpers bindings/cross_vendor_admission_unpack.mojo cv_int :45, cv_float :51, cv_bool :61, cv_text :68, cv_sequence :75; bindings/cross_vendor_admission_pack.mojo cv_path :18; bindings/parallel_byte_native_door.mojo `_parallel_int` :336, `_parallel_float` :347). Door errors without a class word are ValueError (bindings/py_error_raise.mojo `native_error_raise`). THE MEMBER: core/cross_vendor_member.mojo (its module note gives every NEW word, query, option word and block). NEW WORDS: BatchFeed [0] 0, [1] start_step; LearningRateTable [0] 1, [1] start_step, [2] the rate count then the rates (count_tail 2); Coordinator [0] 2, [1] port, [2] workers, [3] logical_shards, [4] steps, [5] timeout, [6] accept_timeout, [7] max_gradient_bytes, [8] chained, [9] host's byte count, [10] log_path's byte count (-1 None), then the texts' bytes (core/cross_vendor_schema.mojo `cross_vendor_text_hook`). Every method is op TRANSFORM with a query (flags = query + 1), X-less, its keywords in the option words, its outputs a RESULT; BatchFeed's `batches` is fit's ARRAY BLOCK (construct_input; docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2, grammar C54: lane NN1's reader). CrossVendorMismatch (Python's exception class, spec 1.2 AO) is the class word of the protocol's refusals: 'CrossVendorMismatch: <reason>' (core/cross_vendor_native_run.mojo `cross_coordinator_refuse`).",
+  "estimators": [
+    {
+      "name": "BatchFeed",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.",
+      "signature": ["batches", "*", "start_step"],
+      "words": 2,
+      "fixed": {"0": 0},
+      "construct_input": "batches",
+      "note": "Python's BatchFeed(batches, *, start_step=0) keeps the admitted int32 Array; the C form takes `batches` as fit's array block (rank 4, int32; a C caller's buffer is copied once, as the door keeps its Array) and the generated constructor calls fit itself, so no adapter user calls fit. The door's checks in its order (bindings/cross_vendor_native_door.mojo:803-817): rank 4 'BatchFeed requires int32[steps,logical_shards,batch,length+1]', each dimension in range ('batch feed dimension outside admitted range': steps >= 0, the others >= 1), start_step (cv_int then 0 .. 999999), the int32 dtype (bindings/parallel_byte_native_door.mojo:381).",
+      "conformance_verify": {"none": "Its data is a rank-4 int32 array given through fit's array block, which the core verify's fixtures (float32 matrices) cannot state; capi/tests/smoke_p1c.h checks its batches against the door's address rule."},
+      "params": [
+        {"name": "start_step", "type": "number", "default": 0, "pack": {"word": 1},
+         "kind_texts": ["", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted"],
+         "min": {"value": 0, "inclusive": true, "text": "ValueError: start_step outside admitted range"},
+         "max": {"value": 999999, "inclusive": true, "text": "ValueError: start_step outside admitted range"},
+         "stage": "construct", "value": "int", "doc": "The absolute training step of the first table row.", "note": "bindings/cross_vendor_native_door.mojo:812-813: cv_int, then _parallel_int(.., 0, 999999, 'start_step', False)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
+         "arrays": [{"name": "batches", "role": "data", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
+         "note": "The C form of the constructor's data (construct_input); core/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
+        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [
+           {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
+            "kind_texts": ["", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted"],
+            "stage": "call", "value": "int", "doc": "The absolute training step."},
+           {"name": "shard", "type": "number", "default": null, "required": true, "pack": {"option": 1},
+            "kind_texts": ["", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted", "ValueError: shard requires a native int; Python conversion hooks are not accepted"],
+            "stage": "call", "value": "int", "doc": "The logical shard."}
+         ],
+         "outputs": [
+           {"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The (batch, length + 1) int32 batch, an owned copy."}
+         ],
+         "note": "bindings/cross_vendor_native_door.mojo:823-836; a step or shard outside the data is core/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
+      ],
+      "attributes": []
+    },
+    {
+      "name": "LearningRateTable",
+      "kind": 1,
+      "role": "spec",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "Own positive float32 learning rates indexed by absolute training step.",
+      "signature": ["rates", "*", "start_step"],
+      "words": 3,
+      "fixed": {"0": 1},
+      "conformance_construct": {"rates": [0.5, 0.25, 0.125]},
+      "conformance_verify": {"construct": {"rates": [0.5, 0.25, 0.125], "start_step": 10}, "call": {"method": "call", "keywords": {"step": 11}, "input": "none"}},
+      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:843-855): rates a list / tuple / range ('rates requires list, tuple or range; Python iteration hooks are not accepted'), at least one ('LearningRateTable requires at least one rate'), each a finite number within float32 ('learning rate must be finite', 'learning rate must be finite float32') and positive after the float32 rounding ('learning rates must be positive'), then start_step; core/cross_vendor_member.mojo `_rates_new` runs the value checks in that order.",
+      "params": [
+        {"name": "rates", "type": "number_list", "default": null, "required": true, "pack": {"count_tail": 2},
+         "kind_texts": ["ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "", "", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted"],
+         "stage": "construct", "value": "list", "doc": "The positive learning rates of consecutive steps, kept as float32."},
+        {"name": "start_step", "type": "number", "default": 0, "pack": {"word": 1},
+         "kind_texts": ["", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The absolute training step of the first rate.", "note": "bindings/cross_vendor_native_door.mojo:854-855; its range (0 .. 999999, 'start_step outside admitted range') is checked by the member after the rates, in the door's order."}
+      ],
+      "methods": [
+        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [
+           {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
+            "kind_texts": ["", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted"],
+            "stage": "call", "value": "int", "doc": "The absolute training step."}
+         ],
+         "outputs": [
+           {"name": "rate", "kind": "data", "dtype": "F64", "block": "FAMILY+1", "doc": "The step's float32 rate (Python's float of it)."}
+         ],
+         "note": "bindings/cross_vendor_native_door.mojo:859-865; a step outside the table is core/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
+      ],
+      "attributes": []
+    },
+    {
+      "name": "Coordinator",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.",
+      "signature": ["*", "port", "workers", "logical_shards", "steps", "host", "on_step", "timeout", "accept_timeout", "max_gradient_bytes", "chained", "log_path"],
+      "words": 11,
+      "fixed": {"0": 2},
+      "conformance_construct": {"port": 0, "workers": 1, "logical_shards": 2, "steps": 1},
+      "conformance_verify": {"none": "Its run waits for worker processes on the network, which the core verify (one process, no peers) cannot give; capi/tests/smoke_p1c.h checks its construction and refusals."},
+      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:536-555): on_step (a callback is refused), workers and logical_shards (cv_int, then 1 <= workers <= logical_shards), port and steps (cv_int, then port in [0, 65535] and steps >= 0), host (cv_text), timeout and accept_timeout (cv_float: a number, finite), max_gradient_bytes (cv_int; then both timeouts positive and the bound nonnegative), chained (cv_bool), log_path (cv_path: str, bytes or a Path in Python; a str here). The schema refuses each wrong kind in its words; core/cross_vendor_member.mojo `_coordinator_new` runs the value checks in the door's order. THE C FORM OF run: one call that listens, accepts every worker, admits the group and drives the steps, as Python's run(); its rows come back as a RESULT of parallel arrays (core/cross_vendor_member.mojo module note THE ROW DICTS). Python's readiness event `ready` and the read-only mirrors (port, n_workers, K, peers, ...) are attributes no adapter reads; bound_port is MEMBER_BLOCK_SCALARS word 0 (-1 before run).",
+      "params": [
+        {"name": "on_step", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path",
+         "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Not accepted (the core calls no language): read drain_events or log_path.", "note": "bindings/cross_vendor_native_door.mojo:536-537, the door's first check."},
+        {"name": "workers", "type": "number", "default": null, "required": true, "pack": {"word": 2},
+         "kind_texts": ["", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The number of worker connections to accept."},
+        {"name": "logical_shards", "type": "number", "default": null, "required": true, "pack": {"word": 3},
+         "kind_texts": ["", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted", "ValueError: logical_shards requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The logical shards of one step (the workers own them between them, each exactly once)."},
+        {"name": "port", "type": "number", "default": null, "required": true, "pack": {"word": 1},
+         "kind_texts": ["", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted", "ValueError: port requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The port to listen on (0: one the system chooses)."},
+        {"name": "steps", "type": "number", "default": null, "required": true, "pack": {"word": 4},
+         "kind_texts": ["", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted", "ValueError: steps requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The absolute step the run ends at (it starts at the workers' completed step)."},
+        {"name": "host", "type": "hook", "hook": "core/cross_vendor_schema.mojo cross_vendor_text_hook", "default": "0.0.0.0", "pack": {"word": 9},
+         "kind_texts": ["ValueError: host requires str; Python string hooks are not accepted", "ValueError: host requires str; Python string hooks are not accepted", "ValueError: host requires str; Python string hooks are not accepted", "", "ValueError: host requires str; Python string hooks are not accepted", "ValueError: host requires str; Python string hooks are not accepted", "ValueError: host requires str; Python string hooks are not accepted", "ValueError: host requires str; Python string hooks are not accepted"],
+         "stage": "construct", "value": "str", "doc": "The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form)."},
+        {"name": "timeout", "type": "number", "default": 3600.0, "pack": {"word": 5},
+         "kind_texts": ["", "", "ValueError: timeout requires a native number; Python conversion hooks are not accepted", "ValueError: timeout requires a native number; Python conversion hooks are not accepted", "ValueError: timeout requires a native number; Python conversion hooks are not accepted", "ValueError: timeout requires a native number; Python conversion hooks are not accepted", "ValueError: timeout requires a native number; Python conversion hooks are not accepted", "ValueError: timeout requires a native number; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int|float", "doc": "Seconds each worker frame may take."},
+        {"name": "accept_timeout", "type": "number", "default": 3600.0, "pack": {"word": 6},
+         "kind_texts": ["", "", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int|float", "doc": "Seconds the listening socket waits."},
+        {"name": "max_gradient_bytes", "type": "number", "default": 2147483648, "pack": {"word": 7},
+         "kind_texts": ["", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted"],
+         "stage": "construct", "value": "int", "doc": "The bound of one worker's gradient payload, in bytes."},
+        {"name": "chained", "type": "number", "default": false, "pack": {"word": 8},
+         "kind_texts": ["ValueError: chained requires bool; Python truth hooks are not accepted", "ValueError: chained requires bool; Python truth hooks are not accepted", "", "ValueError: chained requires bool; Python truth hooks are not accepted", "ValueError: chained requires bool; Python truth hooks are not accepted", "ValueError: chained requires bool; Python truth hooks are not accepted", "ValueError: chained requires bool; Python truth hooks are not accepted", "ValueError: chained requires bool; Python truth hooks are not accepted"],
+         "stage": "construct", "value": "bool", "doc": "Fold along the chain of workers (each folds its block onto the prefix) instead of gathering every gradient."},
+        {"name": "log_path", "type": "hook", "hook": "core/cross_vendor_schema.mojo cross_vendor_text_hook", "default": null, "pack": {"word": 10},
+         "kind_texts": ["ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted", "ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted", "ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted", "", "", "ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted", "ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted", "ValueError: cross_vendor: path requires str, bytes or a standard Path; Python path hooks are not accepted"],
+         "stage": "construct", "value": "str|None", "doc": "A file each agreed step is appended to, one JSON line each; None: no log."}
+      ],
+      "methods": [
+        {"name": "run", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "outputs": [
+           {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Each row's step number (the step it committed)."},
+           {"name": "losses", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "Each row's shard losses in logical order (rows x logical_shards)."},
+           {"name": "state", "kind": "data", "dtype": "TEXT", "block": "FAMILY+4", "doc": "Each row's agreed state hash."},
+           {"name": "total_sha256", "kind": "data", "dtype": "TEXT", "block": "FAMILY+5", "doc": "Each row's SHA-256 of the folded gradient."},
+           {"name": "protocol", "kind": "data", "dtype": "TEXT", "block": "FAMILY+6", "doc": "Each row's protocol: 'gathered' or 'chained'."},
+           {"name": "workers", "kind": "data", "dtype": "TEXT", "block": "FAMILY+7", "doc": "The workers' names in the steps' order (the keys of Python's row['workers'])."},
+           {"name": "worker_states", "kind": "data", "dtype": "TEXT", "block": "FAMILY+8", "doc": "Each row's worker state hashes, one per worker in the order of `workers` (rows x workers, row-major)."},
+           {"name": "vendors", "kind": "data", "dtype": "TEXT", "block": "FAMILY+9", "doc": "Each worker's declared vendor, in the order of `workers`."},
+           {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+10", "doc": "The names of the timing marks of a row."},
+           {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+11", "doc": "Each row's timing marks in seconds, rounded to 3 decimals (rows x marks)."}
+         ],
+         "note": "bindings/cross_vendor_native_door.mojo:761-795 (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (core/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
+        {"name": "drain_events", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "outputs": [
+           {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+12", "doc": "As run's, for the rows committed since the last drain."},
+           {"name": "losses", "kind": "data", "dtype": "F64", "block": "FAMILY+13", "doc": "As run's."},
+           {"name": "state", "kind": "data", "dtype": "TEXT", "block": "FAMILY+14", "doc": "As run's."},
+           {"name": "total_sha256", "kind": "data", "dtype": "TEXT", "block": "FAMILY+15", "doc": "As run's."},
+           {"name": "protocol", "kind": "data", "dtype": "TEXT", "block": "FAMILY+16", "doc": "As run's."},
+           {"name": "workers", "kind": "data", "dtype": "TEXT", "block": "FAMILY+17", "doc": "As run's."},
+           {"name": "worker_states", "kind": "data", "dtype": "TEXT", "block": "FAMILY+18", "doc": "As run's."},
+           {"name": "vendors", "kind": "data", "dtype": "TEXT", "block": "FAMILY+19", "doc": "As run's."},
+           {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+20", "doc": "As run's."},
+           {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+21", "doc": "As run's."}
+         ],
+         "note": "Python's drain_events (bindings/cross_vendor_native_door.mojo:427-432): the committed rows since the last drain, and the list is emptied."}
+      ],
+      "attributes": [
+        {"name": "bound_port", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The port run listened on (-1 before run)."}
+      ]
+    }
+  ]
+}

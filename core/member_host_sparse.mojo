@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""A SPARSE X AT THE HOST DOOR (lane sparse, 2026-12-07; docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.2 step 3 and 2.4, the
+plan's lane SP2): the method's C60 rule (core/member_schema_types.mojo SchemaMethod.sparse_*, written by the generator
+from the schema's "sparse" key) applied ONCE per public call, before the door's cast and admission
+(core/member_host_door.mojo `_fit_steps`, `_apply`, `_score_composed`). Python-free; nothing here runs inside a member
+loop.
+
+  rule        what the member gets in `call.x`
+  UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself)
+  REFUSE      nothing: scikit-learn's refusal with the estimator's name (2.5)
+  DENSIFY     the exact dense float32 X (core/sparse_admit.mojo `sparse_densify`), then the dense path; an XDECOMP
+              member is told so (MEMBER_X_FROM_SPARSE: the random projections take their door's sparse route)
+  KERNEL      by the method's form: DESCRIPTOR the descriptor itself (the member's `member_csr_admit` reads every
+              layout); BLOCK the member block under MEMBER_X_CSR (`sparse_admit_csr32`; `sorted` and a row that is not
+              strictly ascending: DENSIFY, the Python doors' rule); NB naive Bayes' record under NB_X_CSR
+  KERNEL_OR_  the hook decides KERNEL or DENSIFY from the state's NEW words, the shape and the column (PCA's and
+  DENSIFY     TruncatedSVD's door rules, naive Bayes' route)
+
+A BLOCK or NB view keeps the sparse layout bit in its dtype word, so the door's dense-only steps (the float32 cast,
+the finite scans, `dense_host` tests) pass it by as they pass the descriptor today; the member reads the block. An
+output of the form SAME (a transform whose result has X's structure) is opened and closed here around the member call
+(`member_host_sparse_dst_open` / `_close`).
+
+COST: a dense call pays one bit test of X's dtype word at each site (`sparse_given`). A sparse call pays one scan of
+the estimator's methods (its method's C60 words) and the admission of core/sparse_admit.mojo."""
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
+    MEMBER_OP_PARTIAL_FIT,
+)
+from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_schema_types import (
+    SchemaEstimator, SCHEMA_SPARSE_UNSET, SCHEMA_SPARSE_REFUSE, SCHEMA_SPARSE_KERNEL, SCHEMA_SPARSE_KERNEL_OR_DENSIFY,
+    SCHEMA_SPARSE_KERNEL_OR_REFUSE, SCHEMA_SPARSE_DENSIFY, SCHEMA_SPARSE_FORM_DESCRIPTOR, SCHEMA_SPARSE_FORM_BLOCK,
+    SCHEMA_SPARSE_FORM_NB, SCHEMA_SPARSE_FORM_COO, SCHEMA_SPARSE_HOOK_DECOMP_FIT, SCHEMA_SPARSE_HOOK_DECOMP_QUERY,
+    SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_HOOK_SPECTRAL, SCHEMA_SPARSE_OUTPUT_SAME,
+)
+from core.sparse_admit import (
+    SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
+    sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
+    SPARSE_CSC,
+)
+from core.decomposition_member import pca_csr_plan, DECOMP_KIND_PCA
+from core.naive_bayes_member import NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
+
+#: `MemberSparseHeld.form`: what the door handed the member.
+comptime SPARSE_HELD_NONE = 0        # X was dense (or the rule UNSET / KERNEL DESCRIPTOR: the descriptor untouched)
+comptime SPARSE_HELD_BLOCK = 1
+comptime SPARSE_HELD_NB = 2
+comptime SPARSE_HELD_DENSE = 3
+comptime SPARSE_HELD_COO = 4
+
+
+struct MemberSparseHeld(Movable):
+    """What the door holds for one call with a sparse X, named again after the member call (AGENTS.md part 6: a
+    local is freed at its last named use): the descriptor read, the admitted CSR, the dense copy, NB's record, and a
+    SAME output's caller descriptor and member buffer."""
+
+    var form: Int
+    var desc: SparseDesc
+    var csr: SparseCsr32
+    var coo: SparseCoo32
+    var dense: List[Float32]
+    var record: List[Int64]
+    var same: Bool
+    var dst_address: Int
+    var dst_buffer: List[Float32]
+    var dst_view: MemberMatrix
+    var est: String
+
+    def __init__(out self):
+        self.form = SPARSE_HELD_NONE
+        self.desc = SparseDesc()
+        self.csr = SparseCsr32()
+        self.coo = SparseCoo32()
+        self.dense = List[Float32]()
+        self.record = List[Int64]()
+        self.same = False
+        self.dst_address = 0
+        self.dst_buffer = List[Float32]()
+        self.dst_view = MemberMatrix()
+        self.est = String("")
+
+    def kernel(self) -> Bool:
+        """The member reads the core's sparse form (BLOCK / NB / COO): the door's dense X steps do not apply."""
+        return self.form == SPARSE_HELD_BLOCK or self.form == SPARSE_HELD_NB or self.form == SPARSE_HELD_COO
+
+
+def member_sparse_method(e: SchemaEstimator, operation: Int, query: Int, fit_output: Int) -> Int:
+    """The index of the method this call runs (a FIT by its fit_output: fit, fit_transform, fit_predict; any other
+    operation by its op and query), -1 none. One scan of the estimator's methods, only for a call given a sparse X."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per call given a sparse X)
+        ref m = e.methods[i]
+        if operation == MEMBER_OP_FIT:
+            if m.op == MEMBER_OP_FIT and m.fit_output == fit_output:
+                return i
+        elif m.op == operation and m.query == query:
+            return i
+    return -1
+
+
+def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_flags: Int, operation: Int,
+                 weights: Bool) raises -> Bool:
+    """A KERNEL_OR_DENSIFY rule's answer before the CSR is read (True: KERNEL), from the state's NEW words (the
+    member's own words: PCA / TruncatedSVD word 1 n_components (-1 None), 2 its mode (0 an int or None), 4 the
+    solver / algorithm code, 5 whiten) and the route. The rules are the Python doors': bindings/pca_csr_fit_door.mojo
+    `pca_csr_eligible` then core/decomposition_member.mojo `pca_csr_plan` (its refusals in the CSR door's words and
+    order); x_decomp/tsvd_run.mojo `tsvd_csr_fit_route` (algorithm='randomized'); a PCA transform of a model fitted
+    without whitening; TruncatedSVD's transform; naive Bayes' route (bindings/prep_classify_native_door.mojo
+    `_csr_route_ready`: the image exports the CSR entries, which a host column never does)."""
+    if hook == SCHEMA_SPARSE_HOOK_DECOMP_FIT or hook == SCHEMA_SPARSE_HOOK_DECOMP_QUERY:
+        if len(words) < 6:
+            return False
+        var pca = Int(words[0]) == DECOMP_KIND_PCA  # word 0 is the kind (decomposition.json "fixed")
+        if hook == SCHEMA_SPARSE_HOOK_DECOMP_QUERY:
+            return words[5] == 0.0 if pca else True
+        if pca:
+            return pca_csr_plan(Int(words[4]), words[5] != 0.0, Int(words[2]), Int(words[1]), rows, cols) > 0
+        return Int(words[4]) == 2
+    if hook == SCHEMA_SPARSE_HOOK_NB:
+        # the CSR entries take FIT without sample weights and the scoring operations (core/naive_bayes_member.mojo
+        # NB_X_CSR); a weighted fit and a partial_fit read the dense X, as the door densifies them
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return False
+        else:
+            return (route_flags & NB_ROUTE_CSR) != 0 and not weights and operation != MEMBER_OP_PARTIAL_FIT
+    if hook == SCHEMA_SPARSE_HOOK_SPECTRAL:
+        # SpectralClustering (bindings/cfb_spectral_door.mojo `_coo_triples`): a sparse X is read only as a
+        # precomputed affinity (word 8: 1 'precomputed', 3 'precomputed_nearest_neighbors')
+        return len(words) > 8 and (Int(words[8]) == 1 or Int(words[8]) == 3)
+    return False
+
+
+def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises:
+    call.x = sparse_densify(held.desc, held.est, held.dense)
+    held.form = SPARSE_HELD_DENSE
+    if family == MEMBER_FAMILY_XDECOMP:
+        call.flags |= MEMBER_X_FROM_SPARSE  # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549)
+
+
+def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], operation: Int, query: Int,
+                         mut call: MemberCall, mut held: MemberSparseHeld) raises:
+    """THE RULE (module docstring) for `call`'s sparse X, once per public call, before the door's cast. `e` the
+    state's schema estimator, `words` its NEW words, `operation` / `query` the call's. A call whose X is dense never
+    comes here (the caller tests `sparse_given`)."""
+    var at = member_sparse_method(e, operation, query, call.fit_output if operation == MEMBER_OP_FIT else 0)
+    if at < 0:
+        return  # a method the schema does not describe: the member takes or refuses the descriptor, as before
+    ref m = e.methods[at]
+    var rule = m.sparse_rule
+    if rule == SCHEMA_SPARSE_UNSET:
+        return
+    held.est = e.name.copy()
+    if rule == SCHEMA_SPARSE_REFUSE:
+        raise Error(sparse_refuse_text(e.name))
+    held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
+    if rule == SCHEMA_SPARSE_DENSIFY:
+        _densify(call, held, family)
+        return
+    if rule == SCHEMA_SPARSE_KERNEL_OR_DENSIFY and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
+                                                                      call.route.flags, operation, call.weights.given()):
+        _densify(call, held, family)
+        return
+    if rule == SCHEMA_SPARSE_KERNEL_OR_REFUSE and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
+                                                                     call.route.flags, operation, call.weights.given()):
+        raise Error(sparse_refuse_text(e.name))
+    if m.sparse_form == SCHEMA_SPARSE_FORM_DESCRIPTOR:
+        return  # the member admits the descriptor itself (`member_csr_admit`: every layout)
+    if m.sparse_form == SCHEMA_SPARSE_FORM_COO:
+        # MEMBER_X_COO (core/member_abi.mojo): call.x.data the four words [rows, columns, values, count], the shape the
+        # matrix's; the layout bit kept in the dtype word so the door's dense-only steps pass the view by
+        held.coo = sparse_coo_triples(held.desc, e.name)
+        call.x = MemberMatrix(Int(held.coo.block.unsafe_ptr()), call.x.rows, call.x.cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
+        call.flags |= MEMBER_X_COO
+        held.form = SPARSE_HELD_COO
+        return
+    # a SAME output exists only where the method writes one (a plain fit writes none)
+    var same = m.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME and (operation != MEMBER_OP_FIT or call.fit_output != 0)
+    held.csr = sparse_admit_csr32(held.desc, e.name, True, same and held.desc.layout == SPARSE_CSC, False)
+    if m.sparse_sorted and not sparse_rows_canonical(held.csr):
+        # a row storing a column twice or out of order: the dense route, as the Python doors densify it (audit-9,
+        # bindings/pca_csr_fit_door.mojo:28-29); the admitted CSR is dropped
+        held.csr = SparseCsr32()
+        _densify(call, held, family)
+        return
+    var rows = call.x.rows
+    var cols = call.x.cols
+    if m.sparse_form == SCHEMA_SPARSE_FORM_NB:
+        # naive Bayes' record (core/naive_bayes_member.mojo NB_X_CSR): [indptr, indices, data, n, d, nnz], dense host
+        # int64 6 x 1 in call.column_index; call.x is not read by the member
+        held.record = List[Int64](length=6, fill=0)
+        held.record[0] = Int64(held.csr.block[0])
+        held.record[1] = Int64(held.csr.block[1])
+        held.record[2] = Int64(held.csr.block[2])
+        held.record[3] = Int64(rows)
+        held.record[4] = Int64(cols)
+        held.record[5] = Int64(held.csr.block[3])
+        call.column_index = MemberMatrix(Int(held.record.unsafe_ptr()), 6, 1, MEMBER_I64)
+        call.flags |= NB_X_CSR
+        call.value = 0.0  # NB_CSR_DENSIFY is the member's answer, read after the call
+        call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
+        held.form = SPARSE_HELD_NB
+    else:
+        # the member block (MEMBER_X_CSR): call.x.data the block's address, the shape the matrix's; the layout bit
+        # stays in the dtype word so the door's dense-only steps pass the view by
+        call.x = MemberMatrix(Int(held.csr.block.unsafe_ptr()), rows, cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
+        call.flags |= MEMBER_X_CSR
+        held.form = SPARSE_HELD_BLOCK
+    held.same = same
+
+
+def member_host_sparse_dst_open(mut call: MemberCall, mut held: MemberSparseHeld) raises:
+    """A SAME output (module docstring): the caller's dst descriptor replaced by the member's 1 x nnz float32 view
+    for the call. Nothing for any other call (one Bool)."""
+    if not held.same:
+        return
+    held.dst_address = call.dst.data if sparse_given(call.dst) else 0
+    held.dst_view = sparse_same_open(held.desc, held.csr, held.dst_address, held.est, held.dst_buffer)
+    call.dst = held.dst_view
+
+
+def member_host_sparse_dst_close(held: MemberSparseHeld) raises:
+    """After the member's call: a SAME output's values and structure into the caller's dst. Nothing for any other
+    call (one Bool)."""
+    if not held.same:
+        return
+    sparse_same_close(held.desc, held.csr, held.dst_address, held.dst_view, held.est)
+
+
+def member_host_sparse_carry(call: MemberCall, mut predict: MemberCall, held: MemberSparseHeld):
+    """A composed SCORE's PREDICT call (core/member_host_door.mojo `_score_composed`) takes the sparse form the door
+    gave `call`: its flags (MEMBER_X_CSR / NB_X_CSR / MEMBER_X_FROM_SPARSE) and NB's record. One compare for a dense
+    X."""
+    if held.form == SPARSE_HELD_NONE:
+        return
+    predict.flags |= call.flags & (MEMBER_X_CSR | NB_X_CSR | MEMBER_X_FROM_SPARSE | MEMBER_X_COO)
+    if held.form == SPARSE_HELD_NB:
+        predict.column_index = call.column_index
+
+
+def member_host_sparse_retry(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises -> Bool:
+    """Naive Bayes' answer NB_CSR_DENSIFY (an identical route that refuses the rows and builds no dense block on the
+    device writes nothing): the dense X for a second call, as the Python door's `X.toarray()`. True: the caller
+    calls the member again. One compare for every other call."""
+    if held.form != SPARSE_HELD_NB or call.value != NB_CSR_DENSIFY:
+        return False
+    call.flags &= ~NB_X_CSR
+    call.column_index = MemberMatrix()
+    call.value = 0.0
+    _densify(call, held, family)
+    return True

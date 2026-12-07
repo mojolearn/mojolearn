@@ -1,0 +1,77 @@
+{
+  "module": "lm_corpus",
+  "source": "lane LM1 (pass 3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.5, 14 row LM1). bindings/mojolearn/lm_corpus.py prepare :151, require_vocabulary :320, tokenizer_for :344 -> bindings/lm_corpus_public_native_door.mojo `_prepare` :154-214, `_require_vocabulary` :526-534, tokenizer_for :650-653. THE C FORM: tokenizer/corpus_entry.mojo `lm_corpus_entry_v1` (the same sequences over core/lm_corpus_prepare_run.mojo and the tokenizer loaders), its result word a state handle: prepare a NEW TokenizedCorpus, require_vocabulary the tokenizer given, tokenizer_for the tokenizer given or a NEW BpeTokenizer. A record Python takes as a dict (`model`: a checkpoint state, a data schedule, a tokens manifest) is its JSON text here (what data_schedule / describe / manifest answer). The vocabulary forms: a path (TEXT), an (encoder_json, vocab_bpe) pair (TEXTS of two, lent as two texts: lane LM1 RESULT WIRING G7), a BpeTokenizer or a TrainedBpeVocabulary (a state handle).",
+  "functions": [
+    {
+      "name": "prepare",
+      "python": "bindings/mojolearn/lm_corpus.py prepare",
+      "doc": "Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.",
+      "signature": ["corpus", "*", "vocab", "cache_dir", "vocab_size", "min_frequency", "vocab_sample_bytes", "document_bytes", "batch_documents", "progress", "device"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 0, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
+      "result_object": true,
+      "texts": [{"param": "corpus", "address": 0, "length": {"int": 0}}, {"param": "cache_dir", "address": 1, "length": {"int": 1}}, {"param": "vocab", "address": 2, "length": {"int": 3}}],
+      "arrays": [],
+      "params": [
+        {"name": "corpus", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "Path to the corpus text file."},
+        {"name": "vocab", "type": "estimator", "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "", "", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", ""], "stage": "construct", "value": "str|tuple|estimator|None", "doc": "None trains a vocabulary of vocab_size ranks on the training range; otherwise your token map: a rank file, an (encoder.json, vocab.bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary. 'bytes' raises ValueError."},
+        {"name": "cache_dir", "type": "ignored", "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "Cache location; None uses $MOJOLEARN_LM_CACHE, or ~/.cache/mojolearn/lm when it is unset."},
+        {"name": "vocab_size", "type": "number", "default": 50256, "pack": {"int": 6}, "kind_texts": ["", "ValueError: mojolearn: vocab_size must be a positive int", "ValueError: mojolearn: vocab_size must be a positive int", "ValueError: mojolearn: vocab_size must be a positive int", "ValueError: mojolearn: vocab_size must be a positive int"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn: vocab_size must be a positive int"}, "stage": "construct", "value": "int", "doc": "Ranks to train (GPT-2's vocabulary size, without <|endoftext|>)."},
+        {"name": "min_frequency", "type": "number", "default": 2, "pack": {"int": 7}, "kind_texts": ["", "ValueError: mojolearn: min_frequency must be a positive int", "ValueError: mojolearn: min_frequency must be a positive int", "ValueError: mojolearn: min_frequency must be a positive int", "ValueError: mojolearn: min_frequency must be a positive int"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn: min_frequency must be a positive int"}, "stage": "construct", "value": "int", "doc": "Minimum pair frequency for a merge."},
+        {"name": "vocab_sample_bytes", "type": "number", "default": 10000000, "pack": {"int": 8}, "kind_texts": ["", "ValueError: mojolearn: vocab_sample_bytes must be a positive int", "ValueError: mojolearn: vocab_sample_bytes must be a positive int", "ValueError: mojolearn: vocab_sample_bytes must be a positive int", "ValueError: mojolearn: vocab_sample_bytes must be a positive int"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn: vocab_sample_bytes must be a positive int"}, "stage": "construct", "value": "int", "doc": "Bytes of the training range used to train the vocabulary."},
+        {"name": "document_bytes", "type": "number", "default": 1048576, "pack": {"int": 9}, "kind_texts": ["", "ValueError: mojolearn: document_bytes must be a positive int", "ValueError: mojolearn: document_bytes must be a positive int", "ValueError: mojolearn: document_bytes must be a positive int", "ValueError: mojolearn: document_bytes must be a positive int"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn: document_bytes must be a positive int"}, "stage": "construct", "value": "int", "doc": "Maximum document length: a document ends at the last newline at or before it."},
+        {"name": "batch_documents", "type": "number", "default": 16, "pack": {"int": 10}, "kind_texts": ["", "ValueError: mojolearn: batch_documents must be a positive int", "ValueError: mojolearn: batch_documents must be a positive int", "ValueError: mojolearn: batch_documents must be a positive int", "ValueError: mojolearn: batch_documents must be a positive int"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn: batch_documents must be a positive int"}, "stage": "construct", "value": "int", "doc": "Documents tokenized per batch."},
+        {"name": "progress", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: corpus preparation cannot invoke Python progress callbacks; inspect the returned manifest's native timing and document counters", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: preparation timings are recorded in the returned manifest."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the vocabulary training and the encoding run: None on this library's device; every device gives the same vocabulary and ids."}
+      ],
+      "outputs": [
+        {"name": "corpus", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The TokenizedCorpus: a state handle of family 70 (LM_TOKENIZER) the caller frees with mojolearn_member_free."}
+      ],
+      "conformance": {"refusal": {"param": "vocab_size", "kind": "int", "value": 0, "text": "ValueError: mojolearn: vocab_size must be a positive int"},
+                      "verify_none": "It reads a corpus file and writes a cache directory, which the core verify does not hold."}
+    },
+    {
+      "name": "require_vocabulary",
+      "python": "bindings/mojolearn/lm_corpus.py require_vocabulary",
+      "doc": "Check that tokenizer is the vocabulary model was trained on, and return it.",
+      "signature": ["model", "tokenizer"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 1, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
+      "result_object": true,
+      "texts": [{"param": "model", "address": 0, "length": {"int": 0}}],
+      "arrays": [],
+      "params": [
+        {"name": "model", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", ""], "stage": "construct", "value": "dict|estimator", "doc": "A checkpoint state, a data schedule or a tokens manifest, as its JSON text."},
+        {"name": "tokenizer", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported", ""], "stage": "construct", "value": "estimator", "doc": "The BpeTokenizer to check."}
+      ],
+      "outputs": [
+        {"name": "tokenizer", "kind": "scalar", "dtype": "I64", "result": true, "doc": "tokenizer, unchanged (the caller's own handle)."}
+      ],
+      "conformance": {"refusal": {"param": "tokenizer", "kind": "int", "value": 3, "text": "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"},
+                      "verify_none": "It checks a tokenizer state against a record and computes nothing on data."}
+    },
+    {
+      "name": "tokenizer_for",
+      "python": "bindings/mojolearn/lm_corpus.py tokenizer_for",
+      "doc": "A tokenizer for vocabulary, checked against the vocabulary model was trained on.",
+      "signature": ["model", "vocabulary"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 2, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
+      "result_object": true,
+      "texts": [{"param": "model", "address": 0, "length": {"int": 0}}, {"param": "vocabulary", "address": 2, "length": {"int": 3}}],
+      "arrays": [],
+      "params": [
+        {"name": "model", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", "TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary", ""], "stage": "construct", "value": "dict|estimator", "doc": "A checkpoint state, a data schedule or a tokens manifest, as its JSON text."},
+        {"name": "vocabulary", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary", ""], "stage": "construct", "value": "str|tuple|estimator", "doc": "Any form prepare accepts as vocab."}
+      ],
+      "outputs": [
+        {"name": "tokenizer", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The BpeTokenizer: the one given (the caller's own handle), else a new state of family 70 the caller frees with mojolearn_member_free."}
+      ],
+      "conformance": {"refusal": {"param": "vocabulary", "kind": "int", "value": 3, "text": "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary"},
+                      "verify_none": "It loads a vocabulary file or reads a tokenizer state and checks it against a record; the vocabulary's encode is the tokenizer's."}
+    }
+  ]
+}

@@ -219,12 +219,21 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     if kind == DECOMP_KIND_PCA:
+        # `second` (lane sparse, C_LIBRARY_SPARSE_INPUT.md 6 SP-DECOMP): the TSVD decomp provider the TruncatedSVD row
+        # takes below, which carries the CSR routes (TSVD_CSR_COV / _FIT / _PROJECT) the PCA door's sparse fit and
+        # transform connect (bindings/pca_csr_fit_door.mojo `pca_csr_connection`); read only by a CSR call
+        # (core/decomposition_member.mojo `_csr_route`), so a dense PCA call is unchanged
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             route.entry = EntryRef(pca_host_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
             route.flags = PCAHostKernels.capabilities()
+            route.second = EntryRef(tsvd_decomp_native_v1[HostExec, NoRDev, False],
+                                    entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         else:
             route.entry = EntryRef(pca_device_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
             route.flags = PCADeviceKernels.capabilities()
+            route.second = EntryRef(tsvd_decomp_native_v1[DevExec, DevRDev, True],
+                                    entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+        route.has_second = True
         return route^
     var tsvd_caps = 0
     var second_caps = 0

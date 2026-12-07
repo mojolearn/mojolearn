@@ -332,7 +332,8 @@
           "name": "score",
           "op": "SCORE",
           "inputs": [
-            "X:F32[n,d]"
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
           ],
           "output": "F64"
         },

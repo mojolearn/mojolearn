@@ -7,7 +7,7 @@
       "name": "min_variance", "python": "mojolearn.portfolio.min_variance", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).",
       "signature": ["cov", "mu", "*", "weight_bounds_lower", "weight_bounds_upper", "budget", "risk_free_rate", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 1, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
-      "entry_result": true,
+      "entry_result": true, "result_object": true, "result_class": "PortfolioResult",
       "arrays": [
         {"name": "cov", "role": "covariance", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}},
         {"name": "mu", "role": "returns", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}},
@@ -40,7 +40,7 @@
       "name": "mean_variance", "python": "mojolearn.portfolio.mean_variance", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).",
       "signature": ["mu", "cov", "*", "risk_aversion", "target_return", "weight_bounds_lower", "weight_bounds_upper", "budget", "risk_free_rate", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 2, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
-      "entry_result": true,
+      "entry_result": true, "result_object": true, "result_class": "PortfolioResult",
       "arrays": [
         {"name": "mu", "role": "returns", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}},
         {"name": "cov", "role": "covariance", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}},
@@ -75,7 +75,7 @@
       "name": "max_sharpe", "python": "mojolearn.portfolio.max_sharpe", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.",
       "signature": ["mu", "cov", "*", "risk_free_rate", "weight_bounds_lower", "weight_bounds_upper", "budget", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 3, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
-      "entry_result": true,
+      "entry_result": true, "result_object": true, "result_class": "PortfolioResult",
       "arrays": [
         {"name": "mu", "role": "returns", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}},
         {"name": "cov", "role": "covariance", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}},
@@ -108,7 +108,7 @@
       "name": "risk_parity", "python": "bindings/mojolearn/portfolio.py", "doc": "The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu).",
       "signature": ["cov", "risk_budget", "mu", "*", "risk_free_rate", "tol", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 4, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
-      "entry_result": true,
+      "entry_result": true, "result_object": true, "result_class": "PortfolioResult",
       "arrays": [
         {"name": "cov", "role": "covariance", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}},
         {"name": "risk_budget", "role": "budgets", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}},

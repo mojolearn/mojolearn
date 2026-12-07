@@ -1,0 +1,12 @@
+diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
+--- a/core/sparse_admit.mojo
++++ b/core/sparse_admit.mojo
+@@ -557,7 +557,7 @@ def _scatter[T: DType, BY_ROWS: Bool, POS: Bool](ptr: Int, minor: Int, pos: Int, vals: Int, n_major: Int, cols: Int,
+                 var src = k
+                 comptime if POS:
+                     src = Int(qp.unsafe_load(k))
+-                op.unsafe_store(at, op.unsafe_load(at) + vp.unsafe_load(src))
++                op.unsafe_store(at, vp.unsafe_load(src))  # SABOTAGE (lane sparse, 2026-12-07): a repeated entry overwrites instead of summing
+ 
+     host_parallelize(task, tasks)
+ 

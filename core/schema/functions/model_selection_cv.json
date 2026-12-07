@@ -1,0 +1,185 @@
+{
+  "module": "model_selection",
+  "source": "lane misc-a (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.6 and 7.1 row E2 META-FN): the six cross-validation tools of bindings/mojolearn/model_selection.py (cross_val_score :252, cross_validate :1378, cross_val_predict :1450, validation_curve :1926, learning_curve :1986, permutation_test_score :2061) over an ESTIMATOR given as a state handle (spec 3.3). Their doors: bindings/msel_cv_door.mojo `msel_cross_val_score` :828, `msel_cross_validate` :798, `msel_cross_val_predict` :910, `msel_cv_by_search` :544; bindings/msel_search_door.mojo `msel_validation_curve` :368, `msel_learning_curve` :526, `msel_permutation_test_score` :815. ONE typed entry: core/msel_cv_entry.mojo (mojolearn.msel.cv.v1; its module note gives every request word), routed by core/function_rows_misca.mojo; every tool is the search kind's RUN over a carrier GridSearchCV made by name in core, as the doors' carrier search.",
+  "note": "C FORMS (core/msel_cv_entry.mojo module note): scoring a scorer name, several names joined by chr(31) (cross_validate's list), a make_scorer specification handle, or None; cv None, an int, or a splitter handle (explicit index lists are not a cv value of the C library, as split_descriptor); groups numeric ids; param_range and train_sizes float64 numbers (an integral value is an int: RESULT doubt D-MSEL-1). error_score: 'raise', a number, or not given (each tool's scikit-learn default). The verify has no lane for these yet: a function lane cannot make the estimator state it needs (RESULT WIRING W-VERIFY-1: function lanes with makes, as the estimator lanes' `make`).",
+  "functions": [
+    {
+      "name": "cross_validate", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Evaluate one or more scores by cross-validation, with fit and score times.",
+      "signature": ["estimator", "X", "y", "*", "groups", "scoring", "cv", "n_jobs", "return_train_score", "return_estimator", "return_indices", "error_score", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 1, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "optional": true, "pack": {"address": 1}, "doc": "Targets; not given for an unsupervised estimator."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator supported by model selection, by its state handle."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a make_scorer specification."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: cross_validate(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter (a state handle)."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: cross_validate: n_jobs must be None or an integer", "TypeError: cross_validate: n_jobs must be None or an integer", "TypeError: cross_validate: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
+        {"name": "return_train_score", "type": "truthy", "default": false, "pack": {"int": 11}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also score each fold's training rows (train_<name>)."},
+        {"name": "return_estimator", "type": "truthy", "default": false, "pack": {"int": 12}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family)."},
+        {"name": "return_indices", "type": "truthy", "default": false, "pack": {"int": 13}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end)."},
+        {"name": "error_score", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"23": 2}}, {"accept": "spelling", "spellings": {"raise": 1}, "enum_text": "ValueError: The 'error_score' parameter of cross_validate must be 'raise' or a real number. Got {repr} instead.", "words": {"23": "code"}}, {"accept": "number", "words": {"23": 0, "25": "value"}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|float|None", "doc": "'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "fit_time", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's fit seconds."},
+        {"name": "score_time", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's test-score seconds."},
+        {"name": "test_score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's test score (one scorer; several scorers: test_<name> each)."},
+        {"name": "train_score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_train_score: each fold's train score (several scorers: train_<name>)."},
+        {"name": "estimator", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_estimator: each fold's fitted estimator's state handle."},
+        {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_estimator: the estimators' member family."},
+        {"name": "indices_train", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: every fold's train rows, end to end."},
+        {"name": "indices_train_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_train."},
+        {"name": "indices_test", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: every fold's test rows, end to end."},
+        {"name": "indices_test_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_test."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    },
+    {
+      "name": "cross_val_predict", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Return each row's prediction from the fold that held it out.",
+      "signature": ["estimator", "X", "y", "*", "groups", "cv", "n_jobs", "method", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 2, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "optional": true, "pack": {"address": 1}, "doc": "Targets (one output)."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator providing the requested method, by its state handle."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: cross_val_predict(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter that holds out every row once."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: cross_val_predict: n_jobs must be None or an integer", "TypeError: cross_val_predict: n_jobs must be None or an integer", "TypeError: cross_val_predict: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
+        {"name": "method", "type": "enum", "default": "predict", "pack": {"int": 14}, "spellings": {"predict": 0, "predict_proba": 1, "decision_function": 2, "predict_log_proba": 3}, "enum_text": "ValueError: cross_val_predict: method must be 'predict', 'predict_proba', 'decision_function' or 'predict_log_proba', got {repr}", "kind_texts": ["TypeError: cross_val_predict: method must be a string", "TypeError: cross_val_predict: method must be a string", "TypeError: cross_val_predict: method must be a string", "", "TypeError: cross_val_predict: method must be a string"], "stage": "construct", "value": "str", "doc": "The prediction method called on each fold's held-out rows."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "predictions", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    },
+    {
+      "name": "validation_curve", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Training and test scores for each value of one parameter.",
+      "signature": ["estimator", "X", "y", "*", "param_name", "param_range", "groups", "cv", "scoring", "n_jobs", "error_score", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 3, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}, {"param": "param_name", "address": 4, "length": {"int": 15}}],
+      "aux_counts": [{"address": 5, "count": {"int": 16}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator, by its state handle."},
+        {"name": "param_name", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: param_name must be an exact string", "TypeError: param_name must be an exact string", "TypeError: param_name must be an exact string", "", "TypeError: param_name must be an exact string"], "stage": "construct", "value": "str", "doc": "Name of the parameter to vary."},
+        {"name": "param_range", "type": "number_list", "required": true, "default": null, "pack": {"address": 5}, "kind_texts": ["TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of numbers (the C library's form)", "TypeError: validation_curve: param_range must be a sequence of values", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Values of the parameter, as numbers (an integral value is an int)."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: validation_curve(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter (a state handle)."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, one scorer name, or a make_scorer specification."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: validation_curve: n_jobs must be None or an integer", "TypeError: validation_curve: n_jobs must be None or an integer", "TypeError: validation_curve: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
+        {"name": "error_score", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"23": 2}}, {"accept": "spelling", "spellings": {"raise": 1}, "enum_text": "ValueError: The 'error_score' parameter of validation_curve must be 'raise' or a real number. Got {repr} instead.", "words": {"23": "code"}}, {"accept": "number", "words": {"23": 0, "25": "value"}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|float|None", "doc": "'raise', or a number recorded as a failed fit's score; not given: nan."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "train_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) training scores."},
+        {"name": "test_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) test scores."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    },
+    {
+      "name": "learning_curve", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Training and test scores for growing training-set sizes.",
+      "signature": ["estimator", "X", "y", "*", "groups", "train_sizes", "cv", "scoring", "n_jobs", "shuffle", "random_state", "error_score", "return_times", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 4, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
+      "aux_counts": [{"address": 6, "count": {"int": 17}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator, by its state handle."},
+        {"name": "train_sizes", "type": "number_list", "default": [0.1, 0.325, 0.55, 0.775, 1.0], "pack": {"address": 6}, "kind_texts": ["TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Fractions of the first fold's training rows, or row counts (whole numbers with the largest above 1)."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: learning_curve(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter (a state handle)."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, one scorer name, or a make_scorer specification."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: learning_curve: n_jobs must be None or an integer", "TypeError: learning_curve: n_jobs must be None or an integer", "TypeError: learning_curve: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
+        {"name": "shuffle", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Shuffle each fold's training rows before taking the first size of them."},
+        {"name": "random_state", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "int", "words": {"19": "value", "20": 1}}], "kind_texts": ["", "TypeError: random_state must be None or a non-negative native integer", "TypeError: random_state must be None or a non-negative native integer", "TypeError: random_state must be None or a non-negative native integer", ""], "stage": "construct", "value": "int|None", "doc": "The shuffle's seed; None draws one from the operating system."},
+        {"name": "error_score", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"23": 2}}, {"accept": "spelling", "spellings": {"raise": 1}, "enum_text": "ValueError: The 'error_score' parameter of learning_curve must be 'raise' or a real number. Got {repr} instead.", "words": {"23": "code"}}, {"accept": "number", "words": {"23": 0, "25": "value"}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|float|None", "doc": "'raise', or a number recorded as a failed fit's score; not given: nan."},
+        {"name": "return_times", "type": "truthy", "default": false, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the fits' and the test scores' seconds."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "train_sizes_abs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The training sizes used (unique, sorted)."},
+        {"name": "train_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_sizes, n_folds) training scores."},
+        {"name": "test_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_sizes, n_folds) test scores."},
+        {"name": "fit_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) fit seconds."},
+        {"name": "score_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) test-score seconds."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    },
+    {
+      "name": "permutation_test_score", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Test the significance of a cross-validated score by permuting y.",
+      "signature": ["estimator", "X", "y", "*", "groups", "cv", "n_permutations", "n_jobs", "random_state", "verbose", "scoring", "fit_params", "params", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 5, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Permute y only within each group; also passed to the splitter."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator, by its state handle."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: permutation_test_score(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "As in check_cv."},
+        {"name": "n_permutations", "type": "number", "default": 100, "integral_only": true, "pack": {"int": 18}, "kind_texts": ["", "TypeError: n_permutations must be an integer", "TypeError: n_permutations must be an integer", "TypeError: n_permutations must be an integer", "TypeError: n_permutations must be an integer"], "stage": "construct", "value": "int", "doc": "Number of permutations."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: permutation_test_score: n_jobs must be None or an integer", "TypeError: permutation_test_score: n_jobs must be None or an integer", "TypeError: permutation_test_score: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
+        {"name": "random_state", "type": "union", "default": 0, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "int", "words": {"19": "value", "20": 1}}], "kind_texts": ["", "TypeError: random_state must be None or a non-negative native integer", "TypeError: random_state must be None or a non-negative native integer", "TypeError: random_state must be None or a non-negative native integer", ""], "stage": "construct", "value": "int|None", "doc": "The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, one scorer name, or a make_scorer specification."},
+        {"name": "fit_params", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Accepted for compatibility; not passed to fit."},
+        {"name": "params", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Accepted for compatibility; not passed to fit."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean cross-validated score on the true targets."},
+        {"name": "permutation_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean score of each permutation."},
+        {"name": "pvalue", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(count(permutation score >= score) + 1) / (n_permutations + 1)."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    }
+  ]
+}

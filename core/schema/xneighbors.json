@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "NearestCentroid",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/_neighbors_nearest_centroid.py",
@@ -80,6 +81,7 @@
     },
     {
       "name": "LocalOutlierFactor",
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "outlier_detector",
       "python": "bindings/mojolearn/_neighbors_local_outlier.py",
@@ -190,6 +192,7 @@
     },
     {
       "name": "OneClassSVM",
+      "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "outlier_detector",
       "python": "bindings/mojolearn/_svm_one_class.py",
@@ -319,6 +322,7 @@
     },
     {
       "name": "KernelPCA",
+      "sparse": {"rule": "densify"},
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_kernel_pca.py",
@@ -458,6 +462,7 @@
     },
     {
       "name": "PolynomialCountSketch",
+      "sparse": {"rule": "densify"},
       "kind": 4,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_count_sketch.py",
@@ -486,6 +491,7 @@
     },
     {
       "name": "AdditiveChi2Sampler",
+      "sparse": {"rule": "densify"},
       "kind": 5,
       "role": "transformer",
       "fixture": "counts",
@@ -530,6 +536,7 @@
     },
     {
       "name": "SkewedChi2Sampler",
+      "sparse": {"rule": "densify"},
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
@@ -576,6 +583,7 @@
     },
     {
       "name": "LabelPropagation",
+      "sparse": {"rule": "densify"},
       "fit_missing_y": "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'",
       "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.1): the member's 14 NEW words (core/xneighbors_member.mojo, LabelPropagation / LabelSpreading) in its SCHEMA FORM: [11] = LP_ALPHA_GIVEN 4 | LP_UNLABELED_CODES 8 (the core's C43 codes, -1 an unlabeled row; NEW derives the clamp weight and alpha's float32 word), [13] -1 (not read in that form), [3] the 'rbf' kernel code 2 (bindings/mojolearn/_neighbors_common.py:38 _KERNELS) for kernel='rbf', [12] the image's dense-proba operation (core/member_route_rows_fam2d.mojo `fam2d_route_words`); [5] the raw-graph switch and [10] the unfused-kNN arm stay 0 (the image's `x_neighbors_classical_graph_normalization` returns 0, MOJOLEARN_XN_UNFUSED_KNN is off by default).",
       "kind": 7,
@@ -644,6 +652,7 @@
     },
     {
       "name": "LabelSpreading",
+      "sparse": {"rule": "densify"},
       "note": "lane M-XNB: the member's 14 NEW words in its SCHEMA FORM, as LabelPropagation's (its note); [7] alpha as given (float64), from which NEW derives the clamp weight float32(1 - alpha) ([6], not packed) and alpha's float32 word, as the door derives them (bindings/xneighbors_public_door.mojo `_lp_public_fit`).",
       "kind": 8,
       "role": "classifier",
@@ -724,6 +733,7 @@
     },
     {
       "name": "KNNImputer",
+      "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_knn_imputer.py",

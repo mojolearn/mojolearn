@@ -21,7 +21,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
-        {"name": "rvs", "op": "TRANSFORM", "inputs": [],
+        {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."},
@@ -30,17 +30,17 @@
          "outputs": [
            {"name": "samples", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY", "doc": "Uniform margins with the copula's dependence, nobs x k_dim."}
          ]},
-        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
          "output": "F32[n]", "note": "X is u, the points (n x k_dim) in the open unit cube; NaN outside it."},
-        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
          "output": "F32[n]", "note": "X is u."},
-        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix."}
          ],
@@ -69,7 +69,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
-        {"name": "rvs", "op": "TRANSFORM", "inputs": [],
+        {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."},
@@ -78,17 +78,17 @@
          "outputs": [
            {"name": "samples", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY", "doc": "Uniform margins with the copula's dependence, nobs x k_dim."}
          ]},
-        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix."}
          ]}
@@ -115,7 +115,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
-        {"name": "rvs", "op": "TRANSFORM", "inputs": [],
+        {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -124,22 +124,22 @@
          "outputs": [
            {"name": "samples", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY", "doc": "Uniform margins with the copula's dependence, nobs x k_dim."}
          ]},
-        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"],
+        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]", "note": "C(u) at each point."},
-        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}
@@ -167,7 +167,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
-        {"name": "rvs", "op": "TRANSFORM", "inputs": [],
+        {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -176,22 +176,22 @@
          "outputs": [
            {"name": "samples", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY", "doc": "Uniform margins with the copula's dependence, nobs x k_dim."}
          ]},
-        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"],
+        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]", "note": "C(u) at each point."},
-        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}
@@ -219,7 +219,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
       ],
       "methods": [
-        {"name": "rvs", "op": "TRANSFORM", "inputs": [],
+        {"name": "rvs", "op": "TRANSFORM", "inputs": [], "python_positional": ["nobs", "args", "random_state"],
          "params": [
            {"name": "nobs", "type": "number", "default": 1, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of samples."},
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 3}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."},
@@ -228,22 +228,22 @@
          "outputs": [
            {"name": "samples", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY", "doc": "Uniform margins with the copula's dependence, nobs x k_dim."}
          ]},
-        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "logpdf", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "pdf", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]"},
-        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"],
+        {"name": "cdf", "op": "DECISION", "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "(theta,) to use in place of the copula's own."}
          ],
          "output": "F32[n]", "note": "C(u) at each point."},
-        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: theta from Kendall's tau (Python's float)."}
          ]}

@@ -7,6 +7,7 @@
   "estimators": [
     {
       "name": "PageRank",
+      "sparse": {"rule": "kernel"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_pagerank.py",
@@ -69,7 +70,7 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "X is the weighted adjacency (A[i, j] the weight of i -> j): a dense square float32 matrix, or a sparse X (MOJOLEARN_LAYOUT_SPARSE: a CSR mojolearn_sparse descriptor, core/member_csr_input.mojo), whose stored values are the weights; a NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. y is optional and ignored (Python's fit(A, y=None))."}
       ],
       "attributes": [
@@ -79,6 +80,7 @@
     },
     {
       "name": "Louvain",
+      "sparse": {"rule": "kernel"},
       "kind": 1,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_community.py",
@@ -124,9 +126,9 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "X is the symmetric weighted adjacency, dense float32 or a sparse X (MOJOLEARN_LAYOUT_SPARSE CSR; a NULL data array is Python's unweighted (indptr, indices, n) tuple); a non-symmetric matrix or a graph without edges is refused by the kernels' checks, as on the Python path. y is optional and ignored (Python's fit(A, y=None))."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
@@ -139,6 +141,7 @@
     },
     {
       "name": "Leiden",
+      "sparse": {"rule": "kernel"},
       "kind": 2,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_community.py",
@@ -200,9 +203,9 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self", "input_names": {"X": "A"},
          "note": "Louvain's X note; y is optional and ignored (Python's fit(A, y=None))."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "input_names": {"X": "A"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
@@ -215,6 +218,7 @@
     },
     {
       "name": "PAGA",
+      "sparse": {"rule": "kernel"},
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_paga.py",
@@ -242,7 +246,7 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]"], "output": "self", "input_names": {"X": "A"},
          "note": "X the neighbor graph (dense: a nonzero cell is an edge; or a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, every stored entry an edge, its values never read: data may be NULL); y the group of each node as given, never re-coded: Python's admit_typed(labels, '<i4') (bindings/xneighbors_public_door.mojo:2971): int32 as it is, int64 / float32 / float64 by Array.astype's rules (a float truncated toward zero; NaN, infinity, a value outside int32 refused in its words), its rank, emptiness and count against the nodes refused in the door's words (:2961-2972; the member). y is F32 here, not I32codes (audit-p3-n-graph): a class-codes y would be label-encoded by an adapter or refused by the Go and Julia runtimes, while PAGA's groups are numbered as given (n_groups_ = the largest + 1); the host door hands an int32 / int64 y on unchanged and a float64 one as float32."}
       ],
       "attributes": [
@@ -257,6 +261,7 @@
     },
     {
       "name": "PhenoGraph",
+      "sparse": {"rule": "kernel"},
       "kind": 4,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_phenograph.py",

@@ -160,6 +160,17 @@ comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
 comptime SCHEMA_SCORE_ACCURACY = 1         # PREDICT then accuracy (weighted with sample_weight)
 comptime SCHEMA_SCORE_R2 = 2               # PREDICT then R^2 in float64
 comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight, uniform over targets
+# lane lack-a: the member's own MEMBER_OP_SCORE without sample_weight (its resident fold path kept), PREDICT then the
+# weighted accuracy with it: a classifier whose member publishes no weighted score (no MEMBER_CAN_WEIGHTED_SCORE: the
+# forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
+comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
+
+#: A NAMES method's rule (SchemaMethod.names_rule; lane lack-a), numbered as Python's names kinds
+#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
+comptime SCHEMA_NAMES_PREFIXED = 1
+comptime SCHEMA_NAMES_MASKED = 2
+comptime SCHEMA_NAMES_VOTING = 9
+comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
 
 #: The role of an estimator (SchemaEstimator.role; C23).
 comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
@@ -235,6 +246,34 @@ comptime SCHEMA_SIZE_UNKNOWN = -1   # its shape names a symbol the inputs do not
 comptime SCHEMA_SIZE_BASE = 0       # the base operation's method's shape (predict_log_proba: predict_proba's)
 comptime SCHEMA_SIZE_SCALAR = 1     # one number (a score query)
 comptime SCHEMA_SIZE_SQUARE = 2     # d x d, d = the member's OUTPUTS width of the method's op (get_precision; audit-new-finance 2)
+# THE SPARSE RULE OF A METHOD (grammar C60, docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.4; lane sparse): what the core does
+# with a sparse X (core/sparse_admit.mojo, resolved by core/member_host_sparse.mojo once per call). SchemaMethod
+# .sparse_rule; SCHEMA_SPARSE_UNSET is a table the generator wrote before C60 (the member admits the descriptor
+# itself, the behaviour before this lane); the generator writes every method's word, 0 when it has no "sparse" key
+comptime SCHEMA_SPARSE_UNSET = -1
+comptime SCHEMA_SPARSE_REFUSE = 0            # scikit-learn's refusal, the estimator's name in it (2.5)
+comptime SCHEMA_SPARSE_KERNEL = 1            # the member reads the CSR (form below)
+comptime SCHEMA_SPARSE_KERNEL_OR_DENSIFY = 2 # the hook (sparse_hook) decides per call: KERNEL or DENSIFY
+comptime SCHEMA_SPARSE_DENSIFY = 3           # the exact dense float32 X (the Python door's densify)
+comptime SCHEMA_SPARSE_KERNEL_OR_REFUSE = 4  # the hook decides per call: KERNEL, or REFUSE (SpectralClustering: only a
+                                             # precomputed affinity is read sparse; Python refuses the others)
+# SchemaMethod.sparse_form ("form" of C60): how a KERNEL method's member reads the CSR
+comptime SCHEMA_SPARSE_FORM_DESCRIPTOR = 0   # the descriptor itself (core/member_csr_input.mojo `member_csr_admit`)
+comptime SCHEMA_SPARSE_FORM_BLOCK = 1        # MEMBER_X_CSR's block (int32 offsets / columns, float32 values)
+comptime SCHEMA_SPARSE_FORM_NB = 2           # naive Bayes' six-word record in call.column_index (NB_X_CSR)
+comptime SCHEMA_SPARSE_FORM_COO = 3          # MEMBER_X_COO's four words: the stored (row, col, value) triples in the
+                                             # caller's order (SpectralClustering, DiffusionMap)
+# SchemaMethod.sparse_hook ("when" of C60): the typed core rule of a KERNEL_OR_DENSIFY method
+comptime SCHEMA_SPARSE_HOOK_NONE = 0
+comptime SCHEMA_SPARSE_HOOK_DECOMP_FIT = 1   # "decomp_fit", by the kind (NEW word 0): PCA whiten False, a CSR solver,
+                                             # an int / None count (pca_csr_plan > 0); TruncatedSVD algorithm='randomized'
+comptime SCHEMA_SPARSE_HOOK_DECOMP_QUERY = 2 # "decomp_query": PCA a model fitted without whitening; TruncatedSVD always
+comptime SCHEMA_SPARSE_HOOK_NB = 3           # "nb": a device column whose route carries the CSR entry; the host densifies
+comptime SCHEMA_SPARSE_HOOK_SPECTRAL = 4     # "spectral": affinity 'precomputed' or 'precomputed_nearest_neighbors'
+                                             # (NEW word 8: 1 or 3)
+# SchemaMethod.sparse_output ("output" of C60)
+comptime SCHEMA_SPARSE_OUTPUT_DENSE = 0      # a dense dst, as for a dense X
+comptime SCHEMA_SPARSE_OUTPUT_SAME = 1       # the result has X's structure: a mojolearn_sparse dst, nnz values
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
@@ -1007,6 +1046,18 @@ struct SchemaMethod(Copyable, Movable):
     var names_attribute: Int
     var names_axis: Int
     var names_prefix: String
+    # grammar C60 (lane sparse, C_LIBRARY_SPARSE_INPUT.md 2.4): the method's SPARSE RULE (SCHEMA_SPARSE_*; UNSET in a
+    # table written before C60), the form a KERNEL member reads, the hook of a KERNEL_OR_DENSIFY rule, whether the
+    # kernel needs strictly ascending columns per row (`sorted`: else the X is densified), and the output form
+    var sparse_rule: Int
+    var sparse_form: Int
+    var sparse_hook: Int
+    var sparse_sorted: Bool
+    var sparse_output: Int
+    # lane lack-a: the names RULE (bindings/feature_names_pack.mojo kinds): SCHEMA_NAMES_PREFIXED (the default, the
+    # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
+    # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
+    var names_rule: Int
     # lane lack-b: the names RULE (core/member_names_rules.mojo NAMES_KIND_*: 0 one-to-one, 1 prefixed (the default,
     # core/member_names.mojo), 2 masked, 5 spline; the old package's bindings/mojolearn/_feature_names.py numbers)
     var names_kind: Int
@@ -1048,6 +1099,12 @@ struct SchemaMethod(Copyable, Movable):
         self.names_attribute = -1
         self.names_axis = 0
         self.names_prefix = String("")
+        self.sparse_rule = SCHEMA_SPARSE_UNSET
+        self.sparse_form = SCHEMA_SPARSE_FORM_DESCRIPTOR
+        self.sparse_hook = SCHEMA_SPARSE_HOOK_NONE
+        self.sparse_sorted = False
+        self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
+        self.names_rule = SCHEMA_NAMES_PREFIXED
         self.names_kind = 1
         self.names_block = -1
         self.names_word = -1

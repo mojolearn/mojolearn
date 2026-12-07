@@ -1,0 +1,100 @@
+{
+  "module": "parallel_forecasting",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the four functions of bindings/mojolearn/parallel_forecasting.py __all__; the old door bindings/parallel_forecast_native_door.mojo `_predict_arima` :516, `_forecast_arima` :628, `_predict_hw` :642, `_forecast_hw` :778, its typed rules core/parallel_forecast_native_run.mojo. ONE typed entry: core/parallel_fn_entry.mojo (ops 6 - 9), routed by core/function_rows_p1b.mojo. The forecaster's own predict / forecast method (core/schema/forecast.json ARIMA, core/schema/forecast_x.json ExponentialSmoothing) runs the whole batch of series under the device plan bound to the tuple: the per-device series split of the old door is owed to those members (a series-range option word; core/parallel_fn_entry.mojo module note FORECASTING).",
+  "functions": [
+    {
+      "name": "predict_arima", "python": "bindings/mojolearn/parallel_forecasting.py predict_arima",
+      "doc": "Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.",
+      "signature": ["estimator", "start", "end", "*", "exog", "devices", "series_per_shard"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 6, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"r": {"int": 18}, "e": null},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "exog", "role": "exog", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[r,e]", "optional": true, "pack": {"address": 6}, "doc": "Future regressors: refused (exogenous models are not sharded)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA"], "stage": "construct", "value": "estimator", "doc": "A fitted ARIMA (its state handle)."},
+        {"name": "start", "type": "number", "truncate": true, "default": 0, "pack": {"int": 7}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "First index to predict (int(start))."},
+        {"name": "end", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"int": 8}, "none_flag_word": 9, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Index to stop before; None means the fitted length. Must be greater than start."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column."},
+        {"name": "series_per_shard", "type": "number", "default": 1, "pack": {"int": 5}, "kind_texts": ["", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: series_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Series per shard (admitted; the batch runs as one call, see the module's source)."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The predictions, series x (end - start), float32."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "forecast_arima", "python": "bindings/mojolearn/parallel_forecasting.py forecast_arima",
+      "doc": "Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.",
+      "signature": ["estimator", "steps", "*", "exog", "devices", "series_per_shard"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 7, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"r": {"int": 18}, "e": null},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "exog", "role": "exog", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[r,e]", "optional": true, "pack": {"address": 6}, "doc": "Future regressors: refused (exogenous models are not sharded)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA", "TypeError: predict_arima requires mojolearn.ARIMA"], "stage": "construct", "value": "estimator", "doc": "A fitted ARIMA (its state handle)."},
+        {"name": "steps", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"int": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Forecast horizon, at least 1 (int(steps))."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column."},
+        {"name": "series_per_shard", "type": "number", "default": 1, "pack": {"int": 5}, "kind_texts": ["", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: series_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Series per shard (admitted; the batch runs as one call, see the module's source)."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The forecasts, series x steps, float32."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "predict_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py predict_exponential_smoothing",
+      "doc": "Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.",
+      "signature": ["estimator", "start", "end", "*", "index", "devices", "series_per_shard"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 8, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing"], "stage": "construct", "value": "estimator", "doc": "A fitted ExponentialSmoothing (its state handle)."},
+        {"name": "start", "type": "number", "required": true, "default": null, "pack": {"int": 7}, "kind_texts": ["", "TypeError: start and end must be integers", "TypeError: start and end must be integers", "TypeError: start and end must be integers", "TypeError: start and end must be integers"], "stage": "construct", "value": "int", "doc": "First time index to predict, at least the fitted length (out of sample)."},
+        {"name": "end", "type": "number", "required": true, "default": null, "pack": {"int": 8}, "kind_texts": ["", "TypeError: start and end must be integers", "TypeError: start and end must be integers", "TypeError: start and end must be integers", "TypeError: start and end must be integers"], "stage": "construct", "value": "int", "doc": "Index to stop before; greater than start."},
+        {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"int": 11}, "none_flag_word": 12, "kind_texts": ["", "TypeError: index must be int or None", "TypeError: index must be int or None", "TypeError: index must be int or None", ""], "stage": "construct", "value": "int|None", "doc": "Return only this series (an index of the fitted batch)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column."},
+        {"name": "series_per_shard", "type": "number", "default": 1, "pack": {"int": 5}, "kind_texts": ["", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: series_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Series per shard (admitted; the batch runs as one call, see the module's source)."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The predictions, time-major: (end - start) x series, or (end - start) values for one series or an index."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "forecast_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py forecast_exponential_smoothing",
+      "doc": "Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.",
+      "signature": ["estimator", "h", "*", "index", "devices", "series_per_shard"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 9, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing", "TypeError: requires mojolearn.ExponentialSmoothing"], "stage": "construct", "value": "estimator", "doc": "A fitted ExponentialSmoothing (its state handle)."},
+        {"name": "h", "type": "number", "default": 1, "pack": {"int": 10}, "kind_texts": ["", "TypeError: h must be an integer", "TypeError: h must be an integer", "TypeError: h must be an integer", "TypeError: h must be an integer"], "stage": "construct", "value": "int", "doc": "Forecast horizon, greater than 0."},
+        {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"int": 11}, "none_flag_word": 12, "kind_texts": ["", "TypeError: index must be int or None", "TypeError: index must be int or None", "TypeError: index must be int or None", ""], "stage": "construct", "value": "int|None", "doc": "Return only this series (an index of the fitted batch)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices of this library's column."},
+        {"name": "series_per_shard", "type": "number", "default": 1, "pack": {"int": 5}, "kind_texts": ["", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer", "ValueError: series_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: series_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Series per shard (admitted; the batch runs as one call, see the module's source)."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The forecasts, time-major: h x series, or h values for one series or an index."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    }
+  ]
+}
