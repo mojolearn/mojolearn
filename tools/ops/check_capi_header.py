@@ -42,6 +42,9 @@ differs or is missing, so the header cannot drift:
                            MOJOLEARN_LAYOUT_SPARSE / MOJOLEARN_SPARSE_<N> == MEMBER_LAYOUT_SPARSE / MEMBER_SPARSE_<N>
                            core/member_csr_input.mojo; REQUIRED_ENTRIES are declared
 
+    ABI 12 (lane CORE-VERIFY): MOJOLEARN_VERIFY_<N> == VERIFY_<N> core/verify_types.mojo; the manifest's verify_kinds /
+                           verify_outcomes / verify_flags / verify_all against them; the verify entries are REQUIRED
+
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
 `mojolearn_*` function the header does not declare.
@@ -73,6 +76,8 @@ SOURCES = {
     "csr": "core/member_csr_input.mojo",
     # lane LENT (wiring-contracts.md "## LENT" FOR GENFIX; lane GENFIX3): the size from which an ARRAY may be lent
     "lent": "core/member_lent.mojo",
+    # lane CORE-VERIFY (ABI 12): the core verify's words (MOJOLEARN_VERIFY_* == VERIFY_*)
+    "verify": "core/verify_types.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -84,7 +89,11 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
                     "mojolearn_estimator_get_param_items",
                     # W2 (W2-CAPI's ABI 11 entries the templates call): a state's class, a RESULT's notices, a class's
                     # model file format
-                    "mojolearn_estimator_class", "mojolearn_result_notice", "mojolearn_estimator_model_format")
+                    "mojolearn_estimator_class", "mojolearn_result_notice", "mojolearn_estimator_model_format",
+                    # ABI 12 (lane CORE-VERIFY): the core verify every generated adapter's verify() calls, and the digest
+                    # of a RESULT
+                    "mojolearn_verify_count", "mojolearn_verify_name", "mojolearn_verify_find", "mojolearn_verify_run",
+                    "mojolearn_verify_coverage", "mojolearn_result_digest")
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
 COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
@@ -167,6 +176,9 @@ def mojo_name(define):
         return "abi", "MEMBER_" + define[len("MOJOLEARN_"):]
     if define == "MOJOLEARN_CORE_ABI_VERSION":
         return "capi", "CAPI_ABI_VERSION"
+    if define.startswith("MOJOLEARN_VERIFY_"):
+        # ABI 12 (lane CORE-VERIFY): the core verify's lane word, flag, kinds and outcomes
+        return "verify", "VERIFY_" + define[len("MOJOLEARN_VERIFY_"):]
     return None
 
 
@@ -177,11 +189,16 @@ MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_
                    "estimator_list_words": "MOJOLEARN_HANDLE_",
                    "stages": "MOJOLEARN_STAGE_", "inputs": "MOJOLEARN_INPUT_", "outputs": "MOJOLEARN_OUTPUT_",
                    "roles": "MOJOLEARN_ROLE_", "scores": "MOJOLEARN_SCORE_", "device_codes": "MOJOLEARN_DEVICE_",
-                   "mode_codes": "MOJOLEARN_MODE_"}
+                   "mode_codes": "MOJOLEARN_MODE_",
+                   # ABI 12 (lane CORE-VERIFY): the manifest's verify words (tools/ops/gen_member_schema.py
+                   # `manifest_verify`), which every generated adapter's verify() reads
+                   "verify_kinds": "MOJOLEARN_VERIFY_KIND_", "verify_outcomes": "MOJOLEARN_VERIFY_OUTCOME_",
+                   "verify_flags": "MOJOLEARN_VERIFY_FLAG_"}
 MANIFEST_SPELLINGS = {("value_kinds", "str"): "TEXT", ("value_kinds", "None"): "NONE",
                       ("value_kinds", "tuple"): "NUMBERS", ("value_kinds", "list"): "NUMBERS",
                       ("inputs", "sample_weight"): "WEIGHTS"}
-MANIFEST_SCALARS = {"classes_labels": "MOJOLEARN_CLASSES_LABELS", "abi_version": "MOJOLEARN_CORE_ABI_VERSION"}
+MANIFEST_SCALARS = {"classes_labels": "MOJOLEARN_CLASSES_LABELS", "abi_version": "MOJOLEARN_CORE_ABI_VERSION",
+                    "verify_all": "MOJOLEARN_VERIFY_ALL"}
 
 
 def manifest_problems(root, defines):
