@@ -1,0 +1,368 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE FUNCTION ENTRY OF `lm_corpus.prepare`, `lm_corpus.require_vocabulary` AND `lm_corpus.tokenizer_for` (lane LM1,
+pass 3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.5), and THE ADOPTION of the LM_TOKENIZER family's state
+outputs (`tok_state_mint`). The Python door's sequences (bindings/lm_corpus_public_native_door.mojo `_prepare`
+:154-214, `_require_vocabulary` :526-534, `tokenizer_for` :650-653, `_expected_vocabulary` :493-523) and the tokenizer
+door's vocabulary forms (bindings/tokenizer_public_native_door.mojo `tokenizer_bpe_for` :1948-1964,
+`tokenizer_bpe_export` :1967-1986) moved into core over the bodies they already call: core/lm_corpus_prepare_run.mojo
+`corpus_prepare_run` (files, hashing, BPE training and the whole-corpus encode, no Python), and
+tokenizer/tokenizer_member.mojo's loaders. ONE BODY: nothing here computes on the corpus.
+
+THE ENTRY (`lm_corpus_entry_v1`, table LM_CORPUS_ABI, layout "descriptor": 4 addresses, 12 ints, 0 floats; the schema
+core/schema/functions/lm_corpus.json packs the same places):
+  a: 0 corpus / model text (UTF-8), 1 cache_dir text (0: None), 2 the vocabulary text (a path, or the pair's first),
+     3 the pair's second text (vocab.bpe; 0: not a pair)
+  q: 0 a[0]'s byte count, 1 a[1]'s (-1 None), 2 unused, 3 a[2]'s, 4 a[3]'s (-1 not a pair), 5 the vocabulary / tokenizer
+     state handle (0: none), 6 vocab_size, 7 min_frequency, 8 vocab_sample_bytes, 9 document_bytes, 10 batch_documents,
+     11 1 when progress was given (refused)
+  operation 0 prepare            -> the result word: a NEW TokenizedCorpus state handle (the caller frees it)
+  operation 1 require_vocabulary -> the result word: the tokenizer's handle, as given (the caller's own)
+  operation 2 tokenizer_for      -> the result word: the tokenizer's handle (a BpeTokenizer given: the same handle;
+                                    any other vocabulary: a NEW state the caller frees)
+`model` (require_vocabulary, tokenizer_for) is the record Python takes as a dict (a checkpoint state, a data schedule,
+a tokens manifest), as its JSON text: what data_schedule / describe / the manifest attribute answer on the C path.
+
+DEVICES: prepare runs on this library's column (the GPU column through the GPU tokenizer image's corpus bodies,
+tokenizer/gpu/corpus_gpu.mojo, what `device='gpu'` runs in Python: the same vocabulary and ids); the other two read
+records only.
+
+MODULE STATE: none (the states are the member store's, tokenizer/tokenizer_member.mojo). Cost: once per call; the
+corpus work is `corpus_prepare_run`'s (parallel inside the tokenizer bodies, as in Python). A TokenizedCorpus made here
+reads its manifest once more at its construction (Python published the one prepare read): one small file, once.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef, entry_ref_word, entry_ref_unresolved
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.member_schema import schema_find
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.member_host_door import member_host_new_named, member_host_named_refusal
+from core.member_schema_cache import schema_estimator_ref
+from core.member_state_table import member_state_find, member_state_mint
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.native_json_value import JsonDoc, json_parse
+from core.lm_corpus_files_run import corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize, corpus_run_resolve
+from core.lm_corpus_prepare_run import CorpusPrepareRequest, corpus_prepare_run
+from core.tokenizer_gpu_entry_table import TOK_GPU_OP_COUNT
+from tokenizer.gpu.corpus_gpu import corpus_gpu_entry_dispatch
+from tokenizer.impl.vocab_build import ranks_text
+from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle
+from tokenizer.train.emit import render_ranks
+from tokenizer.tokenizer_member import (
+    TOK_FAMILY, TOK_KIND_TOKENIZER, TOK_KIND_TRAINED, TOK_KIND_CORPUS, TOK_KIND_BATCHES, TokSlot, TokSlotPtr,
+    tok_member_slot, tok_member_pending, tok_member_drop, tok_adopt_token, tok_tokenizer_from_ranks,
+    tok_tokenizer_from_files, tok_tokenizer_from_trained, tok_expected_vocabulary, tok_require_vocabulary,
+    tok_kind_name, tok_classed,
+)
+
+comptime LM_CORPUS_ABI = "mojolearn.lm_corpus.functions.v1"
+comptime LM_CORPUS_OPERATIONS = "0 prepare -;1 require_vocabulary -;2 tokenizer_for -"
+comptime LM_CORPUS_OPERATION_COUNT = 3
+comptime LM_CORPUS_ADDRESSES = 4
+comptime LM_CORPUS_INTS = 12
+comptime LM_CORPUS_FLOATS = 0
+comptime LM_CORPUS_PREPARE = 0
+comptime LM_CORPUS_REQUIRE = 1
+comptime LM_CORPUS_TOKENIZER_FOR = 2
+
+comptime _VOCAB_TEXT = ("TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a "
+    + "BpeTokenizer or a TrainedBpeVocabulary")
+
+
+# ---------------------------------------------------------------- ADOPTION (tokenizer/tokenizer_member.mojo module note)
+
+
+def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """A state of schema estimator `name` from named values, minted into the C state table: the C library's
+    construction by name (core/member_host_door.mojo `member_host_new_named`, then `member_state_mint`; a full table
+    frees the new state), as core/msel_fn_entry.mojo `_mint_named`. Once per state made."""
+    var index = schema_find(name)
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
+    var first = member_host_named_refusal(schema_estimator_ref(index)[])
+    if first.byte_length() > 0:
+        raise Error(first)
+    var made = member_host_new_named(index, keys, values)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        raise error^
+
+
+def _token(handle: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, tok_adopt_token(handle))
+
+
+def tok_state_mint(kind: Int, member_handle: Int) raises -> Int:
+    """THE ADOPTION of a pending slot of this family (a state output: a method's [kind, member handle] block, a
+    function's new state): a C state of the kind's estimator made by name with the adoption token as its first text
+    parameter, its handle. The wiring lane's state-output path (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D3) calls this
+    for family 70. A refused adoption releases the pending slot. Once per state output."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var name = String("")
+    if kind == TOK_KIND_TOKENIZER:
+        name = String("BpeTokenizer")
+        keys.append(String("ranks_file"))
+        values.append(_token(member_handle))
+    elif kind == TOK_KIND_TRAINED:
+        name = String("TrainedBpeVocabulary")
+        keys.append(String("tokens"))
+        values.append(_token(member_handle))
+    elif kind == TOK_KIND_CORPUS:
+        name = String("TokenizedCorpus")
+        keys.append(String("tokens_dir"))
+        values.append(_token(member_handle))
+        keys.append(String("vocabulary_path"))
+        values.append(_token(member_handle))
+    elif kind == TOK_KIND_BATCHES:
+        name = String("TokenBatches")
+        keys.append(String("tokens_dir"))
+        values.append(_token(member_handle))
+        keys.append(String("batch"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, String("")))
+        keys.append(String("length"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, String("")))
+    else:
+        tok_member_drop(member_handle)
+        raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER state output of kind " + String(kind))
+    try:
+        return _mint_named(name, keys, values)
+    except error:
+        tok_member_drop(member_handle)
+        raise error^
+
+
+# ---------------------------------------------------------------- the descriptor's words
+
+
+def _text(address: Int, count: Int) raises -> String:
+    """`count` UTF-8 bytes at `address` (a lent text), copied once."""
+    if count <= 0 or address == 0:
+        return String("")
+    var raw = List[UInt8](capacity=count)
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    for i in range(count):  # small-loop(the bytes of one text argument, once per call)
+        raw.append(src[i])
+    var text = String(StringSlice(unsafe_from_utf8=Span(raw)))
+    _ = len(raw)
+    return text^
+
+
+def _slot_of(handle: Int) raises -> TokSlotPtr:
+    """The member slot of a C state handle of this family; any other state is refused in the vocabulary's words."""
+    var entry = member_state_find(handle)
+    if entry[].family != TOK_FAMILY:
+        raise Error(_VOCAB_TEXT)
+    return TokSlotPtr(unsafe_from_address=tok_member_slot(entry[].state))
+
+
+@fieldwise_init
+struct _Vocabulary(Movable):
+    """A vocabulary argument (prepare's `vocab`, tokenizer_for's `vocabulary`): its form (0 none, 1 a path, 2 a pair,
+    3 a state handle) and its words."""
+    var form: Int
+    var first: String
+    var second: String
+    var handle: Int
+
+
+def _vocabulary(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUntrackedOrigin]) raises -> _Vocabulary:
+    if Int(p[5]) != 0:
+        return _Vocabulary(3, String(""), String(""), Int(p[5]))
+    if a[2] == 0:
+        return _Vocabulary(0, String(""), String(""), 0)
+    var first = _text(a[2], Int(p[3]))
+    if Int(p[4]) >= 0 and a[3] != 0:
+        return _Vocabulary(2, first^, _text(a[3], Int(p[4])), 0)
+    return _Vocabulary(1, first^, String(""), 0)
+
+
+def _tokenizer_for(v: _Vocabulary, mut made: Bool) raises -> Int:
+    """`tokenizer_bpe_for` (bindings/tokenizer_public_native_door.mojo:1948-1964): a BpeTokenizer state as it is
+    (`made` False); a TrainedBpeVocabulary's tokens, a pair of files or a rank file as a NEW pending BpeTokenizer
+    (`made` True), its MEMBER handle; refused otherwise. Python loads these on the host (DEVICE_INSTALL); here on this
+    library's column (the same ids)."""
+    made = False
+    if v.form == 3:
+        var slot = _slot_of(v.handle)
+        if slot[].kind == TOK_KIND_TOKENIZER:
+            return v.handle
+        if slot[].kind == TOK_KIND_TRAINED:
+            made = True
+            return tok_member_pending(tok_tokenizer_from_trained(slot[].trained))
+        raise Error(_VOCAB_TEXT)
+    if v.form == 2:
+        made = True
+        return tok_member_pending(tok_tokenizer_from_files(v.first, v.second))
+    if v.form == 1:
+        made = True
+        return tok_member_pending(tok_tokenizer_from_ranks(v.first))
+    raise Error("TypeError: expected str, bytes or os.PathLike object, not NoneType")
+
+
+def _identity(handle: Int, made: Bool, mut sha: String) raises -> Int:
+    """The tokenizer's identity (`tokenizer_bpe_identity` :1925-1933): its digest into `sha`, its n_vocab. `made`: the
+    handle is this store's member handle of a pending tokenizer, else a C state handle."""
+    var slot: TokSlotPtr
+    if made:
+        slot = TokSlotPtr(unsafe_from_address=tok_member_slot(handle))
+    else:
+        var entry = member_state_find(handle)
+        if entry[].family != TOK_FAMILY:
+            raise Error("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported")
+        slot = TokSlotPtr(unsafe_from_address=tok_member_slot(entry[].state))
+    if slot[].kind != TOK_KIND_TOKENIZER:
+        raise Error("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported")
+    sha = slot[].sha.copy()
+    return slot[].n_ranks + 1
+
+
+def _require(model: String, have_model: Bool, handle: Int, made: Bool) raises:
+    """`_require_vocabulary` (:526-534): the record's expected identity first, then the tokenizer's."""
+    if not have_model:
+        raise Error("TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule "
+            + "dictionary")
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=model.byte_length())
+    var view = model.as_bytes()
+    for i in range(len(view)):  # small-loop(the record's JSON bytes, once per call)
+        raw.append(view[i])
+    var root = json_parse(doc, raw)
+    var expected = tok_expected_vocabulary(doc, root)
+    var sha = String("")
+    var n_vocab = _identity(handle, made, sha)
+    tok_require_vocabulary(doc, expected, sha, n_vocab)
+
+
+# ---------------------------------------------------------------- prepare
+
+
+def _corpus_gpu_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The GPU column's corpus entry (tokenizer/gpu/corpus_gpu.mojo `corpus_gpu_entry_dispatch`, the body of the GPU
+    tokenizer image's entry), compiled into this library: what `prepare(device='gpu')` reaches in Python."""
+    return corpus_gpu_entry_dispatch(operation, aa, na, pp, np, ff, nf, result, context, sink)
+
+
+def _export(v: _Vocabulary, mut request: CorpusPrepareRequest) raises:
+    """`tokenizer_bpe_export` (:1967-1986): the caller's vocabulary as its canonical rank text, rank count and source."""
+    if v.form == 3:
+        var slot = _slot_of(v.handle)
+        if slot[].kind == TOK_KIND_TRAINED:
+            var text = render_ranks(slot[].trained)
+            request.user = True
+            request.user_ranks = text^
+            request.user_count = slot[].trained.n_tokens()
+            request.user_source = String("TrainedBpeVocabulary")
+            return
+    var made = False
+    var handle = _tokenizer_for(v, made)
+    try:
+        var slot = TokSlotPtr(unsafe_from_address=tok_member_slot(handle)) if made else _slot_of(handle)
+        if slot[].bpe == 0:
+            raise Error("ValueError: tokenizer handle is not loaded")
+        request.user = True
+        request.user_ranks = _ranks_of(slot)
+        request.user_count = slot[].n_ranks
+        request.user_source = slot[].source.copy()
+    finally:
+        if made:
+            tok_member_drop(handle)
+
+
+def _ranks_of(slot: TokSlotPtr) raises -> String:
+    """The canonical rank text of a loaded tokenizer slot (`ranks_text` of its table)."""
+    var handle = MutPointer[BpeHandle, MutUntrackedOrigin](unsafe_from_address=slot[].bpe)
+    if not handle[].tok:
+        raise Error("ValueError: tokenizer handle is not loaded")
+    return ranks_text(handle[].tok.value().ranks)
+
+
+def _prepare(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUntrackedOrigin]) raises -> Int:
+    """`_prepare` (:154-214), in its order after the schema's checks (device, the five sizes, progress): vocab
+    'bytes' refused, the cache directory, the corpus path (expanded, normalised, resolved), the caller's vocabulary
+    exported, the preparation run, a TokenizedCorpus of what it found or made."""
+    if Int(p[11]) != 0:
+        raise Error("NotImplementedError: corpus preparation cannot invoke Python progress callbacks; inspect the "
+            + "returned manifest's native timing and document counters")
+    var v = _vocabulary(a, p)
+    if v.form == 1 and v.first == "bytes":
+        raise Error("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead "
+            + "of lm_corpus.prepare")
+    var cache = String("")
+    if Int(p[1]) < 0 or a[1] == 0:
+        var configured = corpus_env_lm_cache()
+        cache = corpus_run_normalize(corpus_run_expand(configured if configured != "" else String("~/.cache/mojolearn/lm")))
+    else:
+        cache = corpus_run_normalize(corpus_run_expand(_text(a[1], Int(p[1]))))
+    var corpus = corpus_run_resolve(corpus_run_normalize(corpus_run_expand(_text(a[0], Int(p[0])))))
+    var request = CorpusPrepareRequest(corpus, cache, Int(p[6]), Int(p[7]), Int(p[8]), Int(p[9]))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        request.gpu = True
+        request.gpu_entry = EntryRef(_corpus_gpu_entry, entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR,
+                                                                       TOK_GPU_OP_COUNT))
+    if v.form != 0:
+        _export(v, request)
+    var prepared = corpus_prepare_run(request)
+    var keys: List[String] = ["tokens_dir", "vocabulary_path"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, prepared.tokens_dir.copy()))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, prepared.ranks.copy()))
+    return _mint_named(String("TokenizedCorpus"), keys, values)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _run(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> Int:
+    if na != LM_CORPUS_ADDRESSES or np != LM_CORPUS_INTS or nf != LM_CORPUS_FLOATS or aa == 0 or pp == 0:
+        raise Error("RuntimeError: lm_corpus entry ABI: invalid request spans")
+    var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pp)
+    if operation == LM_CORPUS_PREPARE:
+        return _prepare(a, p)
+    var model = _text(a[0], Int(p[0]))
+    var have_model = a[0] != 0 and Int(p[0]) > 0
+    if operation == LM_CORPUS_REQUIRE:
+        var handle = Int(p[5])
+        if handle == 0:
+            raise Error("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported")
+        _require(model, have_model, handle, False)
+        return handle
+    if operation == LM_CORPUS_TOKENIZER_FOR:
+        var v = _vocabulary(a, p)
+        var made = False
+        var handle = _tokenizer_for(v, made)
+        try:
+            _require(model, have_model, handle, made)
+        except error:
+            if made:
+                tok_member_drop(handle)
+            raise error^
+        if not made:
+            return handle
+        return tok_state_mint(TOK_KIND_TOKENIZER, handle)
+    raise Error("RuntimeError: lm_corpus entry: unknown operation " + String(operation))
+
+
+def lm_corpus_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                       context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The lm_corpus entry (LM_CORPUS_ABI; module note). The result word: a state handle."""
+    try:
+        var handle = _run(operation, aa, na, pp, np, nf)
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        return 0
+    except error:
+        native_descriptor_report(tok_classed(error), context, sink)
+        return 1

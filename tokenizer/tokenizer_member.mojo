@@ -339,6 +339,10 @@ struct TokStore(Defaultable, Movable):
 
 comptime _STORE = SharedSlot[TokStore, "MojolearnLmTokenizerStoreV1", 1]
 comptime _SlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
+comptime TokSlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
+#: the family's number (docs/plans/C_LIBRARY_NN_SURFACE.md section 8; core/member_families.mojo
+#: MEMBER_FAMILY_LM_TOKENIZER, which the wiring lane adds with this number: numbers are never reused)
+comptime TOK_FAMILY = 70
 
 
 def _slot_address(index: Int) raises -> Int:
