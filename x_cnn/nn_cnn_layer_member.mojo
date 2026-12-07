@@ -30,13 +30,19 @@ wire-core's (docs/plans/WIRE_WAVE1_CONTRACT.md A2, A3): this module reads them b
   query 6  parameters()                   as state_dict   RESULT fields: the trainable arrays in order
   query 7  named_parameters()             as state_dict   the same fields (their names are the pairs' names)
   query 8  load_state_dict(arrays by name)  as state_dict self
+  query 9  pin_weights()                  Conv2d, Conv1d  self (the weights resident now; a GPU column's state keeps
+                                                          them resident anyway: x_cnn/nn_cnn_layers.mojo `pin`)
+  query 10 unpin_weights()                Conv2d, Conv1d  self (the pin dropped; the next call pins again)
   query 11 train(mode=True)               BatchNorm*, Dropout2d, BasicBlock   self
   query 12 eval()                         as train        self
 A Python method of a class that does not have it is refused in Python's AttributeError words.
 
 INPUTS. An array is float32 (refused in the door's words otherwise: `xcnn_f32`), row-major, or column-major (copied
-to row-major once, as the door copies a non-contiguous array). Borrowed for the call; a layer whose backward reads its
-forward input keeps a copy (x_cnn/nn_cnn_layers.mojo BUFFERS).
+to row-major once, as the door copies a non-contiguous array). A layer whose backward reads its forward input HOLDS it
+as the Python layer holds the array object (lane nn-cnn2: no copy): the caller's buffer, BORROWED until the next
+backward (the caller keeps it alive and unchanged until then; the schema says so on forward / transform / fit), or the
+member's row-major copy of a column-major input, kept (x_cnn/nn_cnn_layers.mojo BUFFERS). On a GPU column the kept
+input is the layer's resident copy.
 
 FITTED-STATE BLOCKS (EXPORT; IMPORT replaces one block, so a save walk and a load walk restore the layer, and an
 attribute assignment of Python is the import of that block):
@@ -84,12 +90,13 @@ from x_cnn.nn_cnn_admit import (
     NN_CNN_CONV2D, NN_CNN_CONV1D, NN_CNN_MAXPOOL2D, NN_CNN_AVGPOOL1D, NN_CNN_BATCHNORM2D, NN_CNN_BATCHNORM1D,
     NN_CNN_DROPOUT2D, NN_CNN_ADAPTIVE_AVG, NN_CNN_ADAPTIVE_MAX, NN_CNN_BASIC_BLOCK, NN_CNN_LAST_KIND, NN_CNN_CONV_FIXED,
     NN_CNN_POOL_FIXED, NN_CNN_BN_FIXED, NN_CNN_DROPOUT_FIXED, NN_CNN_ADAPTIVE_FIXED, NN_CNN_BLOCK_FIXED, nn_cnn_seed_of,
-    nn_cnn_py_error,
+    nn_cnn_py_error, nn_cnn_tail_count,
 )
 from x_cnn.nn_cnn_admit import _entropy as nn_cnn_entropy
 from x_cnn.nn_cnn_layers import (
     NnCnnConv, NnCnnPool, NnCnnBn, NnCnnDropout, NnCnnAdaptive, NnCnnBlock, nn_cnn_conv_new, nn_cnn_pool_new,
     nn_cnn_bn_new, nn_cnn_dropout_new, nn_cnn_adaptive_new, nn_cnn_block_new, nn_copy_in, nn_addr, NnF32P,
+    NN_CNN_DEVICE,
 )
 
 #: The bit every state handle of this module carries (module note).
@@ -104,6 +111,8 @@ comptime NN_CNN_Q_STATE_DICT = 5
 comptime NN_CNN_Q_PARAMETERS = 6
 comptime NN_CNN_Q_NAMED_PARAMETERS = 7
 comptime NN_CNN_Q_LOAD_STATE_DICT = 8
+comptime NN_CNN_Q_PIN_WEIGHTS = 9
+comptime NN_CNN_Q_UNPIN_WEIGHTS = 10
 comptime NN_CNN_Q_TRAIN = 11
 comptime NN_CNN_Q_EVAL = 12
 
@@ -249,9 +258,9 @@ def nn_cnn_slot_new(words: List[Float64]) raises -> NnCnnSlot:
     if kind < 0 or kind > NN_CNN_LAST_KIND:
         raise Error("member ABI: unknown CNN layer kind " + String(kind))
     var fixed = _fixed(kind)
-    if len(words) < fixed or len(words) != fixed + Int(words[fixed - 1]):
+    if len(words) < fixed or len(words) != fixed + nn_cnn_tail_count(words[fixed - 1]):
         raise Error("member ABI: a CNN layer of kind " + String(kind) + " takes " + String(fixed)
-            + " + (input_shape rank) parameters")
+            + " + (input_shape rank, or its deferred refusal's bytes) parameters")
     var slot = NnCnnSlot()
     slot.kind = kind
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
@@ -548,6 +557,11 @@ def _rows_input(slot: _SlotP, var x: NnIn, required: Bool) raises -> NnIn:
     as it is; any other X as it is."""
     if len(x.shape) != 2:
         return x^
+    var refusal = _input_shape_error(slot)
+    if refusal.byte_length() > 0:
+        # the door reads input_shape HERE (`_rows` :1634, `_bn_rows` :412): a value it cannot read is refused at this
+        # read, never at construction (x_cnn/nn_cnn_admit.mojo `_deferred_shape`)
+        raise Error(refusal)
     var shape = _input_shape(slot)
     if len(shape) == 0:
         if required:
@@ -578,6 +592,18 @@ def _input_shape(slot: _SlotP) -> List[Int]:
     return slot[].block.input_shape.copy()
 
 
+def _input_shape_error(slot: _SlotP) -> String:
+    """The refusal a row input's read of input_shape raises (Conv*, BatchNorm*, BasicBlock; "" none)."""
+    var kind = slot[].kind
+    if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
+        return slot[].conv.input_shape_error.copy()
+    if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+        return slot[].bn.input_shape_error.copy()
+    if kind == NN_CNN_BASIC_BLOCK:
+        return slot[].block.input_shape_error.copy()
+    return String("")
+
+
 def _forward_shape(slot: _SlotP, xs: List[Int]) raises -> List[Int]:
     """The output shape of a forward of an input of extents `xs` (the shape the caller's dst must have)."""
     var kind = slot[].kind
@@ -597,24 +623,32 @@ def _forward_shape(slot: _SlotP, xs: List[Int]) raises -> List[Int]:
 
 
 def nn_cnn_forward_into(slot: _SlotP, entry: EntryRef, x: Int, xs: List[Int], y: Int) raises:
-    """One forward of the layer: x (the caller's extents `xs`) into y (`_forward_shape(xs)`), the input kept where
-    the backward reads it. The one body the C member and the native check call."""
+    """One forward of the layer: x (the caller's extents `xs`) into y (`_forward_shape(xs)`), the caller's x held
+    where the backward reads it (borrowed until the next backward: x_cnn/nn_cnn_layers.mojo BUFFERS). The one body the
+    C member and the native check call."""
+    nn_cnn_forward_kept(slot, entry, x, xs, y, List[Float32]())
+
+
+def nn_cnn_forward_kept(slot: _SlotP, entry: EntryRef, x: Int, xs: List[Int], y: Int, var owned: List[Float32]) raises:
+    """`nn_cnn_forward_into` with `owned`: the row-major copy the member made of a column-major x (x is its address),
+    kept by a layer whose backward reads its input (no copy), else dropped after the call."""
     var kind = slot[].kind
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
         var x4 = slot[].conv.four(xs)
         slot[].conv.forward(entry, x, x4, y)
-        slot[].conv.keep_copy(x, x4)
+        slot[].conv.keep(x, x4, owned^)
     elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
         slot[].pool.forward(entry, x, slot[].pool.four(xs), y)
     elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
         slot[].bn.forward(entry, x, xs, y)
-        slot[].bn.keep_copy(x)
+        slot[].bn.keep(x, owned^)
     elif kind == NN_CNN_DROPOUT2D:
         slot[].drop.forward(entry, x, xs, y)
     elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
         slot[].adaptive.forward(entry, x, xs, y)
     else:
         slot[].block.forward(entry, x, xs, y)
+        slot[].block.hold(owned^)
 
 
 def _backward_shape(slot: _SlotP, gs: List[Int]) raises -> List[Int]:
@@ -670,10 +704,19 @@ def nn_cnn_backward_into(slot: _SlotP, entry: EntryRef, g: Int, gs: List[Int], d
         slot[].block.backward(entry, g, gs, dx)
 
 
-def _forward(slot: _SlotP, call: _CallP, x: NnIn, name: String) raises:
+def _owned_of(mut x: NnIn) -> List[Float32]:
+    """The member's row-major copy inside `x` (empty: x is the caller's buffer), taken out by swap (the aggregate stays
+    whole; its address stays the copy's: the heap buffer does not move)."""
+    var owned = List[Float32]()
+    swap(owned, x.owned)
+    return owned^
+
+
+def _forward(slot: _SlotP, call: _CallP, var x: NnIn, name: String) raises:
     var oshape = _forward_shape(slot, x.shape)
     var out = nn_cnn_out(call, 0, name, oshape)
-    nn_cnn_forward_into(slot, _entry(call), x.address, x.shape, out.address)
+    var owned = _owned_of(x)
+    nn_cnn_forward_kept(slot, _entry(call), x.address, x.shape, out.address, owned^)
     nn_cnn_finish(call, out^)
 
 
@@ -681,10 +724,12 @@ def _backward(slot: _SlotP, call: _CallP, cls: String) raises:
     var g = nn_cnn_array(call, 0, "grad_out", "backward", cls)
     var kind = slot[].kind
     if (kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D) and _given(call, 1):
-        # `backward(grad_out, x)`: the explicit input replaces the kept one (`_conv_backward_fields` :556-563)
+        # `backward(grad_out, x)`: the explicit input replaces the kept one (`_conv_backward_fields` :556-563), held as
+        # the forward's is (borrowed until the next backward; on a GPU column its one upload)
         var x = nn_cnn_array(call, 1, "x", "backward", cls)
         var x4 = slot[].conv.four(x.shape)
-        slot[].conv.keep_copy(x.address, x4)
+        var owned = _owned_of(x)
+        slot[].conv.take_input(_entry(call), x.address, x4, owned^)
     elif _given(call, 1):
         raise Error("TypeError: " + cls + ".backward() takes 2 positional arguments but 3 were given")
     var dshape = _backward_shape(slot, g.shape)
@@ -702,7 +747,8 @@ def _transform(slot: _SlotP, call: _CallP, cls: String) raises:
     var rows = oshape[0]
     var flat: List[Int] = [rows, xcnn_size(oshape) // rows if rows > 0 else 0]
     var out = nn_cnn_out(call, 0, "result", flat)
-    nn_cnn_forward_into(slot, _entry(call), x.address, x.shape, out.address)
+    var owned = _owned_of(x)
+    nn_cnn_forward_kept(slot, _entry(call), x.address, x.shape, out.address, owned^)
     nn_cnn_finish(call, out^)
 
 
@@ -724,10 +770,50 @@ def _fit(slot: _SlotP, call: _CallP, cls: String) raises:
         try:
             var y = List[Float32](length=x.count(), fill=Float32(0))
             slot[].bn.forward(_entry(call), x.address, x.shape, nn_addr(y))
-            slot[].bn.keep_copy(x.address)
+            var owned = _owned_of(x)
+            slot[].bn.keep(x.address, owned^)
             _ = y^
         finally:
             slot[].bn.training = was
+
+
+def nn_cnn_sync(slot: _SlotP, entry: EntryRef) raises:
+    """Every value a reader needs made current on the host (an export, state_dict, a digest, an import that writes part
+    of a block): on a GPU column the resident gradients, running statistics, winners and mask read back once (the
+    doors' `_conv_gradient`, `_sync_running`, `_grads_host`, `_layer_indices`, `xcnn_dropout_mask`); the adaptive
+    pools' dividing-route winners taken from the inner pool. A few compares when nothing is pending; never inside a
+    forward or a backward."""
+    var kind = slot[].kind
+    if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
+        slot[].conv.sync(entry)
+    elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
+        slot[].pool.sync(entry)
+    elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+        slot[].bn.sync(entry)
+    elif kind == NN_CNN_DROPOUT2D:
+        slot[].drop.sync(entry)
+    elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
+        slot[].adaptive.sync(entry)
+    else:
+        slot[].block.sync(entry)
+
+
+def nn_cnn_release(slot: _SlotP, entry: EntryRef) raises:
+    """Every resident array of the state freed (its FREE; GPU column only)."""
+    comptime if NN_CNN_DEVICE:
+        var kind = slot[].kind
+        if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
+            slot[].conv.release(entry)
+        elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
+            slot[].pool.release(entry)
+        elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+            slot[].bn.release(entry)
+        elif kind == NN_CNN_DROPOUT2D:
+            slot[].drop.release(entry)
+        elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
+            slot[].adaptive.release(entry)
+        else:
+            slot[].block.release(entry)
 
 
 def _no_method(cls: String, method: String) raises:
@@ -776,6 +862,7 @@ def _state_dict(slot: _SlotP, call: _CallP, trainable_only: Bool) raises:
     """`state_dict()` (every array and BatchNorm's num_batches_tracked, in PyTorch's order and names) or
     `parameters()` / `named_parameters()` (the trainable arrays: names ending in weight or bias), as copies in RESULT
     fields (`xcnn_layer_state`, `xcnn_layer_parameters`)."""
+    nn_cnn_sync(slot, _entry(call))
     var names = List[String]()
     var arrays = List[List[Float32]]()
     var shapes = List[List[Int]]()
@@ -946,11 +1033,14 @@ def _bn_load_commit(mut bn: NnCnnBn, var load: NnBnLoad):
         bn.running_mean = load.arrays[k].copy()
         bn.running_var = load.arrays[k + 1].copy()
         bn.tracked = load.tracked
+        bn.running_changed()
 
 
 def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     """`load_state_dict(sd)`: the names (strict), every array admitted and built first, then written (BasicBlock all
-    or nothing: `xcnn_block_state` :1798-1823)."""
+    or nothing: `xcnn_block_state` :1798-1823). Pending resident values are read back first (an untouched one keeps
+    its value); the replaced weights are pinned again and the running statistics uploaded again at the next forward."""
+    nn_cnn_sync(slot, _entry(call))
     var names = List[String]()
     for i in range(call[].array_count):  # small-loop(the given names: at most a dozen)
         names.append(_array_key(call, i))
@@ -964,6 +1054,7 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
         var load = _conv_load_prepare(slot[].conv, given, call, String(""))
         slot[].conv.weight = load.weight^
         slot[].conv.bias_ = load.bias^
+        slot[].conv.weights_changed()
         return
     if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
         _check_names(given, _bn_names(slot[].bn, String("")), "BatchNorm")
@@ -1023,6 +1114,7 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     b.conv2.weight = c2.weight^
     b.conv2.bias_ = c2.bias^
     _bn_load_commit(b.bn2, n2^)
+    b.weights_changed()
 
 
 def _set_weights(slot: _SlotP, call: _CallP, cls: String) raises:
@@ -1070,6 +1162,17 @@ def _method(slot: _SlotP, call: _CallP) raises:
         if not _has_state_dict(kind):
             _no_method(cls, "load_state_dict")
         _load_state_dict(slot, call)
+    elif query == NN_CNN_Q_PIN_WEIGHTS or query == NN_CNN_Q_UNPIN_WEIGHTS:
+        # `pin_weights` / `unpin_weights` (conv door :1684-1697): weights resident on the device across calls. A C
+        # layer state on a GPU column keeps them resident already (pinned at its first resident call, again after
+        # they change: `NnCnnConv.pin`); pin_weights pins now, unpin_weights drops the pin (the next call pins
+        # again, as Python's `_auto_pin`). The CPU column's host image pins nothing (`_pin_values`' flag test).
+        if kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D:
+            _no_method(cls, "pin_weights" if query == NN_CNN_Q_PIN_WEIGHTS else "unpin_weights")
+        if query == NN_CNN_Q_PIN_WEIGHTS:
+            slot[].conv.pin(_entry(call))
+        else:
+            slot[].conv.unpin()
     elif query == NN_CNN_Q_TRAIN or query == NN_CNN_Q_EVAL:
         if kind != NN_CNN_BATCHNORM2D and kind != NN_CNN_BATCHNORM1D and kind != NN_CNN_DROPOUT2D \
                 and kind != NN_CNN_BASIC_BLOCK:
@@ -1221,6 +1324,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].scalars = _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + count - 1:
+        # an array block reads the host words: pending resident values read back first (`nn_cnn_sync`; nothing when
+        # none is pending)
+        nn_cnn_sync(slot, _entry(call))
         call[].dst = _array_view(slot, block - MEMBER_BLOCK_FAMILY)
     else:
         raise Error("member ABI: a " + nn_cnn_class_name(slot[].kind) + " member has no block " + String(block))
@@ -1265,14 +1371,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         return
     if block < MEMBER_BLOCK_FAMILY or block >= MEMBER_BLOCK_FAMILY + count - 1:
         raise Error("member ABI: a " + nn_cnn_class_name(kind) + " member has no block " + String(block))
+    # pending resident values read back first, so the blocks this import does not replace keep their values (the
+    # doors' setters read back likewise: `_set_running`'s `_sync_running`)
+    nn_cnn_sync(slot, _entry(call))
     var index = block - MEMBER_BLOCK_FAMILY
     var none = src.rows == 0 or src.dtype == MEMBER_NONE
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
         var n = len(slot[].conv.weight) if index == 0 or index == 2 else slot[].conv.outc
         if index == 0:
             _replace(slot[].conv.weight, src, n, "weight_")
+            slot[].conv.weights_changed()
         elif index == 1:
             _replace(slot[].conv.bias_, src, n, "bias_")
+            slot[].conv.weights_changed()
         elif none:
             slot[].conv.has_grad = False
         elif index == 2:
@@ -1299,6 +1410,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 _replace(slot[].bn.running_mean, src, c, "running_mean_")
             else:
                 _replace(slot[].bn.running_var, src, c, "running_var_")
+            slot[].bn.running_changed()
         elif none:
             slot[].bn.has_grad = False
         elif index == 4:
@@ -1315,17 +1427,22 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if kind == NN_CNN_DROPOUT2D:
         if none:
             slot[].drop.has_mask = False
+            slot[].drop.mask_on_dev = False
             slot[].drop.mask = List[Float32]()
             return
-        # mask_ = v (the `mask_` setter): the words replace the last forward's mask, whose shape they keep
+        # mask_ = v (the `mask_` setter): the words replace the last forward's mask, whose shape they keep; the host
+        # mask from now on (`_mask_dev = None`)
         if not slot[].drop.has_mask:
             raise Error("ValueError: mojolearn core: mask_ takes the shape of a training forward's input; none ran")
-        _replace(slot[].drop.mask, src, len(slot[].drop.mask), "mask_")
+        var words = List[Float32]()
+        _replace(words, src, xcnn_size(slot[].drop.mask_shape), "mask_")
+        slot[].drop.set_mask(words^)
         return
     if kind == NN_CNN_BASIC_BLOCK:
         var codes = _block_arrays(slot)
         var p = _block_ref(slot, codes[index])
         _replace(p[], src, len(p[]), "a BasicBlock array")
+        slot[].block.weights_changed()
         return
     # indices_ = v (the pools' setter): int32 winners of the last forward's output shape
     var is_pool = kind <= NN_CNN_AVGPOOL1D
@@ -1338,15 +1455,16 @@ def _import(slot: _SlotP, call: _CallP) raises:
         return
     if not has:
         raise Error("ValueError: mojolearn core: indices_ takes the shape of a max forward's output; none ran")
-    var n = len(slot[].pool.idx) if is_pool else len(slot[].adaptive.idx)
+    var n = xcnn_size(slot[].pool.idx_shape) if is_pool else xcnn_size(slot[].adaptive.idx_shape)
     if src.dtype != MEMBER_I32 or src.rows * src.cols != n:
         raise Error("TypeError: pool indices must be contiguous native int32")
     var words = List[Int32](length=n, fill=Int32(0))
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=src.data), count=n)
+    # the host winners from now on (the setter's `_idx_dev = None`)
     if is_pool:
-        slot[].pool.idx = words^
+        slot[].pool.set_indices(words^)
     else:
-        slot[].adaptive.idx = words^
+        slot[].adaptive.set_indices(words^)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1363,6 +1481,14 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(nn_cnn_slot_new(_words_of(call)))
         return 0
     if operation == MEMBER_OP_FREE:
+        comptime if NN_CNN_DEVICE:
+            # the state's resident arrays go with it (the owner's finalizer in Python); a refused free of one does not
+            # keep the state (its handle is released below either way)
+            var live = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            try:
+                nn_cnn_release(live, _entry(call))
+            except:
+                pass
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0

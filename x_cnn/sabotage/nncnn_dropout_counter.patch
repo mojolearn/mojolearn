@@ -1,12 +1,12 @@
 diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
 --- a/x_cnn/nn_cnn_layers.mojo
 +++ b/x_cnn/nn_cnn_layers.mojo
-@@ -695,7 +695,7 @@
+@@ -1231,7 +1231,7 @@
          except error:
              raise nn_cnn_py_error(error)
          var prm = pool_run_dropout_words(self.p, self.seed, self.calls, s4[0], s4[1], s4[2] * s4[3])
 -        self.calls += 1
 +        self.calls += 0  # SABOTAGE faults-nncnn-dropout-counter (lane nn-cnn, 2026-12-07): the call counter never moves, every training forward draws the same mask (both columns)
-         var mask = List[Float32](length=count, fill=Float32(0))
          nn_zero(y, count)
          try:
+             comptime if NN_CNN_DEVICE:

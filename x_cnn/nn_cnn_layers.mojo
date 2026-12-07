@@ -1505,6 +1505,7 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
     var r2_shape: List[Int]
     var x_shape: List[Int]
     var has_fwd: Bool
+    var x_owned: List[Float32]   # the member's row-major copy of a column-major input conv1 / the shortcut hold
     # GPU column: the chain's resident arrays (`_forward_chain` / `_block_backward_chain` slot names)
     var x_dev: NnDev
     var c1_dev: NnDev
@@ -1545,6 +1546,7 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         self.r2_shape = List[Int]()
         self.x_shape = List[Int]()
         self.has_fwd = False
+        self.x_owned = List[Float32]()
         self.x_dev = NnDev()
         self.c1_dev = NnDev()
         self.b1_dev = NnDev()
@@ -1575,6 +1577,11 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
     def out_shape(self, xs: List[Int]) raises -> List[Int]:
         var s1 = self.conv1.out_shape(xs)
         return self.conv2.out_shape(s1)
+
+    def hold(mut self, var owned: List[Float32]):
+        """The member's row-major copy of the last forward's input (empty: the caller's buffer, borrowed): the buffer
+        conv1's and the shortcut's kept views read at the backward (CPU column), held as the door holds its copy."""
+        self.x_owned = owned^
 
     def weights_changed(mut self):
         """An import or load_state_dict replaced sublayer arrays: the pinned weights and the resident running
