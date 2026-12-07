@@ -118,6 +118,7 @@ from transformer.causal_lm_public_impl import (
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
+from transformer.causal_options_core import causal_options_admit
 from transformer.causal_checkpoint_hash import (
     CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
     causal_py_bools, causal_py_shape, causal_py_options,
@@ -1398,24 +1399,17 @@ struct CausalOptions(Copyable, Movable):
 
 
 def causal_stream_options(mut s: CausalCoreStream, o: CausalOptions, vocab: Int) raises:
-    """The door's `_options` (:2935-2977): the checks in its order and words."""
-    s.greedy = o.greedy
-    if not s.greedy and not o.seed_given:
-        raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
-    if o.seed_given:
-        s.seed = o.seed
-    s.temperature = Float32(o.temperature)
-    s.top_k = o.top_k
-    s.top_p = o.top_p
-    if s.temperature <= 0 or not isfinite(s.temperature) or s.top_k < 0 or s.top_k > vocab or s.top_p <= 0 or s.top_p > 1 or not isfinite(s.top_p):
-        raise Error("generation: invalid temperature, top_k or top_p")
-    for k in range(len(o.eos)):  # small-loop(the eos token id arguments)
-        if o.eos[k] < 0 or o.eos[k] >= vocab:
-            raise Error("generation: EOS id is outside vocabulary")
-        s.eos.append(o.eos[k])
-    s.pad = (s.eos[0] if len(s.eos) else 0) if not o.pad_given else o.pad
-    if s.pad < 0 or s.pad >= vocab:
-        raise Error("generation: pad id is outside vocabulary")
+    """The door's `_options` (:2935-2977): ONE BODY with the door (lane lm3c: transformer/causal_options_core.mojo
+    `causal_options_admit`, which the door calls after its type checks)."""
+    var w = causal_options_admit(o.greedy, o.seed_given, o.seed, o.temperature, o.top_k, o.top_p, o.eos, o.pad_given,
+                                 o.pad, vocab)
+    s.greedy = w.greedy
+    s.seed = w.seed
+    s.temperature = w.temperature
+    s.top_k = w.top_k
+    s.top_p = w.top_p
+    s.eos = w.eos.copy()
+    s.pad = w.pad
 
 
 def causal_stream_new(m: CausalCoreModel, var prompt: List[Int32], b: Int, l: Int, maximum: Int,

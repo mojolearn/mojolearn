@@ -77,6 +77,7 @@ from core.native_archive_write import NativeArchiveMember, archive_owned, archiv
 from core.fitted_digest import fitted_digest_hex
 from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from transformer.causal_checkpoint_hash import CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum
+from transformer.causal_options_core import causal_options_admit
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -2947,33 +2948,38 @@ def _options(mut mods: NativeModules, mut s: GenerationHandle, options: PythonOb
     # recorded in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch
     s.sampling_policy = 0
+    # ONE BODY (lane lm3c): the door UNPACKS (the Python types, the seed's
+    # range) and the checks run in transformer/causal_options_core.mojo
+    # `causal_options_admit`, the C library's too. One order change: an EOS
+    # value of the wrong type is now refused before an out-of-range
+    # temperature / top_k / top_p (an input with both faults).
     if not s.greedy and options[1] is None:
         raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
+    var seed = UInt64(0)
     if options[1] is not None:
         if py_type(options[1]) is not g[].bi.int or Bool(py=options[1] < 0) or Bool(py=options[1] >= py_call(g[].bi.int, "18446744073709551616")):
             raise Error("generation: seed must be an integer in [0, 2**64)")
         var halves = py_call(g[].bi.divmod, options[1], py_call(g[].bi.int, "4294967296"))
-        s.seed = (UInt64(Int(py=halves[0])) << 32) | UInt64(Int(py=halves[1]))
-    s.temperature = Float32(Float64(py=options[2]))
-    s.top_k = Int(py=options[3])
-    s.top_p = Float64(py=options[4])
-    var v = Int(py=s.model.vocab_size)
-    if s.temperature <= 0 or not isfinite(s.temperature) or s.top_k < 0 or s.top_k > v or s.top_p <= 0 or s.top_p > 1 or not isfinite(s.top_p):
-        raise Error("generation: invalid temperature, top_k or top_p")
+        seed = (UInt64(Int(py=halves[0])) << 32) | UInt64(Int(py=halves[1]))
+    var eos = List[Int]()
     if options[5] is not None:
         var values = options[5]
         if py_type(values) is g[].bi.int:
             values = py_ints([Int(py=values)])
-        for i in range(len(values)):  # driver-loop: over eos token id arguments
+        for i in range(len(values)):  # driver-loop: over eos token id arguments (UNPACK)
             if py_type(values[i]) is not g[].bi.int:
                 raise Error("generation: eos_token_id must be integer or sequence of integers")
-            var id = Int(py=values[i])
-            if id < 0 or id >= v:
-                raise Error("generation: EOS id is outside vocabulary")
-            s.eos.append(id)
-    s.pad = (s.eos[0] if len(s.eos) else 0) if options[6] is None else Int(py=options[6])
-    if s.pad < 0 or s.pad >= v:
-        raise Error("generation: pad id is outside vocabulary")
+            eos.append(Int(py=values[i]))
+    var w = causal_options_admit(s.greedy, options[1] is not None, seed, Float64(py=options[2]), Int(py=options[3]),
+                                 Float64(py=options[4]), eos, options[6] is not None,
+                                 0 if options[6] is None else Int(py=options[6]), Int(py=s.model.vocab_size))
+    s.seed = w.seed
+    s.temperature = w.temperature
+    s.top_k = w.top_k
+    s.top_p = w.top_p
+    for i in range(len(w.eos)):  # small-loop(the admitted eos ids)
+        s.eos.append(w.eos[i])
+    s.pad = w.pad
 
 
 def causal_lm_stream_binding(mut mods: NativeModules, model: PythonObject, value: PythonObject, maximum: PythonObject, options: PythonObject) raises -> PythonObject:
