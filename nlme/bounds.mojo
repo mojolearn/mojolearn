@@ -41,6 +41,10 @@ struct NlmeFree(Copyable, Movable):
     var hi: List[Float64]
     var log_out: List[Bool]
     var hold: List[Float64]
+    #: the structural THETAs' initial values as the settings give them (lane SFIX-BIO): a FIXED THETA reports this
+    #: value exactly (theta_fixed's contract: "keeps its initial value"); exp(log(v)) of `hold` rounds (20.0 came back
+    #: 19.999999999999996). Empty without a map
+    var given: List[Float64]
     var idx: List[Int]
 
     def __init__(out self):
@@ -52,6 +56,7 @@ struct NlmeFree(Copyable, Movable):
         self.hi = List[Float64]()
         self.log_out = List[Bool]()
         self.hold = List[Float64]()
+        self.given = List[Float64]()
         self.idx = List[Int]()
 
     def n_free(self) -> Int:

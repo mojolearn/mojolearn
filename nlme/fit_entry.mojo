@@ -46,6 +46,7 @@ from nlme.layout import MKMAX, MQ, MC, METHOD_SAEM, DG_STRIDE, DG_PRED, DG_IPRED
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
 from nlme.fit import NlmeColumn, NlmeRequest
+from nlme.bounds import FREE_FIXED
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.saem_types import SaemSettings, SaemFitResult
 from nlme.pack_run import (
@@ -499,6 +500,13 @@ def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
         _pack_saem(out, sres, req.sh, n_sub)
         return out^
     var res = C.fit(rec^, req)
+    if req.free.mapped:
+        # a FIXED structural THETA reports its initial value exactly (theta_fixed: "keeps its initial value"); the
+        # optimiser held log(v), whose exp rounds (lane SFIX-BIO: 20.0 came back 19.999999999999996,
+        # smoke_p3nlme.h:283). Its standard error stays NaN (the covariance step left it out)
+        for i in range(min(req.sh.k, len(req.free.given))):  # driver-loop: over the structural parameters
+            if req.free.code[i] == FREE_FIXED and i < len(res.rep):
+                res.rep[i] = req.free.given[i]
     return _pack(res, req.sh, order, sub_id, n_sub, n_obs)
 
 
