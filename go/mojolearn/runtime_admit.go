@@ -22,10 +22,14 @@ package mojolearn
 import "C"
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
+	"math/big"
 	"runtime"
 	"sort"
+	"strings"
 	"unsafe"
 )
 
@@ -293,6 +297,179 @@ func (o Outputs) State(name string) (Estimator, error) {
 		return nil, err
 	}
 	return typed(sm), nil
+}
+
+// ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) ----------
+
+// bindHeld keeps the construction's arrays (offer.held_arrays: an optimizer's params, the caller's own slices) and
+// hands them once to the hidden delivering method md (its other values None); a refusal there is returned (the
+// generated constructor then closes the model).
+func (m *Model) bindHeld(md *methodInfo, arrays []Array) error {
+	m.held = arrays
+	_, err := m.callAdmit(md, arrays, nil, nil, nil)
+	return err
+}
+
+// heldArrays are the arrays the construction keeps, passed in place of a method's "held" array.
+func (m *Model) heldArrays() []Array {
+	if m == nil {
+		return nil
+	}
+	return m.held
+}
+
+// deliverNamed hands a construction value given as named arrays (offer.dict_delivered: Python's dict form, sent as
+// None at New) to the delivering method md's named array block once.
+func (m *Model) deliverNamed(md *methodInfo, named map[string]Array) error {
+	arrs, keys := namedArrays(named)
+	_, err := m.callAdmit(md, arrs, keys, nil, nil)
+	return err
+}
+
+// TupleTexts is a keyword whose value is a list of tuples (offer.tuple_texts, nn1b W4): ONE TEXTS value, each tuple one
+// text, its fields joined by the unit separator "\x1f" (give an int field as strconv.FormatInt's text). The core splits
+// them.
+func TupleTexts(tuples ...[]string) Value {
+	joined := make([]string, len(tuples))
+	for i, t := range tuples {
+		joined[i] = strings.Join(t, "\x1f")
+	}
+	return Texts(joined...)
+}
+
+// Decimal is an integer beyond int64 (a function parameter the manifest marks "lent_text": a seed up to 2^64 - 1) as
+// its decimal text; the core reads the digits.
+func Decimal(digits string) Value { return Str(digits) }
+
+// dictAttribute is an attribute the manifest marks "dict_keys" (lack-b3 W-DICT): the float64 values read, by the
+// manifest's keys in order (no values: an empty map). Decoding only.
+func dictAttribute(m *Model, name string, keys []string) (map[string]float64, error) {
+	values, err := attributeVector[float64](m, name)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]float64, len(keys))
+	for i, k := range keys {
+		if i >= len(values) {
+			break
+		}
+		out[k] = values[i]
+	}
+	return out, nil
+}
+
+// sentinelAttribute is an int attribute the manifest marks "none_sentinel" (lack-b2 W9): each value equal to the
+// sentinel is nil (Python's None); an empty read is a nil slice.
+func sentinelAttribute(m *Model, name string, sentinel int64) ([]*int64, error) {
+	values, err := attributeVector[int64](m, name)
+	if err != nil || len(values) == 0 {
+		return nil, err
+	}
+	out := make([]*int64, len(values))
+	for i := range values {
+		if values[i] != sentinel {
+			out[i] = &values[i]
+		}
+	}
+	return out, nil
+}
+
+// DigestEntry is one (key, value) of a DigestDict.
+type DigestEntry struct {
+	Key   any
+	Value any
+}
+
+// DigestDict is a dict given to Digest in the caller's order (Python's dict); a Go map[string]any is taken too, in its
+// keys' sorted order (the core's walk hashes the leaves in name order, so a dict's order does not change the digest).
+type DigestDict []DigestEntry
+
+// DigestRecord is Python's result object given to Digest: its class name and its public fields in order.
+type DigestRecord struct {
+	Class  string
+	Fields []DigestEntry
+}
+
+// digestParts is THE ONE ENCODER of this adapter (offer.DIGEST_STRUCTURE, core/runtime_digest_value.mojo): a numeric
+// Array of float32 / float64 / int32 / int64 goes as the value itself (whole); any other value as its structure text
+// and the arrays inside it. It reads the value's structure only; nothing is computed.
+func digestParts(value any) (whole Array, structure string, items []Array) {
+	if a, ok := value.(Array); ok && a != nil {
+		switch a.DType() {
+		case Float32, Float64, Int32, Int64:
+			return a, "", nil
+		}
+	}
+	var b strings.Builder
+	var node func(v any)
+	hexs := func(raw []byte) {
+		b.WriteString(hex.EncodeToString(raw))
+		b.WriteByte(';')
+	}
+	node = func(v any) {
+		switch x := v.(type) {
+		case nil:
+			b.WriteByte('N')
+		case bool:
+			if x {
+				b.WriteByte('T')
+			} else {
+				b.WriteByte('F')
+			}
+		case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+			fmt.Fprintf(&b, "i%d;", x)
+		case *big.Int:
+			b.WriteString("i" + x.String() + ";")
+		case float32:
+			fmt.Fprintf(&b, "f%016x", math.Float64bits(float64(x)))
+		case float64:
+			fmt.Fprintf(&b, "f%016x", math.Float64bits(x))
+		case string:
+			b.WriteByte('s')
+			hexs([]byte(x))
+		case []byte:
+			b.WriteByte('b')
+			hexs(x)
+		case Array:
+			fmt.Fprintf(&b, "a%d;", len(items))
+			items = append(items, x)
+		case []any:
+			fmt.Fprintf(&b, "l%d;", len(x))
+			for _, it := range x {
+				node(it)
+			}
+		case DigestDict:
+			fmt.Fprintf(&b, "d%d;", len(x))
+			for _, e := range x {
+				node(e.Key)
+				node(e.Value)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(x))
+			for k := range x {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			fmt.Fprintf(&b, "d%d;", len(keys))
+			for _, k := range keys {
+				node(k)
+				node(x[k])
+			}
+		case DigestRecord:
+			fmt.Fprintf(&b, "d%d;", len(x.Fields)+1)
+			node("__class__")
+			node(x.Class)
+			for _, e := range x.Fields {
+				node(e.Key)
+				node(e.Value)
+			}
+		default:
+			b.WriteByte('o')
+			hexs([]byte(fmt.Sprintf("%T", v)))
+		}
+	}
+	node(value)
+	return nil, b.String(), items
 }
 
 // errAdmitShape is the refusal of a generated method whose caller gave a wrong count of variadic arrays.

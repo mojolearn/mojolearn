@@ -106,6 +106,9 @@ RUNTIME_NAMES = {
     "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
+    # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
+    "LentValue", "TupleTexts", "Decimal", "DigestEntry", "DigestDict", "DigestRecord", "bindHeld", "heldArrays",
+    "deliverNamed", "dictAttribute", "sentinelAttribute", "digestParts",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -286,6 +289,9 @@ def go_estimator_reason(e):
 def go_method_name(m):
     """The Go name of a method: its protocol's (Len, Items, At, Call) for a container or callable method, else
     Pascal of its PUBLIC name (offer.public_name: MCMC's fit is Python's `run`, Go's Run)."""
+    if offer.hidden(m):
+        # lane adapt2 (nn2b2 W2): the adapter's own call (bind_params through Model.bindHeld): unexported
+        return lower_first(pascal(offer.public_name(m)))
     return PROTOCOL_NAMES.get(m.get("protocol")) or pascal(offer.public_name(m))
 
 
@@ -401,6 +407,8 @@ def go_method_reason(m):
 
 
 def attribute_reason(a):
+    if offer.attribute_answer(a) is not None:
+        return None  # lane adapt2: answered without a plain read (accessor_parts)
     if a.get("c_pending"):
         # the C library refuses it in these words (mojo_template.py leaves it out the same way)
         return "C path: %s" % a["c_pending"]
@@ -555,8 +563,29 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
                 out.append("func %s() %s { return %s(%s, None()) }" % (none, kind, ctor, key))
                 out.append("")
             continue
-        if p.get("reading") == "named_arrays":
-            # nn3 (construct_with): delivered by a method's array block, never a named value (estimator_go)
+        if p.get("reading") in ("named_arrays", "held_arrays"):
+            # nn3 (construct_with): delivered by a method's array block, never a named value (estimator_go); lane
+            # adapt2 (offer.held_arrays): the kept arrays are New's positional []Array
+            continue
+        if p.get("bytes"):
+            # lane adapt2 (lm1 / lm2b BYTES): byte strings that may hold NUL bytes (MOJOLEARN_VALUE_BYTES)
+            out.append("// %s sets %s: byte strings (Python's list of bytes). %s" % (name, p["name"], param_doc(p)))
+            out.append("func %s(v ...[]byte) %s { return %s(%s, ByteStrings(v...)) }" % (name, kind, ctor, key))
+            out.append("")
+            continue
+        if offer.tuple_texts(p):
+            # lane adapt2 (nn1b W4): a list of tuples, each its fields as texts (an int as its decimal text)
+            out.append("// %s sets %s: a list of tuples, each given as its fields' texts. %s" % (
+                name, p["name"], param_doc(p)))
+            out.append("func %s(v ...[]string) %s { return %s(%s, TupleTexts(v...)) }" % (name, kind, ctor, key))
+            out.append("")
+            continue
+        if p.get("lent") and kind == "Option":
+            # lane adapt2 (wire-gen2 A10.4, "keep": false): its ARRAY is lent at any size
+            out.append("// %s sets %s (%s: give a Value; an array is lent to the model, never copied): %s" % (
+                name, p["name"], p["value"], param_doc(p)))
+            out.append("func %s(v Value) %s { return %s(%s, LentValue(v)) }" % (name, kind, ctor, key))
+            out.append("")
             continue
         one = single_type(p)
         if one is not None:
@@ -576,6 +605,12 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             out.append("// %s sets %s: %s" % (name, p["name"], param_text))
             out.append("func %s(v %s) %s { return %s(%s, %s) }" % (name, gotype, kind, ctor, key, conv))
             out.append("")
+            if p.get("lent_text"):
+                # lane adapt2 (nn2b2 W2): an integer beyond int64, as its decimal text
+                big = names.take(name + "Decimal", "%s parameter %s (its decimal text)" % (owner, p["name"]))
+                out.append("// %s sets %s to an integer beyond int64, given as its decimal digits." % (big, p["name"]))
+                out.append("func %s(digits string) %s { return %s(%s, Decimal(digits)) }" % (big, kind, ctor, key))
+                out.append("")
             if "None" in str(p["value"]).split("|"):
                 none = names.take(name + "None", "%s parameter %s (None)" % (owner, p["name"]))
                 out.append("// %s sets %s to None." % (none, p["name"]))
@@ -623,6 +658,13 @@ def positional(p, option, names, fixed):
         if p.get("list"):
             return "%s []int64" % arg, "%s(%s...)" % (option, arg)
         return "%s int64" % arg, "%s(%s)" % (option, arg)
+    # lane adapt2: option_funcs' byte-string and tuple-text forms
+    if p.get("bytes"):
+        return "%s [][]byte" % arg, "%s(%s...)" % (option, arg)
+    if offer.tuple_texts(p):
+        return "%s [][]string" % arg, "%s(%s...)" % (option, arg)
+    if p.get("lent"):
+        return "%s Value" % arg, "%s(%s)" % (option, arg)
     one = single_type(p)
     if one is not None and p.get("path"):
         return "%s string" % arg, "%s(%s)" % (option, arg)
@@ -872,7 +914,12 @@ def admit_method_go(names, t, m, var, made, call_options):
     go = go_method_name(m)
     formals, arrays, variadic, keys = [], [], None, "nil"
     fixed = {"opts", "e"}
+    order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
     for a in m.get("arrays") or []:
+        if offer.held_array(a) and not m.get("arrays_named"):
+            # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
+            order.append(("held", None))
+            continue
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         if m.get("arrays_named"):
@@ -882,9 +929,11 @@ def admit_method_go(names, t, m, var, made, call_options):
         if a.get("variadic"):
             formals.append("%s []Array" % arg)
             variadic = arg
+            order.append(("list", arg))
             continue
         formals.append("%s Array" % arg)
         arrays.append(arg)
+        order.append(("one", arg))
     sends = []
     for p in m.get("params") or []:
         if not (p.get("required") or p["name"] in (m.get("python_required") or [])) or p["name"] not in made:
@@ -895,6 +944,13 @@ def admit_method_go(names, t, m, var, made, call_options):
         sends.append(send)
     if variadic == "named":
         block = "arrs_, keys_ := namedArrays(%s)" % keys
+    elif len([f for f, _ in order if f != "one"]) > 1 or any(f == "held" for f, _ in order):
+        # (lane adapt2: the held arrays and the caller's lists, appended in the declared order)
+        parts = ["[]Array{}"]
+        for form, arg in order:
+            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg}[form]
+            parts = ["append(%s, %s)" % (parts[0], item)]
+        block = "arrs_, keys_ := %s, []string(nil)" % parts[0]
     elif variadic:
         block = "arrs_, keys_ := append([]Array{%s}, %s...), []string(nil)" % (", ".join(arrays), variadic)
     else:
@@ -941,6 +997,17 @@ def accessor_parts(a, known):
     """(Go result type, the expression that reads it from `e`, a doc tail) of an attribute's accessor; `known`: the
     estimator's attributes by name (a composed attribute's fields)."""
     key = go_str(a["name"])
+    answer = offer.attribute_answer(a)
+    if answer == "class_value":
+        return "string", "%s, nil" % go_str(str(a["class_value"])), " The class's constant (no core read)."
+    if answer == "param":
+        return "any", "e.base().Param(%s)" % key, " The construction value (the record; no fitted read)."
+    if answer == "dict_keys":
+        return ("map[string]float64", "dictAttribute(e.base(), %s, []string{%s})" % (
+            key, ", ".join(go_str(k) for k in a["dict_keys"])), " Python's dict over the manifest's keys.")
+    if answer == "none_sentinel":
+        return ("[]*int64", "sentinelAttribute(e.base(), %s, %d)" % (key, int(a["none_sentinel"])),
+                " An entry equal to %s is nil (Python's None); an empty read is nil." % a["none_sentinel"])
     if a.get("none"):
         # ABI 11 (audit-p3-n-rand N-1): always Python's None: no C read
         return "Array", "nil, nil", " Always Python's None: nil."
@@ -1036,8 +1103,17 @@ def estimator_go(names, e):
     # a required param_grid (ParameterGrid, ParameterSampler) is given entry by entry with its ParamGrid options, never
     # as one positional value (its option function takes (dict, key, candidates)); the core refuses it when none is
     # given
-    required = [p for p in e["params"] if p.get("required") and p.get("reading") not in ("param_grid", "named_arrays")]
+    required = [p for p in e["params"] if p.get("required")
+                and p.get("reading") not in ("param_grid", "named_arrays", "held_arrays")]
     formals, sends, args = [], [], []
+    # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the model keeps (the caller's slices, stepped in place),
+    # New's first argument, bound once through the hidden delivering method
+    held = []
+    for p, hm in offer.held_arrays(e):
+        arg = go_arg(p["name"], names, {"opts", "data"})
+        formals.append("%s []Array" % arg)
+        args.append(arg)
+        held.append((arg, lc + pascal(hm["name"]) + "Method"))
     construct_fit = e.get("construct_fit")
     fit_var = None
     if construct_fit is not None:
@@ -1095,9 +1171,31 @@ def estimator_go(names, e):
         out += ["\tarrs_, keys_ := namedArrays(%s)" % construct_with[1],
                 "\tif _, err_ := m_.callAdmit(%s, arrs_, keys_, nil, nil); err_ != nil {" % construct_with[2],
                 "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}"]
+    for arg, var in held:
+        out += ["\tif err_ := m_.bindHeld(%s, %s); err_ != nil {" % (var, arg), "\t\t_ = m_.Close()",
+                "\t\treturn nil, err_", "\t}"]
     out.append("\treturn &%s{m_}, nil" % t)
     out.append("}")
     out.append("")
+    for p, dm in offer.dict_delivered(e):
+        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays), sent as None at New and handed to the delivering
+        # method's named array block after it
+        nn = names.take("New" + t + "Named" + pascal(p["name"]), "estimator %s (its %s given as named arrays)" % (
+            t, p["name"]))
+        others = [x for x in required if x["name"] != p["name"]]
+        nformals, nsends = ["named map[string]Array"], ["With(%s, None())" % go_str(p["name"])]
+        for x in others:
+            formal, send = positional(x, made[x["name"]], names, {"opts", "named"})
+            nformals.append(formal)
+            nsends.append(send)
+        out.append("// %s makes a %s with %s given as named arrays (Python's dict form), handed to %s after the "
+                   "construction; the core checks both, in Python's words." % (nn, t, p["name"], dm["name"]))
+        out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + ["opts ...Option"]), t),
+                "\tm_, err_ := newModel(%s, append([]Option{%s}, opts...))" % (go_str(e["name"]), ", ".join(nsends)),
+                "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
+                "\tif err_ := m_.deliverNamed(%s, named); err_ != nil {" % (lc + pascal(dm["name"]) + "Method"),
+                "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}",
+                "\treturn &%s{m_}, nil" % t, "}", ""]
     if construct_fit is not None:
         out.append(method_info(fit_var, construct_fit))
         out.append("")
@@ -1349,6 +1447,9 @@ def function_go(names, f):
     if len(set(args)) != len(args):
         raise ValueError("go_template: function %s has two arrays of one Go name (%s): add a naming rule" % (
             f["path"], ", ".join(args)))
+    filled = offer.filled_from(f)
+    if filled:
+        return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
     lists = any(o.get("list") or o.get("per_item") or o.get("dtype") == "as_item" for o in f["outputs"])
     out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else ""), "",
@@ -1373,6 +1474,35 @@ def function_go(names, f):
         out.append("\treturn %s.call(arrays_, opts)" % var)
     out.append("}")
     out.append("")
+    return out + options, var
+
+
+def filled_function_go(names, f, go, var, filled):
+    """lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): a function whose C-only arrays / params the adapter fills
+    from ONE public argument of any Go value (digest(value)): runtime_admit.go digestParts, the one encoder; a numeric
+    Array goes as the argument itself, any other value as its structure text and the arrays inside it."""
+    src, farrays, fparams = filled
+    if len(farrays) != 1 or len(fparams) != 1:
+        raise ValueError("go_template: function %s fills %s / %s from %s: one array list and one text expected" % (
+            f["path"], farrays, fparams, src))
+    rest = [p for p in f["params"] if p["name"] not in fparams]
+    options, made = option_funcs(names, go, "function %s" % f["path"], rest, "Option", "With")
+    arg = go_arg(src, names, {"opts"})
+    out = ["var %s = &function{path: %s}" % (var, go_str(f["path"])), "",
+           "// %s is %s: %s" % (go, f["path"], sentence(f["doc"])),
+           "// %s is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, an Array, []any, a "
+           "map[string]any, a DigestDict or a DigestRecord, nested; the arrays inside are passed by view." % arg,
+           "// It returns the function's outputs by name: %s." % ", ".join(
+               "%s (%s)" % (o["name"], o["kind"]) for o in f["outputs"]),
+           "func %s(%s any, opts ...Option) (Outputs, error) {" % (go, arg),
+           "\twhole_, structure_, items_ := digestParts(%s)" % arg,
+           "\tif whole_ != nil {",
+           "\t\treturn %s.call([]fnArray{{%s, whole_, rankAsGiven}}, opts)" % (var, go_str(src)),
+           "\t}",
+           "\tarrays_ := appendList(nil, %s, items_, rankAsGiven)" % go_str(farrays[0]),
+           "\treturn %s.call(arrays_, append([]Option{With(%s, Str(structure_))}, opts...))" % (
+               var, go_str(fparams[0])),
+           "}", ""]
     return out + options, var
 
 
