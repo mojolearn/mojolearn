@@ -172,8 +172,9 @@ SchemaEstimator:
   ((k * 37 + j * 11) % 17 - 8) / 256, +1 for array 0), `digest` (Bool: this call's outputs, or the state it made,
   are the lane's digest; the last call with digest wins). A call's outputs (tensor id, state handle) are kept by
   index for later calls.
-- FIXTURES: `text` = 10 (lm1 G8: X = U8 1 x 44, the two documents back to back; y = I64 [22, 22]); `sequence_d8` = 11
-  (B 2, L 6, d_model 8, ramp X as rank 3); `sequence_d32` = 12 (B 1, L 5, d_model 32). A lane whose call's output is
+- FIXTURES (reconciled by wire-gen2 with A9 / B5.6: 10-12 are symbols / intervals / batches): `text` = 14 (lm1 G8:
+  X = U8 1 x 44, the two documents back to back; y = I64 [22, 22]); `sequence_d8` = 15 (B 2, L 6, d_model 8, ramp X
+  as rank 3); `sequence_d32` = 16 (B 1, L 5, d_model 32); the core reads none of these numbers (A9). A lane whose call's output is
   a STATE digests the minted state's `member_digest_hex` and frees it. `VerifyFixture` gains `bytes` (List[UInt8]),
   `lengths` (List[Int64]) and `steps` (Int, the L of a rank-3 X): the generated `verify_fixture` sets them after the
   constructor (`fx.bytes = ...`).
@@ -206,7 +207,13 @@ RESULT field [family, handle].
 `SchemaMethod.names_kind` is THE rule (lane lack-b's field and numbers); lane lack-a's `names_rule` field is GONE.
 GEN writes `mK.names_kind = <n>` for every non-prefixed rule: one_to_one 0, prefixed 1 (default, no line), masked 2
 (RFE and the selectors: one body), onehot 3, polynomial 4, spline 5, kbins 6, keep_indicator 7, target 8, voting 9
-(SCHEMA_NAMES_VOTING), trees_embedding 11 (SCHEMA_NAMES_TREES_EMBEDDING), knn_imputer 12, additive_chi2 13.
+(SCHEMA_NAMES_VOTING), trees_embedding 11 (SCHEMA_NAMES_TREES_EMBEDDING), knn_imputer 12, additive_chi2 13; and
+(wire-gen2, lack-a2's two rules folded in) stacking 10 (SCHEMA_NAMES_STACKING) and keep_indicator 7 for
+IterativeImputer too (no attribute needed for these two). OWED IN CORE (wire-core): core/member_names.mojo still tests
+`m.names_rule == SCHEMA_NAMES_STACKING / _KEEP_INDICATOR`, which GEN no longer writes: dispatch kind 10 to
+`_stacking_names` (exclude 10 from the `member_names_by_rule` branch) and kind 7 to ONE keep-then-indicators body whose
+two index blocks are the PREP member's (EXTRA, ANCHOR) or the IterativeImputer owner's (FAMILY+14, +16) by the state's
+family; then the `names_rule` field and its four constants go.
 
 ## A7. Header (capi/mojolearn_core.h)
 
@@ -316,6 +323,38 @@ adapter answers it).
 8. The generated table imports `SchemaArray` from core.member_schema_types.
 9. core_words_agree: the generator now also requires `SCHEMA_TENSOR = 22`, `SCHEMA_NAMED_ARRAYS = 23` and
    `SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4` in core/member_schema_types.mojo (it stops with a clear line otherwise).
+
+STATUS (wire-gen2, at the merge of lane/wire-core's head of 2026-12-07 afternoon): 1-4, 6, 8, 9 are in core (A9);
+5 is in core as a field the core does not read yet (A9); 7 is half done (A8: names_kind is the field, but
+core/member_names.mojo still reads names_rule for stacking / keep_indicator: OWED, A8).
+
+Pass 2 (wire-gen2, the second-wave lanes' WIRING; each a NEW field or rule the generated tables now write):
+10. `SchemaMethod.out_absent_when_empty: Int` (0; a bit mask over the outputs, nn3b WIRING (2)): the reader leaves an
+    output's RESULT field out when its export block view is empty (rows * cols == 0 or data 0); a 1 x 1 MEMBER_I64
+    block stays int64 in the RESULT (nn3b (3)).
+11. `SchemaParam.handle_option: Int` (-1; lack-b3 W-SRC, pack `{"word_bits_option": k}`): the reader writes the given
+    state's C handle as int64 bits into option word k of the method (0 for None); the param packs nothing else.
+12. `out_when` of a FALSY condition is written `-2 - index` (nn-scvi W7: SCVI.get_elbo's scalar when return_mean, its
+    per-cell field otherwise; one output name may then appear twice under opposite conditions).
+13. `VerifyLane.calls_first: Bool` (False; nn2a W8 / nn2a2): core/core_verify.mojo `_fixture_fit_digest` runs
+    `lane.calls` on the lane's state BEFORE `_fixture_fit` (Sequential's layer methods and compile build the model the
+    fit trains) and then digests the fitted state (no call is marked digest).
+14. core/core_verify.mojo `_call_digest`: a lane whose estimator is a NAMED CONSTRUCTOR (SchemaEstimator.constructs >=
+    0: DistributedIVFIndex.from_index) resolves `lane.call_method` on the constructed class's entry (the state is that
+    class's). The generator already checks the call against the class's methods.
+15. lack-a2 W9 (capi `mojolearn_member_call_named`): op FIT whose method keeps no RESULT runs the plain fit with
+    `result` NULL, and takes an ARRAY BLOCK of the fit's keyword arrays (A3.1 (b)) before `member_state_fit`
+    (`member_fit_arrays`); the Python adapter sends GradientBoosting's eval_set / group_id / pairs / pairs_weight /
+    subgroup_id there (manifest param "array_block", "tuple_items"). A labels y in that call is coded as
+    mojolearn_member_fit codes it (classes MOJOLEARN_CLASSES_LABELS by the method's y spec).
+16. A8's names dispatch (stacking 10, keep_indicator 7 for IterativeImputer).
+17. Attributes: lack-a3's `SchemaAttribute.none_negative` / `state_blocks` (in core) are written by GEN (W15 / W16),
+    `state_fitted` whenever given; manifest-only keys `dict_keys` (lack-b3 W-DICT), `none_sentinel` (lack-b2 W9).
+18. Manifest: each method's applying sparse rule `{"rule", "output"}` (it was in the table only); output `"named"`
+    (nn-cnn W3: the member names its RESULT fields); method `python_property_setter` / `python_attribute_setters`
+    (nn-graph W5), `python_star`, `python_result` iter_values / iter_items, `python_returns` "tuple" (nn2a2);
+    estimator `model_file` (a tag the formats table lacks), `constructor` (must equal the name's suffix); functions
+    `python_pair` (lack-b2 W7), array `python_tuple` (p1b2 W-TUPLE); conformance `plain_transform` false (nn-scvi W8).
 
 ### B6. Function table (fork gen-fn: tools/ops/gen_function_schema.py; core/function_call.mojo and capi/tests/function_smoke.c are wire-core's)
 
