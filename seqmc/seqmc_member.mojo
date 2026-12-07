@@ -419,6 +419,9 @@ def seqmc_lengths(options: Int, option_count: Int, at: Int, n: Int, who: String,
         raise Error("member ABI: the lengths' option words end before their values")
     var p = _F64P(unsafe_from_address=options)
     var total = 0
+    # the sequences' room once (lane care-survival: both lists grew sequence by sequence)
+    off.reserve(count)
+    lens.reserve(count)
     for q in range(count):  # driver-loop: over the sequences (integer bounds)
         var v = p[at + 1 + q]
         var iv = Int(v) if v == v and v < 9.0e18 and v > -9.0e18 else -1
