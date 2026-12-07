@@ -404,7 +404,7 @@
     },
     {
       "name": "PartitionedProgram",
-      "conformance_verify": {"none": "Partitioned programs run in identical mode on the drivers' executors; the session-built program of its lane is DistributedProgram's multi-call lane with partition(stages=1, tensor_shards=1, microbatches=2) in place of distribute (GEN writes it from that lane when W9's calls form lands); capi/tests/smoke_p1c2.h runs partition -> fit -> state on the CPU library."},
+      "conformance_verify": {"none": "Partitioned programs run in identical mode on the drivers' executors; the session-built program of its lane is DistributedProgram's multi-call lane with partition(stages=1, tensor_shards=1, microbatches=2) in place of distribute (GEN writes it from that lane when W9's calls form lands); capi/tests/smoke_p1c2.h runs the DistributedProgram chain (the same make and method plumbing of autograd/owned_program_member.mojo); checks/native_tests/cross_vendor_trainer_c_check.mojo case 5 covers the residency PACK."},
       "kind": 6,
       "role": "spec",
       "receivers": [],

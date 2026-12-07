@@ -2,6 +2,8 @@
 # native-check: cpu
 # oracle-invariant: mojolearn.ParallelByteLanguageModelTrainer
 # oracle-invariant: mojolearn.cross_vendor.Worker
+# oracle-invariant: mojolearn.models.ParallelCausalLM
+# oracle-invariant: mojolearn.ops.DistributedProgram
 """THE CROSS-VENDOR TRAINER KINDS OF THE C LIBRARY (lane P1c2, 2026-12-07): core/cross_vendor_trainer_member.mojo's
 ParallelByteLanguageModelTrainer admission and the Worker's commit policy and log line, on the host column (the
 cooperative sessions are the GPU byte-LM code's: a GPU column runs them in capi/tests/smoke_p1c2.h), with expectations
