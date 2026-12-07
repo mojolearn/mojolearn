@@ -75,7 +75,9 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
 #: activity record) rather than computing on their inputs: their bits differ by column by design, so the verify has no
 #: lane for them (every other function of core/schema/functions/runtime.json, check_verdict, computes on its inputs)
-RUNTIME_COMPUTES = {"check_verdict"}
+#: (lane wire-gen, misc-b W6: digest computes the same bits on every column from its input array, so it has a lane;
+#: check and recipe are process_state and get none, the reason recorded)
+RUNTIME_COMPUTES = {"check_verdict", "digest"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
 #: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_fused answers 0 on the
@@ -200,13 +202,28 @@ def verify_lane_lines(v, name):
     tools/ops/gen_member_schema.py `check_conformance_verify`): its earlier makes, its estimator, values, references,
     grid, fit and call."""
     lines = []
-    for k, mk in enumerate(v["makes"]):
+    makes = list(v["makes"])
+    refs = list(v["refs"])
+    # lane wire-gen (nn3): "refs_call" {param: {"call_make": {on, method, keywords}}}: a state made by a call on an
+    # earlier make, passed as that param: lowered to one more make and a reference to it
+    for param, spec in sorted((v.get("refs_call") or {}).items()):
+        makes.append({"estimator": "", "construct": [], "refs": [], "call_make": spec["call_make"]})
+        refs.append({"param": param, "list": False, "makes": [len(makes) - 1], "names": []})
+    for k, mk in enumerate(makes):
         var = "make_%d" % k
+        w = "%s make %d" % (name, k)
         lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
         for c in mk["construct"]:
-            lines += construct_value_lines("", c, "%s make %d" % (name, k), owner=var)
+            lines += construct_value_lines("", c, w, owner=var)
         for r in mk["refs"]:
             lines += ref_lines(var, r)
+        if mk.get("arrays"):
+            lines += fill_lines(var, mk["arrays"], w)  # nn3: the make's arrays filled, its method called
+        if mk.get("call_make"):
+            lines += call_make_lines(var, mk["call_make"], w)  # nn3: the state output of a call on make `on`
+        if mk.get("fit"):
+            # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
+            lines.append("    %s.fit = True" % var)
         lines.append("    lane.makes.append(%s^)" % var)
     if v["estimator"] != name:
         lines.append("    lane.estimator = String(%s)" % mojo_string(v["estimator"]))
@@ -214,8 +231,10 @@ def verify_lane_lines(v, name):
         lines.append("    lane.fit_method = String(%s)" % mojo_string(v["fit_method"]))
     for c in v["construct"]:
         lines += construct_value_lines("", c, name)
-    for r in v["refs"]:
+    for r in refs:
         lines += ref_lines("lane", r)
+    if v.get("arrays"):
+        lines += fill_lines("lane", v["arrays"], name)  # nn3: the lane's own state's arrays filled
     for k, g in enumerate(v["grid"]):
         var = "grid_%d" % k
         lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
@@ -231,6 +250,19 @@ def verify_lane_lines(v, name):
         lines.append("    lane.call_input = %d" % CALL_INPUTS[call["input"]])
         for c in call["keywords"]:
             lines += construct_value_lines("call_", c, name)
+        if call.get("then_digest"):
+            # nn3: after the call, the digest is the state passed as that param (its make), not the call's outputs
+            made = [r["makes"][0] for r in refs if r["param"] == call["then_digest"] and not r["list"]]
+            if not made:
+                raise TableError("%s: then_digest %r names no param given a made state" % (name, call["then_digest"]))
+            lines.append("    lane.digest_make = %d" % made[0])
+    if v.get("calls"):
+        # nn1 W9 (lane wire-gen): the multi-call form, after the lane's state is made (and fitted when it fits)
+        call_lines, digest, _named = calls_lines(v["calls"], v["fixture"], name, len(makes))
+        lines += call_lines
+        if digest < 0:
+            raise TableError("%s: a multi-call lane digests one call (\"digest\": true)" % name)
+        lines.append("    lane.digest_call = %d" % digest)
     return lines
 
 
@@ -282,12 +314,12 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
 
 # ---- function lanes
 
-def function_value_lines(v, where):
-    """The Mojo lines that append one function case value to `lane.keys` / `lane.values`, as the C library decodes the
-    case's C arrays (tools/ops/gen_function_schema.py `cases_c_text` and capi `_c_named`). A BOOL is its stated value
-    ({"integer"}: the C case writer's number since lane fnfix)."""
+def function_value_lines(v, where, owner="lane"):
+    """The Mojo lines that append one function case value to `<owner>.keys` / `<owner>.values`, as the C library decodes
+    the case's C arrays (tools/ops/gen_function_schema.py `cases_c_text` and capi `_c_named`). A BOOL is its stated value
+    ({"integer"}: the C case writer's number since lane fnfix). `owner` (lane wire-gen): "lane", a make or a call."""
     kind = v["kind"]
-    key = "    lane.keys.append(String(%s))" % mojo_string(v["key"])
+    key = "    %s.keys.append(String(%s))" % (owner, mojo_string(v["key"]))
     if kind == "int":
         value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v.get("integer", 0))
     elif kind == "float":
@@ -313,7 +345,7 @@ def function_value_lines(v, where):
                                       if items else "List[String]()")
     else:
         raise TableError("%s: a case value of kind %r has no decoding here" % (where, kind))
-    return [key, "    lane.values.append(%s)" % value]
+    return [key, "    %s.values.append(%s)" % (owner, value)]
 
 
 def array_bytes(a, where):
@@ -348,6 +380,179 @@ def array_bytes(a, where):
     return raw, shape
 
 
+# ---- lane wire-gen (wave 1): makes with a fit, makes made by a call, the multi-call form, array fills, states first
+
+#: the conformance fixtures by name (conformance.json "fixtures"; set by `table_text`): a call array {"key", "from":
+#: "x" | "y" | "codes"} is the lane fixture's column of that name
+_FIXTURES = {}
+#: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
+FILL_RULES = {"nn3_ramp": 1}
+
+
+def array_line(owner, attr, a, where):
+    """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
+    raw, shape = array_bytes(a, where)
+    return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
+        owner, attr, mojo_string(a["key"]), DTYPE_CODES[a["dtype"]],
+        "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
+        mojo_string(raw.hex()))
+
+
+def fixture_array(a, fixture, where):
+    """A call array {"key", "from": "x" | "y" | "codes"} as the data form, from the lane fixture `fixture`."""
+    fx = _FIXTURES.get(fixture)
+    if fx is None:
+        raise TableError("%s: no conformance fixture %r" % (where, fixture))
+    which = a["from"]
+    if which == "x":
+        return {"key": a["key"], "dtype": "F32", "rows": fx["rows"], "cols": fx["cols"], "data": fx["x"]}
+    if which == "y":
+        return {"key": a["key"], "dtype": "F32", "rows": len(fx["y"]), "cols": 0, "data": fx["y"]}
+    if which == "codes":
+        return {"key": a["key"], "dtype": "I32", "rows": len(fx["y_codes"]), "cols": 0, "data": fx["y_codes"]}
+    raise TableError("%s: a call array's \"from\" is x / y / codes" % where)
+
+
+def keyword_values(keywords, where):
+    """{name: JSON value} (a raw verify form's keywords) as construct values {"param", "kind", "value", "cols"}."""
+    out = []
+    for name, value in (keywords or {}).items():
+        if isinstance(value, bool):
+            kind = "bool"
+        elif isinstance(value, int):
+            kind = "int"
+        elif isinstance(value, float):
+            kind = "float"
+        elif isinstance(value, str):
+            kind = "str"
+        elif value is None:
+            kind = "None"
+        elif isinstance(value, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
+            kind = "numbers"
+        else:
+            raise TableError("%s: keyword %s's value %r has no construct form" % (where, name, value))
+        out.append({"param": name, "kind": kind, "value": value})
+    return out
+
+
+def fill_lines(owner, fill, where):
+    """nn3's array fill ({"method", "fill": "nn3_ramp", "words": {name: int}}): the core fills each declared array of
+    `method` (its C54 shapes over `words`) by the rule, and calls the method after the state's construction."""
+    if not isinstance(fill, dict) or fill.get("fill") not in FILL_RULES or not isinstance(fill.get("method"), str):
+        raise TableError("%s: arrays is {\"method\", \"fill\": %s, \"words\"}" % (where, " | ".join(FILL_RULES)))
+    out = ["    %s.fill_method = String(%s)" % (owner, mojo_string(fill["method"])),
+           "    %s.fill_rule = %d" % (owner, FILL_RULES[fill["fill"]])]
+    for name, value in sorted((fill.get("words") or {}).items()):
+        out.append("    %s.fill_keys.append(String(%s))" % (owner, mojo_string(name)))
+        out.append("    %s.fill_values.append(%d)" % (owner, int(value)))
+    return out
+
+
+def call_make_lines(var, cm, where):
+    """A make that is the state output of a call on an earlier make (nn3 "call_make": {"on", "method", "keywords"})."""
+    out = ["    %s.on_make = %d" % (var, int(cm["on"])),
+           "    %s.on_method = String(%s)" % (var, mojo_string(cm["method"]))]
+    for c in keyword_values(cm.get("keywords"), where):
+        out += construct_value_lines("", c, where, owner=var)
+    return out
+
+
+def calls_lines(calls, fixture, where, makes_count):
+    """nn1 W9's multi-call form: each call {"on": -1 the lane's state / k make k, "method", "values": [case values or
+    {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case arrays or {"key", "from"}], "as", "digest"}
+    as VerifyCall lines; (lines, the index of the digested call or -1)."""
+    out, named, digest = [], {}, -1
+    for k, call in enumerate(calls or []):
+        var = "call_%d" % k
+        w = "%s call %d" % (where, k)
+        out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call["method"])))
+        on = call.get("on", -1)
+        if not isinstance(on, int) or not -1 <= on < makes_count:
+            raise TableError("%s: on is -1 (the lane's state) or a make's index" % w)
+        if on != -1:
+            out.append("    %s.on = %d" % (var, on))
+        for v in call.get("values", []):
+            if "ref" in v:
+                out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
+            else:
+                out += function_value_lines(v, w, owner=var)
+        for a in call.get("arrays", []):
+            out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
+        if call.get("digest"):
+            if digest >= 0:
+                raise TableError("%s: one call is digested" % w)
+            digest = k
+            out.append("    %s.digest = True" % var)
+        out.append("    lane.calls.append(%s^)" % var)
+        if call.get("as"):
+            named[call["as"].lstrip("$")] = k
+    return out, digest, named
+
+
+def ref_to_lines(owner, key, ref, named, makes_count, where):
+    """A value that is an earlier call's output (`<owner>.ref_keys` / `ref_calls`) or a made state (a VerifyRef)."""
+    name = ref.lstrip("$")
+    if name.startswith("make:"):
+        k = int(name.split(":", 1)[1])
+        if not 0 <= k < makes_count:
+            raise TableError("%s: %s names no make" % (where, ref))
+        return ["    %s.refs.append(VerifyRef(String(%s), False, _ints([%d]), List[String]()))" % (
+            owner, mojo_string(key), k)]
+    if name not in named:
+        raise TableError("%s: %s names no earlier call's \"as\"" % (where, ref))
+    return ["    %s.ref_keys.append(String(%s))" % (owner, mojo_string(key)),
+            "    %s.ref_calls.append(%d)" % (owner, named[name])]
+
+
+def estimator_case_lines(c, where):
+    """A function lane from an estimator case (p1a W3): make 0 its estimator (fitted on the prefit arrays when given),
+    the function's estimator value the made state, the call's values and arrays; the digest the made state's (a fit
+    function) or the RESULT's (a prediction)."""
+    lines = ["    var make_0 = VerifyMake(String(%s))" % mojo_string(c["make"]["estimator"])]
+    for v in c["make"]["construct"]:
+        lines += construct_value_lines("", v, where, owner="make_0")
+    if c.get("prefit") is not None:
+        lines.append("    make_0.fit = True")
+        for a in c["prefit"]:
+            lines.append(array_line("make_0", "fit_arrays", a, where))
+    lines.append("    lane.makes.append(make_0^)")
+    lines.append("    lane.refs.append(VerifyRef(String(%s), False, _ints([0]), List[String]()))" % mojo_string(
+        c["estimator_key"]))
+    for v in c.get("values", []):
+        lines += function_value_lines(v, where)
+    for a in c.get("arrays", []):
+        lines.append(array_line("lane", "arrays", a, where))
+    if c.get("compare") == "digest":
+        lines.append("    lane.digest_make = 0")
+    return lines
+
+
+def function_verify_lines(v, where):
+    """A function lane from its `conformance.verify` (nn1 W9, misc-a W-VERIFY-1): its makes, its calls, its values
+    (references to a call's output or a make), its arrays and its digest."""
+    lines = []
+    makes = v.get("makes", [])
+    for k, mk in enumerate(makes):
+        var = "make_%d" % k
+        lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
+        for c in keyword_values(mk.get("construct"), where):
+            lines += construct_value_lines("", c, where, owner=var)
+        lines.append("    lane.makes.append(%s^)" % var)
+    call_lines, _digest, named = calls_lines(v.get("calls", []), None, where, len(makes))
+    lines += call_lines
+    for val in v.get("values", []):
+        if "ref" in val:
+            lines += ref_to_lines("lane", val["key"], val["ref"], named, len(makes), where)
+        else:
+            lines += function_value_lines(val, where)
+    for a in v.get("arrays", []):
+        lines.append(array_line("lane", "arrays", a, where))
+    digest = v.get("digest", "result")
+    if digest != "result":
+        lines.append("    lane.digest_make = %d" % int(digest.split(":", 1)[1]))
+    return lines
+
+
 def function_lanes(function_conformance, manifest, references):
     """(lanes, fixture, why): the function lanes in the file's order, the functions with a succeeding case, and per
     function without a lane the reason."""
@@ -378,23 +583,41 @@ def function_lanes(function_conformance, manifest, references):
         if m.get("c_pending"):
             why[path] = "the C path does not serve it yet (c_pending)"
             continue
-        chosen, last = None, None
-        for c in fc.get("cases", []):
-            if c.get("refusal"):
-                continue
+        # lane wire-gen: the lane's source, in this order: a plain succeeding case every column replays, the function's
+        # own conformance.verify (makes and calls first, nn1 W9 / misc-a W-VERIFY-1), an estimator case (a state made
+        # and prefitted first, p1a W3 / p1b V1), then the same three replayed by a GPU library only (p1a W4: the lane
+        # is gpu_only, NOT_ON_COLUMN on the CPU column)
+        candidates = []
+        for gpu in (False, True):
+            for c in fc.get("cases", []):
+                if not c.get("refusal") and (c.get("column", "any") == "gpu") == gpu:
+                    candidates.append(("case", c, gpu))
+            if fc.get("verify") and (fc["verify"].get("column", "any") == "gpu") == gpu:
+                candidates.append(("verify", fc["verify"], gpu))
+            for c in fc.get("estimator_cases", []):
+                if (c.get("column", "any") == "gpu") == gpu:
+                    candidates.append(("estimator", c, gpu))
+        chosen, last, chosen_gpu = None, None, False
+        for form, c, gpu in candidates:
             fixture.add(path)
-            if any(v.get("key") == "device" for v in c.get("values", [])):
+            if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
                 last = "its succeeding cases name device= (a column's own value)"
                 continue
             try:
-                lines = []
-                for v in c.get("values", []):
-                    lines += function_value_lines(v, path)
-                arrays = [array_bytes(a, path) + (a,) for a in c.get("arrays", [])]
+                if form == "case":
+                    lines = []
+                    for v in c.get("values", []):
+                        lines += function_value_lines(v, path)
+                    for a in c.get("arrays", []):
+                        lines.append(array_line("lane", "arrays", a, path))
+                elif form == "verify":
+                    lines = function_verify_lines(c, path)
+                else:
+                    lines = estimator_case_lines(c, path)
             except (TableError, KeyError, ValueError, TypeError, struct.error) as e:
                 last = "its case cannot be stated here: %s" % e
                 continue
-            chosen = (lines, arrays)
+            chosen, chosen_gpu = lines, gpu
             break
         if path in process_state:
             why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
@@ -411,16 +634,10 @@ def function_lanes(function_conformance, manifest, references):
                 "no succeeding conformance case (owes a case)" if fc.get("owes_case")
                 else "every conformance case is a refusal")
             continue
-        lines, arrays = chosen
-        for raw, shape, a in arrays:
-            lines.append("    lane.arrays.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
-                mojo_string(a["key"]), DTYPE_CODES[a["dtype"]],
-                "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
-                mojo_string(raw.hex())))
         lanes.append({"name": path, "kind": 1, "key": "function:" + path,
                       "expected": references.get("function:" + path, ""),
-                      "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
-                      "before_fit": False, "lines": lines})
+                      "gpu_only": chosen_gpu or "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
+                      "before_fit": False, "lines": chosen})
     return lanes, fixture, why
 
 
@@ -494,6 +711,8 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
 
 def table_text(conformance, function_conformance, manifest, references):
     gen = member_schema()
+    _FIXTURES.clear()
+    _FIXTURES.update(conformance.get("fixtures", {}))
     fixture_codes = dict(gen.FIXTURES)
     fit_forms = dict(gen.FIT_FORMS)
     for name in fixture_codes:
@@ -524,7 +743,7 @@ def table_text(conformance, function_conformance, manifest, references):
            ")",
            "from core.verify_types import (",
            "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
-           "    VerifyRef, VerifyMake, VerifyGrid,",
+           "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
            ")",
            "",
            "#: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)",
