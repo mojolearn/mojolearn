@@ -209,7 +209,7 @@ def _lane_index(lane: VerifyLane) -> Int:
     return schema_find(lane.name)
 
 
-def _class_index(index: Int) -> Int:
+def _class_index(index: Int) raises -> Int:
     """The schema estimator whose methods a lane's state answers (contract B5 14, lane wire-core3): a NAMED
     CONSTRUCTOR's entry (SchemaEstimator.constructs >= 0: DistributedIVFIndex.from_index) makes the constructed
     class's state, so its fit, its call and its family are that class's; any other index as given. Once per lane."""
@@ -981,8 +981,8 @@ def _free_made(lane: VerifyLane, handle: Int):
     """Free an estimator lane's state made earlier (`made` of `_estimator_digest`) that no digest took; 0: nothing."""
     if handle == 0:
         return
-    var index = _class_index(_lane_index(lane))
     try:
+        var index = _class_index(_lane_index(lane))
         member_state_free(schema_estimator_ref(index)[].family, handle)
     except:
         pass  # the lane's own outcome is the one reported
