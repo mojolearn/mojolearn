@@ -1704,11 +1704,11 @@ class _Method:
                  "result_type", "read_all", "nested", "result_object", "xdtype",
                  # lane wire-gen (ABI 13): the admit call form (C59), the array block (C54), the C55 outputs, decoded
                  # texts and wrapped states, the rank-3 rows output
-                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3")
+                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
-                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False):
+                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -1743,6 +1743,8 @@ class _Method:
         self.texts = dict(texts or {})
         self.states = dict(states or {})
         self.rank3 = rank3
+        # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
+        self.sparse_out = sparse_out
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -2069,6 +2071,9 @@ class _Estimator:
     # ABI 11 (the manifest's "construct_input": "data"): the constructor takes the data first and fits (no fit is
     # offered: WaveletPacket(data, ...)); None for every other class
     _CONSTRUCT_INPUT = None
+    # lane wire-gen (nn3 "construct_with"): the constructor parameters of reading "named_arrays", handed to a method's
+    # named array block after the construction (`_construct_with`), never sent as a value of the construction
+    _DELIVERED = frozenset()
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
     _MODEL_FORMAT = None
@@ -2128,7 +2133,7 @@ class _Estimator:
         grids = []
         held = {}
         for key, name, v, dflt in zip(cls._PARAM_KEYS, cls._PARAMS, values, cls._DEFAULTS):
-            if v is dflt:
+            if v is dflt or name in cls._DELIVERED:
                 continue
             if name in cls._GRID_PARAMS:
                 grids.append((name, v))  # handed to the core entry by entry after the construction
@@ -2851,6 +2856,8 @@ class _Estimator:
         values (`_with_inputs`)."""
         _usable(slot)
         d = self.__dict__
+        if slot.sparse_out and _sparse_layout(X) is not None:
+            return self._sparse_call(slot, X, kw)
         x = self._call_x(slot, X)
         ya = self._call_y(slot, y)
         named = _keywords(kw)
@@ -3180,6 +3187,51 @@ class _Estimator:
             raise NotImplementedError("check: the loaded package offers no top-level check (its C path is not served)")
         verdict = fn(self, X, method=method, fit=fit, fit_both=fit_both, max_rows=max_rows, library=library)
         return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
+
+    def _sparse_call(self, slot, X, kw):
+        """sparse W.4 / wire-core contract A3.6: a method whose result keeps a sparse X's form (the manifest's method
+        "sparse" "output" "same" / "csr": ClippedStandardScaler, HighlyVariableGenes.transform of a sparse X): the
+        call kept in a RESULT, its fields data / indices / indptr / shape (absent structure fields: X's own, the
+        result shares X's structure), returned as X's own sparse class (duck typed: no SciPy import), else a
+        SparseOutput."""
+        x = _x_in(X)
+        named = _keywords(kw)
+        if named is None:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
+                None, None
+        else:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        d = self.__dict__
+        value = c_double(0.0)
+        result = c_int64(0)
+        with d["_lock"]:
+            rc = _member_call_named(d["_family"], self._live(), slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
+                                    0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
+                                    None, None, None, None, 0, None, None, None, None, slot.flags, byref(value),
+                                    byref(result))
+            text = _text_of_error("call_named", rc) if rc else None
+            fields = {}
+            try:
+                if text is not None:
+                    raise _exception(text)
+                if result.value:
+                    present = set(_result_names(result.value))
+                    for name in ("data", "indices", "indptr", "shape"):
+                        if name in present:
+                            fields[name] = _result_field(result.value, name)
+            finally:
+                if result.value:
+                    _result_free(result.value)
+        data = fields.get("data")
+        indices = fields.get("indices", getattr(X, "indices", None))
+        indptr = fields.get("indptr", getattr(X, "indptr", None))
+        shape = fields.get("shape")
+        shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape)) if shape is not None \
+            else tuple(getattr(X, "shape", ()))
+        try:
+            return type(X)((data, indices, indptr), shape=shape)
+        except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
+            return SparseOutput(data, indices, indptr, shape)
 
     def _flag(self, value, names):
         """A python_flags call's answer in Python's tuple order (lack-a W2): `value` the flag method's outputs (a
