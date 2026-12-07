@@ -15,8 +15,9 @@
  *   - Refusals in the door's words: a missing file, an unknown tensor; the c_pending classes in their schema words.
  *
  *   - (lane lm3b) a TINY CausalLM this part writes (a llama config.json: hidden 8, 2 heads, 1 layer, vocabulary 260,
- *     and a model.safetensors of integer-arithmetic weights): CausalLM.load refused with numeric_profile None (the
- *     transformer default fixed15_v1, in its words) and loaded with 'fp32_v1'; its attributes; generate keeps the
+ *     and a model.safetensors of integer-arithmetic weights): CausalLM.load with numeric_profile None (the transformer
+ *     default fixed15_v1: generate keeps the prompt, ids in the vocabulary, its digest_ differs from the fp32_v1
+ *     model's) and with 'fp32_v1'; its attributes; generate keeps the
  *     prompt and answers ids in the vocabulary; the greedy first new id is the argmax of forward's last logits row
  *     (ties: the lowest id; the generate docstring); a stream read in pieces of 2 gives the same ids as generate (the
  *     stream docstring: read size does not change ids); info() says done; step on an allocated state after a forward
@@ -278,13 +279,41 @@ static void smoke_p3lm3_causal(const char *dir) {
     CHECK(p3lm3_write_model(dir) == 0, "p3lm3: cannot write the tiny model in %s", dir);
     CHECK(p3lm3_write_tokenizer(dir) == 0, "p3lm3: cannot write tokenizer.json in %s", dir);
 
-    /* CausalLM.load with numeric_profile None: the transformer default fixed15_v1 is refused naming fp32_v1 */
+    /* CausalLM.load with numeric_profile None: the transformer default fixed15_v1 (int15 layers and head); it
+       generates ids in the vocabulary that keep the prompt, and its digest_ (which covers the profile and the int15
+       planes) differs from the fp32_v1 model's below */
+    char digest15[80] = {0};
     {
         const char *keys[1] = {"path"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
         const char *texts[1] = {dir};
-        REFUSED(p3lm3_new("CausalLM.load", 1, keys, kinds, NULL, texts, NULL, &family, &model),
-                "the fixed15_v1 default through the C library");
+        int64_t model15 = 0, fam15 = -1;
+        OK(p3lm3_new("CausalLM.load", 1, keys, kinds, NULL, texts, NULL, &fam15, &model15));
+        if (model15) {
+            int32_t p15[3] = {1, 2, 3};
+            int64_t s15[2] = {1, 3};
+            const void *a15[1] = {p15};
+            int64_t r15[1] = {2};
+            const int64_t *sh15[1] = {s15};
+            int64_t d15[1] = {MOJOLEARN_DTYPE_I32};
+            const char *gk[1] = {"max_new_tokens"};
+            int64_t gkinds[1] = {MOJOLEARN_VALUE_INT};
+            int64_t gint[1] = {3};
+            int32_t g15[8] = {0};
+            OK(p3lm3_callv(fam15, model15, 4, 1, gk, gkinds, gint, NULL, 1, a15, r15, sh15, d15, NULL, &result));
+            if (result) {
+                int64_t n = p3lm3_i32(result, "ids", g15, 8);
+                CHECK(n == 6 && g15[0] == 1 && g15[1] == 2 && g15[2] == 3, "CausalLM (fixed15_v1).generate: %lld ids",
+                      (long long)n);
+                for (int k = 3; k < 6 && n == 6; k++)
+                    CHECK(g15[k] >= 0 && g15[k] < P3LM3_VOCAB, "CausalLM (fixed15_v1).generate: id %d", g15[k]);
+                OK(mojolearn_result_free(result));
+            }
+            int64_t r = 0, c = 0, d = 0;
+            OK(mojolearn_estimator_attribute("CausalLM", model15, "digest_", digest15, sizeof digest15 - 1, -1, &r, &c,
+                                             &d));
+            OK(mojolearn_member_free(fam15, model15));
+        }
     }
     {
         const char *keys[2] = {"path", "numeric_profile"};
@@ -300,6 +329,8 @@ static void smoke_p3lm3_causal(const char *dir) {
         char digest[80] = {0};
         OK(mojolearn_estimator_attribute("CausalLM", model, "digest_", digest, sizeof digest - 1, -1, &r, &c, &d));
         CHECK(strlen(digest) == 64, "CausalLM.digest_ is '%s'", digest);
+        CHECK(strlen(digest15) == 64 && strcmp(digest, digest15) != 0,
+              "CausalLM.digest_ of fixed15_v1 and fp32_v1 loads: '%s' / '%s'", digest15, digest);
     }
     int32_t prompt[3] = {1, 2, 3};
     int64_t prompt_shape[2] = {1, 3};

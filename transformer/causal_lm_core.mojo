@@ -38,11 +38,11 @@ same kernels; the per-layer route here is the door's own `_read_typed` route, wh
 calls on every column. `resident=True` keeps its admission refusals (greedy, no eos, a GPU model) and returns the
 ids the default decode returns, which is what the Python docstring promises.
 
-NUMERIC PROFILE. 'fp32_v1' (every product in float32) is served. The transformer default None resolves to the
-inference default 'fixed15_v1' (bindings/causal_lm_construct_door.mojo `_model_profile`): its int15 planes are a
-second weight form per projection and per head this file does not build yet, so a transformer model with that
-profile is refused in words naming numeric_profile='fp32_v1' (the same refusal NN3's TransformerBlock gives on the C
-path). Mamba models have no parts: their profile is 'fp32_v1' whatever is asked except a named 'fixed15_v1'.
+NUMERIC PROFILE. A transformer model's None is the inference default 'fixed15_v1' (bindings/causal_lm_construct_door.mojo
+`_model_profile`): its layers run NN3's fixed15 entries (the parts mask and, on a GPU column, the projections' int15
+planes made once per load by NN3's `_load_from`), its head the int15 GEMM over planes made once at the build (the
+door's `_head_int15`); 'fp32_v1' computes every product in float32. Mamba models have no parts: their profile is
+'fp32_v1', and a named 'fixed15_v1' is refused in the door's words.
 
 CARE (AGENTS.md "Care", "No refactor adds cost on a hot path"):
   per token of a read: NOTHING is looked up, allocated, uploaded or copied that the door did once per read. The read
@@ -85,9 +85,12 @@ from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1,
 from core.causal_owner import causal_positions_admit, CausalModelWords
 from core.causal_lm_entry_table import (
     CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD, CAUSAL_PRIM_LINEAR_FORWARD, CAUSAL_MAMBA1_FORWARD,
-    CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD,
+    CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD, CAUSAL_BLOCK_HOST_FORWARD_INT15, CAUSAL_LIN_QUANTIZE_INT15,
+    CAUSAL_LIN_GEMM_INT15,
 )
-from core.neural_entry_table import NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD
+from core.neural_entry_table import (
+    NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
+)
 from core.import_formats_table import (
     IMPORT_HF_OPTION_ROWS, IMPORT_VALUE_NONE, IMPORT_VALUE_BOOL, IMPORT_VALUE_INT, IMPORT_VALUE_FLOAT,
     IMPORT_VALUE_TEXT, import_hf_option, import_hf_default_kind, import_hf_default_int, import_hf_default_float,
@@ -107,10 +110,14 @@ from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from mamba.nn_block_member import (
     NNBlockSlot, NNB_MAMBA1, NNB_MAMBA2, NNB_TRANSFORMER, NNB_STATE, nn_block_weight_names,
     _load_from, _carried_lists, _carried_run, _fresh, _new_state, _transformer_session, _transformer_session_close,
-    _transformer_entry, _mamba_state_entry, _base_count,
+    _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w,
 )
 from training.host.native_primitive_dispatch import host_primitive_v1
 from training.native_primitive_dispatch import native_primitive_v1
+from gemm.host.linalg_dispatch import linalg_native_v1 as causal_linalg_host_v1
+from gemm.linalg_dispatch import linalg_native_v1 as causal_linalg_device_v1
+from core.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_PART_HEAD, np_part_on
+from core.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
 
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -131,6 +138,25 @@ def _prim_entry() -> EntryRef:
         return EntryRef(host_primitive_v1, 0)
     else:
         return EntryRef(native_primitive_v1, 0)
+
+
+@always_inline
+def _lin_entry() -> EntryRef:
+    """The int15 quantizer and GEMM of this library's column (the door's CAUSAL_TABLE_LINALG: ops 6 and 5)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return EntryRef(causal_linalg_host_v1, 0)
+    else:
+        return EntryRef(causal_linalg_device_v1, 0)
+
+
+def _quantize15(rows: Int, cols: Int, source: Int, mut hi: List[Int8], mut lo: List[Int8], mut ex: List[Int32]) raises:
+    """One weight's int15 planes (the door's `_model_quantize15`: hi, lo (rows, cols) int8, exponents (rows,) int32)."""
+    hi = List[Int8](length=max(rows * cols, 1), fill=Int8(0))
+    lo = List[Int8](length=max(rows * cols, 1), fill=Int8(0))
+    ex = List[Int32](length=max(rows, 1), fill=Int32(0))
+    var a: List[Int] = [Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()), source]
+    var words: List[Int] = [rows, cols]
+    _ = entry_ref_call(_lin_entry(), CAUSAL_LIN_QUANTIZE_INT15, a, words, List[Float64]())
 
 
 def _slot_ptr(layers: List[NNBlockSlot], i: Int) -> _SlotPtr:
@@ -172,6 +198,14 @@ struct CausalCoreModel(Movable):
     var profile: String
     var device: String
     var model_id: Int             # the store handle that owns it (a state's / stream's owner word)
+    #: numeric_profile 'fixed15_v1' (a transformer model): the model's parts mask (the door's `_model_parts_mask`, on a
+    #: GPU column after the device sabotage arms), and the head's int15 planes when the head part is on (made once at
+    #: the build: the door's `_head_int15`)
+    var parts: Int
+    var head_packed: Bool
+    var head_hi: List[Int8]
+    var head_lo: List[Int8]
+    var head_ex: List[Int32]
 
     def __init__(out self):
         self.kind = NNB_TRANSFORMER
@@ -202,6 +236,11 @@ struct CausalCoreModel(Movable):
         self.profile = String("fp32_v1")
         self.device = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
         self.model_id = 0
+        self.parts = 0
+        self.head_packed = False
+        self.head_hi = List[Int8]()
+        self.head_lo = List[Int8]()
+        self.head_ex = List[Int32]()
 
     def head_address(self) -> Int:
         if self.tied:
@@ -467,7 +506,9 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
         elif name == "attn_softcap":
             softcap_given = not is_none
             softcap = f if f != 0.0 else Float64(i)
-    var w = List[Float64](length=22, fill=0.0)
+    # 27 words: [21] the profile (NN3: 0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22 .. 26] rope_scaling None (the planner
+    # refuses a rope_scaling, `_config_transformer`)
+    var w = List[Float64](length=27, fill=0.0)
     w[0] = Float64(NNB_TRANSFORMER)
     w[1] = Float64(p.int("n_heads"))
     w[2] = Float64(n_kv)
@@ -562,20 +603,19 @@ def causal_tensor_from_read(var t: StTensor, name: String) raises -> CausalTenso
 
 
 def _profile_code(kind_name: String, requested: String, given: Bool) raises -> String:
-    """The canonical profile (module note; the door's `_model_profile` :236-284): 'fp32_v1' served; 'fixed15_v1' (the
-    transformer inference default when numeric_profile is None) refused in words; a Mamba model with None runs
-    'fp32_v1' (the profile row does not reach its family) and refuses a named 'fixed15_v1' in the door's words."""
+    """The canonical profile (module note; the door's `_model_profile` :236-284): a transformer model's None is the
+    inference default 'fixed15_v1' (its layers through NN3's fixed15 entries, its head through the int15 GEMM);
+    'fp32_v1' computes every product in float32; a Mamba model with None runs 'fp32_v1' (the profile row does not reach
+    its family) and refuses a named 'fixed15_v1' in the door's words. The process default (`set_numeric_profile`,
+    MOJOLEARN_NUMERIC_PROFILE) is the Python process's (spec Q8): the C library's None is the inference default."""
     var name = String(requested.strip())
     if given and name != "fp32_v1" and name != "fixed15_v1":
         raise Error("numeric_profile=" + name + " is not offered: not a registered numeric profile")
     if given and name == "fixed15_v1" and kind_name != "transformer":
         raise Error("NotImplementedError: numeric_profile=fixed15_v1 does not compute the " + kind_name + " family")
-    var wanted = name if given else (String("fixed15_v1") if kind_name == "transformer" else String("fp32_v1"))
-    if wanted == "fixed15_v1" and kind_name == "transformer":
-        raise Error("NotImplementedError: mojolearn core C API: CausalLM numeric_profile='fixed15_v1' (the inference "
-                    + "default of a transformer model) is not served by the C library yet: its int15 weight planes are "
-                    + "built by the Python door only; pass numeric_profile='fp32_v1' (every product in float32)")
-    return String("fp32_v1")
+    if given:
+        return name^
+    return String("fixed15_v1") if kind_name == "transformer" else String("fp32_v1")
 
 
 def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor], weight_format: String,
@@ -676,7 +716,7 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     var names = nn_block_weight_names(m.kind)
     var config = List[Float64]()
     if m.kind == NNB_TRANSFORMER:
-        config = _transformer_config(p, 0)
+        config = _transformer_config(p, 1 if m.profile == "fixed15_v1" else 2)
     var lo = 0.0
     var hi = 0.0
     if m.kind == NNB_MAMBA2:
@@ -763,6 +803,17 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
                     fused = True
         if not fused:
             raise Error("CausalLM: unexpected weight tensor " + name)
+    # fixed15_v1: the model's parts mask (`_model_parts_mask` :761: on a GPU column under the device arms) and the
+    # head's planes when the head part is on (`_causal_model_init` :1028-1032), once per build; the layers took
+    # theirs in NN3's `_load_from` (`_profile_parts`)
+    if m.kind == NNB_TRANSFORMER and m.profile == "fixed15_v1":
+        var mask = NP_MASK_FIXED15_V1
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            mask = np_parts_sabotage_device(mask)
+        m.parts = mask
+        if np_part_on(mask, NP_PART_HEAD):
+            _quantize15(m.v, m.d, m.head_address(), m.head_hi, m.head_lo, m.head_ex)
+            m.head_packed = True
     m.unused = unused^
     return m^
 
@@ -937,9 +988,25 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
             var nf: List[Float64] = [m.norm_eps]
             _ = entry_ref_call(prim, CAUSAL_PRIM_NORM_FORWARD, na, nw, nf)
         unsafe_memset_zero(f32_ptr(logits), n * v)
-        var la: List[Int] = [logits, hn, m.head_address()]
         var lw: List[Int] = [n, v, d]
-        _ = entry_ref_call(prim, CAUSAL_PRIM_LINEAR_FORWARD, la, lw, no_floats)
+        if not m.head_packed:
+            var la: List[Int] = [logits, hn, m.head_address()]
+            _ = entry_ref_call(prim, CAUSAL_PRIM_LINEAR_FORWARD, la, lw, no_floats)
+        else:
+            # the fixed15 head (`_causal_model_head_prepared` :1680-1697): the activations quantized, the int15 GEMM
+            var hi = List[Int8](length=max(n * d, 1), fill=Int8(0))
+            var lo = List[Int8](length=max(n * d, 1), fill=Int8(0))
+            var ex = List[Int32](length=max(n, 1), fill=Int32(0))
+            var lin = _lin_entry()
+            var qa: List[Int] = [Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()), hn]
+            var qw: List[Int] = [n, d]
+            _ = entry_ref_call(lin, CAUSAL_LIN_QUANTIZE_INT15, qa, qw, no_floats)
+            var ga: List[Int] = [logits, Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()),
+                                 Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr())]
+            _ = entry_ref_call(lin, CAUSAL_LIN_GEMM_INT15, ga, lw, no_floats)
+            _ = len(hi)
+            _ = len(lo)
+            _ = len(ex)
         st.positions += l
         _ = len(scratch.x_a)
         _ = len(ids)
@@ -1167,9 +1234,14 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         plan.x_b = List[Float32](unsafe_uninit_length=max(1, span * d))
         plan.hn = List[Float32](unsafe_uninit_length=max(1, span * d))
         plan.logits = List[Float32](unsafe_uninit_length=max(1, span * m.v))
-        plan.hi = List[Int8](length=1, fill=0)
-        plan.lo = List[Int8](length=1, fill=0)
-        plan.ex = List[Int32](length=1, fill=0)
+        if m.head_packed:
+            plan.hi = List[Int8](unsafe_uninit_length=max(1, span * d))
+            plan.lo = List[Int8](unsafe_uninit_length=max(1, span * d))
+            plan.ex = List[Int32](unsafe_uninit_length=max(1, span))
+        else:
+            plan.hi = List[Int8](length=1, fill=0)
+            plan.lo = List[Int8](length=1, fill=0)
+            plan.ex = List[Int32](length=1, fill=0)
         plan.tokens2 = List[Int32](length=2 * b, fill=0)
         var reports = List[List[Float32]]()
         for i in range(m.n_layers):  # driver-loop: over the model's layers, once per read
@@ -1185,9 +1257,12 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             if m.kind == NNB_TRANSFORMER:
                 entry.y_index = 12
                 entry.counter_word = 8
+                # fixed15_v1 (blk.parts): the door's `_read_typed` op15 arm (:3675-3698): the host fixed15 layer entry
+                # (op 34) or the block session's op 35, NN3's words (both tails and the parts mask) and addresses
+                var fixed15 = blk[].parts != 0
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
-                    entry.entry = _transformer_entry()
-                    entry.operation = CAUSAL_BLOCK_HOST_FORWARD
+                    entry.entry = _layer15_entry() if fixed15 else _transformer_entry()
+                    entry.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if fixed15 else CAUSAL_BLOCK_HOST_FORWARD
                     entry.words = words^
                 else:
                     # the block session's words without the handle slot NN3 keeps in front (the loop's length word is
@@ -1198,7 +1273,7 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
                     entry.session = True
                     entry.entry = _transformer_entry()
                     entry.handle = _transformer_session(blk)
-                    entry.operation = NEURAL_BLOCK_SESSION_FORWARD
+                    entry.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if fixed15 else NEURAL_BLOCK_SESSION_FORWARD
                     entry.words = bare^
                 plan.reports.append(0)
                 plan.reports.append(0)
@@ -1228,9 +1303,15 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         plan.prim = _prim_entry()
         plan.embed_weight = Int(m.embed.unsafe_ptr())
         plan.normalize = m.has_norm
-        plan.packed = False
+        plan.packed = m.head_packed
         plan.norm_eps = m.norm_eps
+        # the head's words (`GenerationHeadSnapshot`: [norm, head, planes x3] for a packed head)
         plan.head_weights = [Int(m.norm.unsafe_ptr()) if m.has_norm else 0, m.head_address()]
+        if m.head_packed:
+            plan.lin = _lin_entry()
+            plan.head_weights.append(Int(m.head_hi.unsafe_ptr()))
+            plan.head_weights.append(Int(m.head_lo.unsafe_ptr()))
+            plan.head_weights.append(Int(m.head_ex.unsafe_ptr()))
         plan.ids_address = Int(s.current.unsafe_ptr())
         plan.positions = s.state.positions
         plan.state_capacity = s.state.capacity
@@ -1370,6 +1451,9 @@ def causal_core_digest(m: CausalCoreModel) raises -> String:
         raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
                     + "fast model has no digest")
     var members = List[NativeArchiveMember]()
+    var held_hi = List[List[Int8]]()
+    var held_lo = List[List[Int8]]()
+    var held_ex = List[List[Int32]]()
     _text_member(members, String("kind"), m.kind_name)
     _text_member(members, String("numeric_profile"), m.profile)
     _text_member(members, String("norm_eps"), schema_float_repr(m.norm_eps))
@@ -1401,7 +1485,49 @@ def causal_core_digest(m: CausalCoreModel) raises -> String:
         for j in range(base):  # small-loop(the block's base weights)
             if j < len(blk.weights) and len(blk.weights[j]) > 0:
                 _array_member(members, at + "w" + String(j), Int(blk.weights[j].unsafe_ptr()), m.shapes[i][j])
-    return fitted_digest_hex(String("CausalLM"), members)
+        if m.kind == NNB_TRANSFORMER and blk.parts != 0:
+            # the block's `_int15` planes (the door quantizes them on every route: `_model_block` :740-745), each
+            # projection whose part is on, made here by the column's quantizer (the same op, once per digest read)
+            for j in range(7):  # small-loop(the seven projections q, k, v, o, gate, up, down)
+                if not np_part_on(blk.parts, j) or 2 + j >= len(blk.weights) or len(blk.weights[2 + j]) == 0:
+                    continue
+                var rows = m.shapes[i][2 + j][0]
+                var cols = m.shapes[i][2 + j][1]
+                var hi = List[Int8]()
+                var lo = List[Int8]()
+                var ex = List[Int32]()
+                _quantize15(rows, cols, Int(blk.weights[2 + j].unsafe_ptr()), hi, lo, ex)
+                _plane_members(members, held_hi, held_lo, held_ex, at + "int15_" + String(j) + "_", rows, cols,
+                               hi^, lo^, ex^)
+    if m.head_packed:
+        var hi = m.head_hi.copy()
+        var lo = m.head_lo.copy()
+        var ex = m.head_ex.copy()
+        _plane_members(members, held_hi, held_lo, held_ex, String("head_int15_"), m.v, m.d, hi^, lo^, ex^)
+    var text = fitted_digest_hex(String("CausalLM"), members)
+    _ = len(held_hi)
+    _ = len(held_lo)
+    _ = len(held_ex)
+    return text^
+
+
+def _plane_members(mut members: List[NativeArchiveMember], mut held_hi: List[List[Int8]], mut held_lo: List[List[Int8]],
+                   mut held_ex: List[List[Int32]], prefix: String, rows: Int, cols: Int, var hi: List[Int8],
+                   var lo: List[Int8], var ex: List[Int32]) raises:
+    """One weight's int15 plane triple as three members ('b' (rows, cols), 'b' (rows, cols), 'i' (rows,): the Array
+    formats `_model_quantize15` makes), the planes kept alive in `held_*` to the hash."""
+    held_hi.append(hi^)
+    held_lo.append(lo^)
+    held_ex.append(ex^)
+    var rc: List[Int] = [rows, cols]
+    var r: List[Int] = [rows]
+    var k = len(held_hi) - 1
+    members.append(NativeArchiveMember(prefix + "0", String("b"), rc.copy(), archive_contiguous_strides(rc, 1, False),
+                                       Int(held_hi[k].unsafe_ptr()), rows * cols, 1, List[UInt8]()))
+    members.append(NativeArchiveMember(prefix + "1", String("b"), rc.copy(), archive_contiguous_strides(rc, 1, False),
+                                       Int(held_lo[k].unsafe_ptr()), rows * cols, 1, List[UInt8]()))
+    members.append(NativeArchiveMember(prefix + "2", String("i"), r.copy(), archive_contiguous_strides(r, 4, False),
+                                       Int(held_ex[k].unsafe_ptr()), rows * 4, 4, List[UInt8]()))
 
 
 # ---------------------------------------------------------------- state_dict / load_state_dict
