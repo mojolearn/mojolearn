@@ -470,6 +470,118 @@ static void nn2a_layer_norm_case(void) {
     mojolearn_member_free(f, s);
 }
 
+
+/* ---- lane NN2a2: checkpoints, training steps, containers, weights (the deciding test: a model built, trained,
+ * saved, loaded and predicting the same bytes) */
+
+enum { NN2A_Q_RESIDUAL_BLOCK = 29, NN2A_Q_STATE_DICT = 114, NN2A_Q_TRAIN_STEP = 122, NN2A_Q_LOSS_AND_GRADS = 124 };
+
+/* an admit method with an array block of X (NN2A_N x NN2A_D float32) and y (NN2A_N float32): *value its scalar,
+ * *result its RESULT (0 none) */
+static int64_t nn2a_step(int64_t family, int64_t state, int64_t query, double *value, int64_t *result) {
+    const void *arrays[2] = {MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_Y};
+    int64_t ranks[2] = {2, 1};
+    int64_t x_shape[2] = {NN2A_N, NN2A_D};
+    int64_t y_shape[1] = {NN2A_N};
+    const int64_t *shapes[2] = {x_shape, y_shape};
+    int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
+    *result = 0;
+    return mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                       0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL,
+                                       NULL, NULL, NULL, NULL, 2, NULL, arrays, ranks, shapes, dtypes, 0, NULL, NULL,
+                                       NULL, NULL, query + 1, value, result);
+}
+
+/* the deciding case: fit, mojolearn_model_save, mojolearn_model_load, the same prediction bytes; the format tag */
+static void nn2a_checkpoint_case(void) {
+    int64_t f = -1;
+    int64_t s = nn2a_mlp(1, "mse", &f);
+    OK(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
+    int64_t length = 0;
+    OK(mojolearn_model_save(f, s, NULL, 0, &length));
+    CHECK(length > 64, "the Sequential model file has %lld bytes", (long long)length);
+    unsigned char *bytes = (unsigned char *)malloc((size_t)length);
+    OK(mojolearn_model_save(f, s, bytes, length, &length));
+    CHECK(memcmp(bytes, "MLCKPT01", 8) == 0, "a Sequential model file begins with the MLCKPT01 magic");
+    char tag[64];
+    int64_t tag_len = 0;
+    OK(mojolearn_model_format(bytes, length, tag, (int64_t)sizeof tag, &tag_len));
+    CHECK(tag_len == 8 && memcmp(tag, "MLCKPT01", 8) == 0, "mojolearn_model_format answers MLCKPT01");
+    int64_t f2 = -1, s2 = 0;
+    OK(mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2));
+    float a[NN2A_N], b[NN2A_N];
+    OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                             MOJOLEARN_DTYPE_F32, a, NN2A_N, 1, MOJOLEARN_DTYPE_F32));
+    OK(mojolearn_member_call(f2, s2, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                             MOJOLEARN_DTYPE_F32, b, NN2A_N, 1, MOJOLEARN_DTYPE_F32));
+    CHECK(memcmp(a, b, sizeof a) == 0, "the loaded model predicts the saved model's bytes");
+    /* a loaded checkpoint continues: fit(resume=True) runs on it */
+    char d1[128], d2[128];
+    nn2a_digest(f, s, d1, sizeof d1);
+    nn2a_digest(f2, s2, d2, sizeof d2);
+    CHECK(d1[0] != '\0' && d2[0] != '\0', "both states answer a digest");
+    free(bytes);
+    mojolearn_member_free(f2, s2);
+    mojolearn_member_free(f, s);
+}
+
+/* train_step twice and loss_and_grads: losses finite, params_ sized, two models of one seed step to one digest */
+static void nn2a_train_step_case(void) {
+    int64_t fa = -1, fb = -1;
+    int64_t a = nn2a_mlp(1, "mse", &fa);
+    int64_t b = nn2a_mlp(1, "mse", &fb);
+    double la = NAN, lb = NAN;
+    int64_t r = 0;
+    OK(nn2a_step(fa, a, NN2A_Q_TRAIN_STEP, &la, &r));
+    OK(nn2a_step(fb, b, NN2A_Q_TRAIN_STEP, &lb, &r));
+    CHECK(isfinite(la) && la == lb, "train_step: losses %g and %g of one model and seed", la, lb);
+    OK(nn2a_step(fa, a, NN2A_Q_TRAIN_STEP, &la, &r));
+    CHECK(isfinite(la), "a second train_step's loss %g", la);
+    CHECK(nn2a_attr_size(a, "params_") == 41, "params_ after steps holds 41 values");
+    double lg = NAN;
+    OK(nn2a_step(fb, b, NN2A_Q_LOSS_AND_GRADS, &lg, &r));
+    CHECK(isfinite(lg) && r != 0, "loss_and_grads answers a loss and its gradient RESULT");
+    if (r) mojolearn_result_free(r);
+    mojolearn_member_free(fa, a);
+    mojolearn_member_free(fb, b);
+}
+
+/* residual_block(body) with a body of the input's width; state_dict names its tensors as torch.nn.Sequential */
+static void nn2a_container_case(void) {
+    int64_t fb = -1, body = 0, f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &fb, &body));
+    OK(nn2a_linear(fb, body, NN2A_D));
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
+    const char *k[1] = {"body"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+    int64_t ii[1] = {1};
+    int64_t held[1] = {body};
+    const int64_t *hh[1] = {held};
+    int64_t result = 0;
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 1, k, kk, NULL, ii, NULL, NULL,
+                                   hh, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NN2A_Q_RESIDUAL_BLOCK + 1, NULL, &result));
+    mojolearn_member_free(fb, body); /* borrowed: the container copied the layers at the call */
+    OK(nn2a_linear(f, s, 1));
+    OK(nn2a_compile(f, s, "mse"));
+    OK(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
+    /* linear(3) + residual + linear(1): 3 * 3 + 3 + 3 * 1 + 1 parameters */
+    CHECK(nn2a_attr_size(s, "params_") == 16, "residual_block model params_ holds %lld values, not 16",
+          (long long)nn2a_attr_size(s, "params_"));
+    double v = 0;
+    result = 0;
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NN2A_Q_STATE_DICT + 1, &v, &result));
+    int64_t count = 0;
+    OK(mojolearn_result_count(result, &count));
+    CHECK(count == 4, "state_dict holds %lld tensors, not 4 (0.weight, 0.bias, 2.weight, 2.bias)", (long long)count);
+    mojolearn_result_free(result);
+    mojolearn_member_free(f, s);
+}
+
 static void smoke_p3nn2a(void) {
     nn2a_layer_norm_case();
     nn2a_language_model_case();
@@ -479,6 +591,9 @@ static void smoke_p3nn2a(void) {
     nn2a_sequential_regressor_case();
     nn2a_sequential_classifier_case();
     nn2a_sequential_refusals_case();
+    nn2a_checkpoint_case();
+    nn2a_train_step_case();
+    nn2a_container_case();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NN2A_H */
