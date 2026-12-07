@@ -7,53 +7,38 @@ returns: a preset string, or an exact dict `{"preset": name, part: name,
 Called ONCE per model at construction or load (CausalLM, ParallelCausalLM,
 TransformerBlock); the mask is what the native plan keeps. Validation of the
 spelling (unknown parts, a format a part cannot use, a family without the
-part) is the profile door's (`numeric_profile_native_door.mojo` `resolve`);
-this reader still refuses anything it cannot place, by name, rather than
-guess."""
+part) is the profile door's (`numeric_profile_native_door.mojo` `resolve`).
+
+ONE BODY (lane lm3c, 2026-12-07): this file only UNPACKS the Python value
+into typed keys and values; the mask is computed by the core reader the C
+library uses too (`core/numeric_profile_spec.mojo` `np_spec_resolve` /
+`np_spec_name`), so a dict given through Python and through C resolves to
+the same mask."""
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_item
-from core.numeric_profile_parts import (
-    NP_PART_CONTEXT, np_mask_check, np_part_index, np_preset_mask,
-)
+from core.numeric_profile_spec import np_spec_name, np_spec_resolve, NP_FAMILY_TRANSFORMER
 
 
 def profile_parts_mask(spec: PythonObject) raises -> Int:
     """The parts mask of a resolved profile (module docstring)."""
     var b = builtin_types()
     if py_type(spec) is b[].t_str:
-        return np_preset_mask(String(py=spec))
+        return np_spec_name(String(py=spec), String("numeric_profile")).mask
     if py_type(spec) is not b[].t_dict:
         raise Error("TypeError: mojolearn: numeric_profile must be a profile name or a dict "
                     + "{'preset': name, part: name, ...}")
-    var preset = py_item(spec, PythonObject("preset"))
-    if py_type(preset) is not b[].t_str:
-        raise Error("ValueError: mojolearn: a numeric_profile dict needs 'preset', a profile name")
-    var mask = np_preset_mask(String(py=preset))
-    var keys = py_call(b[].t_list, py_call(spec.keys))
-    for i in range(len(keys)):  # driver-loop: over the few part overrides of one model
-        var key = keys[i]
+    var raw = py_call(b[].t_list, py_call(spec.keys))
+    var keys = List[String](capacity=len(raw))
+    var values = List[String](capacity=len(raw))
+    for i in range(len(raw)):  # driver-loop: over the few part overrides of one model (UNPACK)
+        var key = raw[i]
         if py_type(key) is not b[].t_str:
             raise Error("TypeError: mojolearn: numeric_profile part names are strings")
-        var name = String(py=key)
-        if name == "preset":
-            continue
-        var part = np_part_index(name)
-        if part < 0:
-            raise Error("ValueError: mojolearn: numeric_profile has no part " + name)
         var value = py_item(spec, key)
         if py_type(value) is not b[].t_str:
-            raise Error("TypeError: mojolearn: numeric_profile part " + name + " takes a profile name")
-        var fmt = String(py=value)
-        if fmt == "fixed15_v1":
-            if part == NP_PART_CONTEXT:
-                raise Error("ValueError: mojolearn: numeric_profile part attn_context cannot use fixed15_v1 "
-                            + "(P.V's per-row scales would depend on the key span); it is fp32_v1 only")
-            mask = mask | (1 << part)
-        elif fmt == "fp32_v1":
-            mask = mask & ~(1 << part)
-        else:
-            raise Error("ValueError: mojolearn: numeric_profile part " + name + " takes 'fixed15_v1' or "
-                        + "'fp32_v1', got " + fmt)
-    np_mask_check(mask)
-    return mask
+            raise Error("TypeError: mojolearn: numeric_profile part " + String(py=key) + " takes a profile name")
+        keys.append(String(py=key))
+        values.append(String(py=value))
+    # the family check is the profile door's (it resolved `spec` for its family already): the widest family here
+    return np_spec_resolve(keys, values, String("numeric_profile"), NP_FAMILY_TRANSFORMER).mask
