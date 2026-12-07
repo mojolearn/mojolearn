@@ -1989,9 +1989,13 @@ def ctor_slot_lines(c):
     return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
                                               for p in params), "," if len(params) == 1 else ""),
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
-                                                                p.get("reading") or ("path" if p.get("path") else (
-                                                                    # parity-par W-PAR2: JSON text, encoded once
-                                                                    "json_text" if p.get("json_text") else None)))
+                                                                # parity-par W-PAR2: JSON text, encoded once (lane
+                                                                # parity29: before "path": a param taking a dict OR a
+                                                                # file, ParallelByteLanguageModelTrainer.from_checkpoint;
+                                                                # a path-like value is still os.fspath'd by _pack_value)
+                                                                p.get("reading") or ("json_text" if p.get("json_text")
+                                                                                     else "path" if p.get("path")
+                                                                                     else None))
                                               for p in params), "," if len(params) == 1 else "")]
 
 

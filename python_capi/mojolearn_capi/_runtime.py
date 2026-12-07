@@ -1844,8 +1844,10 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
-    if reading == "json_text" and x is not None and not isinstance(x, str):
-        x = _json.dumps(x)  # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once
+    if reading == "json_text" and x is not None and not isinstance(x, (str, bytes)) and not hasattr(x, "__fspath__"):
+        # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once (lane parity29: a path-like
+        # value of a param that takes a dict OR a file is its path, below)
+        x = _json.dumps(x)
     if reading == "tuple_texts" and isinstance(x, (list, tuple)):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
