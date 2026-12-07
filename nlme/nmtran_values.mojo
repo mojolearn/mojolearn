@@ -6,7 +6,7 @@ plans/SCHEMA_READER_SPEC.md C56): the constructor values a control stream sets, 
 other constructor values in Python's order, then the NEW words of the NLME member (`nlme_settings_words`, the one
 body) with the control stream's text and its directory kept after them.
 
-  NMTRAN_DEFINED                       the sixteen constructor parameters the control stream defines (from_nmtran
+  nmtran_defined(name)                 the sixteen constructor parameters the control stream defines (from_nmtran
                                        refuses each as a keyword: the door's `defined` list, bindings/
                                        nlme_nmtran_door.mojo `nmtran_from`)
   nmtran_estimator_values(m, names, values)
@@ -45,17 +45,16 @@ from nlme.nmtran import NmModel
 from nlme.settings_words import NW_WORDS, nlme_settings_words
 
 
-#: the constructor parameters the control stream defines (Python's `nmtran_from` refuses each as a keyword)
-comptime NMTRAN_DEFINED: StaticString = "model,theta,omega,sigma,eta,eta_model,error,covariates,theta_bounds,theta_fixed,covariate_bounds,covariate_fixed,omega_fixed,sigma_fixed,parameterization,dose_parameters"
-
-
 def nmtran_defined(name: String) -> Bool:
-    """Whether the control stream defines constructor parameter `name` (NMTRAN_DEFINED)."""
-    var names = String(NMTRAN_DEFINED).split(",")
-    for i in range(len(names)):  # small-loop(the sixteen names, once per parameter of one construction)
-        if String(names[i]) == name:
-            return True
-    return False
+    """Whether the control stream defines constructor parameter `name` (NMTRAN_DEFINED: the sixteen constructor
+    parameters the control stream defines; Python's `nmtran_from` refuses each as a keyword). Sixteen compares,
+    nothing allocated (lane audit-lack: it split a comma-joined NMTRAN_DEFINED constant into a fresh list of sixteen
+    strings at every call, and both callers call it once per parameter, inside their loops; the constant is gone)."""
+    return (name == "model" or name == "theta" or name == "omega" or name == "sigma" or name == "eta"
+            or name == "eta_model" or name == "error" or name == "covariates" or name == "theta_bounds"
+            or name == "theta_fixed" or name == "covariate_bounds" or name == "covariate_fixed"
+            or name == "omega_fixed" or name == "sigma_fixed" or name == "parameterization"
+            or name == "dose_parameters")
 
 
 def _none() -> SchemaValue:

@@ -218,6 +218,10 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
     load.block(ic_block^)
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # last: MEMBER_IMPORT_DONE
     load.done_flags = MEMBER_SERIES_MAJOR  # the C form (module note): nothing is borrowed by the scalars' import
+    # input_copied_ as saved (meta word 11, the Python loader's `plan.ints[11]`; lane audit-lack, lane lack-a2's doubt:
+    # the loaded record answered False whatever the file said)
+    if len(w) > 11:
+        load.copied = 1 if w[11] != 0 else 0
     return load^
 
 

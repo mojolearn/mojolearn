@@ -571,6 +571,10 @@ struct ArchiveLoad(Movable):
     var spec_key: String
     var spec_index: Int
     var spec_words: List[Float64]
+    # (lane audit-lack, settling lane lack-a2's doubt) the saved `input_copied_` of a format that keeps it (ARIMA's
+    # meta word, the Python loader's `plan.ints[11]`, bindings/host_archive_native_door.mojo:725): -1 not in the
+    # file (the record's own, False after the load), else 0 / 1 set on the loaded record (SCHEMA_ATTR_FIT_COPIED)
+    var copied: Int
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -584,6 +588,7 @@ struct ArchiveLoad(Movable):
         self.spec_key = String("")
         self.spec_index = -1
         self.spec_words = List[Float64]()
+        self.copied = -1
         self.classes = 0
         self.labels_dtype = -1
         self.labels_count = 0
@@ -847,6 +852,8 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             # the loaded state holds a fit (its last block carried MEMBER_IMPORT_DONE): a later partial_fit step is
             # no first step (audit-p3-m-xcl X1, lane W1C-CORE)
             made.record.fitted = True
+            if load.copied >= 0:
+                made.record.copied = load.copied != 0  # the file's input_copied_ (ARIMA), as the Python loader sets it
             if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
                 made.record.fitted_shape = load.shape.copy()
         if load.labels_dtype >= 0 and load.labels_count > 0:
