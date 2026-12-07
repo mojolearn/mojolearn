@@ -402,6 +402,13 @@ def julia_method_reason(m):
     a y for TRANSFORM, partial_fit's classes, X of rank 3)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if is_rich(m):
+        # lane wire-gen (ABI 13): src/runtime.jl `_call_rich`; an array the core writes in place must be float32
+        # ROW-major (MOJOLEARN_ARRAY_INOUT), which a Julia array is not (column-major: a copy would not be written back)
+        inout = [a["name"] for a in m.get("arrays") or [] if a.get("role") == "inout"]
+        if inout:
+            return "writes %s in place as row-major float32: a Julia array is column-major" % ", ".join(inout)
+        return None
     form = (m.get("output") or {}).get("form")
     outputs = m.get("outputs") or []
     if form != "result" and len(outputs) > 1 and julia_call(m) != ":result":
@@ -444,6 +451,58 @@ def julia_method_reason(m):
     return None
 
 
+#: lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the C55 output kinds a rich call receives
+RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
+
+
+def is_rich(m):
+    """A method Julia calls through the rich form (src/runtime.jl `_call_rich`): a typed core admission (C59), an array
+    block (C54), an output of a C55 kind, or an input taken as given bytes / ids ("x_dtype", "ragged")."""
+    outs = m.get("outputs") or []
+    return bool(m.get("call") == "admit" or m.get("arrays") or m.get("x_dtype") or m.get("ragged")
+                or any(o.get("kind") in RICH_KINDS for o in outs))
+
+
+def no_fit_offered(e):
+    """lane wire-gen: a class offered without a fit: "predict_only" (made from a saved model's fields), a named
+    constructor (C56), a family of typed admissions with no fit (an ops Session, a block, a tokenizer)."""
+    if e.get("predict_only") or e.get("constructs"):
+        return True
+    methods = e.get("methods") or []
+    return not any(m["name"] == "fit" for m in methods) and any(is_rich(m) for m in methods)
+
+
+def rich_literal(m):
+    """The slot's `_Rich` (src/runtime.jl): Python's positions, the array block, the outputs, the input forms."""
+    arrays = [a["name"] for a in m.get("arrays") or [] if not a.get("variadic")]
+    if m.get("call") == "admit":
+        order = arrays + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")]
+    else:
+        unused = set(offer.unused_names(m))
+        order = [n for n in (m.get("positional") or []) if n not in unused] + [
+            a for a in arrays if a not in (m.get("positional") or [])]
+    arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), jl_strings(a.get("dtypes") or ["F32"]),
+                                 "true" if a.get("optional") else "false", "true" if a.get("variadic") else "false")
+           for a in m.get("arrays") or []]
+    listed = m.get("outputs") or []
+    if not listed:
+        form = (m.get("output") or {}).get("form")
+        listed = [{"name": m["name"], "kind": {"self": "self", "scalar": "scalar"}.get(form, "array")}]
+    outs = ["(%s, :%s, %s, %s, %s)" % (jl_string(o["name"]), o.get("kind", "array"),
+                                       jl_string(o.get("kind_name") or o.get("estimator") or ""),
+                                       jl_string(o.get("text") or ""), "true" if o.get("when") else "false")
+            for o in listed]
+    aliases = {}
+    for inp, py in (m.get("input_names") or {}).items():
+        for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
+            aliases[n] = inp
+    return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
+           "%s, Dict{String,String}(%s))" % (
+               jl_strings(order), ", ".join(arr), "true" if m.get("arrays_named") else "false", ", ".join(outs),
+               m.get("x_dtype") or "core", "true" if m.get("ragged") else "false",
+               ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()))
+
+
 def julia_estimator_reason(e):
     """Why the estimator is not offered in Julia, or None: offer.py's estimator rules (c_pending, an alias, no route),
     a specification / splitter offered without a fit, any other estimator only with a fit Julia offers."""
@@ -451,7 +510,7 @@ def julia_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if e.get("alias_of") or not e.get("routed", True):
         return offer.estimator_reason(e)
-    if e.get("role") in ("spec", "splitter"):
+    if e.get("role") in ("spec", "splitter") or no_fit_offered(e):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
@@ -476,6 +535,18 @@ def julia_offered(manifest):
     top_constants = {c["name"] for c in manifest.get("constants", []) if not c.get("module")}
     for e in estimators:
         jname = e["name"]
+        named = offer.constructor_of(e)
+        if named:
+            # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_ranks_file") is no type of its own: the
+            # generic `from_ranks_file(::Type{BpeTokenizer}; ...)` (`named_constructor`)
+            try:
+                identifier(named[1], "constructor")
+                base_refusal(named[1], "the constructor")
+            except Refused as why:
+                left.append((e["name"], None, "Julia: %s" % why))
+                continue
+            out.append(dict(e, julia_name=None, named_ctor=named, offered_methods=[], offered_attributes=[]))
+            continue
         try:
             identifier(jname, "estimator")
             base_refusal(jname, "the estimator")
@@ -535,7 +606,7 @@ def julia_offered(manifest):
             keep.append(m)
             if m["name"] == "fit":
                 fit = m
-        if fit is None and e.get("role") not in ("spec", "splitter"):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_offered(e):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((e["name"], None, "Julia: its fit method is not offered"))
             continue
@@ -811,6 +882,39 @@ def constructor(e):
         out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
     if e.get("model_file") is False:
         out.append("_model_file(::Type{%s}) = false" % T)
+    # lane wire-gen (G2): the attributes that are the model itself, hold a text, or are lists of byte strings
+    selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]
+    if selves:
+        out.append("_selves(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in selves)))
+    texts = [(a["name"], a["text"]) for a in e["offered_attributes"] if a.get("text")]
+    if texts:
+        out.append("_texts(::Type{%s}) = Dict{String,String}(%s)" % (T, ", ".join(
+            "%s => %s" % (jl_string(n), jl_string(t)) for n, t in texts)))
+    raggeds = [a["name"] for a in e["offered_attributes"] if a.get("ragged_lengths")]
+    if raggeds:
+        out.append("_raggeds(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in raggeds)))
+    rc = e.get("result_class")
+    if isinstance(rc, dict) and rc.get("name") and rc["name"].isidentifier() and rc["name"] != jname:
+        # (G0: Python's results class whose instance is this fitted estimator: GEEResults, the same type)
+        out.append("const %s = %s" % (rc["name"], T))
+        out.append("export %s" % rc["name"])
+    arrays_param = next((p for p in e["params"] if p.get("reading") == "named_arrays"), None)
+    with_m = next((m for m in e["offered_methods"] if m["name"] == e.get("construct_with")), None)
+    if arrays_param is not None and with_m is not None:
+        # lane wire-gen (ABI 13, "construct_with"): the state from the other values, then the method's array block
+        others = [p for p in e["params"] if p is not arrays_param]
+        okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
+        ogiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others),
+                             "," if len(others) == 1 else "") if others else "NamedTuple()"
+        out[out.index("(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given))] = (
+            "(::Type{%s})(; %s) = _construct_with(_construct(%s, %s, kwargs), %s, %s)" % (
+                T, ", ".join([keyword(arrays_param["name"])] + okws + ["kwargs..."]), T, ogiven,
+                slot_name(e, with_m), keyword(arrays_param["name"])))
+    data_name = e.get("construct_input")
+    if data_name and data_name != "data":
+        # lane wire-gen (ABI 13, "construct_input"): BatchFeed(batches; ...): the fit's array block under that name
+        out.append("(::Type{%s})(%s; %s) = _construct_input(_construct(%s, %s, kwargs), %s, %s)" % (
+            T, keyword(data_name), sig, T, given, jl_string(data_name), keyword(data_name)))
     types = special_types(e["params"])
     if types:
         out.append("_param_types(::Type{%s}) = %s" % (T, "_T_%s" % e["name"]))
@@ -834,6 +938,22 @@ def constructor(e):
         out += method_def(e, m)
     out.append("export %s" % jname)
     return out
+
+
+def named_constructor(e):
+    """lane wire-gen (C56): `<method>(::Type{Estimator{:<Class>}}; params...)`: the state made by the ENTRY's name
+    ("BpeTokenizer.from_ranks_file") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
+    cls, ctor = e["named_ctor"]
+    T = "Estimator{:%s}" % cls
+    kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
+    given = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in e["params"]),
+                        "," if len(e["params"]) == 1 else "") if e["params"] else "NamedTuple()"
+    types = special_types(e["params"])
+    doc = ['"""', "    %s(%s; %s)" % (ctor, cls, ", ".join(keyword(p["name"]) for p in e["params"])), "",
+           doc_line(e["doc"]), '"""']
+    return ['\n'.join(doc), "%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s, entry_types = %s)" % (
+        ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]),
+        types_literal(types) if types else "Dict{String,String}()")]
 
 
 def method_types(m):
@@ -895,8 +1015,11 @@ def method_def(e, m):
     """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
     or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type."""
     slot = slot_name(e, m)
-    shape = (output_shape(m["output"].get("shape")) if m["output"].get("form") == "rows" else ":none") or ":none"
+    output = m.get("output") or {}  # (an admit method of no output may give none: lane wire-gen)
+    shape = (output_shape(output.get("shape")) if output.get("form") == "rows" else ":none") or ":none"
     kws = slot_keywords(e, m)
+    if is_rich(m):
+        kws.append("rich = %s" % rich_literal(m))
     lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       types_literal(method_types(m)),
                                                       "; " + ", ".join(kws) if kws else "")]
@@ -919,6 +1042,12 @@ def method_def(e, m):
                 lines.append("Base.lastindex(%s) = length(model)" % model)
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
+        return lines
+    if is_rich(m):
+        # lane wire-gen (ABI 13): every argument as Julia gives it (Python's positions in order: src/runtime.jl
+        # `_call_rich`), the keywords by name
+        lines.append("%s%s(%s, args...; kwargs...) = _call_rich(model, %s, args, kwargs)" % (
+            "Base." if m.get("julia_base") else "", method_name(m), model, slot))
         return lines
     names = {i["name"]: i for i in m["inputs"]}
     # the positional order (the name rule; julia_method_reason refused any order positional_args cannot express)
@@ -986,6 +1115,19 @@ def estimators_jl(manifest):
            "# attribute ranks the runtime (src/runtime.jl) reads, and each method's slot, whose core words are read once",
            "# when the package loads. " + REGEN.lstrip("# "), "#"]
     out += offer.header_lines(left, "#")
+    # lane wire-gen (G2): what Julia gives in another form than Python's
+    for e in estimators:
+        for m in e["offered_methods"]:
+            if (m.get("sparse") or {}).get("output") == "same":
+                out.append("# LEFT: %s.%s: a sparse X answered with X's structure (\"output\": \"same\"): the runtime "
+                           "sizes no sparse dst yet; a dense X is served" % (e["name"], m["name"]))
+            if any(o.get("text") == "json" for o in m.get("outputs") or []):
+                out.append("# LEFT: %s.%s: a JSON output is returned as its JSON String (the package depends on no "
+                           "JSON reader)" % (e["name"], m["name"]))
+        for a in e["offered_attributes"]:
+            if a.get("text") == "json":
+                out.append("# LEFT: %s.%s: a JSON attribute is read as its JSON String (no JSON reader)" % (
+                    e["name"], a["name"]))
     out += ["", "# ---- the method generics (one per offered Python method name; `!` where the method changes the model)", ""]
     generics = generic_names(estimators)
     for jname, pname in generics.items():
@@ -995,7 +1137,18 @@ def estimators_jl(manifest):
         out.append("export %s" % ", ".join(generics))
     out += ["", "# ---- the estimators", ""]
     slots = []
+    ctor_generics = []
     for e in estimators:
+        if e.get("named_ctor"):
+            cls, ctor = e["named_ctor"]
+            if ctor not in ctor_generics and ctor not in generics:
+                ctor_generics.append(ctor)
+                out += ['"""', "    %s(::Type{<:AbstractEstimator}; kwargs...)" % ctor, "",
+                        "A named constructor of a Mojolearn class (Python's classmethod `<Class>.%s`)." % ctor, '"""',
+                        "function %s end" % ctor, "export %s" % ctor, ""]
+            out += named_constructor(e)
+            out.append("")
+            continue
         out += constructor(e)
         out.append("")
         slots += [slot_name(e, m) for m in e["offered_methods"]]
@@ -1019,6 +1172,8 @@ def function_signature(f):
     a default. Qualified: the wrappers live in the public modules' submodules."""
     params = {p["name"]: p for p in f["params"]}
     arrays = {a["name"]: a for a in f["arrays"]}
+    # lane wire-gen (lack-b W3, manifest "python_required"): names Python requires though the C form has a default
+    required = set(f.get("python_required") or [])
     positional, keywords = [], []
     for s in f["signature"]:
         if s["array"]:
@@ -1026,7 +1181,7 @@ def function_signature(f):
             if a is None:
                 continue
             # (an ARRAY LIST is one argument: a Vector, or a Dict / NamedTuple of arrays for a named one)
-            if not a.get("optional") and not a.get("none_positional"):
+            if (not a.get("optional") and not a.get("none_positional")) or s["name"] in required:
                 positional.append(keyword(s["name"]))
             else:
                 keywords.append("%s = nothing" % keyword(s["name"]))
@@ -1038,9 +1193,30 @@ def function_signature(f):
                 # lane W2-GEN (feature 7): Python's out=: the caller's array, written in place and returned
                 keywords.append("%s = nothing" % keyword(p["name"]))
             else:
-                keywords.append(keyword(p["name"]) if p.get("required") else
+                keywords.append(keyword(p["name"]) if p.get("required") or p["name"] in required else
                                 "%s = Mojolearn._UNSET" % keyword(p["name"]))
     return positional, keywords + ["kwargs..."]
+
+
+def function_finish(f, call):
+    """lane wire-gen (G2): the call wrapped in src/runtime.jl `_function_finish` when the function has text outputs, a
+    "state" output or a result class with parts; else the call itself."""
+    texts = [(o["name"], o["text"]) for o in f.get("outputs") or [] if o.get("text")]
+    states = [(o["name"], o.get("kind_name") or "") for o in f.get("outputs") or [] if o.get("kind") == "state"]
+    rc = f.get("result_class") if isinstance(f.get("result_class"), dict) else {}
+    parts = []
+    for p in rc.get("parts") or []:
+        fields = p.get("fields") or {}
+        if isinstance(fields, list):
+            fields = {x: x for x in fields}
+        parts.append("%s => Pair{String,String}[%s]" % (jl_string(p.get("attribute", "")), ", ".join(
+            "%s => %s" % (jl_string(k), jl_string(v)) for k, v in fields.items())))
+    if not texts and not states and not parts:
+        return call
+    return "Mojolearn._function_finish(%s; texts = Dict{String,String}(%s), states = Dict{String,String}(%s), " \
+           "parts = Pair{String,Vector{Pair{String,String}}}[%s])" % (
+               call, ", ".join("%s => %s" % (jl_string(n), jl_string(t)) for n, t in texts),
+               ", ".join("%s => %s" % (jl_string(n), jl_string(c)) for n, c in states), ", ".join(parts))
 
 
 def signature_arrays(f):
@@ -1097,7 +1273,8 @@ def function_text(f):
         named_tuple([p["name"] for p in f["params"] if p["name"] in {s["name"] for s in f["signature"]
                                                                      if not s["array"]}]))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
-            "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords), call), ""]
+            "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),
+                                 function_finish(f, call)), ""]
 
 
 def functions_jl(manifest):
@@ -1438,7 +1615,8 @@ def function_cases_jl(function_conformance):
 
 def conformance_jl(conformance, manifest, function_conformance=None):
     estimators, _ = julia_offered(manifest)
-    served = {e["name"]: e for e in estimators}
+    # (a named constructor, lane wire-gen C56, has no type of its own: its class's cases cover it)
+    served = {e["name"]: e for e in estimators if not e.get("named_ctor")}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
     skipped = []
@@ -1515,7 +1693,7 @@ def conformance_jl(conformance, manifest, function_conformance=None):
     out.append(",\n".join(cases))
     out += ["]", ""]
     # the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
-    nested = [(e["name"], p["name"]) for e in estimators for p in e["params"]
+    nested = [(e["name"], p["name"]) for e in estimators if not e.get("named_ctor") for p in e["params"]
               if p.get("reading") in ("estimator", "estimator_list")]
     out.append("const NESTED_PARAMS = Tuple{String,String}[%s]" % ", ".join(
         "(%s, %s)" % (jl_string(a), jl_string(b)) for a, b in nested))
