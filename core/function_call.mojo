@@ -1660,7 +1660,8 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
                 var bytes = values[k].texts[t].as_bytes()
                 var length = len(bytes)
                 if length > 0:
-                    unsafe_memcpy(dest=dst + at, src=bytes.unsafe_ptr(), count=length)
+                    unsafe_memcpy(dest=dst + at, src=MutPointer[UInt8, MutUntrackedOrigin](
+                        unsafe_from_address=Int(bytes.unsafe_ptr())), count=length)
                 dst[at + length] = UInt8(0)
                 at += length + 1
             n = len(values[k].texts)
