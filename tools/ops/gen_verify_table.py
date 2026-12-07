@@ -41,6 +41,7 @@ Serial by nature: three JSON files read once and one text file written (a second
 """
 import argparse
 import datetime
+import subprocess
 import importlib.util
 import json
 import math
@@ -570,6 +571,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--record", metavar="REPORT")
     ap.add_argument("--new-version", action="store_true")
+    ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     args = ap.parse_args()
     try:
         conformance = json.loads(CONFORMANCE.read_text())
@@ -594,9 +596,14 @@ def main():
             references, recorded, left = record(args.record, references, conformance["schema_hash"],
                                                 args.new_version)
             doc["lanes"] = dict(sorted(references.items()))
-            doc.setdefault("recorded", []).append({
-                "date": datetime.date.today().isoformat(), "report": str(args.record),
-                "schema_hash": conformance["schema_hash"], "lanes": recorded, "new_version": bool(args.new_version)})
+            # ONE COPY (Andrew, 2026-12-07): the file says what its references were last recorded from (library
+            # version, commit, date); an earlier recording's entry is replaced, git history keeps it.
+            doc["recorded"] = {
+                "date": datetime.date.today().isoformat(), "report": Path(args.record).name,
+                "commit": args.commit or subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
+                                                        capture_output=True, text=True).stdout.strip(),
+                "library_version": manifest.get("package_version"), "column": "cpu identical",
+                "schema_hash": conformance["schema_hash"], "lanes": recorded, "new_version": bool(args.new_version)}
             doc["note"] = ("THE CORE VERIFY'S REFERENCES: one digest per lane, recorded by tools/ops/gen_verify_table.py "
                            "--record from the CPU column's identical report; never edited by hand")
             REFERENCES.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")

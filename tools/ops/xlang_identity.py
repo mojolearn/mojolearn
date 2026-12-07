@@ -56,6 +56,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "tests/xlang_identity"
 CASES = BASE / "cases"
+RECORD = ROOT / "verification/records/cross_language_identity/latest"
 LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab")
 DEVICES = ("cpu", "metal", "sm_80", "sm_89", "gfx942")
 # identical only: the contract is the same bits on every column; `fast` promises none, so a fast run would compare
@@ -670,14 +671,29 @@ def compare(run_dirs, record_dir, cases_path=None):
                 out_cells[label] = dict(state="failed", status=status)
         table_rows.append(dict(case=key[0], output=key[1], dtype=dtypes.get(key), hashes=len(counts),
                                differs=differs, cells=out_cells))
+    # ONE COPY (Andrew, 2026-12-07): the record directory holds the last comparison only. What an earlier comparison
+    # wrote there (its table and its runs' directories) is removed first; git history keeps the older ones.
     record = Path(record_dir)
+    if (record / "table.json").is_file():
+        for old in record.iterdir():
+            if old.name == "README.md":
+                continue
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
     record.mkdir(parents=True, exist_ok=True)
-    (record / "table.json").write_text(json.dumps(dict(columns=columns, rows=table_rows, problems=problems),
-                                                  indent=2, sort_keys=True) + "\n")
+    stamp = dict(date=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 commits=sorted({str(run["box"].get("commit")) for run in runs}),
+                 library_versions=sorted({str((run["box"].get("library") or {}).get("version")) for run in runs}),
+                 identical=not problems, outputs=len(table_rows), columns=len(columns))
+    (record / "table.json").write_text(json.dumps(dict(stamp=stamp, columns=columns, rows=table_rows,
+                                                       problems=problems), indent=2, sort_keys=True) + "\n")
     md = ["# Cross-language identity table", "",
           "Written by `tools/ops/xlang_identity.py compare`. A cell is the first 12 hex digits of the SHA-256 of that "
           "output's bytes; `(differs)` marks a hash that is not the row's most common one; `skip`, `FAIL` and "
           "`MISSING` are a recorded skip, a failed cell and an absent one (table.json has their texts).", "",
+          "Library version %s, commit %s, compared %s: %s (%d outputs, %d columns). This directory holds the last "
+          "comparison only; each run overwrites it." % (
+              ", ".join(stamp["library_versions"]), ", ".join(stamp["commits"]), stamp["date"],
+              "IDENTICAL" if stamp["identical"] else "%d PROBLEMS" % len(problems), len(table_rows), len(columns)), "",
           "| case | output | dtype | " + " | ".join(labels) + " |",
           "|---|---|---|" + "---|" * len(labels)]
     for t in table_rows:
@@ -733,7 +749,8 @@ def main(argv=None):
     p.set_defaults(fn=cmd_run)
     q = sub.add_parser("compare", help="join runs into one table; rc 1 on a difference or a missing cell")
     q.add_argument("dirs", nargs="+")
-    q.add_argument("--write", required=True, help="the record directory")
+    q.add_argument("--write", default=str(RECORD), help="the record directory, overwritten (default: the repo's one "
+                                                        "copy, verification/records/cross_language_identity/latest)")
     q.add_argument("--cases", default=str(CASES / "cases.json"),
                    help="the cases whose every output is expected ('-': only what the runs wrote)")
     q.set_defaults(fn=cmd_compare)
