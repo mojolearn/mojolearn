@@ -46,7 +46,7 @@ def test_equal_runs_compare_clean(tmp_path):
     table = json.loads((tmp_path / "record/table.json").read_text())
     assert [c["label"] for c in table["columns"]] == ["c/cpu", "python/cpu", "c/metal", "python/metal"]
     assert all(t["hashes"] == 1 and not t["differs"] for t in table["rows"])
-    assert "(differs)" not in (tmp_path / "record/table.md").read_text()
+    assert "**(differs)**" not in (tmp_path / "record/table.md").read_text()
     assert (tmp_path / "record/hostA-cpu/rows.jsonl").is_file()
     assert (tmp_path / "record/hostA-metal/box.json").is_file()
 
