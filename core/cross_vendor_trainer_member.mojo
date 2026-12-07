@@ -1273,9 +1273,12 @@ def _commit(c: CrossWorkerPtr, t: CrossTrainerPtr) raises:
         # the archive's metadata: the trainer's admitted state at this step (the four arrays are the witness buffers
         # RUN just wrote); the archive's own admission runs in the codec (`byte_binary_state_check`)
         _publish(t)
-        var directory = c[].checkpoint_dir.copy()
-        while directory.byte_length() > 0 and directory.endswith("/"):  # small-loop(trailing separators)
-            directory = String(directory[byte=0:directory.byte_length() - 1])
+        ref given = c[].checkpoint_dir
+        var end = given.byte_length()
+        var given_bytes = given.as_bytes()
+        while end > 0 and given_bytes[end - 1] == UInt8(ord("/")):  # small-loop(trailing separators)
+            end -= 1
+        var directory = String(given[byte=0:end])
         checkpoint_path = directory + "/ckpt_" + _zfill8(w.commit_step) + ".blm"
         checkpoint_sha = byte_binary_checkpoint_write(checkpoint_path, t[].meta, t[].shape, w.snapshot[0], w.snapshot[1],
                                                       w.snapshot[2], w.snapshot[3])
