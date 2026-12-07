@@ -8048,7 +8048,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         required_arrays: 0,
         owes_case: false,
         refusal: Some(Refusal { param: "name", value: CaseValue::Int(3), stage: "", text: "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)" }),
-        twice: true,
+        twice: false,
         cases: &[
             FnCase { source: "bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224)", values: &[("name", CaseValue::Str("int8_v1"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: set_numeric_profile='int8_v1' is not offered: MEASURED: int8 codes on both operands of every product (`int8i32.v1`) raised held-out perplexity by 32.2 percent on enwik8 and 28.9 percent on pile_github (SmolLM2-360M, 2026-09-29), against a bar of 1 percent; the int8 activation codes cause nearly all of it. Registered: fp32_v1, fixed15_v1") },
             FnCase { source: "bindings/numeric_profile_native_door.mojo:197-205 `_available` (fixed15_v1 training False, bindings/mojolearn/_numeric_profile.py:202)", values: &[("name", CaseValue::Str("fixed15_v1")), ("use", CaseValue::Str("training"))], arrays: &[], expect: &[], refusal: Some("NotImplementedError: mojolearn: set_numeric_profile='fixed15_v1' is registered (15-bit integer codes with one power-of-two scale per row, exact integer sums (the projections, the head and Q.K^T; P.V stays on fp32.v1); the default inference profile of the transformer models; the same bits on NVIDIA, AMD, Apple and the CPU) and is refused for training; it is never replaced by 'fp32_v1' silently. It is available for inference. Use numeric_profile='fp32_v1'.") },
@@ -8098,7 +8098,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         required_arrays: 0,
         owes_case: true,
         refusal: None,
-        twice: true,
+        twice: false,
         cases: &[],
     },
     FunctionCase {
@@ -8108,7 +8108,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         required_arrays: 0,
         owes_case: true,
         refusal: None,
-        twice: true,
+        twice: false,
         cases: &[],
     },
     FunctionCase {

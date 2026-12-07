@@ -31294,7 +31294,7 @@
       "data_outputs": [
         "value"
       ],
-      "twice": true
+      "twice": false
     },
     {
       "function": "numeric_profiles",
@@ -31426,7 +31426,7 @@
       "data_outputs": [
         "value"
       ],
-      "twice": true
+      "twice": false
     },
     {
       "function": "activity_end",
@@ -31438,7 +31438,7 @@
       "data_outputs": [
         "value"
       ],
-      "twice": true
+      "twice": false
     },
     {
       "function": "check_verdict",

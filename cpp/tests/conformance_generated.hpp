@@ -6011,7 +6011,7 @@ inline std::vector<FunctionEntry> function_entries() {
                                  FunctionCase{"bindings/numeric_profile_native_door.mojo:188 `_use`", mojolearn::Keywords{{"use", mojolearn::Value("both")}}, {}, {}, "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"}}});
     out.push_back(FunctionEntry{"set_numeric_profile", nullptr, false, "TypeError: set_numeric_profile() got an unexpected keyword argument 'bogus'",
                                 true, "name", mojolearn::Value(std::int64_t(3LL)), "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)",
-                                true, 0,
+                                false, 0,
                                 {FunctionCase{"bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224)", mojolearn::Keywords{{"name", mojolearn::Value("int8_v1")}}, {}, {}, "ValueError: mojolearn: set_numeric_profile='int8_v1' is not offered: MEASURED: int8 codes on both operands of every product (`int8i32.v1`) raised held-out perplexity by 32.2 percent on enwik8 and 28.9 percent on pile_github (SmolLM2-360M, 2026-09-29), against a bar of 1 percent; the int8 activation codes cause nearly all of it. Registered: fp32_v1, fixed15_v1"},
                                  FunctionCase{"bindings/numeric_profile_native_door.mojo:197-205 `_available` (fixed15_v1 training False, bindings/mojolearn/_numeric_profile.py:202)", mojolearn::Keywords{{"name", mojolearn::Value("fixed15_v1")}, {"use", mojolearn::Value("training")}}, {}, {}, "NotImplementedError: mojolearn: set_numeric_profile='fixed15_v1' is registered (15-bit integer codes with one power-of-two scale per row, exact integer sums (the projections, the head and Q.K^T; P.V stays on fp32.v1); the default inference profile of the transformer models; the same bits on NVIDIA, AMD, Apple and the CPU) and is refused for training; it is never replaced by 'fp32_v1' silently. It is available for inference. Use numeric_profile='fp32_v1'."},
                                  FunctionCase{"bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1')", mojolearn::Keywords{{"name", mojolearn::Value("fp32_v1")}}, {}, {FunctionExpect{"value", function_346_2_e0, 12, 0.0, nullptr, -1, false, {}}}, nullptr},
@@ -6030,11 +6030,11 @@ inline std::vector<FunctionEntry> function_entries() {
     out.push_back(FunctionEntry{"digest", "not offered by the C++ adapter: c_pending", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
     out.push_back(FunctionEntry{"activity_begin", nullptr, true, "TypeError: activity_begin() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
-                                true, 0,
+                                false, 0,
                                 {}});
     out.push_back(FunctionEntry{"activity_end", nullptr, true, "TypeError: activity_end() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
-                                true, 0,
+                                false, 0,
                                 {}});
     out.push_back(FunctionEntry{"check_verdict", nullptr, true, "TypeError: check_verdict() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,

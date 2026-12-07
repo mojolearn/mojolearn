@@ -3706,7 +3706,7 @@ function_conformance <- list(
            expect = list(),
            refusal = "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"))),
     list(path = "set_numeric_profile", skip = NULL, unknown_keyword = "TypeError: set_numeric_profile() got an unexpected keyword argument 'bogus'", refusal = list(param = "name", value = 3L, text = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"),
-         required_arrays = 0L, owes_case = FALSE, twice = TRUE,
+         required_arrays = 0L, owes_case = FALSE, twice = FALSE,
          cases = list(
       list(source = "bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224)", skip = NULL,
            values = list("name" = "int8_v1"),
@@ -3757,11 +3757,11 @@ function_conformance <- list(
            refusal = NULL))),
     list(path = "digest", skip = "c_pending"),
     list(path = "activity_begin", skip = NULL, unknown_keyword = "TypeError: activity_begin() got an unexpected keyword argument 'bogus'", refusal = NULL,
-         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
          cases = list(
 )),
     list(path = "activity_end", skip = NULL, unknown_keyword = "TypeError: activity_end() got an unexpected keyword argument 'bogus'", refusal = NULL,
-         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
          cases = list(
 )),
     list(path = "check_verdict", skip = NULL, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = NULL,

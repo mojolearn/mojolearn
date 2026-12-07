@@ -18277,7 +18277,6 @@ def _function_346() raises -> Int:
     var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
     var want_c2_0: List[Float64] = [34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0]
     _expect(out_c2, String("value"), want_c2_0, 0.0, String("set_numeric_profile case 2 (bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1'))"))
-    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("set_numeric_profile case 2 (bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1'))"))
     replayed += 1
     var keys_c3 = List[String]()
     var values_c3 = List[SchemaValue]()
@@ -18288,7 +18287,6 @@ def _function_346() raises -> Int:
     var out_c3 = function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3)
     var want_c3_0: List[Float64] = [34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0]
     _expect(out_c3, String("value"), want_c3_0, 0.0, String("set_numeric_profile case 3 (bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1'))"))
-    _twice(out_c3, function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3), String("set_numeric_profile case 3 (bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1'))"))
     replayed += 1
     return replayed
 
