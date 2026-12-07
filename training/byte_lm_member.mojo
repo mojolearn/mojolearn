@@ -104,6 +104,7 @@ from std.sys.compile import is_defined
 from core.host_helpers_impl import all_finite_f32
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
+    MEMBER_BF16,
     MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
     MEMBER_OP_PREDICT,
@@ -119,7 +120,7 @@ from core.admitted_ids import admitted_ids_i32
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.xseq_marshal import neural_first_bad_id
 from core.sha256 import sha256_hex_addr
-from core.native_json_value import JsonDoc, json_parse, json_escape_into
+from core.native_json_value import JsonDoc, json_parse_unique, json_escape_into
 from core.cluster_member_words import (
     member_words_take_f32, member_words_take_text, member_words_f32_slots, member_words_byte_slots,
 )
@@ -138,6 +139,11 @@ from training.byte_lm_checkpoint_codec import (
     byte_binary_checkpoint_write, byte_binary_checkpoint_read_path, byte_model_digest, byte_training_digest,
     byte_state_fields_check, byte_state_from_doc, byte_value_error, BYTE_JSON_SCHEMA,
 )
+from std.ffi import c_int, external_call
+from core.admitted_input import admitted_cast_f32
+from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.sha256_file import sha256_file
+from decomposition.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
@@ -170,6 +176,10 @@ comptime LM_Q_RUN_METADATA = 10
 comptime LM_Q_LOAD_STATE = 11
 comptime LM_Q_EXPORT_CHECKPOINT = 12
 comptime LM_Q_EXPORT_CHECKPOINT_BINARY = 13
+#: lane lm2b: the construction's second call when `parameters` is Python's dict of named tensors (the state was made
+#: with parameters=None): the dict as the admit method's NAMED array block (`call.array_keys`), trainer and inference
+comptime LM_Q_LOAD_PARAMETERS = 14
+comptime LM_Q_INF_LOAD_PARAMETERS = 25
 comptime LM_Q_INF_LOGITS = 20
 comptime LM_Q_INF_LOSS_BITS = 21
 comptime LM_Q_INF_LOSS = 22
@@ -336,6 +346,12 @@ struct LmTrainerCell(Movable):
     # the per-tensor gradient outputs the entries write beside the flat one (the door's one Array per tensor; the C
     # form serves the flat vector, which holds the same words in registry order): one buffer, kept
     var grads: List[Float32]
+    # lane lm2b: made with parameters=None (the C form of Python's dict of named tensors: the dict follows by
+    # load_parameters, the construction's second call); every other operation refuses until it has come
+    var awaiting: Bool
+    # lane lm2b: run_metadata's four library keys (binding_file, binding_sha256, source_sha256, source_scope) as JSON
+    # values, computed at the first run_metadata and kept, as the door keeps its `_runtime` (one hash per trainer)
+    var library: List[String]
 
     def __init__(out self, var core: ByteCoreTrainer, var shape: ByteShape):
         self.core = core^
@@ -346,6 +362,8 @@ struct LmTrainerCell(Movable):
         self.lengths = List[Int32]()
         self.logits = List[Float32]()
         self.grads = List[Float32]()
+        self.awaiting = False
+        self.library = List[String]()
 
 
 struct LmInferenceCell(Movable):
@@ -359,6 +377,10 @@ struct LmInferenceCell(Movable):
     var padded: List[Int32]
     var logits: List[Float32]
     var next: List[Int32]
+    # lane lm2b: parameters=None until load_parameters delivers the dict (as the trainer's), and the format of the
+    # tensors given (0 float32, 1 bfloat16, 2 int8: `weight_format`'s codes; the packed forms expanded exactly)
+    var awaiting: Bool
+    var weight_format: Int
 
     def __init__(out self, var shape: ByteShape, var parameters: List[Float32], threaded: Int, threads: Int,
                  var profile: String):
@@ -372,6 +394,8 @@ struct LmInferenceCell(Movable):
         self.padded = List[Int32]()
         self.logits = List[Float32]()
         self.next = List[Int32]()
+        self.awaiting = False
+        self.weight_format = 0
 
 
 struct LmConfigCell(Movable):
@@ -515,8 +539,10 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
     restore)."""
     var form = Int(w[9])
     var n_bytes = Int(w[10])
+    # lane lm2b: -2 = a resident that is not a bool, refused AFTER the file is read and admitted (`_trainer_from_data`),
+    # the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`: read, unpack, then
+    # `_construction_options`); training/byte_lm_schema.mojo `byte_lm_late_option_hook` packs it
     var resident = Int(w[6])
-    _ = byte_lm_options_check(resident, -1)
     if form == 3:
         if count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) or n_bytes < 0:
             raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
@@ -539,24 +565,32 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var shape_count = Int(w[8])
     var n = Int(w[9])
     var schedule_count = Int(w[10])
-    if (shape_count < 0 or n < 0 or schedule_count < 0 or count != LM_TRAINER_WORDS + shape_count
-            + member_words_f32_slots(n) + member_words_byte_slots(schedule_count)):
+    # lane lm2b: n = -1 is parameters=None, the C form of Python's dict of named tensors (the dict follows by
+    # load_parameters, query 14, the construction's second call): no parameter tail
+    var awaiting = n == -1
+    var slots = 0 if awaiting else member_words_f32_slots(n)
+    if (shape_count < 0 or n < -1 or schedule_count < 0 or count != LM_TRAINER_WORDS + shape_count + slots
+            + member_words_byte_slots(schedule_count)):
         raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
     var lean = byte_lm_options_check(resident, step_result)
     var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
     var total = shape.n_total()
-    if n != total:
+    if n != total and not awaiting:
         raise Error("ValueError: Byte-LM parameters has an unexpected shape")
     var mode = GLOBAL_NUMERIC_MODE
     var data = ByteCoreData(shape.words(), total, shape.n_tensors(), shape_count > 0, shape.profile(), mode, True)
     var first = LM_TRAINER_WORDS + shape_count
-    # the constructor's one copy of the parameters: the float32 words the schema packed two a Float64 word, as bytes
-    data.parameters = member_words_take_f32(Int(w), first, total)
-    var dest = _F32P(unsafe_from_address=Int(data.parameters.unsafe_ptr()))
-    # the door's `training_words32_into` finite test (the schema hook ran it on the values; a raw mojolearn_member_new
-    # caller gets the same refusal here: one parallel scan per construction)
-    if all_finite_f32(dest, total) == 0:
-        raise Error("ValueError: Byte-LM parameters must be finite float32")
+    if not awaiting:
+        # the constructor's one copy of the parameters: the float32 words the schema packed two a Float64 word, as
+        # bytes
+        data.parameters = member_words_take_f32(Int(w), first, total)
+        var dest = _F32P(unsafe_from_address=Int(data.parameters.unsafe_ptr()))
+        # the door's `training_words32_into` finite test (the schema hook ran it on the values; a raw
+        # mojolearn_member_new caller gets the same refusal here: one parallel scan per construction)
+        if all_finite_f32(dest, total) == 0:
+            raise Error("ValueError: Byte-LM parameters must be finite float32")
+    # (awaiting: `data.parameters` stays the unfilled n_total buffer ByteCoreData made; load_parameters writes every
+    # float of it in place, the door's `training_words32_into(..., dest + offset)`, before any operation may run)
     var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
     var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
     for i in range(5):  # small-loop(the five optimizer configuration scalars)
@@ -566,12 +600,14 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     scalars.append(0.0)
     scalars.append(0.0)
     data.scalars = scalars^
-    var schedule = member_words_take_text(Int(w), first + member_words_f32_slots(total), schedule_count)
+    var schedule = member_words_take_text(Int(w), first + slots, schedule_count)
     # the schedule as the door keeps it (canonical) and its vocabulary against the shape's: the hook's checks again
     # for a raw mojolearn_member_new caller (once per construction; a canonical text is its own canonical form)
     data.schedule = byte_schedule_admit(schedule, shape.vocab())
     var core = ByteCoreTrainer(data^, byte_lm_route_entries(call[].route), resident, lean)
-    return byte_lm_trainer_state(LmTrainerCell(core^, shape^))
+    var cell = LmTrainerCell(core^, shape^)
+    cell.awaiting = awaiting
+    return byte_lm_trainer_state(cell^)
 
 
 def _new_inference(call: _CallPtr) raises -> Int:
@@ -584,27 +620,37 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var w = _words(call)
     var threaded = Int(w[1])
     var threads = Int(w[2])
+    if Int(w[3]) == -1:
+        # LanguageModelInference.from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4 the path's byte count.
+        # lane lm2b: threaded / threads are checked after the file is read (the door's order); their words come from
+        # training/byte_lm_schema.mojo `byte_lm_late_option_hook`
+        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads)
     if threads < 0:
         threads = 0  # None: one per physical core (the host dispatch's 0)
     elif threads < 1 or threads > 1024:
         raise Error("ValueError: threads must be in [1, 1024]")
-    if Int(w[3]) == -1:
-        # LanguageModelInference.from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4 the path's byte count
-        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads)
     var shape_count = Int(w[3])
     var n = Int(w[4])
-    if shape_count < 0 or n < 0 or count != LM_INFERENCE_WORDS + shape_count + member_words_f32_slots(n):
+    # lane lm2b: n = -1 is parameters=None (the dict of named tensors, packed low-bit ones included, follows by
+    # load_parameters, query 25)
+    var awaiting = n == -1
+    var slots = 0 if awaiting else member_words_f32_slots(n)
+    if shape_count < 0 or n < -1 or count != LM_INFERENCE_WORDS + shape_count + slots:
         raise Error("member ABI: a LanguageModelInference member's NEW tails do not add up to its words")
     var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
     var total = shape.n_total()
-    if n != total:
+    if n != total and not awaiting:
         raise Error("ValueError: parameters has an unexpected shape")
-    # the constructor's one copy of the parameters (float32 words packed two a Float64 word, as bytes)
-    var parameters = member_words_take_f32(Int(w), LM_INFERENCE_WORDS + shape_count, total)
-    if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
-        raise Error("ValueError: parameters must be finite")
+    var parameters = List[Float32]()
+    if not awaiting:
+        # the constructor's one copy of the parameters (float32 words packed two a Float64 word, as bytes)
+        parameters = member_words_take_f32(Int(w), LM_INFERENCE_WORDS + shape_count, total)
+        if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
+            raise Error("ValueError: parameters must be finite")
     var profile = _host_profile(shape)
-    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^))
+    var cell = LmInferenceCell(shape^, parameters^, threaded, threads, profile^)
+    cell.awaiting = awaiting
+    return _inference_state(cell^)
 
 
 def _host_profile(shape: ByteShape) raises -> String:
@@ -1072,13 +1118,49 @@ def _sorted_object(keys: List[String], values: List[String]) -> List[UInt8]:
     return out^
 
 
+def _library_keys(mut c: LmTrainerCell) raises:
+    """run_metadata's four keys that the door fills from the files of its image (bindings/byte_lm_trainer_native_door
+    .mojo `_runtime_metadata`: `binding_file` the loaded binary's path, `binding_sha256` its SHA-256, `source_sha256`
+    the inventory {file: SHA-256}, `source_scope` what the inventory covers), here from the file of the C library
+    itself (lane lm2b; Andrew's word through the orchestrator: "filled from the file hash of the C library itself"):
+    the library's path (dladdr of the trainer's glue entry, which this library carries), its SHA-256, the inventory
+    {its file name: that SHA-256}. Hashed once per trainer at its first run_metadata and kept (the door hashes its
+    binding once per trainer and keeps `_runtime`); never in a loop."""
+    if len(c.library) == 4:
+        return
+    var entry = c.core.entries.glue.call
+    var code = UnsafePointer(to=entry).bitcast[Int]()[]
+    _ = entry
+    var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
+    var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
+    if found == 0 or info[0] == 0:
+        raise Error("RuntimeError: Byte-LM run_metadata: the C library's own file could not be located (dladdr)")
+    var path = _c_string(info[0])
+    var digest = sha256_file(path)
+    var name = path
+    var slash = path.rfind("/")
+    if slash >= 0:
+        name = String(path[slash + 1:])
+    var inventory_keys: List[String] = [name]
+    var inventory_values: List[String] = [_json_text_value(digest)]
+    c.library = [_json_text_value(path), _json_text_value(digest),
+                 _text_of_bytes(_sorted_object(inventory_keys, inventory_values)),
+                 _json_text_value("the loaded C library file; binding SHA identifies the compiled artifact")]
+
+
 def _run_metadata(mut c: LmTrainerCell) raises:
     """`run_metadata()` (the door's `_runtime_metadata`) as canonical JSON text: the library's profile, vendor and
-    mode words, the build's attention and step-glue arms (the glue entry's read-backs), and the run's fields. The
-    door's `binding_file`, `binding_sha256`, `source_sha256` and `source_scope` name the Python image's files and
-    are not part of the C form (lm2-RESULT.md doubt 4); `mojolearn_core_version` identifies the library."""
+    mode words, the build's attention and step-glue arms (the glue entry's read-backs), the run's fields, and (lane
+    lm2b) the door's four image keys `binding_file`, `binding_sha256`, `source_sha256` and `source_scope`, filled from
+    the C library's own file (`_library_keys`)."""
     var keys = List[String]()
     var values = List[String]()
+    _library_keys(c)
+    var library_names = [String("binding_file"), String("binding_sha256"), String("source_sha256"),
+                         String("source_scope")]
+    for i in range(4):  # small-loop(the four library keys, kept since the first read)
+        keys.append(library_names[i])
+        values.append(c.library[i].copy())
     var gl = c.core.entries.glue
     keys.append("schema")
     values.append(_json_text_value("small-byte-lm.run-metadata.v1"))
@@ -1181,6 +1263,8 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         for i in range(4):  # small-loop(the four state arrays of the method's array block)
             views.append(_admit_array(call, i, names[i]))
         byte_lm_trainer_load_state(state, _admit_text(call, 0, "state"), views[0], views[1], views[2], views[3])
+    elif query == LM_Q_LOAD_PARAMETERS:
+        byte_lm_trainer_load_parameters(state, call)
     elif query == LM_Q_EXPORT_CHECKPOINT:
         byte_lm_trainer_export_checkpoint(state, _admit_text(call, 0, "path"))
     elif query == LM_Q_EXPORT_CHECKPOINT_BINARY:
@@ -1226,12 +1310,323 @@ def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
     return MemberMatrix(data, count, 1, dtype)
 
 
+# ================================================================ parameters as named tensors (lane lm2b)
+#
+# Python's `parameters` may be a dict of named tensors (the registry's names) and, for LanguageModelInference, packed
+# low-bit tensors (mojolearn.lowbit BF16Weight / Int8Weight). Its C form: the state is made with parameters=None, then
+# the admit method `load_parameters` (query 14 trainer, 25 inference) takes the dict as its NAMED array block, one
+# entry per tensor under its name in its own dtype; a BF16Weight is one MEMBER_BF16 (uint16 bits) entry, an
+# Int8Weight two entries under its name, the int8 codes then the int32 exponents. The door's checks, in its order and
+# words: the trainer bindings/byte_lm_trainer_native_door.mojo:748-760 (`training_words32_into` per tensor), the
+# inference bindings/byte_lm_host_trainer_native_door.mojo `_inference_parameters` (the key sets, the formats, then
+# each tensor expanded exactly by the linalg kernels' host bodies and admitted). Once per construction: the tensors are
+# written straight into the state's own buffer (one copy, the door's), the names matched in registry order with one
+# compare each when given in that order.
+
+comptime _COLUMN_MAJOR = 256  # MEMBER_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo), the dtype word's layout bit
+
+def _awaiting_text() -> String:
+    return String("RuntimeError: Byte-LM parameters were not given: a state made with parameters=None takes them as a "
+                  + "dict of named tensors through load_parameters before any other call")
+
+
+def _given_once_text() -> String:
+    return String("RuntimeError: Byte-LM parameters are given once, at construction: load_parameters delivers the "
+                  + "dict of a state made with parameters=None (load_state_dict replaces a trainer's state)")
+
+
+def _c_string(address: Int) -> String:
+    """A NUL-ended C text at `address` (a caller's array name, a library path), at most 4096 bytes."""
+    var out = List[UInt8]()
+    if address == 0:
+        return String("")
+    var p = _U8P(unsafe_from_address=address)
+    var i = 0
+    while i < 4096 and p[i] != 0:  # small-loop(bytes of one name)
+        out.append(p[i])
+        i += 1
+    return _text_of_bytes(out)
+
+
+struct LmNamedBlock(Movable):
+    """The admit call's named array block, read once: each entry's name, address, extents and dtype word."""
+    var keys: List[String]
+    var data: List[Int]
+    var dims: List[List[Int]]
+    var dtypes: List[Int]
+
+    def __init__(out self, call: _CallPtr) raises:
+        self.keys = List[String]()
+        self.data = List[Int]()
+        self.dims = List[List[Int]]()
+        self.dtypes = List[Int]()
+        var n = call[].array_count
+        if call[].arrays == 0 or n <= 0:
+            raise Error("TypeError: mojolearn core C API: load_parameters takes the parameters as named arrays")
+        if call[].array_keys == 0:
+            raise Error("TypeError: mojolearn core C API: load_parameters takes its arrays by name (array_keys): "
+                        + "the parameter dict's names")
+        var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)
+        var names = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_keys)
+        var ranks = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)
+        var shapes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)
+        var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)
+        for i in range(n):  # driver-loop: over the given tensors (model structure)
+            self.keys.append(_c_string(names[i]))
+            self.data.append(addresses[i])
+            var rank = Int(ranks[i])
+            var extents = List[Int](capacity=max(rank, 0))
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shapes[i])
+            for k in range(rank):  # small-loop(one tensor's extents)
+                extents.append(Int(words[k]))
+            self.dims.append(extents^)
+            self.dtypes.append(Int(dtypes[i]))
+
+
+def _find(keys: List[String], name: String, hint: Int) -> Int:
+    """The index of `name` in `keys` (-1 none): `hint` first (a dict given in registry order matches at once), then a
+    scan."""
+    if hint >= 0 and hint < len(keys) and keys[hint] == name:
+        return hint
+    for j in range(len(keys)):  # small-loop(the given names, only when not in registry order)
+        if keys[j] == name:
+            return j
+    return -1
+
+
+def _same_dims(a: List[Int], b: List[Int]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(one tensor's rank)
+        if a[k] != b[k]:
+            return False
+    return True
+
+
+def _cast_kind(code: Int, mut item: Int) -> Int:
+    """The CastIn kind and item size of a numeric MEMBER dtype (-1: not numeric): admit_nd_owned_f32's cast rule."""
+    if code == MEMBER_F32 or code == MEMBER_F64:
+        item = 4 if code == MEMBER_F32 else 8
+        return CAST_KIND_FLOAT
+    if code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_I8:
+        item = 4 if code == MEMBER_I32 else (8 if code == MEMBER_I64 else 1)
+        return CAST_KIND_SIGNED
+    if code == MEMBER_U8 or code == MEMBER_U32:
+        item = 1 if code == MEMBER_U8 else 4
+        return CAST_KIND_UNSIGNED
+    item = 0
+    return -1
+
+
+def _tensor_into(address: Int, dims: List[Int], word: Int, item: Int, kind: Int, dst: Int) raises -> Bool:
+    """The tensor at `address` (extents `dims`, row-major, or column-major when `word` carries the layout bit and the
+    rank is 2) as float32 into `dst`, C order, through the core's one admission cast (core/admitted_input.mojo
+    `admitted_cast_f32`: split over the host's cores); True when every word written is finite."""
+    var rank = len(dims)
+    var rows = 1
+    var cols = 1
+    if rank == 1:
+        rows = dims[0]
+    elif rank >= 2:
+        cols = dims[rank - 1]
+        for k in range(rank - 1):  # small-loop(the leading extents)
+            rows *= dims[k]
+    if rows * cols == 0:
+        return True
+    var s0 = cols * item
+    var s1 = item
+    if (word & _COLUMN_MAJOR) != 0 and rank == 2:
+        s0 = item
+        s1 = rows * item
+    return admitted_cast_f32(address, s0, s1, rows, cols, item, kind, _F32P(unsafe_from_address=dst))
+
+
+def _count(dims: List[Int]) -> Int:
+    var count = 1
+    for k in range(len(dims)):  # small-loop(one tensor's rank)
+        count *= dims[k]
+    return count
+
+
+def byte_lm_trainer_load_parameters(state: Int, call: _CallPtr) raises:
+    """SmallByteLanguageModelTrainer(parameters={name: tensor}) in C (module note above): the door's checks
+    (bindings/byte_lm_trainer_native_door.mojo:748-760), each tensor admitted straight into the state's buffer at its
+    registry offset (exact float32, its shape, finite: `training_words32_into`'s words with the tensor's name)."""
+    var c = _trainer(state)
+    if not c[].awaiting:
+        raise Error(_given_once_text())
+    var block = LmNamedBlock(call)
+    var names = c[].shape.names()
+    var shapes = c[].shape.shapes()
+    if len(block.keys) != len(names):
+        raise Error("ValueError: Byte-LM named parameters must contain the exact configured tensor registry")
+    var dest = Int(c[].core.data.parameters.unsafe_ptr())
+    var offset = 0
+    for i in range(len(names)):  # driver-loop: admit each configured parameter tensor once (model structure)
+        var j = _find(block.keys, names[i], i)
+        if j < 0:
+            raise Error("ValueError: Byte-LM named parameters must contain the exact configured tensor registry")
+        var what = "Byte-LM " + names[i]
+        if (block.dtypes[j] & MEMBER_DTYPE_MASK) != MEMBER_F32:
+            raise Error("TypeError: " + what + " must be a float32 buffer")
+        if not _same_dims(block.dims[j], shapes[i]):
+            raise Error("ValueError: " + what + " has an unexpected shape")
+        var count = _count(shapes[i])
+        if count > 0 and block.data[j] == 0:
+            raise Error("TypeError: " + what + " must be a float32 buffer")
+        if not _tensor_into(block.data[j], shapes[i], block.dtypes[j], 4, CAST_KIND_FLOAT, dest + offset * 4):
+            raise Error("ValueError: " + what + " must be finite float32")
+        offset += count
+    c[].awaiting = False
+
+
+def _py_repr_list(items: List[String]) -> String:
+    """Python's repr of a list of str (the door's `repr(missing)` / `repr(unknown)`)."""
+    var out = String("[")
+    for i in range(len(items)):  # small-loop(the names listed in one refusal)
+        if i:
+            out += ", "
+        var quote = String("\"") if (items[i].find("'") >= 0 and items[i].find("\"") < 0) else String("'")
+        var body = items[i].replace("\\", "\\\\")
+        if quote == "'":
+            body = body.replace("'", "\\'")
+        out += quote + body + quote
+    return out + "]"
+
+
+def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
+    """LanguageModelInference(parameters={name: tensor or packed tensor}) in C (module note above): the door's
+    `_inference_parameters` (bindings/byte_lm_host_trainer_native_door.mojo:133-204) in its order: the key sets
+    (missing in registry order, unknown in the order given), the packed formats (one per model), then each tensor
+    expanded exactly (bfloat16 widened, int8 as codes * 2**exponent: the linalg kernels' host bodies
+    decomposition/linalg_host_impl.mojo, the same bodies `family_lin_from_bf16` / `family_lin_dequantize_int8` run on
+    the host) or cast once, its shape and finiteness admitted under its name. Sets `weight_format`."""
+    var cell = _cell(state)
+    var c = _InferencePtr(unsafe_from_address=cell[].address)
+    if not c[].awaiting:
+        raise Error(_given_once_text())
+    var block = LmNamedBlock(call)
+    var names = c[].shape.names()
+    var shapes = c[].shape.shapes()
+    # which registry tensor each entry names (-1: unknown); an Int8Weight's two entries name the same tensor
+    var owner = List[Int](length=len(block.keys), fill=-1)
+    var first = List[Int](length=len(names), fill=-1)
+    var second = List[Int](length=len(names), fill=-1)
+    var extra = List[Int](length=len(names), fill=0)
+    var unknown = List[String]()
+    var hint = 0
+    for j in range(len(block.keys)):  # driver-loop: over the given entries (model structure)
+        var i = _find(names, block.keys[j], hint)
+        if i < 0 and hint > 0:
+            i = _find(names, block.keys[j], hint - 1)
+        owner[j] = i
+        if i < 0:
+            var seen = False
+            for k in range(len(unknown)):  # small-loop(the unknown names found so far)
+                seen = seen or unknown[k] == block.keys[j]
+            if not seen:
+                unknown.append(block.keys[j])
+            continue
+        if first[i] < 0:
+            first[i] = j
+        elif second[i] < 0:
+            second[i] = j
+        else:
+            extra[i] = 1
+        hint = i + 1
+    var missing = List[String]()
+    for i in range(len(names)):  # driver-loop: over the registry (model structure)
+        if first[i] < 0:
+            missing.append(names[i])
+    if len(missing) != 0 or len(unknown) != 0:
+        raise Error("ValueError: mojolearn.LanguageModelInference: parameter dict mismatch; missing "
+                    + _py_repr_list(missing) + ", unknown " + _py_repr_list(unknown))
+    # the formats (the door's packed-class loop), before anything is allocated
+    var tags = List[Int](length=len(names), fill=0)
+    var format = 0
+    for i in range(len(names)):  # driver-loop: over packed storage tags before allocating model state
+        if extra[i] != 0:
+            raise Error("TypeError: mojolearn core C API: LanguageModelInference.load_parameters: '" + names[i]
+                        + "' is given more than twice (an Int8Weight is two arrays under its name: codes, then "
+                        + "exponents)")
+        var j = first[i]
+        var code = block.dtypes[j] & MEMBER_DTYPE_MASK
+        var column = (block.dtypes[j] & _COLUMN_MAJOR) != 0
+        var tag = 0
+        if second[i] >= 0:
+            tag = 2
+            if code != MEMBER_I8 or len(block.dims[j]) != 2 or column:
+                raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
+            var e = second[i]
+            if ((block.dtypes[e] & MEMBER_DTYPE_MASK) != MEMBER_I32 or len(block.dims[e]) != 1
+                    or block.dims[e][0] != block.dims[j][0]):
+                raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
+        elif code == MEMBER_BF16:
+            tag = 1
+            if len(block.dims[j]) != 2 or column:
+                raise Error("TypeError: mojolearn.lowbit.BF16Weight: bits must be a 2-D uint16 array")
+        tags[i] = tag
+        if tag != 0:
+            if format != 0 and format != tag:
+                raise Error("ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a model "
+                            + "one way")
+            format = tag
+    var total = c[].shape.n_total()
+    var parameters = List[Float32](unsafe_uninit_length=total)
+    var base = Int(parameters.unsafe_ptr())
+    var offset = 0
+    for i in range(len(names)):  # driver-loop: over admitted named tensors, not model arithmetic
+        var j = first[i]
+        var dims = block.dims[j].copy()
+        if not _same_dims(dims, shapes[i]):
+            raise Error("ValueError: " + names[i] + " has an unexpected shape")
+        var count = _count(shapes[i])
+        var dst = base + offset * 4
+        var finite = True
+        if count > 0 and block.data[j] == 0:
+            raise Error("TypeError: parameters must be a float array")
+        if tags[i] == 1:
+            from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
+            finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
+        elif tags[i] == 2:
+            _ = dequantize_int8_host_run(_F32P(unsafe_from_address=dst), block.data[j], block.data[second[i]],
+                                         dims[0], dims[1])
+            finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
+        else:
+            var item = 0
+            var kind = _cast_kind(block.dtypes[j] & MEMBER_DTYPE_MASK, item)
+            if kind < 0:
+                raise Error("TypeError: parameters must be a float array")
+            finite = _tensor_into(block.data[j], dims, block.dtypes[j], item, kind, dst)
+        if not finite:
+            raise Error("ValueError: " + names[i] + " must be finite")
+        offset += count
+    c[].parameters = parameters^
+    c[].weight_format = format
+    c[].awaiting = False
+
+
+def _require_given(state: Int) raises:
+    """Every call of a state made with parameters=None refuses until load_parameters has delivered them (one compare
+    per call)."""
+    var cell = _cell(state)
+    if cell[].kind == LM_KIND_TRAINER:
+        if _TrainerPtr(unsafe_from_address=cell[].address)[].awaiting:
+            raise Error(_awaiting_text())
+    elif cell[].kind == LM_KIND_INFERENCE:
+        if _InferencePtr(unsafe_from_address=cell[].address)[].awaiting:
+            raise Error(_awaiting_text())
+
+
 # ================================================================ LanguageModelInference
 
 def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     """The door's `byte_lm_host_infer` / `byte_lm_host_metadata` (the CPU library only: its NEW refused elsewhere)."""
     var cell = _cell(state)
     var c = _InferencePtr(unsafe_from_address=cell[].address)
+    if query == LM_Q_INF_LOAD_PARAMETERS:
+        byte_lm_inference_load_parameters(state, call)
+        return 0.0
     if query == LM_Q_INF_SHA256:
         var digest = sha256_hex_addr(Int(c[].parameters.unsafe_ptr()), len(c[].parameters) * 4)
         var bytes = List[UInt8](capacity=digest.byte_length())
@@ -1424,6 +1819,7 @@ def _attribute_blocks(state: Int, block: Int) raises:
     if kind == LM_KIND_TRAINER:
         var c = _TrainerPtr(unsafe_from_address=cell[].address)
         if block == LM_B_PARAMETERS_ATTR:
+            _require_given(state)
             _parameters_attribute(c[])
         elif block == LM_B_SCHEDULE:
             var texts: List[String] = [c[].core.data.schedule.copy()]
@@ -1440,7 +1836,9 @@ def _attribute_blocks(state: Int, block: Int) raises:
         shape = c[].shape.copy()
         profile = c[].profile.copy()
         if block == LM_B_WEIGHT_FORMAT:
-            blocks[].scalar_f64(LM_B_WEIGHT_FORMAT, 0.0)
+            # lane lm2b: the format of the tensors given (text_codes float32 / bfloat16 / int8), as the door's
+            # `weight_format` field
+            blocks[].scalar_f64(LM_B_WEIGHT_FORMAT, Float64(c[].weight_format))
             return
     else:
         var c = _ConfigPtr(unsafe_from_address=cell[].address)
@@ -1544,6 +1942,8 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
             and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
         var query = call[].block
         var value = 0.0
+        if kind != LM_KIND_CONFIG and query != LM_Q_LOAD_PARAMETERS and query != LM_Q_INF_LOAD_PARAMETERS:
+            _require_given(state)  # lane lm2b: a parameters=None state waits for load_parameters (one compare)
         if kind == LM_KIND_TRAINER:
             value = _trainer_query(state, call, query)
         elif kind == LM_KIND_INFERENCE:
@@ -1576,7 +1976,12 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
     """`digest_` (or `training_digest_`) of a trainer or LanguageModelInference state, the Python package's own walk
     (training/byte_lm_checkpoint_codec.mojo `byte_model_digest`): the same 64 hex digits as Python's for the same
     model. An open resident session downloads its state once into scratch buffers and keeps it on the device; the read
-    is not an export (`last_export_step` unchanged)."""
+    is not an export (`last_export_step` unchanged). Lane lm2b checked this walk against the Python door's
+    (bindings/byte_lm_trainer_native_door.mojo `_trainer_digest` / `byte_lm_model_digest`, :1818-1903; the host door's
+    "digest", bindings/byte_lm_host_trainer_native_door.mojo:290): the same members (`parameters` <f4 and `shape` the
+    ten <i8 words; `completed_steps` <i8, `m`, `v` <f4 under "#training"), the same class word, the same mode refusal
+    and lost-session refusal, so the C digests equal Python's; a parameters=None state refuses until load_parameters."""
+    _require_given(state)
     var cell = _cell(state)
     if cell[].kind == LM_KIND_INFERENCE:
         if training:
@@ -1628,9 +2033,13 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
 
 def _trainer_from_data(var data: ByteCoreData, route: DeviceRoute, resident: Int) raises -> Int:
     """A trainer state from a restored typed state (the door's `byte_lm_checkpoint` restore tail: the schedule's
-    vocabulary, the options with step_result None, the state's own shape)."""
-    var lean = byte_lm_options_check(resident, -1)
+    vocabulary, the options with step_result None, the state's own shape). The file was read and its state admitted
+    before this: lane lm2b moved the `resident` check here, the door's order (read, unpack, shape, then
+    `_construction_options`, then the schedule's vocabulary); -2 = given and not a bool."""
     var shape = byte_shape_of_data(data)
+    if resident == -2:
+        raise Error("TypeError: resident must be a bool")
+    var lean = byte_lm_options_check(resident, -1)
     _ = byte_schedule_admit(data.schedule, shape.vocab())
     var core = ByteCoreTrainer(data^, byte_lm_route_entries(route), resident, lean)
     return byte_lm_trainer_state(LmTrainerCell(core^, shape^))
@@ -1661,6 +2070,7 @@ def byte_lm_model_save(state: Int) raises -> List[UInt8]:
     """The JSON checkpoint's BYTES of a trainer (`export_checkpoint`'s file, format "mojolearn.small-byte-lm-json-
     checkpoint.v1"): `mojolearn_model_save` and the data form of save_checkpoint."""
     var c = _trainer(state)
+    _require_given(state)
     byte_json_size_check(c[].shape)
     var a = _snapshot_addresses(c[])
     return byte_json_checkpoint_bytes(c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
@@ -1722,7 +2132,8 @@ def byte_lm_trainer_load_state(state: Int, metadata: String, p: MemberMatrix, m:
     for i in range(len(bytes)):  # small-loop(bytes of the bounded metadata text)
         raw.append(bytes[i])
     try:
-        root = json_parse(doc, raw)
+        # lane lm2b: the text form of Python's state dict; a member named twice is no dict (refused in the same words)
+        root = json_parse_unique(doc, raw)
     except:
         raise Error("ValueError: Byte-LM state has missing or unknown fields")
     byte_state_fields_check(doc, root, False)
@@ -1740,7 +2151,18 @@ def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int)
         raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
     var data = byte_json_checkpoint_read_path(path, 1)
     var shape = byte_shape_of_data(data)
+    # lane lm2b: the door's order (bindings/byte_lm_host_trainer_native_door.mojo `byte_lm_host_inference_checkpoint`:
+    # the file read and admitted, then the construction's `threaded` bool check, then `_host_threads`); the words
+    # from training/byte_lm_schema.mojo `byte_lm_late_option_hook`: threaded -2 not a bool; threads -1 None, -2 not
+    # an int, 0 an int outside [1, 1024]
+    if threaded == -2:
+        raise Error("TypeError: threaded must be a bool")
+    if threads == -2:
+        raise Error("TypeError: threads must be an int or None")
+    if threads == 0 or threads > 1024:
+        raise Error("ValueError: threads must be in [1, 1024]")
+    var count = 0 if threads < 0 else threads
     var parameters = List[Float32]()
     swap(parameters, data.parameters)
     var profile = _host_profile(shape)
-    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^))
+    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, count, profile^))
