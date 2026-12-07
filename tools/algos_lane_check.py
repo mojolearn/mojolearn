@@ -45,6 +45,26 @@ A family's EXISTING lanes (registered in tools/identity_break.py, not by a
 fragment) join the same proof through tools/identity_lanes/<fragment>.core,
 one lane name per line: checking any of them runs that fragment's .checks.
 
+THE NATIVE FAULT ARMS (lane faults, 2026-12-07):
+
+    tools/algos_lane_check.py --native-faults [FILE] [--column cpu|gpu] [--rows SUBSTR] [--jobs N] [--out DIR]
+
+runs the `.checks` rows that no identity lane owns, by default tools/identity_lanes/native_faults.checks (the
+second-batch C names, whose catching checks are native Mojo checks, not identity lanes). Per row: the driver BUILDS
+with its column's native-check defines and PASSES on the clean tree; with the patch applied it builds, runs and FAILS
+on its own (a build failure or a signal is a BROKEN ARM, not a catch); with the patch reversed the tree is byte for
+byte the clean tree (`git diff --quiet`), so the clean PASS stands for the restored run (the same driver, the same
+tree, already built and run by this worker). The column of a row is its driver's `# native-check: gpu` line (else
+cpu); `--column` picks which rows this box runs (default cpu). Prints one `NATIVE-FAULT <verdict> <driver> <patch>`
+line per row and `RESULT: PASS|FAIL (<caught> of <rows> caught)`; exit 0 only when every selected row is CAUGHT.
+PARALLEL PLAN: the rows are independent units. Each worker owns a scratch git worktree at HEAD (its own patched
+tree: patches never meet), prepared once (generated sources, fixture packs), and takes rows from one queue; a worker
+builds a driver's clean binary once and reuses its verdict for every row of that driver. Workers = `--jobs`, default
+the cores this process may use (`os.sched_getaffinity`); each `mojo build` runs one compiler thread
+(MOJOLEARN_COMPILE_JOBS, AGENTS.md "Compiles"). The caller sizes `--jobs` to the memory a native-check build needs
+and, on the laptop, passes `--jobs 1` through the compile slot (`bash tools/compile_slot.sh ...`); this tool does not
+decide that.
+
 The `par-*` device axis (a two-device column against a one-device column under
 a placement witness) was removed when multi-GPU verification was retired
 (owner, 2026-10-31): the harness has no `par-*` lane now.
@@ -56,9 +76,11 @@ import argparse
 import json
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -610,9 +632,166 @@ def patch_paths(patch):
     return [line.split("\t")[-1] for line in r.stdout.splitlines() if line.strip()]
 
 
+NATIVE_FAULTS = ROOT / "tools" / "identity_lanes" / "native_faults.checks"
+
+
+def native_column(driver, root=ROOT):
+    """`gpu` when the driver declares `# native-check: gpu` in its first lines (the native-checks workflow's own
+    marker), else `cpu`."""
+    with open(Path(root) / driver, errors="replace") as fh:
+        head = [next(fh, "") for _ in range(3)]
+    return "gpu" if any(line.strip() == "# native-check: gpu" for line in head) else "cpu"
+
+
+def native_flags(column):
+    """The column's native-check defines and target: the same words as tools/ops/native_testsuite.sh `column_flags`
+    (identical, plus MOJOLEARN_COLUMN_CPU=1 on the host column or MOJOLEARN_RESIDENT_UPLOAD_COUNT=1 on the device
+    column; the wheel's x86-64-v3 baseline on x86_64). NC_DEFINES / NC_TARGET override, as there; keep the two in
+    step."""
+    d = "-D MOJOLEARN_NUMERIC_IDENTICAL=1 " + (
+        "-D MOJOLEARN_COLUMN_CPU=1" if column == "cpu" else "-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1")
+    t = ("--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,"
+         "+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave") if platform.machine() == "x86_64" else ""
+    return os.environ.get("NC_DEFINES", d), os.environ.get("NC_TARGET", t)
+
+
+def host_cores():
+    """The cores this process may use (the cgroup / affinity allocation, not the host's visible count)."""
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:  # macOS has no affinity call
+        return os.cpu_count() or 1
+
+
+class NativeFaultWorker:
+    """One worker: its own scratch worktree at HEAD, prepared once; rows run in it one after another."""
+
+    def __init__(self, k, out, head, column):
+        self.k, self.column = k, column
+        self.dir = Path(out) / f"worker-{k}"
+        self.tree = self.dir / "tree"
+        self.log = self.dir / "worker.log"
+        self.head = head
+        self.clean = {}  # driver -> (status, why), built and run once on this worker's clean tree
+        self.prefix = ["pixi", "run", "--manifest-path", str(ROOT / "pixi.toml")]
+
+    def sh(self, command, log, env=None):
+        """`command` (a shell line) inside the worktree, in ROOT's pixi environment (no worktree gets its own)."""
+        with open(log, "a") as fh:
+            fh.write(f"\n$ {command}\n")
+            fh.flush()
+            return subprocess.run(self.prefix + ["bash", "-c", f"cd {shlex.quote(str(self.tree))} && {command}"],
+                                  cwd=ROOT, env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
+
+    def prepare(self):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with _NATIVE_GIT:  # git worktree add shares the tree's administrative files
+            rc = subprocess.run(["git", "worktree", "add", "--detach", "--force", str(self.tree), self.head],
+                                cwd=ROOT, capture_output=True).returncode
+        if rc:
+            raise Fail(f"worker {self.k}: git worktree add failed")
+        for step in ("python tools/generated_sources.py prepare --repo .",
+                     "if [ -f tools/fixture_packs.py ]; then python tools/fixture_packs.py unpack; fi"):
+            if self.sh(step, self.log):
+                raise Fail(f"worker {self.k}: `{step}` failed; see {self.log}")
+
+    def remove(self):
+        with _NATIVE_GIT:
+            subprocess.run(["git", "worktree", "remove", "--force", str(self.tree)], cwd=ROOT, capture_output=True)
+
+    def driver(self, driver, log, why):
+        """(status, why) as run_driver: PASS, FAIL (built, ran, exited nonzero) or BROKEN (no build, or a signal)."""
+        defines, target = native_flags(self.column)
+        exe = self.dir / (driver.replace("/", "__") + ".bin")   # two drivers may share a stem in different dirs
+        env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical")
+        env.pop("MACOSX_DEPLOYMENT_TARGET", None)
+        jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1"   # one compiler thread per unit (AGENTS.md "Compiles")
+        with open(log, "a") as fh:
+            fh.write(f"\n[{why}]\n")
+        rc = self.sh(f"mojo build -j {jobs} {defines} {target} -I . -o {shlex.quote(str(exe))} {shlex.quote(driver)}",
+                     log, env)
+        if rc:
+            return "BROKEN", f"did not build (exit {rc})"
+        rc = self.sh(f"exec {shlex.quote(str(exe))}", log, env)
+        if rc < 0 or rc > 128:
+            return "BROKEN", f"killed by a signal (exit {rc})"
+        return ("PASS", "exit 0") if rc == 0 else ("FAIL", f"exit {rc}")
+
+    def row(self, driver, patch, n):
+        """One row's verdict: CAUGHT, NOT-SEEN, BROKEN-ARM, CLEAN-<status>, NOAPPLY or UNRESTORED."""
+        log = self.dir / f"row-{n}.log"
+        if driver not in self.clean:
+            self.clean[driver] = self.driver(driver, log, "clean")
+        status, why = self.clean[driver]
+        if status != "PASS":
+            return f"CLEAN-{status}", why
+        if self.sh(f"git apply --check {shlex.quote(patch)} && git apply {shlex.quote(patch)}", log):
+            return "NOAPPLY", "the patch does not apply to HEAD"
+        try:
+            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}")
+        finally:
+            reversed_ok = self.sh(f"git apply -R {shlex.quote(patch)} && git diff --quiet", log) == 0
+        if not reversed_ok:
+            raise Fail(f"worker {self.k}: {patch} did not reverse to the clean tree; see {log}")
+        verdict = {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}[sab]
+        return verdict, sab_why
+
+
+_NATIVE_GIT = threading.Lock()
+
+
+def native_faults(listing, column, rows_filter, jobs, out):
+    """Run every row of `listing` whose driver's column is `column` (see the docstring); 0 when all are CAUGHT."""
+    from concurrent.futures import ThreadPoolExecutor
+    import queue
+    rows = [(d, p, n) for d, p, n in read_checks(listing) if p is not None
+            and native_column(d) == column and (not rows_filter or rows_filter in d or rows_filter in p)]
+    if not rows:
+        raise Fail(f"{listing}: no {column} row selected")
+    rows.sort(key=lambda r: r[0])   # one driver's rows together, so a worker reuses its clean build
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    work = queue.Queue()
+    for r in rows:
+        work.put(r)
+    workers = max(1, min(jobs or host_cores(), len(rows)))
+    say(f"native faults: {len(rows)} {column} row(s) of {listing.name} at {head[:10]}, {workers} worker(s), out={out}")
+    verdicts = {}
+
+    def run_worker(k):
+        w = NativeFaultWorker(k, out, head, column)
+        try:
+            w.prepare()
+            while True:  # driver-loop: over the queue's rows
+                try:
+                    d, p, n = work.get_nowait()
+                except queue.Empty:
+                    return
+                v, why = w.row(d, p, n)
+                verdicts[(d, p, n)] = v
+                print(f"NATIVE-FAULT {v} {d} {p} ({why}; {w.dir}/row-{n}.log)", flush=True)
+        finally:
+            w.remove()
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for f in [pool.submit(run_worker, k) for k in range(workers)]:
+            f.result()
+    caught = sum(1 for v in verdicts.values() if v == "CAUGHT")
+    ok = caught == len(rows)
+    print(f"RESULT: {'PASS' if ok else 'FAIL'} ({caught} of {len(rows)} caught)", flush=True)
+    return 0 if ok else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("lanes", help="identity lanes, comma separated")
+    ap.add_argument("lanes", nargs="?", default="", help="identity lanes, comma separated")
+    ap.add_argument("--native-faults", nargs="?", const=str(NATIVE_FAULTS), default=None, metavar="FILE",
+                    help="run the rows of a lane-less .checks file (default tools/identity_lanes/native_faults.checks): "
+                         "each driver PASSES clean and FAILS under its patch; see THE NATIVE FAULT ARMS")
+    ap.add_argument("--column", choices=("cpu", "gpu"), default="cpu",
+                    help="with --native-faults: the rows whose driver runs on this column (default cpu)")
+    ap.add_argument("--rows", default="", help="with --native-faults: only rows whose driver or patch contains this")
+    ap.add_argument("--jobs", type=int, default=0,
+                    help="with --native-faults: workers (default: the cores this process may use)")
     ap.add_argument("--sabotage", default="", help="a SOURCE patch that must make every lane DISAGREE")
     ap.add_argument("--fixtures", default="", help="comma separated; default every fixture")
     ap.add_argument("--pass", dest="pass_no", type=int, choices=(1, 2), default=1,
@@ -627,6 +806,8 @@ def main(argv=None):
     applied = False
     patch = Path(a.sabotage).resolve() if a.sabotage else None
     try:
+        if a.native_faults is not None:
+            return native_faults(Path(a.native_faults).resolve(), a.column, a.rows, a.jobs, out)
         backend = gpu_backend()
         ib = load_harness()
         lanes = [x for x in a.lanes.split(",") if x]
