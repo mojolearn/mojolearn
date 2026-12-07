@@ -50,6 +50,9 @@ from autograd.scvi_member import scvi_member_v2
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
+# lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.conformal_member import conformal_member_v1
 from core.explain_member import explain_member_v1
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
@@ -323,19 +326,29 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
             for h in range(len(more)):  # small-loop(the held params: one or two)
                 holds.append(more[h])
         var index = method.out_state_index[k] if k < len(method.out_state_index) else -1
-        var new_plan = plan.copy()
-        new_plan.kind = kind
-        var made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
+        # lane lm3c (2), wired by lane integ2: a state output of ANOTHER family (CausalLM.blocks: NN_BLOCK states)
+        # mints in that family with that family's route of the member's kind. One compare for every other output
+        var out_family = method.out_state_family[k] if k < len(method.out_state_family) else -1
+        var made: Int
+        if out_family >= 0 and out_family != plan.family:
+            var other_plan = member_route(out_family, kind, plan.route.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+            other_plan.kind = kind
+            made = member_state_output_mint(out_family, kind, member_handle, index, other_plan, holds)
+        else:
+            out_family = plan.family
+            var new_plan = plan.copy()
+            new_plan.kind = kind
+            made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
         minted.append(made)
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
         if dst != 0:
             var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            words[0] = Int64(plan.family)
+            words[0] = Int64(out_family)
             words[1] = Int64(made)
         else:
             var bytes = List[UInt8](length=16, fill=UInt8(0))
             var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-            words[0] = Int64(plan.family)
+            words[0] = Int64(out_family)
             words[1] = Int64(made)
             var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
             kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))

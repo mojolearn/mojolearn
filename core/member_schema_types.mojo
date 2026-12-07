@@ -1165,6 +1165,10 @@ struct SchemaMethod(Copyable, Movable):
     # lane nn3b W2 (lane wire-core2; GEN's `mK.out_absent_when_empty = <mask>`): bit k set: data output k is LEFT OUT
     # of the RESULT when its block is empty (rows * cols 0 or no data), as Python's state_dict omits an absent tensor
     var out_absent_when_empty: Int
+    # lane lm3c (2) (wired by lane integ2): a STATE output's family when it is not the calling state's (CausalLM.blocks
+    # makes NN_BLOCK states: its kind by `call.out_state_kind`); -1 the calling family. GEN writes one per output of a
+    # method with C55 outputs (`mK.out_state_family.append(<family>)`); empty: every state output in the calling family
+    var out_state_family: List[Int]
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1213,6 +1217,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_hold_params = List[String]()
         self.out_when = List[Int]()
         self.out_absent_when_empty = 0
+        self.out_state_family = List[Int]()
 
     def out_kind(self, k: Int) -> Int:
         """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""

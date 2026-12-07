@@ -236,7 +236,14 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
                       # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
                       # field the RESULT gives
-                      "named"}
+                      "named",
+                      # lane integ2 (lm3c (2)): a state output whose class the member decides per call among these
+                      # classes of its "family" (CausalLM.blocks: Mamba1Block / Mamba2Block / TransformerBlock of
+                      # NN_BLOCK; the kind is call.out_state_kind); its family may differ from the estimator's
+                      # (SchemaMethod.out_state_family). p1c2 W-4: a data output written into the caller's dst block
+                      # (A3.2: export_raw's `into`), manifest only. nn2b2 W2: a data output answered as the language's
+                      # None when it is absent, manifest only
+                      "kinds", "dst", "absent_is_none"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -1799,7 +1806,27 @@ def check_wave1_refs(estimators):
             if not isinstance(m, dict):
                 continue
             for o in m.get("outputs", []) if isinstance(m.get("outputs"), list) else []:
-                if not isinstance(o, dict) or o.get("kind") != "state" or not isinstance(o.get("kind_name"), str):
+                if not isinstance(o, dict) or o.get("kind") != "state":
+                    continue
+                # lane integ2 (lm3c (2)): the state output's family number when it is not the estimator's own
+                fam = next((x.get("_family") for x in estimators if x.get("_family_name") == o.get("family")), None)
+                if fam is None:
+                    problem("%s method %s" % (where, m.get("name")), "state output %s: family %r is no schema "
+                            "family" % (o.get("name"), o.get("family")))
+                    continue
+                o["_state_family"] = fam if fam != e.get("_family") else -1
+                if "kinds" in o:
+                    if "kind_name" in o or not isinstance(o["kinds"], list) or not o["kinds"]:
+                        problem("%s method %s" % (where, m.get("name")), "state output %s: \"kinds\" (a non-empty "
+                                "list, the member decides the kind) or \"kind_name\", not both" % o.get("name"))
+                        continue
+                    for name in o["kinds"]:
+                        target = by_name.get(name)
+                        if target is None or target.get("_family_name") != o.get("family"):
+                            problem("%s method %s" % (where, m.get("name")), "state output %s: %r is no schema "
+                                    "estimator of family %s" % (o.get("name"), name, o.get("family")))
+                    continue  # its schema estimator is found by family and the member's kind (out_state_index -1)
+                if not isinstance(o.get("kind_name"), str):
                     continue
                 target = by_name.get(o["kind_name"])
                 if target is None or target.get("_family_name") != o.get("family"):
@@ -2590,8 +2617,9 @@ def check_state_output(e, m, o, wo, needs_block):
     family in the schema: `check_estimator_refs` resolves it once every file is read); an admit method's comes from
     call.out_state (no "block"), another method's from its export block's [kind, member handle] (`needs_block`);
     "holds": "self" and the method's estimator params whose states the new state holds (C53 keep)."""
-    if "family" not in o or not isinstance(o.get("kind_name"), str):
-        problem(wo, "a state output names its \"family\" and its class \"kind_name\" (C55)")
+    if "family" not in o or not (isinstance(o.get("kind_name"), str) or isinstance(o.get("kinds"), list)):
+        # (lane integ2, lm3c (2): "kinds", the classes the member chooses among per call, in place of one kind_name)
+        problem(wo, "a state output names its \"family\" and its class \"kind_name\" (or \"kinds\") (C55)")
     else:
         try:
             family_of(str(o["family"]))
@@ -4406,6 +4434,9 @@ def wave1_method_lines(e, m, k, texts):
                 else OUT_KINDS[kind]
             out.append("    m%d.out_kinds.append(%d)" % (k, code))
             out.append("    m%d.out_state_index.append(%d)" % (k, o.get("_state_index", -1) if kind == "state" else -1))
+            # lane integ2 (lm3c (2)): a state output of another family (SchemaMethod.out_state_family; -1 its own)
+            out.append("    m%d.out_state_family.append(%d)" % (k, o.get("_state_family", -1) if kind == "state"
+                                                                 else -1))
             holds = o.get("holds", [])
             out.append("    m%d.out_holds.append(%d)" % (k, 1 if "self" in holds else 0))
             out.append("    m%d.out_hold_params.append(%s)" % (k, mojo_str(",".join(h for h in holds if h != "self"))))
@@ -4917,7 +4948,10 @@ def manifest_output(o):
         item["rank"] = "call"  # the RESULT field's rank is the call's (mojolearn_result_shape)
     elif "rank" in o:
         item["rank"] = copy.deepcopy(o["rank"])
-    for key in ("text", "rank_of", "family", "kind_name", "holds", "when"):
+    for key in ("text", "rank_of", "family", "kind_name", "holds", "when",
+                # lane integ2: lm3c (2) the classes a state output may be; p1c2 W-4 a data output in the caller's dst
+                # block; nn2b2 W2 a data output absent is the language's None
+                "kinds", "dst", "absent_is_none"):
         if key in o:
             item[key] = copy.deepcopy(o[key])
     if o.get("per_output"):
