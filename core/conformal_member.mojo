@@ -1501,10 +1501,10 @@ def _import_f64(call: _CallPtr, name: String) raises -> List[Float64]:
     if n > 0 and (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_F64:
         raise Error("ValueError: mojolearn: the model bytes hold the conformal " + name + " as dtype "
             + String(x.dtype) + "; float64 expected")
-    var out = List[Float64](length=n, fill=0.0)
+    var words = List[Float64](length=n, fill=0.0)
     if n > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F64Words(unsafe_from_address=x.data), count=n)
-    return out^
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64Words(unsafe_from_address=x.data), count=n)
+    return words^
 
 
 def _import(s: _StatePtr, call: _CallPtr) raises:
