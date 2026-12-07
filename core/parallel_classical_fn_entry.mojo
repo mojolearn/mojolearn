@@ -32,7 +32,7 @@ THE TWO TABLES
                                    monte_carlo_integrate: the resample function entry (resample/fn_entry.mojo
                                    `resample_fn_entry_v1`, its request words unchanged: this table's request is the
                                    resample request with the devices appended after it) run under the device plan,
-                                   with the parallel driver's numeric-mode rule (identical only)
+                                   with the parallel driver's numeric-mode rule (the library's own word)
 
 COLUMNS. The cooperative drivers (every function but fit_exponential_smoothing, fit_arima and transform_rbf_sampler)
 are GPU only: Python's CPU-only install refuses them ("no CPU implementation of the cooperative multi-GPU driver ...",
@@ -440,8 +440,8 @@ def _fit_kmeans(a: _IP, q: _IP, devices: List[Int]) raises:
     _refuse_class(_is(entry, "KMeans"), "TypeError: requires mojolearn.KMeans")
     _identical_word(entry, "parallel fit_kmeans requires IDENTICAL numeric mode")
     # the `kmeans` check (bindings/parallel_public_native_door.mojo:422-430): the metric exactly 'euclidean' and the
-    # default oversampling factor; the fit then runs identical (this function's schema serves the identical library
-    # only: Python set the model's numeric_mode to 'identical' for the fit)
+    # default oversampling factor; the fit then runs in this library's mode (fast-refusals 2026-12-07: the schema
+    # serves both libraries; the shards run the one-device assignment kernel, cluster/multi_gpu.mojo)
     var metric = _param(entry, "metric")
     if metric.kind != SCHEMA_VALUE_NONE and (metric.kind != SCHEMA_VALUE_TEXT or metric.text != "euclidean"):
         raise Error("ValueError: parallel KMeans requires metric='euclidean'")
@@ -952,10 +952,15 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     _refuse_class(_is(entry, "ARIMA"), "TypeError: fit_arima requires mojolearn.ARIMA")
     # core/parallel_forecast_native_run.mojo `forecast_arima_mode_admit`: absent, 'identical', or 'fast' answered by
     # the identical set for TSA
+    # (fast-refusals 2026-12-07: a `fast` library admits its own word, `_fast_word`; every series is fitted by its
+    # own owner, so the split runs in `fast` too)
     var mode = _param(entry, "numeric_mode")
-    if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(mode.text,
-                                                                                                    MODE_FAMILY_TSA)):
-        raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, "parallel ARIMA requires IDENTICAL numeric mode")
+    else:
+        if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(
+                mode.text, MODE_FAMILY_TSA)):
+            raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
     if _series_split(devices):
         _named(entry, "fit_arima")
         _fit_arima_split(entry, _series(a, q), devices, q[_I_WIDTH])
@@ -965,7 +970,7 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
 
 def _fit_es(a: _IP, q: _IP, devices: List[Int]) raises:
     """bindings/parallel_forecast_native_door.mojo `_fit_hw`: the class; the process default mode (this function's
-    schema serves the identical library only); series_per_shard (the schema's); the model's series (its constructor's
+    schema serves both libraries since fast-refusals 2026-12-07: each series is its owner's own fit); series_per_shard (the schema's); the model's series (its constructor's
     endog, ts_num of them: the member's own fit checks them); THE SERIES SPLIT over several devices of a GPU column
     (`_fit_es_split`), else the plain fit."""
     var entry = _state(q[_I_HANDLE])
@@ -1042,8 +1047,8 @@ def parallel_resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np:
                                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """bootstrap / permutation_test / monte_carlo_integrate with the replicates spread across GPUs
     (bindings/mojolearn/_parallel_plans_resample.py: the plain resample owner under the cooperative plan, its
-    numeric_mode the constant 'identical'). The parallel rule on numeric_mode (None or exactly 'identical', "parallel
-    resampling requires IDENTICAL numeric mode") is the schema's; this entry admits the devices, binds the plan and
+    numeric_mode the constant 'identical'). The parallel rule on numeric_mode (None or the library's own word; the
+    identical library's refusal "parallel resampling requires IDENTICAL numeric mode") is checked first here; this entry admits the devices, binds the plan and
     runs the resample function entry on the request's resample prefix (its own layout check and refusals), releasing
     the plan whatever happens. The resample entry's operations are this table's (0 bootstrap, 1 permutation_test,
     2 monte_carlo_integrate)."""
@@ -1056,6 +1061,16 @@ def parallel_resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np:
             raise Error("RuntimeError: unknown parallel resample function " + String(operation))
         var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
+        # fast-refusals (2026-12-07): the numeric_mode word (int RS_FN_INTS + 1: 1 'identical', 2 'fast', else
+        # absent) is this library's own word or absent (compile time). The schema spells both words since the
+        # owners run in `fast` too (resample/multi_gpu.mojo); the identical library refuses 'fast' in its old words.
+        var word = q[RS_FN_INTS + 1]
+        comptime if MEMBER_ROUTE_MODE == 1:
+            if word == 2:
+                raise Error("ValueError: parallel resampling requires IDENTICAL numeric mode")
+        else:
+            if word == 1:
+                raise Error(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT))
         var devices = _devices(a[RS_FN_ADDRESSES], q[RS_FN_INTS])
         bound = _plan_enter(devices, _COOPERATIVE)
     except problem:
