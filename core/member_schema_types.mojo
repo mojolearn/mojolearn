@@ -204,7 +204,7 @@ comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight
 # forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
 comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 
-#: A NAMES method's rule (SchemaMethod.names_rule; lane lack-a), numbered as Python's names kinds
+#: Names kinds of lane lack-a's rules (SchemaMethod.names_kind, the one names rule: lane wire-core), numbered as Python's names kinds
 #: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
 comptime SCHEMA_NAMES_PREFIXED = 1
 comptime SCHEMA_NAMES_MASKED = 2
@@ -1111,12 +1111,11 @@ struct SchemaMethod(Copyable, Movable):
     var sparse_hook: Int
     var sparse_sorted: Bool
     var sparse_output: Int
-    # lane lack-a: the names RULE (bindings/feature_names_pack.mojo kinds): SCHEMA_NAMES_PREFIXED (the default, the
-    # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
-    # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
-    var names_rule: Int
-    # lane lack-b: the names RULE (core/member_names_rules.mojo NAMES_KIND_*: 0 one-to-one, 1 prefixed (the default,
-    # core/member_names.mojo), 2 masked, 5 spline; the old package's bindings/mojolearn/_feature_names.py numbers)
+    # THE ONE names RULE (lane lack-b's field; lane wire-core folded lane lack-a's `names_rule` into it, FOLLOWUPS
+    # "DUPLICATE MECHANISM"): core/member_names_rules.mojo NAMES_KIND_* (0 one-to-one, 1 prefixed (the default,
+    # core/member_names.mojo), 2 masked (RFE and the selectors too), 5 spline, 3/4/6/7/8/12/13 lack-b2's) and
+    # SCHEMA_NAMES_VOTING 9 / SCHEMA_NAMES_TREES_EMBEDDING 11 (lane lack-a's); the old package's
+    # bindings/mojolearn/_feature_names.py numbers
     var names_kind: Int
     # lane lack-b2: the member EXPORT BLOCK a names rule reads in place of an attribute (-1: the attribute): the
     # selectors' support mask (SelectorMixin's `_get_support_mask`, core/select_member.mojo SELECT_BLOCK_SUPPORT),
@@ -1172,7 +1171,6 @@ struct SchemaMethod(Copyable, Movable):
         self.sparse_hook = SCHEMA_SPARSE_HOOK_NONE
         self.sparse_sorted = False
         self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
-        self.names_rule = SCHEMA_NAMES_PREFIXED
         self.names_kind = 1
         self.names_block = -1
         self.names_word = -1

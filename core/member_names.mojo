@@ -28,7 +28,7 @@ from core.member_abi import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
-    SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT, SCHEMA_NAMES_MASKED,
+    SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT,
     SCHEMA_NAMES_TREES_EMBEDDING, SCHEMA_NAMES_VOTING, SCHEMA_HANDLE_DROP, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
@@ -78,19 +78,21 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     """The names of method `method` of `e` (op SCHEMA_OP_NAMES) for the state whose owner holds `record` (module
     note): Python's order: the fitted check, the count, `input_features` checked, the names."""
     ref m = e.methods[method]
-    if m.names_kind != NAMES_KIND_PREFIXED:
-        # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline): core/member_names_rules.mojo
+    # ONE names rule (lane wire-core, FOLLOWUPS "DUPLICATE MECHANISM"): `names_kind`, numbered as the old package's
+    # names kinds (lack-b's numbers); lane lack-a's `names_rule` field is folded in: its VOTING (9) and TREES_EMBEDDING
+    # (11) are names kinds answered here, its MASKED (2) is lack-b's one masked body (core/member_names_rules.mojo)
+    if m.names_kind != NAMES_KIND_PREFIXED and m.names_kind != SCHEMA_NAMES_VOTING and (
+            m.names_kind != SCHEMA_NAMES_TREES_EMBEDDING):
+        # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline ...): core/member_names_rules.mojo
         return member_names_by_rule(plan, record, state, e, method, keys, values)
     # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load); a
     # stateless class Python answers unfitted (SparseCoder, lane lack-b2: `names_unfitted`) skips it
     if not record.fitted and not m.names_unfitted:
         raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")
-    if m.names_rule == SCHEMA_NAMES_MASKED:
-        return _masked_names(plan, record, state, e, method, keys, values)
-    if m.names_rule == SCHEMA_NAMES_TREES_EMBEDDING:
+    if m.names_kind == SCHEMA_NAMES_TREES_EMBEDDING:
         return _trees_embedding_names(plan, record, state, e, method, keys, values)
-    if m.names_rule == SCHEMA_NAMES_VOTING:
+    if m.names_kind == SCHEMA_NAMES_VOTING:
         return _voting_names(plan, record, state, e, method, keys, values)
     var count = 1
     var width = -1  # the input width a stateless class checks input_features against (its parameter's columns)
@@ -230,25 +232,8 @@ def _shown(names: List[String]) -> ResultArray:
     return ResultArray(String("names"), SCHEMA_DTYPE_TEXT, 1, len(names), 0, shown^)
 
 
-def _masked_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, method: Int,
-                  keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
-    """MASKED (`_masked`): the input names (given, else x0 ..) of the columns the fitted mask (`names_attribute`,
-    RFE's support_) keeps, in column order; a mask of another length than the names is numpy's IndexError."""
-    ref m = e.methods[method]
-    if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
-        raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no mask attribute")
-    var mask = schema_attribute_read(plan, record, state, e, m.names_attribute)
-    var names = _input_names(plan, record, state, e, method, keys, values, True)
-    var count = mask.rows * mask.cols
-    if count != len(names):
-        raise Error("IndexError: boolean index did not match indexed array along axis 0; size of axis is "
-            + String(len(names)) + " but size of corresponding boolean axis is " + String(count))
-    var out = List[String]()
-    for i in range(count):  # small-loop(the input columns, once per call)
-        if _element(mask, i) != 0.0:
-            out.append(names[i])
-    _ = mask.data  # the view is read above
-    return _shown(out)
+# (lane wire-core: lane lack-a's `_masked_names` body is gone, folded into the one MASKED rule of
+# core/member_names_rules.mojo; the same words and order)
 
 
 def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
