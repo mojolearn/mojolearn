@@ -4,7 +4,11 @@
 # native operation. It uses the existing model-verification wire format.
 # The Python door (program_save_pyapi.mojo) passes the names and the
 # install's version and platform strings.
-from std.collections.string import chr
+#
+# lane custom-evidence (2026-12-07): the replay and the report are ONE body, `program_verify_report`, called by the
+# save (the sidecar, seed 0, the seeded inputs) and by the verifier (core/model_verify_entry.mojo: a program file
+# loaded into a session and run on the expected report's seed, or on the inputs of a file); the report text is
+# autograd/model_verify_report.mojo `verify_report_text`, the one writer every sidecar uses.
 from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from autograd.ops_api import ops_session
@@ -14,6 +18,7 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.model_checkpoint import ops_save_program_sha256
 from autograd.program import program_words
 from autograd.model_verify import verify_digest, verify_program_info, verify_fill
+from autograd.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from std.os import remove
 from std.os.path import exists
 from autograd.rankn import ShapeN
@@ -22,51 +27,106 @@ from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 
-def _quote(text: String) -> String:
-    var result = text.replace("\\", "\\\\").replace("\"", "\\\"")
-    var digits = "0123456789abcdef"
-    for k in range(32):  # small-loop(32: JSON control-character alphabet): text encoding, no tensor data
-        result = result.replace(chr(k), "\\u00" + String(digits[byte=k // 16]) + String(digits[byte=k % 16]))
-    return "\"" + result + "\""
+def _shape_list(shape: ShapeN) -> List[Int]:
+    var dims = List[Int]()
+    for k in range(shape.ndim):  # small-loop(shape: tensor rank): result metadata
+        dims.append(shape.d[k])
+    return dims^
 
 
-def _array_entry(a: HostArray, name: String, dtype: String) raises -> String:
-    """One verification-report array entry; `dtype` empty leaves it out."""
-    var result = "{\"name\":" + _quote(name) + ",\"shape\":["
-    for k in range(a.shape.ndim):  # small-loop(shape: tensor rank): result metadata
-        if k > 0:
-            result += ","
-        result += String(a.shape.d[k])
-    result += "]"
-    if dtype.byte_length() > 0:
-        result += ",\"dtype\":" + _quote(dtype)
-    var digest = verify_digest(Int(a.data.unsafe_ptr()), a.shape.count() * 4)
-    return result + ",\"digest\":" + _quote(digest) + "}"
-
-
-def _seeded_input(a: HostArray, ids: Bool, what: String) raises -> ProgramInput:
-    """The program input of a seeded verification array, described as the
-    C-order float32 (or int32 ids) array of its shape it stands for."""
-    var nd = a.shape.ndim
+def _program_input(addr: Int, kind: Int, itemsize: Int, shape: List[Int], what: String) raises -> ProgramInput:
+    """The program input of a host array of `shape` at `addr` (C order, `kind` / `itemsize` its element type: a
+    seeded float32 or int32 array, or an array of a verify-model inputs file), described as the C-order array of its
+    shape it stands for."""
+    var nd = len(shape)
     if nd > 8:
         raise Error("ValueError: tensor rank must be at most 8")
-    if a.shape.count() == 0:
+    var count = 1
+    for k in range(nd):  # small-loop(nd: input tensor rank): shape metadata, not array elements
+        count *= shape[k]
+    if count == 0:
         raise Error("ValueError: input must not be empty")
     var dims = List[Int]()
     if nd == 0:
         dims.append(1)
         dims.append(1)
     elif nd == 1:
-        dims.append(a.shape.d[0])
+        dims.append(shape[0])
         dims.append(1)
     else:
         for k in range(nd):  # small-loop(nd: input tensor rank): shape metadata, not array elements
-            dims.append(a.shape.d[k])
+            dims.append(shape[k])
     var sh = ShapeN.of(dims)
-    var src = CastIn(Int(a.data.unsafe_ptr()), CAST_KIND_SIGNED if ids else CAST_KIND_FLOAT, 4,
-                     sh.rows(), sh.cols(), sh.cols() * 4, 4)
+    var src = CastIn(addr, kind, itemsize, sh.rows(), sh.cols(), sh.cols() * itemsize, itemsize)
     src.check(what)
     return ProgramInput(src, sh, List[Float64](), List[Int64]())
+
+
+def program_verify_report[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, file_name: String, kind: String, sha256: String, nbytes: Int, description_hash: String,
+    input_names: List[String], output_names: List[String], version: String, platform: String,
+    execution_device: String, seed: Int, given: VerifyGiven,
+) raises -> String:
+    """Run program `pid` of session `sid` once and return its verification report (the sidecar's text): on the
+    seeded inputs of `seed` (`given` empty: input k is Philox stream k of `seed`, an id input int32 zeros, the valid
+    id 0 of every table) or on `given`'s arrays, every input's and output's digest. `input_names` / `output_names`
+    are used when there is one per input / output, else input<k> / output<k> (Python's `_names`)."""
+    var s = ops_session[E, KIND](sid)
+    var p = s[].program(pid)
+    var seeded = given.count() == 0
+    if not seeded:
+        given.refuse_count(p.n_in)
+    var arrays = List[HostArray]()
+    var input_json = String("")
+    var have_inputs = len(input_names) == p.n_in
+    var have_outputs = len(output_names) == len(p.outs)
+    for k in range(p.n_in):  # driver-loop: over verification input owners
+        if k > 0:
+            input_json += ","
+        if seeded:
+            var a = HostArray(p.in_shapes[k])
+            if p.in_kinds[k] != 1:
+                _ = verify_fill(Int(a.data.unsafe_ptr()), a.shape.count(), seed, k)
+            # Zero initialization supplies the established valid id 0.
+            var name = input_names[k].copy() if have_inputs else "input" + String(k)
+            var digest = verify_digest(Int(a.data.unsafe_ptr()), a.shape.count() * 4)
+            input_json += verify_array_entry(name, _shape_list(a.shape),
+                                             "int32" if p.in_kinds[k] == 1 else "float32", 0, digest)
+            arrays.append(a^)
+        else:
+            var name = input_names[k].copy() if have_inputs else given.names[k].copy()
+            input_json += verify_array_entry(name, given.shapes[k], given.dtypes[k], 0,
+                                             verify_digest(given.addresses[k], given.nbytes[k]))
+    var plan = program_execute_prepare[E, KIND](sid, pid, sid, False, False)
+    var inputs = List[ProgramInput]()
+    for k in range(plan.program.n_in):  # driver-loop: over verification input descriptors
+        var ids = plan.program.in_kinds[k] == PROGRAM_IN_IDS
+        var item: ProgramInput
+        if seeded:
+            item = _program_input(Int(arrays[k].data.unsafe_ptr()), CAST_KIND_SIGNED if ids else CAST_KIND_FLOAT, 4,
+                                  _shape_list(arrays[k].shape), "numeric program input")
+        else:
+            item = _program_input(given.addresses[k], given.kinds[k], given.itemsizes[k], given.shapes[k],
+                                  "numeric program input")
+        if not same_shape(item.shape, plan.program.in_shapes[k]):
+            raise Error("ValueError: input " + String(k) + " must keep its captured shape "
+                        + shape_text(plan.program.in_shapes[k]) + "; got " + shape_text(item.shape))
+        inputs.append(item^)
+    var r = program_execute_run[E, KIND](sid, plan, inputs^, False)
+    _ = arrays^  # the seeded inputs are read by the uploads above
+    var output_json = String("")
+    for k in range(len(p.outs)):  # driver-loop: over verification output digests
+        if k > 0:
+            output_json += ","
+        var name = output_names[k].copy() if have_outputs else "output" + String(k)
+        output_json += verify_array_entry(name, _shape_list(r.outputs[k].shape), "", 0,
+                                          verify_digest(Int(r.outputs[k].data.unsafe_ptr()),
+                                                        r.outputs[k].shape.count() * 4))
+    var vendor = String("cpu") if TARGET_COLUMN == COLUMN_CPU else String(COMPILED_VENDOR)
+    var mode = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"
+    return verify_report_text(version, mode, vendor, platform, execution_device, file_name, kind, sha256, nbytes,
+                              description_hash, String("seeded") if seeded else String("file"), seed, String(""),
+                              input_json, output_json)
 
 
 def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
@@ -89,51 +149,11 @@ def program_save_verified[E: Exec & Movable & Deinitable, KIND: Int](
         if exists(sidecar):
             remove(sidecar)
         return
-    var arrays = List[HostArray]()
-    var input_json = String("[")
-    var have_inputs = len(input_names) == p.n_in
-    var have_outputs = len(output_names) == len(p.outs)
-    for k in range(p.n_in):  # driver-loop: over verification input owners
-        var a = HostArray(p.in_shapes[k])
-        if p.in_kinds[k] != 1:
-            _ = verify_fill(Int(a.data.unsafe_ptr()), a.shape.count(), 0, k)
-        # Zero initialization supplies the established valid id 0.
-        if k > 0:
-            input_json += ","
-        var name = input_names[k].copy() if have_inputs else "input" + String(k)
-        input_json += _array_entry(a, name, "int32" if p.in_kinds[k] == 1 else "float32")
-        arrays.append(a^)
-    input_json += "]"
-    var plan = program_execute_prepare[E, KIND](sid, pid, sid, False, False)
-    var inputs = List[ProgramInput]()
-    for k in range(plan.program.n_in):  # driver-loop: over verification input descriptors
-        var ids = plan.program.in_kinds[k] == PROGRAM_IN_IDS
-        var item = _seeded_input(arrays[k], ids, "numeric program input")
-        if not same_shape(item.shape, plan.program.in_shapes[k]):
-            raise Error("ValueError: input " + String(k) + " must keep its captured shape "
-                        + shape_text(plan.program.in_shapes[k]) + "; got " + shape_text(item.shape))
-        inputs.append(item^)
-    var r = program_execute_run[E, KIND](sid, plan, inputs^, False)
-    _ = arrays^  # the seeded inputs are read by the uploads above
-    var output_json = String("[")
-    for k in range(len(p.outs)):  # driver-loop: over verification output digests
-        if k > 0:
-            output_json += ","
-        var name = output_names[k].copy() if have_outputs else "output" + String(k)
-        output_json += _array_entry(r.outputs[k], name, "")
-    output_json += "]"
     var words = program_words(p)
     var model = verify_program_info(words[0], words[1])
     var basename = file.split("/")
-    var vendor = String("cpu") if TARGET_COLUMN == COLUMN_CPU else String(COMPILED_VENDOR)
-    var mode = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"
-    var report = String("{\"format\":\"mojolearn-model-verify/1\",\"install\":{\"mojolearn_version\":")
-    report += _quote(version) + ",\"numeric_mode\":" + _quote(mode)
-    report += ",\"vendor\":" + _quote(vendor) + ",\"device\":" + _quote(vendor + " native executor")
-    report += ",\"platform\":" + _quote(platform) + "},\"model\":{\"file\":"
-    report += _quote(String(basename[len(basename) - 1])) + ",\"kind\":" + _quote(model[0])
-    report += ",\"sha256\":" + _quote(sha[0]) + ",\"bytes\":" + String(sha[1])
-    report += ",\"description_hash\":" + _quote(model[1]) + "},\"input_source\":\"seeded\",\"seed\":0,\"inputs\":"
-    report += input_json + ",\"outputs\":" + output_json + "}\n"
+    var report = program_verify_report[E, KIND](sid, pid, String(basename[len(basename) - 1]), model[0], sha[0],
+                                                sha[1], model[1], input_names, output_names, version, platform,
+                                                String(""), 0, VerifyGiven())
     with open(file + ".verify.json", "w") as fh:
         fh.write(report)
