@@ -1,0 +1,11 @@
+--- a/autograd/owned_program_member.mojo
++++ b/autograd/owned_program_member.mojo
+@@ -352,7 +352,7 @@
+     _ints("optimizer_elements_per_rank", r.owned, sink)
+     var ranges = List[Int64](capacity=2 * len(r.first))
+     for i in range(len(r.first)):  # small-loop(one pair per rank and parameter): result packing
+-        ranges.append(Int64(r.first[i]))
++        ranges.append(Int64(r.width[i]))  # SABOTAGE (p1c2 arm): a range's width where its first belongs
+         ranges.append(Int64(r.width[i]))
+     sink.put_int64s("optimizer_ranges", ranges, 1)
+     sink.put_int(-1, "n_params", r.n_params)

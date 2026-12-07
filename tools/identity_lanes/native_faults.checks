@@ -582,6 +582,14 @@ checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_trainer
 # words with ";"; Worker(expected_commits=...). Caught by cross_vendor_trainer_c_check case 2. C smoke: none (a
 # Worker's run needs a Coordinator peer).
 checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_worker_loss_words.patch
+# p1c2-layer-device-shift: transformer/causal_member.mojo:675 `_layer_devices` keeps each owner one device over;
+# models.ParallelCausalLM (its layers' sessions open on the wrong devices; on Metal the map is refused). Caught by
+# cross_vendor_trainer_c_check case 4. C smoke: smoke_p1c2.h's load with layer_devices=[0, 0] is refused on Metal.
+checks/native_tests/cross_vendor_trainer_c_check.mojo	transformer/sabotage/p1c2_layer_device_shift.patch
+# p1c2-residency-pair: autograd/owned_program_member.mojo:355 `_distributed_residency` writes a range's width where its
+# first belongs; DistributedProgram.residency(). Caught by cross_vendor_trainer_c_check case 5. C smoke:
+# smoke_p1c2.h reads residency's devices only (not caught there).
+checks/native_tests/cross_vendor_trainer_c_check.mojo	autograd/sabotage/p1c2_residency_pair.patch
 # ---- sparse (lane sparse, 2026-12-07: the core's one sparse admission, core/sparse_admit.mojo; every sparse X of the
 # C library's members and functions passes it)
 # faults-sparse-index-shift: core/sparse_admit.mojo:212 `_index32_of` adds the one-based shift instead of taking it

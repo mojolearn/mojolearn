@@ -15,10 +15,14 @@ independent of the code under test:
      the policy, keys ascending (losses_f32_hex, then state), the loss words joined by "," ; and its refusals
   3  a committed event's log line: the door's JSON (keys sorted, no spaces, null for an absent hash, Python's float
      repr), without `seconds` on a refused row
+  4  ParallelCausalLM's layer_devices [0, 1, 1] kept as given; a negative index refused in the door's words
+  5  DistributedProgram.residency()'s optimizer_ranges: per rank and parameter [first, width], rank-major
 
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks): the learning rate admitted
 doubled (case 0: core/sabotage/p1c2_trainer_lr_double.patch); the expected loss words joined by ";" (case 2:
-core/sabotage/p1c2_worker_loss_words.patch). Host column; independent cases across the host's cores.
+core/sabotage/p1c2_worker_loss_words.patch); a layer owner one device over (case 4:
+transformer/sabotage/p1c2_layer_device_shift.patch); a range's first and width exchanged (case 5:
+autograd/sabotage/p1c2_residency_pair.patch). Host column; independent cases across the host's cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
@@ -30,7 +34,14 @@ from core.cross_vendor_trainer_member import (
     cross_worker_log_line,
 )
 
-comptime C_CHECK_CASES = 4
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NUMBERS
+from core.result_store import ResultArray
+from transformer.causal_member import _layer_devices
+from autograd.distributed_entries import DistributedResidency
+from autograd.session_op_admit import SessionSink
+from autograd.owned_program_member import _distributed_residency
+
+comptime C_CHECK_CASES = 6
 
 
 def _light(lr: Float64, nesterov: Int) -> ByteCoreData:
@@ -152,6 +163,43 @@ def _log_case() raises:
     require(got.find("\"seconds\"") < 0 and got.startswith("{\"expected_mismatch\":\"state\","), "a refused row: " + got)
 
 
+def _layer_case() raises:
+    var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    v.numbers = [0.0, 1.0, 1.0]
+    var got = _layer_devices(v)
+    require(len(got) == 3 and got[0] == 0 and got[1] == 1 and got[2] == 1, "layer_devices kept as given")
+    var bad = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    bad.numbers = [0.0, -1.0]
+    var said = String("")
+    try:
+        _ = _layer_devices(bad)
+    except error:
+        said = String(error)
+    _refused(said, "layer_devices requires one nonnegative device index per layer")
+
+
+def _residency_case() raises:
+    var r = DistributedResidency()
+    r.devices = [0, 1]
+    r.owned = [3, 2]
+    r.first = [0, 7, 3, 9]
+    r.width = [3, 2, 0, 2]
+    r.n_params = 2
+    r.logical_shards = 4
+    var results = List[ResultArray]()
+    var sink = SessionSink(0, 0, 0, 0, 0, Int(UnsafePointer(to=results)))
+    _distributed_residency(r, sink)
+    var found = False
+    for i in range(len(results)):  # small-loop(the residency's fields)
+        if results[i].name == "optimizer_ranges":
+            found = True
+            var words = UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(results[i].data.unsafe_ptr()))
+            var want: List[Int64] = [0, 3, 7, 2, 3, 0, 9, 2]
+            for k in range(8):  # small-loop(four [first, width] pairs)
+                require(words[k] == want[k], "optimizer_ranges word " + String(k) + ": got " + String(words[k]))
+    require(found, "optimizer_ranges field")
+
+
 def run_case(which: Int) raises:
     if which == 0:
         _trainer_case()
@@ -159,8 +207,12 @@ def run_case(which: Int) raises:
         _refusal_case()
     elif which == 2:
         _expected_case()
-    else:
+    elif which == 3:
         _log_case()
+    elif which == 4:
+        _layer_case()
+    else:
+        _residency_case()
 
 
 def test_cross_vendor_trainer_c() raises:
