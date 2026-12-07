@@ -675,6 +675,31 @@ def _mlp_sessions(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
         raise Error("RuntimeError: MLP sessions returned an invalid output count")
 
 
+#: lane nn2b2: residual_dropout's seed as decimal text (a seed in [2**63, 2**64)): the D array's address slot and the
+#: normalized_shape form's int slot, both unused by the residual operations
+comptime _A_SEED_TEXT = 3
+comptime _Q_SEED_TEXT = 48
+
+
+def _u64_decimal(text: String) raises -> Tuple[Int, Int]:
+    """An unsigned 64-bit seed from its decimal text (Python's int(); an optional '+' and surrounding blanks): its
+    low and high 32-bit words. Out of [0, 2**64) or not a whole number: refused in `_rd_params`' words."""
+    var s = text.strip()
+    var bytes = s.as_bytes()
+    var start = 1 if len(bytes) > 0 and bytes[0] == 43 else 0
+    if len(bytes) <= start:
+        raise Error("ValueError: seed is outside its unsigned integer range")
+    var value = UInt64(0)
+    for i in range(start, len(bytes)):  # small-loop(the seed's digits: at most 20)
+        var d = Int(bytes[i]) - 48
+        if d < 0 or d > 9:
+            raise Error("TypeError: seed must be an unsigned integer")
+        if value > (UInt64(18446744073709551615) - UInt64(d)) // UInt64(10):
+            raise Error("ValueError: seed is outside its unsigned integer range")
+        value = value * UInt64(10) + UInt64(d)
+    return (Int(value & UInt64(4294967295)), Int(value >> UInt64(32)))
+
+
 def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool) raises:
     """bindings/training_extra_native_door.mojo `training_residual_dropout`'s host route: forward y (0); backward
     d_values (0), d_residual (1). The table admits p, the seed words and the stream (training/
@@ -695,19 +720,30 @@ def _residual(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bool
                 same = same and first.dims[i] == second.dims[i]
         if not same:
             raise Error("ValueError: values and residual must have identical shapes")
-    # `_rd_params`: the unsigned words (Python's operator.index reading; C's int64 holds a seed below 2**63)
+    # `_rd_params`: the unsigned words (Python's operator.index reading). Lane nn2b2: a seed of 2**63 or more has no
+    # C int64 spelling: it is lent as its decimal text (address 3, int 48 its bytes; the Generator's form), which wins
+    # over the int word when given
     var seed = q[_Q_SEED]
+    var seed_lo = 0
+    var seed_hi = 0
+    if a[_A_SEED_TEXT] != 0 and q[_Q_SEED_TEXT] > 0:
+        var words = _u64_decimal(fn_text(a[_A_SEED_TEXT], q[_Q_SEED_TEXT]))
+        seed_lo = words[0]
+        seed_hi = words[1]
+    else:
+        if seed < 0:
+            raise Error("ValueError: seed is outside its unsigned integer range")
+        seed_lo = seed & 4294967295
+        seed_hi = seed >> 32
     var stream = q[_Q_STREAM]
     var offset = q[_Q_OFFSET]
-    if seed < 0:
-        raise Error("ValueError: seed is outside its unsigned integer range")
     if stream < 0 or stream >= _UINT32_RANGE:
         raise Error("ValueError: stream is outside its unsigned integer range")
     if offset < 0:
         raise Error("ValueError: offset is outside its unsigned integer range")
     if offset > _INT64_MAX - count:
         raise Error("ValueError: offset plus element count exceeds the native Philox range")
-    var ints: List[Int] = [count, offset, seed & 4294967295, seed >> 32, stream]
+    var ints: List[Int] = [count, offset, seed_lo, seed_hi, stream]
     var floats: List[Float64] = [f[_F_P]]
     var written = 0
     if not back:
