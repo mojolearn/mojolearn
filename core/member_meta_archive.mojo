@@ -780,23 +780,14 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
     var s = _read_settings(r, 0)
-    if s.settings:
-        # (lane misc-b2) a SETTINGS HAND-OVER (`meta_settings_save`, check(fit_both=True)): made by name on `device`,
-        # unfitted, for any class; nothing imported
-        if device != ARCHIVE_DEVICE_DEFAULT:
-            if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
-                _free_handles(s.children)
-                raise Error("ValueError: mojolearn core C API: device is MOJOLEARN_DEVICE_GPU, _CPU or _DEFAULT, got "
-                    + String(device))
-            _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
-                                                               else String("cpu")))
-        return _construct(s)
-    if not s.fitted and (schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
+    if not s.settings and not s.fitted and (
+            schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes hold no fitted state")
-    if not s.fitted:
-        # (lane lack-a2) the settings-only hand-over of a class with no fit (`meta_archive_save`): made by name on
-        # `device`, nothing imported
+    if s.settings or not s.fitted:
+        # made by name on `device`, unfitted, nothing imported: (lane misc-b2) a SETTINGS HAND-OVER
+        # (`meta_settings_save`, check(fit_both=True)), for any class; (lane lack-a2) the settings-only hand-over of a
+        # class with no fit (`meta_archive_save`). ONE body (lane audit-lack: the two were word-for-word copies)
         if device != ARCHIVE_DEVICE_DEFAULT:
             if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
                 _free_handles(s.children)
