@@ -30,7 +30,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT,
     SCHEMA_NAMES_TREES_EMBEDDING, SCHEMA_NAMES_VOTING, SCHEMA_HANDLE_DROP, SCHEMA_ESTIMATOR_CLASSIFIER,
-    SCHEMA_NAMES_STACKING, SCHEMA_NAMES_KEEP_INDICATOR, SCHEMA_VALUE_BOOL,
+    SCHEMA_NAMES_STACKING, SCHEMA_VALUE_BOOL,
 )
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
@@ -82,8 +82,10 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     # ONE names rule (lane wire-core, FOLLOWUPS "DUPLICATE MECHANISM"): `names_kind`, numbered as the old package's
     # names kinds (lack-b's numbers); lane lack-a's `names_rule` field is folded in: its VOTING (9) and TREES_EMBEDDING
     # (11) are names kinds answered here, its MASKED (2) is lack-b's one masked body (core/member_names_rules.mojo)
+    # (lane wire-core3, contract A8: lack-a2's STACKING is kind 10, answered here; its KEEP_INDICATOR is kind 7, the
+    # one keep-then-indicators body of core/member_names_rules.mojo, whose blocks follow the state's family)
     if m.names_kind != NAMES_KIND_PREFIXED and m.names_kind != SCHEMA_NAMES_VOTING and (
-            m.names_kind != SCHEMA_NAMES_TREES_EMBEDDING):
+            m.names_kind != SCHEMA_NAMES_TREES_EMBEDDING) and m.names_kind != SCHEMA_NAMES_STACKING:
         # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline ...): core/member_names_rules.mojo
         return member_names_by_rule(plan, record, state, e, method, keys, values)
     # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load); a
@@ -95,10 +97,8 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
         return _trees_embedding_names(plan, record, state, e, method, keys, values)
     if m.names_kind == SCHEMA_NAMES_VOTING:
         return _voting_names(plan, record, state, e, method, keys, values)
-    if m.names_rule == SCHEMA_NAMES_STACKING:
+    if m.names_kind == SCHEMA_NAMES_STACKING:
         return _stacking_names(plan, record, state, e, method, keys, values)
-    if m.names_rule == SCHEMA_NAMES_KEEP_INDICATOR:
-        return _keep_indicator_names(plan, record, state, e, method, keys, values)
     var count = 1
     var width = -1  # the input width a stateless class checks input_features against (its parameter's columns)
     if m.names_word >= 0:
@@ -164,7 +164,7 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
 
 # ---- the other names rules (lane lack-a, 2026-12-07): MASKED (RFE) and TREES_EMBEDDING (RandomTreesEmbedding), as
 # bindings/feature_names_pack.mojo `_masked` (:366) and `_trees_embedding` (:580) make them. One rule per method
-# (SchemaMethod.names_rule, decided by the schema); each runs once per call, over the fitted metadata (the input
+# (SchemaMethod.names_kind, decided by the schema); each runs once per call, over the fitted metadata (the input
 # columns, the forest's nodes): no loop of any other operation sees it.
 
 
@@ -370,34 +370,6 @@ def _stacking_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e:
     return _shown(out)
 
 
-def _index_list(view: MemberMatrix) -> List[Int]:
-    """A float32 1 x n index view (the IterativeImputer owner's) as ints, copied once (the next export of the same
-    owner may reuse the words)."""
-    var count = view.rows * view.cols
-    var out = List[Int](capacity=count)
-    if count > 0:
-        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
-        for i in range(count):  # small-loop(the columns of one index list, once per call)
-            out.append(Int(src[i]))
-    return out^
-
-
-def _keep_indicator_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
-                          method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
-    """KEEP_INDICATOR (`_keep_indicator`): the input names (given, else x0 ..) of the kept columns, then
-    `missingindicator_<name>` of each indicator column. The kept and indicator column indices are the IterativeImputer
-    owner's float32 export blocks MEMBER_BLOCK_FAMILY + 14 and + 16 (core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4
-    and + 6); an index outside the names is numpy's IndexError, as Python's."""
-    var keep = _index_list(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 14))
-    var indicator = _index_list(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 16))
-    var names = _input_names(plan, record, state, e, method, keys, values, True)
-    var out = List[String](capacity=len(keep) + len(indicator))
-    for i in range(len(keep)):  # small-loop(the kept columns, once per call)
-        if keep[i] < 0 or keep[i] >= len(names):
-            raise Error("IndexError: index out of range")
-        out.append(names[keep[i]])
-    for i in range(len(indicator)):  # small-loop(the indicator columns, once per call)
-        if indicator[i] < 0 or indicator[i] >= len(names):
-            raise Error("IndexError: index out of range")
-        out.append("missingindicator_" + names[indicator[i]])
-    return _shown(out)
+# (lane wire-core3, contract A8: lane lack-a2's `_keep_indicator_names` / `_index_list` are gone: IterativeImputer's
+# KEEP_INDICATOR (kind 7) is core/member_names_rules.mojo's one keep-then-indicators body, its blocks FAMILY+14 / +16
+# chosen there by the state's family; the same words and order)
