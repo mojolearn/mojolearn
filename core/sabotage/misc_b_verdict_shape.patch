@@ -1,0 +1,12 @@
+diff --git a/core/runtime_fn_entry.mojo b/core/runtime_fn_entry.mojo
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -429,7 +429,7 @@
+         var name = name_text.as_bytes()
+         for b in range(len(name)):  # small-loop(the dtype name's bytes)
+             data.append(name[b])
+-        var tup_text = _shape_tuple(side.shape[k])
++        var tup_text = String("")  # SABOTAGE faults-misc-b-verdict-shape (lane misc-b, 2026-12-07): the shape left out of a side's digest (check, check_verdict)
+         var tup = tup_text.as_bytes()
+         for b in range(len(tup)):  # small-loop(the shape's bytes)
+             data.append(tup[b])

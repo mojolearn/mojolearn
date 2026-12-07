@@ -1,0 +1,427 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CHECK DRIVER IN CORE (lane misc-b, 2026-12-07; Andrew: everything behind the C interface; spec Q5's
+recommendation: the core loads the other column's library by its C ABI): `mojolearn.check(estimator, X, ...)` of the
+old package (bindings/mojolearn/_verify_check.py `check`, bindings/mojolearn/_check_both.py `check_estimator`), one
+body for every adapter, through the generic C function call (core/function_call.mojo), routed by
+core/function_rows_misc_b.mojo. Python-free; no call into any language.
+
+WHAT IT DOES (the fitted-model form, `_check_both.check_estimator`'s default): the state named by its C handle answers
+`method` on X in THIS library (this side: "gpu" in a GPU column's library, "cpu" in the CPU column's); its model file
+(core/member_meta_archive.mojo `meta_model_save_into`, the bytes mojolearn_model_save gives) is loaded into the OTHER
+column's library (mojolearn_model_load of that library, opened by path: the `library` argument, else
+$MOJOLEARN_LIB_DIR/libmojolearn_core.<so|dylib>, the CPU column) and answers the same method on the same X; the two
+answers are compared by THE ONE VERDICT BODY (core/runtime_fn_entry.mojo `runtime_check_verdict_of`, Python's
+`compare`). Each side's record is Python's `run_side` record: side, wall_s, digest (`outputs_digest`), outputs
+(`describe_output`), activity (the process-wide activity record, core/launch_log.mojo: a shared slot, so the other
+library's launches are counted too), and the side's version, mode and column.
+  - `fit` (Python's tuple of fit arguments: the ARRAY LIST X[, y]) fits the state here first; the fit is not part of
+    the compared call (Python's order).
+  - The CPU column's library given no other library is Python's install without a GPU: the CPU side runs and is
+    reported, `gpu_side` "not applicable", `ran` false with Python's reason (nothing is compared).
+  - A fast library, or a state set to numeric_mode='fast', is refused as Python refuses it (`refuse_fast`).
+  - `fit_both` (fit on each side from the same parameters) needs the state's construction replayed in the other
+    library by name; refused in words here (misc-b-RESULT.md: what is still not served).
+The answer is ONE JSON text (Python's dict, its keys and order), as the runtime functions' (U8, "json").
+
+THE REQUEST (CHECK_ADDRESSES 5, CHECK_INTS 11, CHECK_FLOATS 0; every word borrowed until return):
+  addresses 0 the output bytes, 1 X, 2 method (a lent TEXT; 0: None), 3 library (a lent TEXT; 0: None),
+            4 fit (core/function_call.mojo's ARRAY LIST table: n, then per item address, cols, dtype, shape block;
+            0: None)
+  ints      0 the output capacity, 1 X's rows, 2 X's columns, 3 X's dtype word, 4 X's rank, 5 method's length,
+            6 library's length, 7 the estimator's state handle, 8 fit_both, 9 max_rows (CHECK_NONE: None), 10 reserved
+
+CARE: a verification tool, once per check: one sizing, one output buffer and one call per side, the model file built
+once, the other library opened once per check (closed at return), each side's bytes hashed once. Nothing here runs in
+a loop of the product; the compare walks the elements to the first differing byte, as Python's does. No state is kept.
+"""
+from std.ffi import OwnedDLHandle
+from std.os import getenv
+from std.sys.info import CompilationTarget
+from std.memory import unsafe_memcpy
+from std.time import perf_counter_ns
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.native_string import unsafe_string_from_utf8_cstr
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
+    MEMBER_FAMILY_QUERY, member_dtype_bytes,
+)
+from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_host_door import member_host_apply, member_host_outputs_sized
+from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_ops import member_state_fit
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find
+from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_meta_archive import meta_model_save_into
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_used import member_used_mode_name, member_used_vendor_name
+from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.launch_log import activity_begin, activity_end
+from core.numeric_profile_table import np_json_text
+from core.runtime_fn_entry import (
+    RuntimeSide, runtime_outputs_digest, runtime_describe_output, runtime_check_verdict_of, runtime_activity_json,
+)
+
+comptime CHECK_ABI = "mojolearn.check.v1"
+comptime CHECK_OP_CHECK = 0
+comptime CHECK_OPERATION_COUNT = 1
+comptime CHECK_ADDRESSES = 5
+comptime CHECK_INTS = 11
+comptime CHECK_FLOATS = 0
+#: max_rows=None (the schema's "none" word)
+comptime CHECK_NONE = -9223372036854775808
+#: The operation list a later tool reads (code, public name, the float word's parameter).
+comptime CHECK_OPERATIONS_TEXT = "0 check -"
+
+#: _check_both.py FORMAT, NOT_APPLICABLE, NO_GPU (the words of Python's report)
+comptime CHECK_FORMAT = "mojolearn.check-both.v1"
+comptime CHECK_NOT_APPLICABLE = "not applicable (no GPU in this installation)"
+comptime CHECK_NO_GPU = "no GPU in this installation, so there is no second piece of hardware to compare against: the CPU side ran and is reported, the GPU side is not applicable. This is not a pass and not a failure: nothing was compared."
+#: C ABI words of the other library (capi/mojolearn_core.h)
+comptime _DEVICE_CPU = 1
+comptime _DEVICE_DEFAULT = 2
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+
+
+def _text_at(address: Int, length: Int) -> String:
+    """A lent TEXT's bytes as a String (copied once; the caller's bytes are not NUL-ended)."""
+    var bytes = List[UInt8](length=length + 1, fill=0)
+    var src = _U8P(unsafe_from_address=address)
+    for i in range(length):  # small-loop(the bytes of one method name or library path, once per check)
+        bytes[i] = src[i]
+    var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
+    _ = bytes
+    return text^
+
+
+def _seconds(start: UInt, stop: UInt) -> String:
+    """Python's round(wall, 6) of a perf_counter difference, as JSON."""
+    var micros = Int(stop - start) // 1000
+    var whole = micros // 1000000
+    var frac = String(micros % 1000000)
+    while frac.byte_length() < 6:  # small-loop(at most six digits)
+        frac = "0" + frac
+    return String(whole) + "." + frac
+
+
+def _single_output(op: Int) -> Bool:
+    """The member operations that answer ONE array for X (mojolearn_member_call's, SCORE aside)."""
+    return (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION
+            or op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM or op == MEMBER_OP_PREDICT_STD
+            or op == MEMBER_OP_SCORE_SAMPLES)
+
+
+def _shape(rows: Int, cols: Int) -> List[Int]:
+    """The answer's shape as both sides report it: (n,) for one column, (n, k) otherwise (one rule for both sides,
+    so the verdict compares like with like)."""
+    var dims = List[Int]()
+    dims.append(rows)
+    if cols != 1:
+        dims.append(cols)
+    return dims^
+
+
+def _library_path(given: String) -> String:
+    """The other library: `given`, else the CPU column's library in $MOJOLEARN_LIB_DIR (the directory every
+    generated adapter loads from); "" when neither names one."""
+    if given.byte_length() > 0:
+        return given
+    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
+    if root.byte_length() == 0:
+        return String("")
+    comptime if CompilationTarget.is_macos():
+        return root + "/libmojolearn_core.dylib"
+    else:
+        return root + "/libmojolearn_core.so"
+
+
+def _side_json(side: String, wall: String, view: RuntimeSide, activity: String, version: String, mode: String,
+               column: String) raises -> String:
+    """Python's `run_side` record plus `side_environment`'s version, mode and column words."""
+    var out = String("{\"side\": ") + np_json_text(side) + ", \"wall_s\": " + wall
+    out += ", \"digest\": " + np_json_text(runtime_outputs_digest(view))
+    var described = String("[")
+    for k in range(len(view.address)):  # small-loop(one side's outputs: one)
+        described += (", " if k > 0 else "") + runtime_describe_output(view, k)
+    out += ", \"outputs\": " + described + "], \"activity\": " + activity
+    out += ", \"version\": " + np_json_text(version) + ", \"mode\": " + np_json_text(mode)
+    out += ", \"column\": " + np_json_text(column) + "}"
+    return out^
+
+
+def _view_of(address: Int, dtype: Int, rows: Int, cols: Int) -> RuntimeSide:
+    var view = RuntimeSide()
+    view.address.append(address)
+    view.dtype.append(dtype)
+    view.shape.append(_shape(rows, cols))
+    return view^
+
+
+def _other_error(library: OwnedDLHandle) -> String:
+    """The other library's last refusal text (mojolearn_core_last_error: size, then copy)."""
+    var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
+    if n <= 0:
+        return String("(no refusal text)")
+    var buf = List[UInt8](length=n + 1, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
+    var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
+    _ = buf
+    return text^
+
+
+def _check(a: _IntP, q: _IntP) raises -> String:
+    # ---- the state, its class and the method (Python's order: refuse_fast, the method, then the sides)
+    var entry = member_state_find(q[7])
+    if entry[].library != MEMBER_STATE_LIBRARY:
+        raise Error("ValueError: check: the estimator was made by another Mojolearn library in this process; check it"
+                    + " through the library that made it")
+    var name = entry[].record.name.copy()
+    if entry[].record.index < 0:
+        raise Error("TypeError: check: the estimator must be a Mojolearn estimator made by name (a state of"
+                    + " mojolearn_estimator_new_named, a loaded model or a clone)")
+    var given_method = a[2] != 0
+    var method = _text_at(a[2], q[5]) if given_method else String("")
+    var fit_given = a[4] != 0
+    var fit_both = q[8] != 0
+    var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": " + (
+        np_json_text(name))
+    var form = String("fit-both") if fit_both else String("fitted-model")
+    # refuse_fast: this library's mode, then the estimator's own numeric_mode
+    if MEMBER_ROUTE_MODE != 1:
+        return (head + ", \"method\": " + (np_json_text(method) if given_method else String("null")) + ", \"form\": "
+            + np_json_text(form) + ", \"refused\": \"fast\", \"reason\": " + np_json_text(
+                "this process loaded the 'fast' binaries, which make no promise about bits; the check runs in "
+                + "identical mode only") + "}")
+    ref record = entry[].record
+    for i in range(len(record.keys)):  # small-loop(the state's named values, once per check)
+        if record.keys[i] == "numeric_mode" and record.values[i].text == "fast":
+            return (head + ", \"method\": " + (np_json_text(method) if given_method else String("null"))
+                + ", \"form\": " + np_json_text(form) + ", \"refused\": \"fast\", \"reason\": " + np_json_text(
+                    name + " is set to numeric_mode='fast', which makes no promise about bits; the check runs in "
+                    + "identical mode only") + "}")
+    ref e = schema_estimator_ref(record.index)[]
+    var which = -1
+    if given_method:
+        which = schema_method_find(e, method)
+    else:
+        var defaults: List[String] = ["predict", "transform", "forward"]
+        for candidate in defaults:  # small-loop(Python's DEFAULT_METHODS)
+            which = schema_method_find(e, String(candidate))
+            if which >= 0:
+                method = String(candidate)
+                break
+    var method_json = np_json_text(method) if method.byte_length() > 0 else String("null")
+    head += ", \"method\": " + method_json + ", \"form\": " + np_json_text(form)
+    if which < 0:
+        var why = (name + " has no method '" + method + "'") if given_method else (
+            name + " has none of predict, transform, forward; name the method to check")
+        return head + ", \"reason\": " + np_json_text(why) + "}"
+    ref m = e.methods[which]
+    if m.c_pending.byte_length() > 0:
+        raise Error(m.c_pending)
+    if not _single_output(m.op):
+        return head + ", \"reason\": " + np_json_text(name + "." + method + " answers no single array for X: the "
+            + "check compares predict, predict_proba, decision_function, transform, inverse_transform, predict_std "
+            + "and score_samples answers") + "}"
+    if fit_both and not fit_given:
+        return head + ", \"reason\": \"fit_both needs the fit arguments: there is nothing to fit on each side\"}"
+    if fit_both:
+        return head + ", \"reason\": " + np_json_text(String("fit_both (one fit per side) needs the estimator's "
+            + "construction replayed in the other library by name, which this C library does not do yet; check the "
+            + "fitted model instead (fit=(X, y) without fit_both)")) + "}"
+    var rows = q[1]
+    var cols = q[2] if q[4] >= 2 else 1
+    var x_dtype = q[3]
+    var flags = (m.query + 1) if m.query >= 0 else 0
+    # ---- the fit, when asked for (not part of the compared call; Python fits first, then both sides answer)
+    var fit_wall = String("null")
+    if fit_given:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[4])
+        var items = Int(w[0])
+        if items < 1 or items > 2:
+            raise Error("TypeError: check: fit holds the arguments of fit: (X,) or (X, y), got " + String(items)
+                        + " arrays")
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        var fx_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4]))
+        var fx_rows = Int(fx_block[1]) if Int(fx_block[0]) >= 1 else 0
+        var fx_cols = Int(w[2]) if Int(fx_block[0]) >= 2 else 1
+        fit.x = MemberMatrix(Int(w[1]), fx_rows, fx_cols, Int(w[3]))
+        if items == 2:
+            var fy_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[8]))
+            var fy_rows = Int(fy_block[1]) if Int(fy_block[0]) >= 1 else 0
+            var fy_cols = Int(w[6]) if Int(fy_block[0]) >= 2 else 1
+            fit.y = MemberMatrix(Int(w[5]), fy_rows, fy_cols, Int(w[7]))
+            if record.role == SCHEMA_ESTIMATOR_CLASSIFIER:
+                fit.classes = MEMBER_CLASSES_LABELS  # a classifier's y: the caller's labels, encoded by the core
+        fit.flags = 0
+        fit.fit_output = 0
+        var started = perf_counter_ns()
+        member_state_fit(entry, fit, 0, fx_rows, fx_cols, List[String](), List[SchemaValue]())
+        fit_wall = _seconds(started, perf_counter_ns())
+    # ---- this side
+    var this_side = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
+    var other_side = String("gpu") if MEMBER_ROUTE_COLUMN_HOST else String("cpu")
+    var this_column = member_used_vendor_name(MEMBER_ROUTE_VENDOR) + " " + member_used_mode_name(MEMBER_ROUTE_MODE)
+    var sized = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, m.op, m.query, rows, cols, 0)
+    var out_rows = sized[0]
+    var out_cols = sized[1]
+    var out_dtype = sized[2] if sized[2] >= 0 else MEMBER_F32
+    var here = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(out_dtype), 8), fill=0)
+    activity_begin()
+    var t0 = perf_counter_ns()
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(a[1], rows, cols, x_dtype)
+    call.dst = MemberMatrix(Int(here.unsafe_ptr()), out_rows, out_cols, out_dtype)
+    call.flags = 0
+    if m.query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = m.query
+    try:
+        member_host_apply(entry[].plan, entry[].record, m.op, call)
+    except problem:
+        _ = activity_end()
+        raise problem^
+    var t1 = perf_counter_ns()
+    var here_activity = runtime_activity_json(activity_end())
+    var here_view = _view_of(Int(here.unsafe_ptr()), out_dtype, out_rows, out_cols)
+    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
+                               member_used_mode_name(MEMBER_ROUTE_MODE), this_column)
+    var fitted_here = String("true") if fit_given else String("false")
+    # ---- the other library
+    var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    if path.byte_length() == 0:
+        _ = here
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            # Python's install without a GPU: the CPU side alone, nothing compared
+            return (head + ", \"reason\": " + np_json_text(String(CHECK_NO_GPU)) + ", \"gpu_side\": " + np_json_text(
+                String(CHECK_NOT_APPLICABLE)) + ", \"fitted_here\": " + fitted_here + ", \"sides\": {\"cpu\": "
+                + here_json + "}}")
+        else:
+            return head + ", \"reason\": " + np_json_text(String("the CPU column's library was not found: pass "
+                + "library=<path of libmojolearn_core> or set MOJOLEARN_LIB_DIR to its directory")) + "}"
+    var library = OwnedDLHandle(path, flags=2)
+    var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_outputs", "mojolearn_member_call",
+                                 "mojolearn_member_free", "mojolearn_core_column", "mojolearn_core_last_error",
+                                 "mojolearn_core_version"]
+    for symbol in symbols:  # small-loop(seven symbols, once per check)
+        if not library.check_symbol(symbol):
+            return head + ", \"reason\": " + np_json_text(path + " is not a Mojolearn core library (no "
+                + String(symbol) + ")") + "}"
+    var words = List[Int](length=3, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_column")(Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8,
+                                                         Int(words.unsafe_ptr()) + 16)
+    var other_cpu = words[0] == _DEVICE_CPU
+    var other_mode = words[2]
+    _ = words
+    if other_cpu == Bool(MEMBER_ROUTE_COLUMN_HOST):
+        return head + ", \"reason\": " + np_json_text(path + " is the same column as this library (" + this_column
+            + "); the check compares the GPU with the CPU: name the " + other_side + " column's library") + "}"
+    if other_mode != 1:
+        return head + ", \"refused\": \"fast\", \"reason\": " + np_json_text(path + " is a fast library, which makes "
+            + "no promise about bits; the check runs in identical mode only") + "}"
+    var version_len = List[Int](length=1, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_version")(0, 0, Int(version_len.unsafe_ptr()))
+    var version_buf = List[UInt8](length=version_len[0] + 1, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_version")(Int(version_buf.unsafe_ptr()), version_len[0] + 1,
+                                                          Int(version_len.unsafe_ptr()))
+    var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
+    _ = version_buf
+    # the model file of this state, built once (the sizing call keeps the bytes for the copy call)
+    var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
+    var model = List[UInt8](length=max(n, 1), fill=0)
+    _ = meta_model_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
+    var handles = List[Int](length=2, fill=0)  # the other library's (family, state)
+    var hp = Int(handles.unsafe_ptr())
+    if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, _DEVICE_DEFAULT, hp, hp + 8) != 0:
+        var why = _other_error(library)
+        _ = model
+        return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not load this model: "
+            + why) + "}"
+    _ = model
+    var family = handles[0]
+    var state = handles[1]
+    var shape = List[Int](length=3, fill=0)
+    var sp = Int(shape.unsafe_ptr())
+    var there = List[UInt8]()
+    var there_json = String("")
+    var there_view = RuntimeSide()
+    var refused = String("")
+    try:
+        if library.get_function[Int]("mojolearn_member_outputs")(family, state, m.op, flags, rows, cols, 0, sp, sp + 8,
+                                                                 sp + 16) != 0:
+            refused = _other_error(library)
+        else:
+            var o_dtype = shape[2] if shape[2] >= 0 else MEMBER_F32
+            there = List[UInt8](length=max(shape[0] * shape[1] * member_dtype_bytes(o_dtype), 8), fill=0)
+            activity_begin()
+            var u0 = perf_counter_ns()
+            var rc = library.get_function[Int]("mojolearn_member_call")(
+                family, state, m.op, a[1], rows, cols, x_dtype, 0, 0, 0, 0, 0, 0, 0,
+                Int(there.unsafe_ptr()), shape[0], shape[1], o_dtype, flags, 0)
+            var u1 = perf_counter_ns()
+            var there_activity = runtime_activity_json(activity_end())
+            if rc != 0:
+                refused = _other_error(library)
+            else:
+                there_view = _view_of(Int(there.unsafe_ptr()), o_dtype, shape[0], shape[1])
+                there_json = _side_json(other_side, _seconds(u0, u1), there_view, there_activity, other_version,
+                                        String("identical"), other_side + " identical (" + path + ")")
+    finally:
+        _ = library.get_function[Int]("mojolearn_member_free")(family, state)
+    _ = shape
+    _ = handles
+    if refused.byte_length() > 0:
+        _ = here
+        return head + ", \"reason\": " + np_json_text("the " + other_side + " side refused: " + refused) + "}"
+    var gpu_json = there_json if MEMBER_ROUTE_COLUMN_HOST else here_json
+    var cpu_json = here_json if MEMBER_ROUTE_COLUMN_HOST else there_json
+    var verdict = String("")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        verdict = runtime_check_verdict_of(there_view, here_view)
+    else:
+        verdict = runtime_check_verdict_of(here_view, there_view)
+    _ = here  # the views read these bytes up to here
+    _ = there
+    var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": "
+    out += np_json_text(name) + ", \"method\": " + method_json + ", \"form\": " + np_json_text(form)
+    out += ", \"fitted_here\": " + fitted_here
+    if fit_given:
+        out += ", \"fit_wall_s\": " + fit_wall
+    out += ", \"sides\": {\"gpu\": " + gpu_json + ", \"cpu\": " + cpu_json + "}, \"verdict\": " + verdict + "}"
+    _ = library^
+    return out^
+
+
+def check_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != CHECK_ADDRESSES or np != CHECK_INTS or nf != CHECK_FLOATS or not aa or not pp or not result):
+            raise Error("RuntimeError: check entry: the request layout differs")
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        if operation != CHECK_OP_CHECK:
+            raise Error("RuntimeError: unknown check operation " + String(operation))
+        if q[1] > 0 and not a[1]:
+            raise Error("RuntimeError: check entry: X is not lent")
+        var text = _check(a, q)
+        var bytes = text.as_bytes()
+        var length = len(bytes)
+        if not a[0] or q[0] < length:
+            raise Error("RuntimeError: check entry: the answer has " + String(length) + " bytes, the buffer holds "
+                + String(q[0]))
+        var dst = _U8P(unsafe_from_address=a[0])
+        var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+        unsafe_memcpy(dest=dst, src=src, count=length)
+        _ = bytes
+        _ = text
+        _IntP(unsafe_from_address=result)[] = length
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
