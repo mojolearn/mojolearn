@@ -602,11 +602,7 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
 
 def _fitted_program(slot: _SlotP) raises:
     """The kept program of the fitted model (its features and sample shape)."""
-    var sample = slot[].sample.copy() if not slot[].prog_ok else slot[].prog_sample.copy()
-    if not (slot[].prog_ok and slot[].prog_ranked == slot[].ranked and slot[].prog_sample == slot[].sample
-            and slot[].prog_width == (0 if slot[].ranked else slot[].n_features)):
-        sample = slot[].sample.copy()
-        _program(slot, 0 if slot[].ranked else slot[].n_features, sample, slot[].ranked)
+    _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -854,8 +850,6 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if loss == SEQ_LOSS_CTC:
         # ctc's label sequences: one C-ordered float32 copy (the door's one admission cast)
         ctc_y.resize(y.rows * y.cols, Float32(0))
-        var yv = SeqArray(yd.addr, y.dtype & 255, 2, 0, False)
-        _ = yv
         for r in range(y.rows):  # admission: the door's one cast copy of the label sequences
             for j in range(y.cols):  # admission: the door's one cast copy of the label sequences
                 ctc_y[r * y.cols + j] = _cast_read(yd, r, j)
