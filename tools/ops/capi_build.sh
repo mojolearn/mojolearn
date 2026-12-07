@@ -93,6 +93,12 @@ if [ "$print_flags" = 1 ]; then
     exit 0
 fi
 out="$PWD/build/capi/$name.$ext"
+# The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
+# Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
+# proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
+# are serial by nature (one small file each, seconds): no cores are rented for them.
+sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
+python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
 stage_dir=$(mktemp -d)
 trap 'rm -rf "$stage_dir"' EXIT
 python3 - "$stage_dir" "$root" <<'PY'

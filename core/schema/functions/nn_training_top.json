@@ -11,7 +11,7 @@
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 9, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "grads", "role": "gradient", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.clip_grad_norm_: grads must hold at least one array", "pack": {"address": 8}, "doc": "The float32 gradient arrays, in order (the order fixes the summation), scaled in place."}
+        {"name": "grads", "role": "gradient", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "inplace": true, "min_items": 1, "min_text": "ValueError: mojolearn.clip_grad_norm_: grads must hold at least one array", "pack": {"address": 8}, "doc": "The float32 gradient arrays, in order (the order fixes the summation), scaled in place."}
       ],
       "params": [
         {"name": "max_norm", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Maximum total norm; must be > 0."},

@@ -39,6 +39,30 @@ function _hold(A::SparseMatrixCSC, layout::Int64, rows::Int, cols::Int)
     return M._SparseHold(Ref(d), (A, data, rowval, colptr))
 end
 
+# lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer of a method that keeps a sparse X's form, from
+# the RESULT's fields: `data` in X's stored order when the core keeps X's structure (no indices / indptr given: a
+# SparseMatrixCSC on copies of X's own colptr and rowval), else the logical matrix's 0-based CSR (indptr rows + 1,
+# indices the columns), which is the CSC of its transpose (one conversion to 1-based indices, one transpose copy).
+_field(fields, k::Symbol) = fields isa NamedTuple && haskey(fields, k) ? getfield(fields, k) : nothing
+
+function _answer(A::SparseMatrixCSC, fields, transposed::Bool)
+    data = Vector{Float64}(something(_field(fields, :data), Float64[]))
+    indptr = _field(fields, :indptr)
+    indices = _field(fields, :indices)
+    if indptr === nothing || indices === nothing
+        B = SparseMatrixCSC(size(A, 1), size(A, 2), copy(A.colptr), copy(A.rowval), data)
+        return transposed ? copy(transpose(B)) : B
+    end
+    shape = _field(fields, :shape)
+    rows, cols = shape === nothing ? (transposed ? (size(A, 2), size(A, 1)) : size(A)) : (Int(shape[1]), Int(shape[2]))
+    T = SparseMatrixCSC(cols, rows, Vector{Int64}(indptr) .+ 1, Vector{Int64}(indices) .+ 1, data)
+    return copy(transpose(T))
+end
+
+M._sparse_answer(A::SparseMatrixCSC, fields) = _answer(A, fields, false)
+M._sparse_answer(A::Transpose{<:Real,<:SparseMatrixCSC}, fields) = _answer(parent(A), fields, true)
+M._sparse_answer(A::Adjoint{<:Real,<:SparseMatrixCSC}, fields) = _answer(parent(A), fields, true)
+
 M._sparse_descriptor(A::SparseMatrixCSC) = _hold(A, M._SPARSE_CSC, size(A, 1), size(A, 2))
 M._sparse_descriptor(A::Transpose{<:Real,<:SparseMatrixCSC}) = _hold(parent(A), M._SPARSE_CSR, size(A, 1), size(A, 2))
 M._sparse_descriptor(A::Adjoint{<:Real,<:SparseMatrixCSC}) = _hold(parent(A), M._SPARSE_CSR, size(A, 1), size(A, 2))

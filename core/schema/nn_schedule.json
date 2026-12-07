@@ -11,7 +11,7 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "step_size", "gamma", "*", "device"],
-      "words": 4, "fixed": {"0": 0},
+      "words": 4, "fixed": {"0": 0}, "attributes": [],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: StepLR: base_lr must be a real number", "TypeError: StepLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of steps 1 .. step_size; finite and >= 0."},
         {"name": "step_size", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer"], "stage": "construct", "value": "int", "doc": "Steps between decays; >= 1."},
@@ -40,7 +40,7 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "gamma", "*", "device"],
-      "words": 3, "fixed": {"0": 1},
+      "words": 3, "fixed": {"0": 1}, "attributes": [],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: base_lr must be a real number", "TypeError: ExponentialLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of step 1; finite and >= 0."},
         {"name": "gamma", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: gamma must be a real number", "TypeError: ExponentialLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay per step; finite and >= 0."},
@@ -68,7 +68,7 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
       "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
-      "words": 8, "fixed": {"0": 2},
+      "words": 8, "fixed": {"0": 2}, "attributes": [],
       "params": [
         {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
         {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},
@@ -101,7 +101,7 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 3},
+      "words": 6, "fixed": {"0": 3}, "attributes": [],
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: peak_lr must be a real number", "TypeError: ConstantLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
@@ -136,7 +136,7 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 4},
+      "words": 6, "fixed": {"0": 4}, "attributes": [], "init_from": "_Schedule",
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupLinearLR: peak_lr must be a real number", "TypeError: WarmupLinearLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
@@ -170,7 +170,7 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 5},
+      "words": 6, "fixed": {"0": 5}, "attributes": [], "init_from": "_Schedule",
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupCosineLR: peak_lr must be a real number", "TypeError: WarmupCosineLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},

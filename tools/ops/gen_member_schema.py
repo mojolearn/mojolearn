@@ -76,19 +76,32 @@ READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHE
          "dict": "SCHEMA_DICT", "union": "SCHEMA_UNION", "hook": "SCHEMA_HOOK",
          # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, grammar C46-C51 in the order of its table)
          "estimator": "SCHEMA_ESTIMATOR", "estimator_list": "SCHEMA_ESTIMATOR_LIST", "param_grid": "SCHEMA_PARAM_GRID",
-         "scorer": "SCHEMA_SCORER", "cv": "SCHEMA_CV", "program": "SCHEMA_PROGRAM"}
+         "scorer": "SCHEMA_SCORER", "cv": "SCHEMA_CV", "program": "SCHEMA_PROGRAM",
+         # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1): C52 a session-relative tensor id (or a list of them,
+         # "list": true); nn3's named arrays delivered to a method's named array block at construction
+         # ("delivered_by")
+         "tensor": "SCHEMA_TENSOR", "named_arrays": "SCHEMA_NAMED_ARRAYS"}
 READ_CODES = {"SCHEMA_IGNORED": 0, "SCHEMA_TRUTHY": 1, "SCHEMA_NUMBER": 2, "SCHEMA_ENUM": 3, "SCHEMA_MODE": 4,
               "SCHEMA_DEVICE": 5, "SCHEMA_REFUSE_UNLESS_DEFAULT": 6, "SCHEMA_MAX_LEAVES": 7, "SCHEMA_MAX_FEATURES": 8,
               "SCHEMA_NUMBERS": 9, "SCHEMA_NUMBER_LIST": 10, "SCHEMA_INT_LIST": 11, "SCHEMA_ARRAY": 12,
               "SCHEMA_DICT": 13, "SCHEMA_UNION": 14, "SCHEMA_HOOK": 15,
               "SCHEMA_ESTIMATOR": 16, "SCHEMA_ESTIMATOR_LIST": 17, "SCHEMA_PARAM_GRID": 18, "SCHEMA_SCORER": 19,
-              "SCHEMA_CV": 20, "SCHEMA_PROGRAM": 21}
+              "SCHEMA_CV": 20, "SCHEMA_PROGRAM": 21, "SCHEMA_TENSOR": 22, "SCHEMA_NAMED_ARRAYS": 23}
 # pass 3: a value of kind 8 / 9 given to a reading that takes none is refused by the reader in its own words when the
 # param's kind_texts give that kind no text (lane R1 core/member_schema.mojo, D2): kind_texts[8] / [9] are emitted
 # only when the JSON gives them (9 / 10 texts), so the 160 estimators' tables keep their kind texts
 #: each pass-3 reading's own keys (rule zero: allowed on that reading only; spec 3.3's table)
 READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "default_estimator", "fitted",
-                              "prefit_when"},
+                              "prefit_when",
+                              # lane wire-gen (C53, docs/plans/SCHEMA_READER_SPEC.md): the family and the class names a
+                              # borrowed / kept state must have (SchemaParam.est_family / est_kinds)
+                              "family", "kinds"},
+                # lane wire-gen (C52): a session-relative tensor id; "list" several, "what" the refusal's word ("none":
+                # None allowed is the param's general key, read here as true / false)
+                "tensor": {"list", "what"},
+                # lane wire-gen (nn3): a dict of arrays given at construction, delivered to "delivered_by"'s named
+                # array block (the estimator's "construct_with" names the same method)
+                "named_arrays": {"delivered_by"},
                 "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
                 # (W2-GEN, p3-f2a S8 / V3 validation: a function's cv param refuses a specification of another role in
                 # the class's words: core/member_schema.mojo reads p.est_roles on a CV param; its handle travels by the
@@ -99,7 +112,12 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 # says "reading": "hook" only for such a hook (`manifest_reading`)
                 "hook": {"roles"}}
 #: the values of `fitted` (C46) and `allow` (C47)
-FITTED = ("clone", "prefit")
+FITTED = ("clone", "prefit",
+          # lane wire-gen (C53): read during the call only / held for the receiver's life (SchemaParam.est_fitted 2 / 3)
+          "borrow", "keep")
+FITTED_CODES = {"clone": 0, "prefit": 1, "borrow": 2, "keep": 3}
+#: C58 (SchemaParam.path: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3)
+PATH_CODES = {"read": 1, "write": 2, "dir": 3}
 LIST_ALLOW = ("drop", "passthrough")
 #: the capability names a nested estimator's `needs` may list (lane R1 D3: core/member_schema.mojo `schema_need_mask`)
 NEEDS = ("fit", "predict", "predict_proba", "decision_function", "score", "transform", "inverse_transform",
@@ -117,16 +135,26 @@ PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot
          "append_slot": "SCHEMA_PACK_APPEND_SLOT", "words": "SCHEMA_PACK_WORDS", "split32": "SCHEMA_PACK_SPLIT32",
          "word_and_bits": "SCHEMA_PACK_WORD_AND_BITS", "count_tail": "SCHEMA_PACK_COUNT_TAIL",
          "matrix_words": "SCHEMA_PACK_MATRIX_WORDS", "aux": "SCHEMA_PACK_AUX", "fit_option": "SCHEMA_PACK_FIT_OPTION",
-         "call_option": "SCHEMA_PACK_CALL_OPTION"}
+         "call_option": "SCHEMA_PACK_CALL_OPTION",
+         # lane wire-gen (nn3 WIRING 4; WIRE_WAVE1_CONTRACT.md A4 `state_word`): a nested state given to a block's
+         # call: words k .. k + 4 = [1 given / 0 None, the state's member word low32, high32, its C handle low32,
+         # high32]. NOT a pack code: the table writes `SchemaParam.state_word = k` and the param packs nothing else
+         # (`mojo_param`)
+         "state_words": None,
+         # lane wire-gen2 (lack-b3 W-SRC): a FIT keyword's estimator (C46 "fitted": "borrow", SEQUENCE fit(source=)):
+         # the C state handle's int64 bits into option word k (0 for None). NOT a pack code: the table writes
+         # `SchemaParam.handle_option = k` (WIRE_WAVE1_CONTRACT.md B5) and the param packs nothing else
+         "word_bits_option": None}
 PACK_CODES = {"SCHEMA_PACK_NONE": 0, "SCHEMA_PACK_WORD": 1, "SCHEMA_PACK_WORD_BITS": 2, "SCHEMA_PACK_SLOT": 3,
               "SCHEMA_PACK_APPEND_SLOT": 4, "SCHEMA_PACK_WORDS": 5, "SCHEMA_PACK_SPLIT32": 6,
               "SCHEMA_PACK_WORD_AND_BITS": 7, "SCHEMA_PACK_COUNT_TAIL": 8, "SCHEMA_PACK_MATRIX_WORDS": 9,
               "SCHEMA_PACK_AUX": 10, "SCHEMA_PACK_FIT_OPTION": 11, "SCHEMA_PACK_CALL_OPTION": 12}
 #: a METHOD keyword's packs beside "option" and the option words each takes from its index (lanes N-SPLIT R2-1, M-GP
 #: R2-1 / R2-2, M-XDEC G1; `method_options`, `check_method`): split32 k and k + 1, count_tail k (its count; the values
-#: follow the view's option words), matrix_words k .. k + 2 (the array's header)
-METHOD_PACK_WIDTH = {"option": 1, "split32": 2, "count_tail": 1, "matrix_words": 3}
-METHOD_PACKS = ("split32", "count_tail", "matrix_words")
+#: follow the view's option words), matrix_words k .. k + 2 (the array's header); state_words k .. k + 4 (lane wire-gen)
+METHOD_PACK_WIDTH = {"option": 1, "split32": 2, "count_tail": 1, "matrix_words": 3, "state_words": 5,
+                     "word_bits_option": 1}
+METHOD_PACKS = ("split32", "count_tail", "matrix_words", "state_words", "word_bits_option")
 # (pass 3: a function param's {"int": k} / {"float": k} / {"word": k} / {"address": k} packs are translated into
 # these estimator packs by tools/ops/gen_function_schema.py `estimator_pack`, as lane F0's call body reads them)
 COND_CODES = {"SCHEMA_COND_IN": 0, "SCHEMA_COND_NOT_IN": 1, "SCHEMA_COND_CODES": 2, "SCHEMA_COND_NOT_CODES": 3,
@@ -148,7 +176,24 @@ OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INV
 #: decision (a) (W1C-CORE's SCHEMA_OP_NAMES): get_feature_names_out, no member call; the core builds the names from
 #: an attribute's count ("names": {"attribute", "axis", "prefix"}) into ONE TEXT field "names" of a RESULT
 OP_NAMES = 64
-METHOD_NAMES_KEYS = {"attribute", "axis", "prefix"}
+METHOD_NAMES_KEYS = {"attribute", "axis", "prefix",
+                     # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G0: ONE names rule, lack-b's "kind" with the old
+                     # package's numbers; lack-a's "rule" folded into it): the rule, the member export block a rule
+                     # reads (lack-b2: SELECT's support mask), the NEW word a rule reads (a PREFIXED count from a
+                     # parameter, AdditiveChi2Sampler's sample_steps), names answered before any fit (SparseCoder)
+                     "kind", "block", "word", "unfitted"}
+#: the names rules (SchemaMethod.names_kind), numbered as the old package's kinds (bindings/mojolearn/_feature_names.py,
+#: bindings/feature_names_pack.mojo NAMES_*; core/member_names_rules.mojo NAMES_KIND_*): one table for lanes lack-a and
+#: lack-b (wire-gen)
+NAMES_KINDS = {"one_to_one": 0, "prefixed": 1, "masked": 2, "onehot": 3, "polynomial": 4, "spline": 5, "kbins": 6,
+               "keep_indicator": 7, "target": 8, "voting": 9, "trees_embedding": 11, "knn_imputer": 12,
+               "additive_chi2": 13,
+               # lane wire-gen2 (lack-a2 W11, folded into the one rule): StackingClassifier / Regressor's names
+               # (core/member_schema_types.mojo SCHEMA_NAMES_STACKING 10, core/member_names.mojo `_stacking_names`);
+               # "keep_indicator" 7 is IterativeImputer's (`_keep_indicator_names`)
+               "stacking": 10}
+#: the names kinds that read the member's own blocks and so may name no attribute (lack-a2 W11)
+NAMES_KINDS_NO_ATTRIBUTE = ("stacking", "keep_indicator")
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
               "no_x": 256, "x3": 512, "scalars": 1024,
               "y_optional": 2048,  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
@@ -162,10 +207,36 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
 #: outputs' (core/function_call.mojo FUNCTION_OUTPUT_*: the order of spec 4.2 "kind")
 OUTPUT_KINDS = {"scalar": 0, "array": 1, "data": 2}
+#: lane wire-gen (C55, docs/plans/SCHEMA_READER_SPEC.md; WIRE_WAVE1_CONTRACT.md G1): a method output's kind as the
+#: table's SchemaMethod.out_kinds word (SCHEMA_OUT_*). "array" / "scalar" / "data" keep their old table lines; the
+#: others are an "admit" method's (C59): a tensor id or an int in a dst, two int64 (family, handle) of a new state in a
+#: dst, several ids or a data-sized value appended to the caller's RESULT, the object itself, nothing
+OUT_KINDS = {"array": 0, "tensor": 1, "tensors": 2, "state": 3, "data": 4, "scalar": 5, "int": 6, "self": 7, "none": 8}
+#: the output kinds that need the C55 table lists (out_kinds and the lists beside it)
+C55_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
+#: the dtypes a C55 "data" output may have (MEMBER_* codes; lm2 "TEXT" a field of NUL-ended values, lm1 / lm2 "U8")
+DATA_DTYPES = ("F32", "F64", "I32", "I64", "U8", "TEXT", "F16", "BF16", "U32", "I8",
+               # lm3: a field whose dtype the member decides per call (a safetensors read: float32 / int32 / int64 /
+               # bf16 bits), -1 in the table: the RESULT field carries its own dtype (as gen_function_schema's "entry")
+               "entry")
+#: a U8 / TEXT output's form for an adapter (lane wire-gen: lm1 G2, lack-b W4): utf8 a str, json a document, bool a
+#: bool array, uint8 the bytes as they are
+OUTPUT_TEXT_FORMS = ("utf8", "json", "bool", "uint8")
 METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
+                      # lane wire-gen (C55): a U8 / TEXT output's text form, a data output's rank ([lo, hi] / "any") or
+                      # the input it takes its rank from, the cond under which it exists, a state output's family and
+                      # class, the states a new state holds, one field per program output, a note
+                      "text", "rank_of", "when", "family", "kind_name", "holds", "per_output", "note",
                       # W2-GEN: a RESULT output whose rank the call decides (audit-p3-n-geo S-B: "rank": "call"); the
                       # 0-based position mark of decision (m) (audit-a3-r SN3: R / Julia convert at the boundary)
-                      "rank", "positions"}
+                      "rank", "positions",
+                      # lane wire-gen2 (nn3b WIRING (2)): a data field left out of the RESULT when its export block is
+                      # empty (state_dict's optional tensors; session_info's counters: Python's None)
+                      "absent_when_empty",
+                      # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
+                      # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
+                      # field the RESULT gives
+                      "named"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -191,7 +262,10 @@ ESTIMATOR_ROLES = {"transformer": 0, "clusterer": 1, "regressor": 2, "classifier
                    "spec": 6, "splitter": 7}
 #: the roles with no fit of their own (no generic conformance case: SKIP_KINDS "spec")
 NO_FIT_ROLES = ("spec", "splitter")
-SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3}
+SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3,
+          # lack-a W3 (lane wire-gen): the member's own score without sample_weight, the core's weighted accuracy with
+          # it (core/member_schema_types.mojo SCHEMA_SCORE_MEMBER_OR_ACCURACY)
+          "member_or_accuracy": 4}
 # C29 fixtures (lane cfix-shared: positive_y, one_feature, square and series beside shared and counts; their values
 # are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the index of capi/tests/conformance.h
 # MOJOLEARN_CONFORMANCE_FIXTURES
@@ -208,7 +282,11 @@ FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square
             # table (CoxTimeVaryingFitter: start, stop, event, one covariate), "batches" a table whose first column is
             # the batch (ComBat's batch_col 0), "fields" three rows of twelve values (the spherical harmonic
             # transforms: one field of nlat x nlon, or its coefficients, per row)
-            "intervals": 11, "batches": 12, "fields": 13}
+            "intervals": 11, "batches": 12, "fields": 13,
+            # lane wire-gen (lm1 G8, nn3 WIRING 5; the next free codes: WIRE_WAVE1_CONTRACT.md A6's 10 / 11 / 12 are
+            # symbols / intervals / batches already): "text" the two documents as U8 bytes and their I64 lengths,
+            # "sequence_d8" (B 2, L 6, d_model 8) and "sequence_d32" (B 1, L 5, d_model 32) ramp sequences of rank 3
+            "text": 14, "sequence_d8": 15, "sequence_d32": 16}
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
@@ -260,7 +338,10 @@ LIST_KEYS = {"count", "count_at", "step", "dtypes",
              # items); "dtypes" may then name "text" (SCHEMA_DTYPE_TEXT 5)
              "cycle"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
-DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
+DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the fit's own label dtype (-1)
+          # lane wire-gen (nn3 WIRING 4): an attribute answering an EXISTING state's C handle (a decode session's
+          # state: export block FAMILY holds it; MEMBER_ESTIMATOR 13, no element bytes)
+          "ESTIMATOR")
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
 # MEMBER_ bool word, so "BOOL" is -2 (CONTRACT DEVIATION recorded in the lane RESULT: 2.2 gives the field only).
 # "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
@@ -339,7 +420,20 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
                   # DEF (audit-p3-f8 R2-F8b: make_scorer); a constructor taking the data and fitting
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
-                  "modules", "python_def", "construct_input"}
+                  "modules", "python_def", "construct_input",
+                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): C59 the family's typed admission
+                  # (SchemaEstimator.admit, documentation), C57 the receivers of a spec (manifest documentation), C56 a
+                  # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
+                  # block (manifest), a class with no fit (misc-a W-PREDICT-ONLY; manifest), Python's results class of
+                  # the fitted estimator (misc-b W3, one spelling: G0), C60 the default sparse rule of its X methods
+                  "admit", "receivers", "constructs", "construct_with", "predict_only", "result_class", "sparse",
+                  # lane wire-gen2 (nn2a W8): the generic conformance case cannot run (a Sequential model needs its
+                  # layer methods and compile before a fit): "own_smoke", its lane's smoke part covers it
+                  "conformance_skip",
+                  # lane wire-gen2 (nn2a2 W5): the model file format tag the class saves / loads (its manifest
+                  # model_file / model_format when the formats table does not name it); a named constructor's
+                  # method name, given explicitly (it must equal the name's suffix: one spelling)
+                  "model_file", "constructor"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -376,7 +470,20 @@ PARAM_KEYS = {
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
-    "low_bits", "none_flag_word", "none_flag_value", "none_flag_bit", "fresh_word"} | {
+    "low_bits", "none_flag_word", "none_flag_value", "none_flag_bit", "fresh_word",
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md A4, G1): C58 a path text; a method keyword Python takes keyword-only
+    # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
+    # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
+    "path", "keyword_only", "bytes", "json_text",
+    # lane wire-gen2 (lack-a2 W10; manifest only): a FIT keyword whose value travels in the call's ARRAY BLOCK (A3.1b:
+    # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
+    # value's item count (eval_set's (X, y[, weight]) items under the repeated key)
+    "array_block", "tuple_items",
+    # lane wire-gen2 (contract A10.4, LM2 (2) (c)): false = the state's record keeps no copy of this ARRAY value
+    # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
+    "keep",
+    # lane wire-gen2 (nn2a W8, lack-a2 W14 / nn3b (2) are outputs' and attributes' keys: see their key sets)
+    } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
 # spec 1.99 last rows: allowed ONLY on the params of an estimator with "c_pending" whose "note" names pass 2 (the
@@ -423,7 +530,23 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # V2 validation: a method Python spells as a MODULE def taking the estimator first (hdbscan's
                # approximate_predict); a method the Python class does not have yet (GARCH.simulate: served in C, the
                # Python pass adds it): the signature check reads the def / skips the method
-               "python_function", "python_pending"}
+               "python_function", "python_pending",
+               # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2; the grammar C54 / C59 of
+               # docs/plans/SCHEMA_READER_SPEC.md): a method run by a typed core admission (SchemaMethod.admit), its
+               # array block, the caller's names for it, the refusal of an unknown name; C60 a sparse X rule (lane
+               # sparse); manifest only: the names Python requires that the C form defaults (lack-b W2), no ignored y
+               # (lack-b W8), boolean flags selecting another method (lack-a W2), optional inputs Python takes by
+               # position (misc-b W3), lm1 G4's input forms, lack-b2's dict / tuple / ragged forms
+               "admit", "arrays", "named", "unknown_text", "sparse", "python_required", "python_no_y",
+               "python_flags", "none_positional", "x_dtype", "ragged", "dict_keywords", "core_answer",
+               "python_dict_keyword", "python_tuple_keyword", "python_result", "python_returns", "python_ragged",
+               "python_ragged_output",
+               # lane wire-gen2 (nn-graph W5; manifest only): Python spells this method as the assignment of one
+               # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
+               # `block.router = ...`)
+               "python_property_setter", "python_attribute_setters",
+               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
+               "python_star"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -447,7 +570,17 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX (a)): a meta-estimator's RESULT attribute (cv_results_,
                   # best_estimator_, estimators_, ...), served by mojolearn_estimator_result (core/meta_admit_named.mojo
                   # `meta_admit_result`); mojolearn_estimator_attribute refuses it pointing there
-                  "result"}
+                  "result",
+                  # lane wire-gen (WIRE_WAVE1_CONTRACT.md G1 / G2): the estimator itself (misc-b W3, with c_pending);
+                  # a zero-argument method in Python (lack-a W5); a U8 attribute's text form (lm1 G2); a U8 list of
+                  # byte strings split by an I64 lengths block (lm1 G5, SchemaAttribute.ragged_block)
+                  "self", "python_method", "text", "ragged_lengths",
+                  # lane wire-gen2: lack-a3 W15 (an "at" element below zero reads as Python's None:
+                  # SchemaAttribute.none_negative), lack-a3 W16 (the import block names of each item of a state list:
+                  # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b3 W-DICT (a float64
+                  # block answered as a dict over these keys; manifest only), lack-b2 W9 (the adapters answer this
+                  # integer value as their language's None; manifest only)
+                  "none_negative", "state_blocks", "dict_keys", "none_sentinel"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -555,7 +688,13 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
                   "EXPLAIN": 56, "SPLIT": 57, "FORECAST_X": 58, "GRAPH": 59, "SIGNAL": 60, "FFT": 61,
                   # W2 (wiring-contracts.md W2-CAPI: NN0 reserved 62-72, so the next free numbers in the order the
                   # brief lists the lanes: new-biomed, new-csp, new-finance)
-                  "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75}
+                  "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75,
+                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md A1; C_LIBRARY_NN_SURFACE.md 8): the NN / LM
+                  # surface 62-72 (63, 64, 66, 69 reserved: their lanes land in wave 2), P1b's PARALLEL, P1c's
+                  # CROSS_VENDOR; CAUSAL stays 54 (above)
+                  "NN_SESSION": 62, "NN_SEQUENTIAL": 63, "NN_LAYER": 64, "NN_BLOCK": 65, "NN_OPTIM": 66,
+                  "NN_SCHEDULE": 67, "NN_GENERATOR": 68, "NN_SCVI": 69, "LM_TOKENIZER": 70, "LM_BYTE": 71,
+                  "LM_CAUSAL": 72, "PARALLEL": 76, "CROSS_VENDOR": 77}
 
 
 def family_numbers():
@@ -567,6 +706,8 @@ def family_numbers():
 
 
 _FAMILY_CACHE = {}
+#: core/member_abi.mojo's words, set once per run by `load_all` (lane wire-gen: the names rule's block number)
+_ABI = {}
 
 
 def family_of(name):
@@ -895,6 +1036,13 @@ def kind_texts(p):
         # C48: every value given by name is refused by the reader in its own words ("pass <p> through
         # mojolearn_estimator_grid", lane R1 D6): no kind text of the table's
         return [""] * VALUE_KIND_COUNT
+    elif p.get("type") == "tensor" and "kind_texts" not in p:
+        return tensor_kind_texts(p)
+    elif p.get("type") == "named_arrays" and "kind_texts" not in p:
+        # lane wire-gen (nn3): the dict of arrays travels as the constructor's named ARRAY BLOCK (a C caller gives
+        # it to the "delivered_by" method), never as a value: the reader refuses a value given by name in its own
+        # words ("pass <p> as the array block of <method>"), so no kind text of the table's
+        return [""] * VALUE_KIND_COUNT
     else:
         texts = list(p["kind_texts"])
     # A reading that takes any kind (ignored, truthy, refuse_unless_default) accepts an array / dict its "value"
@@ -913,6 +1061,28 @@ def kind_texts(p):
         texts.append("" if accepts(p, "dict") or (generic and "dict" in parts) else derived_text(p, "a dict"))
     # pass 3 (ABI 9): the two handle kinds have no text unless the JSON gives one (9 / 10 texts): the reader refuses
     # a handle given to a reading that takes none in its own words (lane R1 D2), so nothing is emitted for them
+    while len(texts) < VALUE_KIND_COUNT:
+        texts.append("")
+    return texts
+
+
+def tensor_kind_texts(p):
+    """C52's kind texts of a "tensor" param (docs/plans/SCHEMA_READER_SPEC.md C52; WIRE_WAVE1_CONTRACT.md A4), in
+    SCHEMA_VALUE_* order, from its "what" (the door's `_integer` / `_ints` words: bindings/
+    autograd_program_pyapi_door.mojo:479-485). One id: an INT is taken ("" ), every other kind refused "TypeError:
+    {what} must be an integer" (a float that is whole too: Python's is_integer_input; None taken when "none": true).
+    A list ("list": true): a NUMBERS value (MOJOLEARN_VALUE_TENSORS / INTEGERS decoded by the core) is taken, an INT
+    too with "scalar_as_list": "all"; a value with no len() is refused with Python's len() TypeError naming its type
+    ({type}); None taken when "none": true. The handle kinds (8, 9) keep no text (the reader's own words)."""
+    what = p.get("what", p.get("name"))
+    kind = "TypeError: %s must be an integer" % what
+    if p.get("list"):
+        nolen = "TypeError: object of type '{type}' has no len()"
+        texts = ["" if p.get("scalar_as_list") == "all" else nolen, nolen, nolen, kind, nolen, "", "", kind]
+    else:
+        texts = ["", kind, kind, kind, kind, kind, kind, kind]
+    if p.get("none") is True:
+        texts[4] = ""
     while len(texts) < VALUE_KIND_COUNT:
         texts.append("")
     return texts
@@ -1017,7 +1187,9 @@ def check_param(e, p, j, where, ctx):
     if not isinstance(name, str) or not name:
         problem(where, "no name")
         return
-    if not isinstance(p.get("doc"), str) or not p["doc"]:
+    if (not isinstance(p.get("doc"), str) or not p["doc"]) and not (ctx.get("admit") and "doc" not in p):
+        # (lane wire-gen: an admit method's keyword (C59, NN1's ops.Session: 400 tensor ids and flags) may leave its
+        # doc to the method's own; the manifest then carries "" and the docs owe it: RESULT doubt)
         problem(where, "a doc line is required")
     value = p.get("value")
     if not isinstance(value, str) or not set(value.split("|")) <= VALUE_PARTS:
@@ -1055,9 +1227,11 @@ def check_param(e, p, j, where, ctx):
             return
         for k, text in enumerate(texts):
             check_text(text, "%s kind_texts[%d]" % (where, k), e, kind_place)
-    elif t not in ("mode", "device", "param_grid"):
+    elif t not in ("mode", "device", "param_grid", "tensor", "named_arrays"):
+        # (lane wire-gen: a tensor param's texts are C52's, derived from "what"; a named_arrays param is no value)
         problem(where, "kind_texts is required (5 texts: int, float, bool, str, None)")
         return
+    check_wave1_param(e, p, t, where, ctx)
     if t == "mode":
         want = [MODE_TEXT, MODE_TEXT, MODE_TEXT, "", ""]
         if kind_texts(p)[:5] != want or p.get("enum_text", MODE_TEXT) != MODE_TEXT:
@@ -1086,8 +1260,10 @@ def check_param(e, p, j, where, ctx):
             and kind_texts(p)[dkind] and dkind not in union_kinds(p):
         # (a union's form that takes the default's kind decides it before the kind texts: C15)
         problem(where, "the default's own kind is refused")
-    if isinstance(default, list) and t not in ("numbers", "number_list", "int_list", "hook", "union"):
-        problem(where, "a list default is a numbers / number_list / int_list param's")
+    if isinstance(default, list) and t not in ("numbers", "number_list", "int_list", "hook", "union", "ignored"):
+        # (lane wire-gen: an ignored param's list default is its final as given, an admit method's devices=[0]; it
+        # packs nothing)
+        problem(where, "a list default is a numbers / number_list / int_list / ignored param's")
     # packs (spec 0.8)
     pack = p.get("pack")
     packs = []
@@ -1199,7 +1375,7 @@ def check_param(e, p, j, where, ctx):
                 "python_pending"):
         if key in p and p[key] is not True and not (key in ("truncate", "nan_refused", "float32") and p[key] is False):
             problem(where, "%s takes true" % key)
-    if "none" in p and not _is_number_word(p["none"]):
+    if "none" in p and t != "tensor" and not _is_number_word(p["none"]):
         problem(where, "none is the number None packs (\"nan\" / \"inf\" / \"-inf\" for those)")
     for key in ("min", "max"):
         if key in p:
@@ -1438,6 +1614,55 @@ def check_param(e, p, j, where, ctx):
         function_ref(p["hook"], where, "hook")  # a method keyword's hook too (lane AUDIT-P3-N-RAND R2-4)
 
 
+def check_wave1_param(e, p, t, where, ctx):
+    """Lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / A4): the wave-1 param keys. C52 "tensor" ("list",
+    "what", "none": true / false, "scalar_as_list": "all" with "list"; no pack: the value stays in the finals); nn3
+    "named_arrays" (a constructor param, value "dict", delivered to a method of the estimator that declares "arrays";
+    the estimator's "construct_with" names that method); C58 "path" on a param taking a str; "keyword_only" on a
+    method keyword; "bytes" (a BYTES value, A3.3) on a param taking a list; "json_text" on an ignored param taking
+    a dict / list / bool (the adapter json-encodes it into the text the core reads)."""
+    if t == "tensor":
+        if "list" in p and not isinstance(p["list"], bool):
+            problem(where, "list is true / false (C52: several tensor ids)")
+        if "what" in p and not (isinstance(p["what"], str) and re.match(r"^[A-Za-z_][\w ]*$", p["what"])):
+            problem(where, "what is the word the refusal prints (C52)")
+        if "none" in p and not isinstance(p["none"], bool):
+            problem(where, "a tensor param's none is true / false (None allowed, C52)")
+        if p.get("scalar_as_list") not in (None, "all") or ("scalar_as_list" in p and not p.get("list")):
+            problem(where, "a tensor param's scalar_as_list is \"all\", with \"list\": true (C52)")
+        if "pack" in p:
+            problem(where, "a tensor param packs nothing (C59: its value stays in the finals)")
+        if "kind_texts" in p:
+            problem(where, "a tensor param's kind texts are C52's, derived from \"what\": give no kind_texts")
+    elif "what" in p or "list" in p:
+        problem(where, "what / list belong to type tensor (C52)")
+    if t == "named_arrays":
+        names_m = [m.get("name") for m in e.get("methods", []) if isinstance(m, dict)]
+        target = next((m for m in e.get("methods", []) if isinstance(m, dict)
+                       and m.get("name") == p.get("delivered_by")), None)
+        if ctx["method"] or target is None or "arrays" not in target or "pack" in p \
+                or p.get("value") != "dict":
+            problem(where, "a named_arrays param is a constructor param (value \"dict\", no pack) whose "
+                           "\"delivered_by\" names a method of %s declaring \"arrays\" (%s)" % (e.get("name"), names_m))
+        elif e.get("construct_with") != p["delivered_by"]:
+            problem(where, "the estimator's construct_with names the delivered_by method %r" % p["delivered_by"])
+    if "path" in p and (p["path"] not in PATH_CODES or "str" not in str(p.get("value", "")).split("|")):
+        problem(where, "path is read / write / dir, on a param taking a str (C58)")
+    if "keyword_only" in p and (p["keyword_only"] is not True or not ctx["method"]):
+        problem(where, "keyword_only takes true, on a method keyword (a constructor's mark is its signature's \"*\")")
+    if "bytes" in p and (p["bytes"] is not True or not set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
+        problem(where, "bytes takes true, on a param taking a list of byte strings (MOJOLEARN_VALUE_BYTES, A3.3)")
+    if "json_text" in p and (p["json_text"] is not True or t != "ignored"):
+        problem(where, "json_text takes true, on an ignored param (the adapter json-encodes the value once)")
+    # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
+    if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
+        problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
+    if "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
+        problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
+    if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
+        problem(where, "keep takes false, on a param taking an array (the record keeps no copy: passed lent)")
+
+
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
 PASS3_PARAM_KEYS = {k for keys in READING_KEYS.values() for k in keys}
 #: the placeholders of a role / need refusal (lane R1 D3): the nested estimator's class name and its role word
@@ -1496,6 +1721,15 @@ def check_reading_keys(e, p, j, where, value_place, ctx):
             problem(where, "default_estimator is the estimator a None default stands for: \"default\": null")
     if "fitted" in p and p["fitted"] not in FITTED:
         problem(where, "fitted %r (%s)" % (p["fitted"], " | ".join(FITTED)))
+    if "family" in p:
+        # lane wire-gen (C53): the family a borrowed / kept state must belong to
+        try:
+            family_of(str(p["family"]))
+        except SchemaError as err:
+            problem(where, str(err))
+    if "kinds" in p and (not isinstance(p["kinds"], list) or not p["kinds"]
+                         or not all(isinstance(x, str) and x for x in p["kinds"])):
+        problem(where, "kinds lists the class names a borrowed / kept state may have (C53)")
     if "prefit_when" in p:
         if p.get("fitted") == "prefit":
             problem(where, "prefit_when goes with fitted \"clone\" (it says when the value is used prefit)")
@@ -1512,11 +1746,72 @@ def check_reading_keys(e, p, j, where, value_place, ctx):
             problem(where, "%s is true / false" % key)
 
 
+def check_wave1_refs(estimators):
+    """Lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md A4 / B): the wave-1 names that point at other estimators, once
+    every file is read. A state output's class ("family" + "kind_name") is a schema estimator of that family: its table
+    index is kept on the output (`_state_index`, SchemaMethod.out_state_index); C53's "kinds" are class names of the
+    param's "family"; C56's "constructs" names an estimator of the same family and kind; nn3's "construct_with" a
+    method of the estimator. Also sets every estimator's `_index` (its table position, `mojo_text`)."""
+    by_name = {}
+    for i, e in enumerate(estimators):
+        e["_index"] = i
+        by_name[e.get("name")] = e
+    for e in estimators:
+        where = "%s %s" % (e.get("_file"), e.get("name"))
+        if "constructs" in e:
+            target = by_name.get(e["constructs"])
+            if target is None or target.get("_family") != e.get("_family") or target.get("kind") != e.get("kind"):
+                problem(where, "constructs names a schema estimator of the same family and kind (C56)")
+            elif not e["name"].startswith(e["constructs"] + ".") and e.get("python_def") is None:
+                problem(where, "a named constructor is \"<Class>.<method>\" (a classmethod) or a module def "
+                               "(\"python_def\") (C56)")
+            elif "constructor" in e and e["constructor"] != e["name"][len(e["constructs"]) + 1:]:
+                # (lane wire-gen2: one spelling: an explicit "constructor" is the name's suffix)
+                problem(where, "constructor %r is not the name's method %r" % (
+                    e["constructor"], e["name"][len(e["constructs"]) + 1:]))
+            else:
+                e["_constructs_index"] = target["_index"]
+        elif "constructor" in e:
+            problem(where, "constructor goes with constructs (C56)")
+        if "model_file" in e and not (isinstance(e["model_file"], str) and e["model_file"]):
+            problem(where, "model_file is the format tag of the class's model file (nn2a2)")
+        if "construct_with" in e and e["construct_with"] not in [m.get("name") for m in e.get("methods", [])
+                                                                 if isinstance(m, dict)]:
+            problem(where, "construct_with names a method of %s (nn3)" % e.get("name"))
+        for m in e.get("methods", []) if isinstance(e.get("methods"), list) else []:
+            if not isinstance(m, dict):
+                continue
+            for o in m.get("outputs", []) if isinstance(m.get("outputs"), list) else []:
+                if not isinstance(o, dict) or o.get("kind") != "state" or not isinstance(o.get("kind_name"), str):
+                    continue
+                target = by_name.get(o["kind_name"])
+                if target is None or target.get("_family_name") != o.get("family"):
+                    problem("%s method %s" % (where, m.get("name")), "state output %s: %r is no schema estimator of "
+                            "family %s" % (o.get("name"), o["kind_name"], o.get("family")))
+                    continue
+                o["_state_index"] = target["_index"]
+            for q in m.get("params", []) if isinstance(m.get("params"), list) else []:
+                check_kinds_ref(q, by_name, "%s method %s param %s" % (where, m.get("name"), q.get("name")))
+        for q in e.get("params", []) if isinstance(e.get("params"), list) else []:
+            check_kinds_ref(q, by_name, "%s param %s" % (where, q.get("name")))
+
+
+def check_kinds_ref(q, by_name, where):
+    """C53: every class of a param's "kinds" is a schema estimator of its "family"."""
+    if not isinstance(q, dict) or not isinstance(q.get("kinds"), list):
+        return
+    for name in q["kinds"]:
+        target = by_name.get(name)
+        if target is None or ("family" in q and target.get("_family_name") != q["family"]):
+            problem(where, "kinds names %r, no schema estimator of family %s" % (name, q.get("family")))
+
+
 def check_estimator_refs(estimators, functions=()):
     """The schema estimator names the pass-3 readings use, once every file is read: default_estimator names an
     estimator and only its parameters (a role is a role word, checked with the param). `functions`: the function
     schemas (tools/ops/gen_function_schema.py), whose params take the same readings."""
     by_name = {e.get("name"): e for e in estimators}
+    check_wave1_refs(estimators)
     owners = [(e, e.get("params", [])) for e in estimators]
     owners += [(f, f.get("params", [])) for f in functions]
     for owner, params in owners:
@@ -1649,14 +1944,25 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
     if "kwargs_names" in e:
         function_ref(e["kwargs_names"], where, "kwargs_names")
+    # (misc-b W3, lane wire-gen: a dotted module, mixedmodels.families, is a namespace under its parent)
     if "modules" in e and (not isinstance(e["modules"], list) or len(set(e["modules"])) != len(e["modules"])
-                           or not all(isinstance(x, str) and re.match(r"^[a-z_][a-z0-9_]*$", x) for x in e["modules"])):
-        problem(where, "modules lists the public submodules the class is also exported from, each once")
+                           or not all(isinstance(x, str) and re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", x)
+                                      for x in e["modules"])):
+        problem(where, "modules lists the public submodules (dotted names allowed) the class is also exported from, "
+                       "each once")
     if "python_def" in e and (not isinstance(e["python_def"], str)
                               or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
         problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
-    if "construct_input" in e and e["construct_input"] != "data":
-        problem(where, "construct_input is \"data\" (the constructor takes the data and fits: WaveletPacket)")
+    if "construct_input" in e:
+        # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
+        # "batches"; given to fit as its X or, when fit declares "arrays" (C54), as its array block)
+        fit = next((m for m in e["methods"] if isinstance(m, dict) and m.get("name") == "fit"), {})
+        if not (isinstance(e["construct_input"], str) and re.match(r"^[a-z_]\w*$", e["construct_input"])) \
+                or e["construct_input"] in names \
+                or not (fit.get("inputs") or [a.get("name") for a in fit.get("arrays", []) if isinstance(a, dict)]):
+            problem(where, "construct_input names the constructor's data parameter (no schema param: fit's X or its "
+                           "array block takes it)")
+    check_wave1_estimator(e, where)
     if "aux_slot" in e and (e["aux_slot"] != "eval_x" or not e.get("aux_lent")):
         problem(where, "aux_slot is \"eval_x\" (M-MANI SN3: the lent aux array in call.eval_x), beside aux_lent")
     if "finish" in e:
@@ -1717,21 +2023,74 @@ def check_estimator(e, file_doc):
             problem(where, "%s names appear twice: %s" % (what, twice))
 
 
+#: the keys of a result class (functions and estimators alike; WIRE_WAVE1_CONTRACT.md G0, misc-a W-OPT-1)
+RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
+
+
+def check_result_class(rc, where, estimator_level):
+    """ONE result-class form (lane wire-gen G0): {"name": <Class> (required), "python", "doc", "fields", "parts"
+    [{"attribute", "class", "doc", "fields"}], "note"}. On an estimator it is Python's results class whose instance is
+    the fitted estimator itself (GEEResults: fit returns self): "name" (and "doc", "python", "note") only."""
+    if not isinstance(rc, dict) or not _keys(rc, RESULT_CLASS_KEYS, where + " result_class"):
+        problem(where, "result_class is {\"name\": <Class>, ...} (one form: functions and estimators)")
+        return
+    if not (isinstance(rc.get("name"), str) and re.match(r"^[A-Z][A-Za-z0-9_]*$", rc["name"])):
+        problem(where, "result_class.name is a Python class name")
+    if estimator_level and set(rc) - {"name", "doc", "python", "note"}:
+        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python only")
+    if "fields" in rc and not isinstance(rc["fields"], (list, dict)):
+        problem(where, "result_class.fields lists (or maps) the RESULT fields")
+    for k, part in enumerate(rc.get("parts", []) if isinstance(rc.get("parts"), list) else []):
+        if not isinstance(part, dict) or not set(part) <= {"attribute", "class", "doc", "fields", "note"} \
+                or not isinstance(part.get("attribute"), str) or not isinstance(part.get("class"), str):
+            problem(where, "result_class.parts[%d] is {\"attribute\", \"class\", \"doc\", \"fields\"}" % k)
+
+
+def check_wave1_estimator(e, where):
+    """Lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): the wave-1 estimator keys (their cross-estimator
+    names are `check_wave1_refs`'s)."""
+    if "admit" in e:
+        function_ref(e["admit"], where, "admit")
+        if not any(isinstance(m, dict) and m.get("admit") == e["admit"] for m in e["methods"]):
+            problem(where, "the estimator's admit names the function its admit methods name (C59)")
+    if "receivers" in e and (not isinstance(e["receivers"], list)
+                             or not all(isinstance(x, str) and re.match(r"^[\w.]+\.\w+$", x) for x in e["receivers"])):
+        problem(where, "receivers lists \"<estimator>.<param>\" / \"<estimator>.<method>.<param>\" (C57)")
+    if "receivers" in e and e.get("role") != "spec":
+        problem(where, "receivers are a spec's (role \"spec\", C57)")
+    if "constructs" in e and not isinstance(e["constructs"], str):
+        problem(where, "constructs names the estimator this named constructor makes (C56)")
+    if "construct_with" in e and not any(isinstance(p, dict) and p.get("type") == "named_arrays"
+                                         for p in e["params"]):
+        problem(where, "construct_with goes with a named_arrays param (nn3)")
+    if "predict_only" in e:
+        if e["predict_only"] is not True or any(isinstance(m, dict) and m.get("op") == "FIT" for m in e["methods"]):
+            problem(where, "predict_only takes true, on an estimator with no FIT method (misc-a)")
+    if "result_class" in e:
+        check_result_class(e["result_class"], where, True)
+    if "sparse" in e:
+        check_sparse_rule(e["sparse"], where)
+
+
 def check_method(e, m, where):
     w = "%s method %s" % (where, m.get("name") if isinstance(m, dict) else m)
     # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
+    if "admit" in m and "inputs" not in m:
+        # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
+        m["inputs"] = []
     if m.get("op") == "NAMES":
         check_names_method(e, m, w)
         return
     if "names" in m:
         problem(w, "names belongs to an op \"NAMES\" method (get_feature_names_out)")
+    check_wave1_method(e, m, w)
     if m.get("op") not in OPS or m.get("fit_output", "PREDICT") not in OPS:
         problem(w, "op %r / fit_output %r: a MEMBER_OP_ suffix (%s) or NAMES" % (m.get("op"), m.get("fit_output"),
                                                                                 ", ".join(sorted(OPS))))
     if "score" in m and (m["score"] not in SCORES or m.get("op") != "SCORE"):
-        problem(w, "score %r is member / accuracy / r2 / r2_weighted, on an op SCORE method (C25)" % (m["score"],))
+        problem(w, "score %r is %s, on an op SCORE method (C25)" % (m["score"], " / ".join(SCORES)))
     if "query" in m and (not _is_int(m["query"]) or m["query"] < 0):
         problem(w, "query is the member's query code (C24)")
     if "c_pending" in m:
@@ -1755,10 +2114,23 @@ def check_method(e, m, where):
         problem(w, "python_name is the method's Python name (an identifier)")
     own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)] if isinstance(m.get("params"), list) \
         else []
+    # lack-a W1 (lane wire-gen): python_positional may also name the method's INPUTS (Python's order puts a keyword
+    # before an input: ARIMA.predict(start, end, exog)) and its python_unused names (Croston.fit(y, X): X never read)
+    own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+    own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
+    # (lane wire-gen2: lack-b2 W10, nn2a2: a Python argument that is a tuple / dict of the C form's keywords or
+    # arrays (python_tuple_keyword's keys, python_dict_keyword), and the method's C54 arrays, are Python positions too)
+    if isinstance(m.get("python_tuple_keyword"), dict):
+        own += list(m["python_tuple_keyword"])
+    if isinstance(m.get("python_dict_keyword"), str):
+        own.append(m["python_dict_keyword"])
+    own += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+        if isinstance(m.get("arrays"), list) else []
     pp = m.get("python_positional")
     if "python_positional" in m and (not isinstance(pp, list) or not pp or not all(x in own for x in pp)
                                      or len(set(pp)) != len(pp)):
-        problem(w, "python_positional lists the method's own keyword names Python takes by position, each once")
+        problem(w, "python_positional lists the method's own keyword, input or python_unused names Python takes by "
+                   "position, each once")
     if "python_function" in m and (not isinstance(m["python_function"], str)
                                    or not re.match(r"^[a-z_][a-z0-9_]*$", m["python_function"])):
         problem(w, "python_function is the module-level def (taking the estimator first) Python spells this method as")
@@ -1796,8 +2168,10 @@ def check_method(e, m, where):
         problem(w, str(err))
     has_x = any(isinstance(s, str) and s.startswith("X:") for s in m["inputs"])
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "X-less calls": NO_X on any method, rows from its keywords): the rule of
-    # spec 0.9 stays for the fits only (a fit without X is a forecaster's or a y-only transformer's)
-    if not has_x and "c_pending" not in m and m.get("op") in ("FIT", "PARTIAL_FIT"):
+    # spec 0.9 stays for the fits only (a fit without X is a forecaster's or a y-only transformer's; lane wire-gen: or
+    # a fit whose data is its C54 array block, D2: BatchFeed's batches, a Program's fit; or a C59 admit method)
+    if not has_x and "c_pending" not in m and m.get("op") in ("FIT", "PARTIAL_FIT") and "arrays" not in m \
+            and "admit" not in m:
         only_y = all(isinstance(s, str) and s.startswith("y:") for s in m["inputs"])
         if not (e.get("role") == "forecaster" or (only_y and e.get("role") == "transformer")) and m["inputs"]:
             problem(w, "a fit without X is a forecaster's or a y-only transformer's (spec 0.9)")
@@ -1824,7 +2198,7 @@ def check_method(e, m, where):
     seen = {}
     for j, q in enumerate(params):
         check_param(e, q, j, "%s param %s" % (w, q.get("name") if isinstance(q, dict) else j),
-                    {"method": m.get("name"), "params": params, "pending": "c_pending" in e})
+                    {"method": m.get("name"), "params": params, "pending": "c_pending" in e, "admit": "admit" in m})
         # every option word a keyword's packs cover (split32 two, matrix_words its three-word header: lanes M-GP R2-2,
         # AUDIT-P3-M-XDEC G1) is one keyword's (a none_flag_word is not counted: none_flag_bit shares one word)
         words = method_option_words(q)
@@ -1832,6 +2206,196 @@ def check_method(e, m, where):
             if index in seen:
                 problem(w, "option word %s is packed twice (%s and %s)" % (index, seen[index], kind))
             seen[index] = kind
+
+
+#: C54's array object keys and values (docs/plans/SCHEMA_READER_SPEC.md; WIRE_WAVE1_CONTRACT.md A4 SchemaArray)
+ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "same_count_as", "shape", "note", "doc",
+                     # lane wire-gen2 (contract A10.1): the array's extents, each a sum of products of integers and
+                     # symbols (SchemaArray.shape; the nn3 fill evaluates them over its words)
+                     "extents"}
+ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
+#: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
+#: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
+ARRAY_DTYPE_BITS = {"F32": 1 << 0, "F64": 1 << 1, "I32": 1 << 2, "I64": 1 << 3, "U8": 1 << 4, "BOOL": 1 << 4,
+                    "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16}
+#: C60 (lane sparse W.1): a method's / an estimator's "sparse" rule and its codes (core/member_schema_types.mojo
+#: SCHEMA_SPARSE_*); "output" "csr" is WIRE_WAVE1_CONTRACT.md A3.6's (a sparse RESULT: SCHEMA_SPARSE_OUTPUT_CSR 2)
+SPARSE_KEYS = {"rule", "form", "when", "sorted", "output", "note"}
+SPARSE_RULES = {"refuse": 0, "kernel": 1, "kernel_or_densify": 2, "densify": 3, "kernel_or_refuse": 4}
+SPARSE_FORMS = {"descriptor": 0, "block": 1, "nb": 2, "coo": 3}
+SPARSE_HOOKS = {"decomp_fit": 1, "decomp_query": 2, "nb": 3, "spectral": 4}
+SPARSE_OUTPUTS = {"dense": 0, "same": 1, "csr": 2}
+
+
+def check_sparse_rule(spec, w):
+    """C60 (lane sparse W.1): {"rule", "form" (default descriptor), "when" (required exactly for kernel_or_densify /
+    kernel_or_refuse, refused otherwise), "sorted" (default false), "output" (default dense)}."""
+    if not _keys(spec, SPARSE_KEYS, w + " sparse"):
+        return
+    rule = spec.get("rule")
+    if rule not in SPARSE_RULES:
+        problem(w, "sparse rule %r (%s)" % (rule, " | ".join(SPARSE_RULES)))
+    if spec.get("form", "descriptor") not in SPARSE_FORMS:
+        problem(w, "sparse form %r (%s)" % (spec.get("form"), " | ".join(SPARSE_FORMS)))
+    if (rule in ("kernel_or_densify", "kernel_or_refuse")) != ("when" in spec):
+        problem(w, "sparse \"when\" is given exactly for kernel_or_densify / kernel_or_refuse")
+    if "when" in spec and spec["when"] not in SPARSE_HOOKS:
+        problem(w, "sparse when %r (%s)" % (spec["when"], " | ".join(SPARSE_HOOKS)))
+    if "sorted" in spec and not isinstance(spec["sorted"], bool):
+        problem(w, "sparse sorted is true / false")
+    if spec.get("output", "dense") not in SPARSE_OUTPUTS:
+        problem(w, "sparse output %r (%s)" % (spec.get("output"), " | ".join(SPARSE_OUTPUTS)))
+
+
+def sparse_rule_of(e, m):
+    """The C60 rule that applies to method m (its own "sparse", else the estimator's for a method with an F32 / F64 X
+    input), or None."""
+    if "sparse" in m:
+        return m["sparse"]
+    xs = [s for s in m.get("inputs", []) if isinstance(s, str) and re.match(r"^X:(F32|F64)\[", s)]
+    return e.get("sparse") if xs else None
+
+
+def check_arrays(e, m, w):
+    """C54: a method's array block, `"arrays": [{name, role, dtypes, rank, optional, variadic, same_count_as,
+    shape}]`, with `"named": true` (the caller names them) and `"unknown_text"` (the refusal of an unknown name)."""
+    arrays = m.get("arrays")
+    if not isinstance(arrays, list):
+        problem(w, "arrays is a list of {name, role, dtypes, rank, optional, variadic, same_count_as, shape} (C54)")
+        return
+    names = [a.get("name") for a in arrays if isinstance(a, dict)]
+    variadic = 0
+    for k, a in enumerate(arrays):
+        wa = "%s arrays[%d]" % (w, k)
+        if not _keys(a, ARRAY_OBJECT_KEYS, wa):
+            continue
+        if not isinstance(a.get("name"), str) or not re.match(r"^[A-Za-z_][\w.]*$", a["name"]) \
+                or names.count(a["name"]) > 1:
+            problem(wa, "name is the Python parameter's name, once per method")
+        if a.get("role", "input") not in ARRAY_ROLES:
+            problem(wa, "role %r (%s)" % (a.get("role"), " | ".join(ARRAY_ROLES)))
+        dtypes = a.get("dtypes", ["F32"])
+        if not isinstance(dtypes, list) or not dtypes or not all(d in ARRAY_DTYPE_BITS for d in dtypes):
+            problem(wa, "dtypes lists %s" % " ".join(sorted(ARRAY_DTYPE_BITS)))
+        rank = a.get("rank", [0, 8])
+        if not ((_is_int(rank) and 0 <= rank <= 8) or (isinstance(rank, list) and len(rank) == 2
+                                                         and all(_is_int(x) for x in rank) and 0 <= rank[0] <= rank[1] <= 8)):
+            problem(wa, "rank is an int 0 .. 8 or [min, max]")
+        for key in ("optional", "variadic"):
+            if key in a and not isinstance(a[key], bool):
+                problem(wa, "%s is true / false" % key)
+        if a.get("variadic"):
+            variadic += 1
+            if k != len(arrays) - 1:
+                problem(wa, "a variadic array list is the method's last (Python's *args)")
+        if a.get("role") == "inout" and dtypes != ["F32"]:
+            problem(wa, "an inout array is float32 (the core writes it back without a cast)")
+        if "same_count_as" in a and a["same_count_as"] not in names:
+            problem(wa, "same_count_as names another array of the method")
+        if "extents" in a and (not isinstance(a["extents"], list) or not all(
+                isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
+            problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
+        shape = a.get("shape")
+        if shape is not None and not (isinstance(shape, str) and re.match(r"^(rows_of|like):", shape)
+                                      and shape.split(":", 1)[1] in names):
+            problem(wa, "shape is \"rows_of:<array>\" / \"like:<array>\"")
+    if variadic > 1:
+        problem(w, "at most one variadic array list per method")
+    if "named" in m and not isinstance(m["named"], bool):
+        problem(w, "named is true / false (the caller names the arrays, C54)")
+    if "unknown_text" in m:
+        check_text(m["unknown_text"], w + " unknown_text", e)
+
+
+def check_wave1_method(e, m, w):
+    """Lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): the wave-1 method keys. C59 "admit" (the same
+    function for every admit method of the estimator, and the estimator's "admit"); C54 "arrays" / "named" /
+    "unknown_text"; C60 "sparse"; the manifest-only Python forms."""
+    if "admit" in m:
+        ref = function_ref(m["admit"], w, "admit")
+        if ref is not None and e.get("admit") not in (None, m["admit"]):
+            problem(w, "admit %r: every admit method of %s names the estimator's admit %r (C59: one dispatch per "
+                       "family)" % (m["admit"], e.get("name"), e.get("admit")))
+        for key in ("output", "fit_output", "score", "size_as", "second_in_weights"):
+            if key in m:
+                problem(w, "an admit method (C59) has no %s: its outputs are C55 \"outputs\"" % key)
+        if m.get("inputs"):
+            problem(w, "an admit method (C59) takes no X-shaped input: its data is its \"arrays\" block")
+    if "arrays" in m:
+        check_arrays(e, m, w)
+    elif "named" in m or "unknown_text" in m:
+        problem(w, "named / unknown_text go with arrays (C54)")
+    if "sparse" in m:
+        check_sparse_rule(m["sparse"], w)
+        if not any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", [])):
+            problem(w, "sparse is the rule of a method taking X (C60)")
+    for key in ("python_required", "none_positional"):
+        if key in m and (not isinstance(m[key], list) or not m[key]
+                         or not all(isinstance(x, str) and re.match(r"^[A-Za-z_]\w*$", x) for x in m[key])):
+            problem(w, "%s lists Python argument names" % key)
+    ins = {str(s).split(":")[0]: s for s in m.get("inputs", []) if isinstance(s, str)}
+    for name in m.get("none_positional", []) if isinstance(m.get("none_positional"), list) else []:
+        if name not in ins or not ins[name].endswith("?"):
+            problem(w, "none_positional names an OPTIONAL input (\"X:...?\") Python takes by position with no "
+                       "default (misc-b W3)")
+    for key in ("python_no_y", "dict_keywords"):
+        if key in m and m[key] is not True:
+            problem(w, "%s takes true" % key)
+    if "python_flags" in m:
+        pf = m["python_flags"]
+        others = [x.get("name") for x in e.get("methods", []) if isinstance(x, dict)]
+        if not isinstance(pf, dict) or not set(pf) <= {"flags", "exclusive", "note"} \
+                or not isinstance(pf.get("flags"), list) or not pf["flags"] \
+                or not all(isinstance(f, dict) and set(f) <= {"name", "method", "returns"}
+                           and isinstance(f.get("name"), str) and f.get("method") in others
+                           and isinstance(f.get("returns", []), list) for f in pf["flags"]):
+            problem(w, "python_flags is {\"flags\": [{\"name\": <flag keyword>, \"method\": <a method of %s>, "
+                       "\"returns\": [output names in Python's order]}], \"exclusive\": <text>} (lack-a W2)" % e.get("name"))
+        elif "exclusive" in pf:
+            check_text(pf["exclusive"], w + " python_flags.exclusive", e)
+    if "x_dtype" in m and (m["x_dtype"] not in ("U8", "I64") or not str(ins.get("X", "")).startswith("X:given")):
+        problem(w, "x_dtype is U8 / I64, on a method whose X is \"X:given[...]\" (lm1 G4)")
+    if "ragged" in m and (m["ragged"] != {"X": "y"} or "y" not in ins):
+        problem(w, "ragged is {\"X\": \"y\"}: X the items back to back, y their lengths (lm1 G4)")
+    if "core_answer" in m and not (isinstance(m["core_answer"], str) and re.match(r"^[a-z_]\w*$", m["core_answer"])):
+        problem(w, "core_answer is the core function answering the method (documentation)")
+    if "python_dict_keyword" in m and (not isinstance(m["python_dict_keyword"], str) or not m.get("dict_keywords")):
+        problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords")
+    if "python_tuple_keyword" in m:
+        pt = m["python_tuple_keyword"]
+        # (lane wire-gen2, nn2a2: a tuple's items may be the method's C54 arrays too: fit(graph=(graph, weight)))
+        own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)] + \
+            [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)]
+        if not isinstance(pt, dict) or not all(isinstance(v, list) and v and all(x in own for x in v)
+                                               for v in pt.values()):
+            problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
+    if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items"):
+        # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
+        problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"iter_values\" or "
+                   "\"iter_items\" (an iterator of the fields' values / (name, value) pairs)")
+    # lane wire-gen2 (nn-graph W5): the method behind a Python property / attribute assignment
+    own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+    own_arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+        if isinstance(m.get("arrays"), list) else []
+    if "python_property_setter" in m and (not isinstance(m["python_property_setter"], str)
+                                          or len(own_params) + len(own_arrays) != 1):
+        problem(w, "python_property_setter names the Python property this one-argument method sets")
+    if "python_attribute_setters" in m:
+        ps = m["python_attribute_setters"]
+        if not isinstance(ps, list) or not ps or not all(isinstance(x, str) and (x in own_params or x in own_arrays)
+                                                         for x in ps):
+            problem(w, "python_attribute_setters lists the method's arguments Python assigns as attributes")
+    if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
+        # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
+        problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
+                   "\"tuple\" (the outputs' order)")
+    if "python_star" in m:
+        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches))
+        if m["python_star"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
+            problem(w, "python_star names the method keyword Python takes as *args")
+    for key in ("python_ragged", "python_ragged_output"):
+        if key in m and not isinstance(m[key], dict):
+            problem(w, "%s is an object naming the ragged layout's arrays" % key)
 
 
 def check_names_method(e, m, w):
@@ -1848,11 +2412,28 @@ def check_names_method(e, m, w):
         problem(w, "a NAMES method takes no input (\"inputs\": [])")
     spec = m.get("names")
     attributes = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+    # lane wire-gen2 (lack-a2 W11): a kind that reads the member's own blocks (stacking, keep_indicator) may name no
+    # attribute
+    no_attr_ok = isinstance(spec, dict) and spec.get("kind") in NAMES_KINDS_NO_ATTRIBUTE and "attribute" not in spec
     if not isinstance(spec, dict) or not _keys(spec, METHOD_NAMES_KEYS, w + " names") \
-            or spec.get("attribute") not in attributes or spec.get("axis", 0) not in (0, 1, "one") \
+            or (spec.get("attribute") not in attributes and not no_attr_ok) or spec.get("axis", 0) not in (0, 1, "one") \
             or not isinstance(spec.get("prefix", ""), str):
         problem(w, "names is {\"attribute\": an attribute of %s, \"axis\": 0 | 1, \"prefix\": text (optional)}"
                 % e.get("name"))
+    elif isinstance(spec, dict):
+        # lane wire-gen (G0: ONE names rule): "kind" (lack-b's numbers, lack-a's rules folded in), "block" (an export
+        # block the rule reads, lack-b2), "word" (a NEW word the rule reads), "unfitted" (answered before any fit)
+        if spec.get("kind", "prefixed") not in NAMES_KINDS:
+            problem(w, "names kind %r (%s)" % (spec.get("kind"), " | ".join(NAMES_KINDS)))
+        if "block" in spec:
+            try:
+                _block_number(spec["block"], None)
+            except SchemaError as err:
+                problem(w, str(err))
+        if "word" in spec and (not _is_int(spec["word"]) or not 0 <= spec["word"] < e.get("words", 0)):
+            problem(w, "names word is a NEW word below the estimator's words")
+        if "unfitted" in spec and spec["unfitted"] is not True:
+            problem(w, "names unfitted takes true")
     if "c_pending" in m:
         check_text(m["c_pending"], w + " c_pending", e)
     params = m.get("params", [])
@@ -1873,6 +2454,9 @@ def check_method_outputs(e, m, w, params):
     "data"; "role" as `output`'s roles. Lane R1 (D8, D9): the dst outputs are at most TWO (output 0 the call's dst,
     output 1 the member's call.y), and a method reading y has one; data-sized outputs are a RESULT method's (every
     output "data", each the member's export block "block" read right after the call)."""
+    if "admit" in m:
+        check_admit_outputs(e, m, w)
+        return
     if "outputs" not in m:
         if "output" not in m:
             problem(w, "a method has \"output\" or \"outputs\"")
@@ -1886,8 +2470,13 @@ def check_method_outputs(e, m, w, params):
     if m.get("op") == "FIT" and "fit_output" not in m:
         problem(w, "a fit's outputs are a fit_output method's (fit itself returns the estimator)")
     kinds = [o.get("kind", "array") for o in outs if isinstance(o, dict)]
-    if "data" in kinds and set(kinds) != {"data"}:
-        problem(w, "a RESULT method's outputs are all \"data\" (lane R1 D9: export blocks read after the call)")
+    # (lane wire-gen, WIRE_WAVE1_CONTRACT.md A3.5: a "state" output of a non-admit method is read from its export block
+    # [kind, member handle] after the call, as a data output is: a RESULT method's)
+    if ("data" in kinds or "state" in kinds) and not set(kinds) <= {"data", "state"}:
+        problem(w, "a RESULT method's outputs are all \"data\" (lane R1 D9: export blocks read after the call) or "
+                   "\"state\" (a new state from an export block, A3.5)")
+    if "state" in kinds and "data" not in kinds:
+        kinds = ["data" if k == "state" else k for k in kinds]
     if "data" not in kinds and len(outs) > 2:
         problem(w, "at most two dst outputs (lane R1 D8: the call's dst and the member's call.y)")
     reads_y = any(isinstance(s, str) and s.startswith("y:") for s in m.get("inputs", []))
@@ -1903,14 +2492,30 @@ def check_method_outputs(e, m, w, params):
         if not _keys(o, METHOD_OUTPUT_KEYS, wo):
             continue
         name = o.get("name")
-        if not isinstance(name, str) or not re.match(r"^[a-z_][a-z0-9_]*$", name) or name in names:
-            problem(wo, "name is an identifier, once per method")
-        names.append(name)
         kind = o.get("kind", "array")
+        # (lane wire-gen: a RESULT field's name is the member's key as Python spells it: a state_dict's "norm.weight",
+        # "A_log"; a dst output's stays an identifier)
+        pattern = r"^[A-Za-z_][A-Za-z0-9_.]*$" if kind in ("data", "state") else r"^[a-z_][a-z0-9_]*$"
+        if not isinstance(name, str) or not re.match(pattern, name) or name in names:
+            problem(wo, "name is an identifier (a RESULT field may hold dots and capitals), once per method")
+        names.append(name)
+        if kind == "state":
+            # lane wire-gen (C55 / WIRE_WAVE1_CONTRACT.md A3.5): a new state read from its export block's two int64
+            # words [kind, member handle] (nn3, lm1), of "family" and class "kind_name"
+            check_state_output(e, m, o, wo, needs_block=True)
+            continue
         if kind not in OUTPUT_KINDS:
             problem(wo, "kind %r (%s)" % (kind, " | ".join(OUTPUT_KINDS)))
-        if o.get("dtype") not in OUTPUT_DTYPES:
-            problem(wo, "dtype %r (%s)" % (o.get("dtype"), " ".join(OUTPUT_DTYPES)))
+        if o.get("dtype") not in (OUTPUT_DTYPES + tuple(d for d in DATA_DTYPES if kind == "data")):
+            problem(wo, "dtype %r (%s; a data output also %s)" % (o.get("dtype"), " ".join(OUTPUT_DTYPES),
+                                                                  " ".join(DATA_DTYPES)))
+        if "text" in o and (o["text"] not in OUTPUT_TEXT_FORMS or o.get("dtype") not in ("U8", "TEXT")):
+            problem(wo, "text is %s, on a U8 / TEXT output (lm1 G2)" % " / ".join(OUTPUT_TEXT_FORMS))
+        for key in ("rank_of", "when", "family", "kind_name", "holds", "per_output"):
+            if key in o:
+                problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
+        if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
+            problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
         shape = o.get("shape")
         if kind == "scalar" and shape is not None:
             problem(wo, "a scalar output has no shape")
@@ -1928,10 +2533,11 @@ def check_method_outputs(e, m, w, params):
         if "positions" in o and o["positions"] is not True:
             problem(wo, "positions takes true (0-based positions: decision (m))")
         shape = None if shape == "member" else shape
-        if isinstance(shape, str) and len(shape.strip("[]").split(",")) > 2:
+        if isinstance(shape, str) and len(shape.strip("[]").split(",")) > (3 if k == 0 and kind == "array" else 2):
             # lane RECONCILE: a member method's output is a member view or an export block (MemberMatrix: rows x
-            # cols); ABI 9's ranks above 2 reach a method with the NN array block (C_LIBRARY_NN_SURFACE.md D2)
-            problem(wo, "a method's output has at most two axes (a member writes a rows x cols view)")
+            # cols); ABI 9's ranks above 2 reach a method with the NN array block (C_LIBRARY_NN_SURFACE.md D2). Lane
+            # wire-gen (WIRE_WAVE1_CONTRACT.md A3.2): output 0 may be rank 3 ([n, t, f], written as n x (t * f))
+            problem(wo, "a method's output has at most two axes (output 0 three: a member writes a rows x cols view)")
         if k == 1 and kind != "data" and o.get("dtype") == "labels":
             # lane RECONCILE: the SECOND dst output is written by the member in a MEMBER dtype (core/member_host_door.mojo
             # `_second_open` refuses -1 at every call); only the first output may be the fit's labels
@@ -1949,6 +2555,101 @@ def check_method_outputs(e, m, w, params):
             problem(wo, "doc is text")
 
 
+def check_state_output(e, m, o, wo, needs_block):
+    """C55 "state" (WIRE_WAVE1_CONTRACT.md A3.5): a new state of `family` and class `kind_name` (an estimator of that
+    family in the schema: `check_estimator_refs` resolves it once every file is read); an admit method's comes from
+    call.out_state (no "block"), another method's from its export block's [kind, member handle] (`needs_block`);
+    "holds": "self" and the method's estimator params whose states the new state holds (C53 keep)."""
+    if "family" not in o or not isinstance(o.get("kind_name"), str):
+        problem(wo, "a state output names its \"family\" and its class \"kind_name\" (C55)")
+    else:
+        try:
+            family_of(str(o["family"]))
+        except SchemaError as err:
+            problem(wo, str(err))
+    if needs_block != ("block" in o):
+        problem(wo, "a state output of an admit method comes from call.out_state (no block); of another method from "
+                    "its export \"block\" [kind, member handle] (A3.5)")
+    elif "block" in o:
+        try:
+            _block_number(o["block"], None)
+        except SchemaError as err:
+            problem(wo, str(err))
+    holds = o.get("holds", [])
+    own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict) and q.get("type") == "estimator"]
+    if not isinstance(holds, list) or not all(h == "self" or h in own for h in holds) or len(set(holds)) != len(holds):
+        problem(wo, "holds lists \"self\" and the method's estimator params whose states the new state holds")
+    for key in ("dtype", "shape", "rank", "rank_of", "text", "per_output", "role", "positions"):
+        if key in o:
+            problem(wo, "a state output has no %s (two int64 words: family, handle)" % key)
+
+
+def check_admit_outputs(e, m, w):
+    """C55 outputs of an admit method (C59): "outputs" a list (empty: Python returns None), each {"name", "kind"} of
+    tensor / int (a dst of one int64), state (a dst of two int64, family / kind_name / holds), tensors / data (RESULT
+    fields the member appends to call.result_sink: data with "dtype", "rank" int / [lo, hi] / "any", "rank_of" a
+    param or array of the method, "text" for U8 / TEXT, "per_output" one field per program output), scalar (the
+    call's value), self, none; "when": {"param": <a method keyword>, "truthy": true} (the output exists only then)."""
+    outs = m.get("outputs")
+    if "output" in m:
+        problem(w, "an admit method's outputs are C55 \"outputs\"")
+    if not isinstance(outs, list):
+        problem(w, "an admit method has \"outputs\": a list (empty when Python returns None)")
+        return
+    names = []
+    own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+    arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)]
+    for k, o in enumerate(outs):
+        wo = "%s outputs[%d]" % (w, k)
+        if not _keys(o, METHOD_OUTPUT_KEYS, wo):
+            continue
+        name = o.get("name")
+        # (lane wire-gen2, nn-scvi W7: one name may be given twice when the two outputs exist under opposite "when"
+        # of one keyword: SCVI.get_elbo's scalar for return_mean=True, the per-cell field otherwise)
+        twin = next((p for p in m["outputs"][:k] if isinstance(p, dict) and p.get("name") == name), None)
+        split = (twin is not None and isinstance(twin.get("when"), dict) and isinstance(o.get("when"), dict)
+                 and twin["when"].get("param") == o["when"].get("param")
+                 and twin["when"].get("truthy") != o["when"].get("truthy") and names.count(name) == 1)
+        if not isinstance(name, str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", name) or (name in names
+                                                                                            and not split):
+            problem(wo, "name is the output's name, once per method (twice only under opposite \"when\")")
+        names.append(name)
+        kind = o.get("kind")
+        if kind not in OUT_KINDS or kind == "array":
+            problem(wo, "kind %r (%s)" % (kind, " | ".join(k2 for k2 in OUT_KINDS if k2 != "array")))
+            continue
+        if "block" in o:
+            problem(wo, "an admit method's output has no export block (the member writes its dst / RESULT field)")
+        if "when" in o:
+            wn = o["when"]
+            if not isinstance(wn, dict) or set(wn) != {"param", "truthy"} or not isinstance(wn.get("truthy"), bool) \
+                    or wn.get("param") not in own:
+                problem(wo, "when is {\"param\": <a keyword of the method>, \"truthy\": true / false} (C55)")
+        if kind == "state":
+            check_state_output(e, m, o, wo, needs_block=False)
+            continue
+        if kind == "data":
+            if o.get("dtype") not in DATA_DTYPES:
+                problem(wo, "a data output's dtype is one of %s" % " ".join(DATA_DTYPES))
+            rank = o.get("rank", "any")
+            if not (rank == "any" or (_is_int(rank) and 0 <= rank <= 8) or (
+                    isinstance(rank, list) and len(rank) == 2 and all(_is_int(x) for x in rank)
+                    and 0 <= rank[0] <= rank[1] <= 8)):
+                problem(wo, "rank is \"any\", an int 0 .. 8 or [min, max]")
+            if "rank_of" in o and o["rank_of"] not in own + arrays:
+                problem(wo, "rank_of names a keyword or an array of the method")
+            if "text" in o and (o["text"] not in OUTPUT_TEXT_FORMS or o.get("dtype") not in ("U8", "TEXT")):
+                problem(wo, "text is %s, on a U8 / TEXT output" % " / ".join(OUTPUT_TEXT_FORMS))
+            if "per_output" in o and o["per_output"] is not True:
+                problem(wo, "per_output takes true (one field per program output)")
+            if "named" in o and o["named"] is not True:
+                problem(wo, "named takes true (the member names the RESULT fields of this output)")
+            continue
+        for key in ("dtype", "shape", "rank", "rank_of", "text", "per_output", "family", "kind_name", "holds"):
+            if key in o:
+                problem(wo, "a %s output has no %s" % (kind, key))
+
+
 def output_words(m, abi):
     """[(name, dtype, rank, block)] of a method's `outputs` (pass 3, 2.6; lane R1 D8 / D9 SchemaMethod.out_names /
     out_dtypes / out_ranks / out_blocks): dtype the MEMBER dtype (-1 the fit's labels), rank 0 scalar / 1 vector / 2
@@ -1956,7 +2657,28 @@ def output_words(m, abi):
     out = []
     for o in m.get("outputs", []):
         kind = o.get("kind", "array")
-        dtype = -1 if o["dtype"] == "labels" or abi is None else dtype_code(abi, o["dtype"])
+        if kind in C55_KINDS or (kind in ("data", "scalar") and "admit" in m):
+            # lane wire-gen (C55, WIRE_WAVE1_CONTRACT.md A4): a tensor id / an int / two state words are int64 (a state
+            # of a non-admit method is read from its export block), several ids int64 [n], a scalar float64; a data
+            # field's rank is its fixed rank, else -3 (the member decides); self / none carry nothing (dtype -1)
+            i64 = 3 if abi is None else dtype_code(abi, "I64")
+            if kind in ("tensor", "int"):
+                out.append((o["name"], i64, 0, -1))
+            elif kind == "state":
+                out.append((o["name"], i64, 1, _block_number(o["block"], abi) if "block" in o else -1))
+            elif kind == "tensors":
+                out.append((o["name"], i64, 1, -1))
+            elif kind == "scalar":
+                out.append((o["name"], 1 if abi is None else dtype_code(abi, "F64"), 0, -1))
+            elif kind == "data":
+                rank = o.get("rank", "any")
+                fixed = rank if _is_int(rank) else (rank[0] if isinstance(rank, list) and rank[0] == rank[1] else -3)
+                code = -1 if o["dtype"] == "entry" else (0 if abi is None else dtype_code(abi, o["dtype"]))
+                out.append((o["name"], code, fixed, -1))
+            else:
+                out.append((o["name"], -1, 0, -1))
+            continue
+        dtype = -1 if o["dtype"] in ("labels", "entry") or abi is None else dtype_code(abi, o["dtype"])
         shape = o.get("shape")
         if o.get("rank") == "call" or shape == "member":
             # W2-GEN (audit-p3-n-geo S-B, audit-p3-n-mixbayes R2-I; ONE word): -2, the member's export decides the rank
@@ -2002,9 +2724,41 @@ def check_attribute(e, a, where):
             problem(w, str(err))
     if "state_fitted" in a and (not _is_int(a["state_fitted"]) or a["state_fitted"] < 0):
         problem(w, "state_fitted is the count of fitted blocks each item carries after its spec block")
-    for key in ("none", "text_block", "dtype_from_block", "positions"):
+    # lane wire-gen2 (lack-a3 W15 / W16, lack-b3 W-DICT, lack-b2 W9)
+    if "none_negative" in a and (a["none_negative"] is not True or "at" not in a):
+        problem(w, "none_negative takes true, with \"at\" (a negative element reads as None)")
+    if "state_blocks" in a:
+        sb = a["state_blocks"]
+        if not a.get("state") or not isinstance(sb, list) or not sb:
+            problem(w, "state_blocks is a nonempty list of block names, on a \"state\": true attribute")
+        else:
+            for b in sb:
+                try:
+                    _block_number(b, None)
+                except SchemaError as err:
+                    problem(w, str(err))
+    if "dict_keys" in a and (not isinstance(a["dict_keys"], list) or not all(isinstance(x, str) for x in a["dict_keys"])
+                             or a.get("dtype") != "F64" or "block" not in a):
+        problem(w, "dict_keys is a list of texts, on a float64 block attribute (answered as a dict)")
+    if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
+        problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
+    for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
+    if a.get("self") and "c_pending" not in a:
+        # misc-b W3: the C reader refuses it (c_pending's text: the caller holds the state's own handle); an adapter
+        # answers the estimator object itself
+        problem(w, "self goes with c_pending (the C reader's refusal; an adapter answers the estimator itself)")
+    if "text" in a and (a["text"] not in ("json", "utf8") or a.get("dtype") not in ("U8", "text")):
+        problem(w, "text is json / utf8, on a U8 attribute (lm1 G2)")
+    if "ragged_lengths" in a:
+        if "block" not in a or a.get("dtype") != "U8":
+            problem(w, "ragged_lengths (the I64 lengths block of a list of byte strings) goes with a U8 block (lm1 G5)")
+        else:
+            try:
+                _block_number(a["ragged_lengths"], None)
+            except SchemaError as err:
+                problem(w, str(err))
     if a.get("dtype_from_block") and "block" not in a:
         problem(w, "dtype_from_block (each read answers its dtype: F64 / I64 / TEXT) goes with block")
     if "compose" in a:
@@ -2413,6 +3167,8 @@ def load_all():
     families = family_numbers()
     routed = routed_families()
     abi = abi_numbers()
+    _ABI.clear()
+    _ABI.update(abi)
     estimators = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
         doc = parse_json(path)
@@ -2446,6 +3202,12 @@ def load_all():
     if not _PROBLEMS:
         for e in estimators:
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
+            # C60 (lane sparse W.1): a method whose sparse rule is not refuse takes the caller's sparse descriptor
+            # (SCHEMA_INPUT_SPARSE or-ed into its inputs mask)
+            e["_methods"] = [words if words is None or not sparse_rule_of(e, m)
+                             or sparse_rule_of(e, m)["rule"] == "refuse"
+                             else (words[0], words[1], words[2] | INPUT_BITS["sparse"]) + tuple(words[3:])
+                             for m, words in zip(e["methods"], e["_methods"])]
             e["_outputs"] = {m["name"]: output_words(m, abi) for m in e["methods"] if "outputs" in m}
             e["_attributes"] = [attribute_words(a, abi) for a in e["attributes"]]
     names = [e.get("name") for e in estimators]
@@ -2465,6 +3227,13 @@ def method_words(m, abi):
     if m.get("op") == "NAMES":
         # decision (a): no member call; a RESULT of one TEXT field (SCHEMA_DTYPE_TEXT 5)
         return None if abi is None else (OP_NAMES, 0, INPUT_BITS["no_x"], OUTPUT_FORMS["result"], 5, ROLES["values"])
+    if "admit" in m:
+        # lane wire-gen (C59): no X, no y, no option words: the reader hands the finals, the array block and the dst
+        # block to the member (WIRE_WAVE1_CONTRACT.md A3.4); the method's form is "result" (its data / tensors fields
+        # go to the call's RESULT), its outputs are the C55 lists (`method_pass3_lines`)
+        if abi is None:
+            return None
+        return abi["OP_" + m["op"]], 0, INPUT_BITS["no_x"], OUTPUT_FORMS["result"], 0, ROLES["values"]
     mask = 0
     has_x = False
     for spec in m["inputs"]:
@@ -2513,11 +3282,15 @@ def method_words(m, abi):
         # mojolearn_member_call; the second is the member's call.y, lane R1 D8); a RESULT method (data outputs) has
         # the form SCHEMA_OUTPUT_RESULT (D9)
         first = m["outputs"][0] if isinstance(m["outputs"], list) and m["outputs"] else {}
-        if not isinstance(first, dict) or first.get("dtype") not in OUTPUT_DTYPES:
-            raise SchemaError("outputs[0] has a dtype of %s" % " ".join(OUTPUT_DTYPES))
-        kind0 = first.get("kind", "array")
-        form = "scalar" if kind0 == "scalar" else ("result" if kind0 == "data" else "rows")
-        dtype = -1 if first["dtype"] == "labels" or abi is None else dtype_code(abi, first["dtype"])
+        kind0 = first.get("kind", "array") if isinstance(first, dict) else "array"
+        if kind0 == "state":
+            # lane wire-gen (A3.5): a new state from an export block: a RESULT method's, its words int64
+            first = dict(first, dtype="I64")
+        allowed = OUTPUT_DTYPES + (DATA_DTYPES if kind0 in ("data", "state") else ())
+        if not isinstance(first, dict) or first.get("dtype") not in allowed:
+            raise SchemaError("outputs[0] has a dtype of %s" % " ".join(allowed))
+        form = "scalar" if kind0 == "scalar" else ("result" if kind0 in ("data", "state") else "rows")
+        dtype = -1 if first["dtype"] in ("labels", "entry") or abi is None else dtype_code(abi, first["dtype"])
         role = first.get("role", "values")
         if role not in ROLES:
             raise SchemaError("role %r (%s)" % (role, " | ".join(ROLES)))
@@ -2580,7 +3353,7 @@ def attribute_words(a, abi):
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
             return -1
-        return abi[dtype_name]
+        return dtype_code(abi, dtype_name)
     if "shape_by_word" in a:
         # audit-p3-m-mix S1: the attribute's rank chosen by a NEW word's value (GaussianMixture covariances_ by
         # covariance_type): {"at": NEW word, "shapes": [shape of value 0, of value 1, ...]}; the static rank stays
@@ -2656,7 +3429,12 @@ def attribute_words(a, abi):
         if "state_family" in a:
             # audit-p3-n-surv SN-STATE (W2-GEN; SchemaAttribute.state_family / state_fitted, W2-CORE)
             extra["state_family"] = a["state_family"]
+        if "state_family" in a or "state_fitted" in a:
+            # (lane wire-gen2, lack-a3 W16: state_fitted is written whenever given, not only under state_family)
             extra["state_fitted"] = int(a.get("state_fitted", 0))
+        if "state_blocks" in a:
+            # lack-a3 W16: the import block names of each item (SchemaAttribute.state_blocks)
+            extra["state_blocks"] = [_block_number(b, abi) for b in a["state_blocks"]]
         return ATTR_SOURCES["state"], _block_number(a.get("block"), abi), 0, rank, dt(), extra
     if "constant" in a or "constant_text" in a:
         if "constant_text" in a:
@@ -2814,6 +3592,7 @@ functions of their arguments, no state (a second image compiling this file in ho
 from std.math import inf, nan
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute, SchemaCond, SchemaForm, SchemaGate,
+    SchemaArray,
 %s
 )
 '''
@@ -2924,6 +3703,18 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         if n == 1:  # the second split32 target (the CNN layout seed)
             lines.append("    %s.packs2.append(%d)" % (v, index))
             continue
+        if kind == "state_words":
+            # lane wire-gen (nn3 WIRING 4, WIRE_WAVE1_CONTRACT.md A4 SchemaParam.state_word): the reader packs the
+            # nested state's five words from its handle; no pack code
+            lines.append("    %s.state_word = %d" % (v, index))
+            continue
+        if kind == "word_bits_option":
+            # lane wire-gen2 (lack-b3 W-SRC; SchemaParam.handle_option, contract B5): the reader writes the given
+            # state's C handle bits into option word `index` (0 for None); no pack code
+            if p.get("type") != "estimator":
+                raise SchemaError("%s: pack word_bits_option is an estimator param's (lack-b3 W-SRC)" % p["name"])
+            lines.append("    %s.handle_option = %d" % (v, index))
+            continue
         lines.append("    %s.pack = %s" % (v, PACKS["word" if kind == "option" else kind]))
         if kind == "word_and_bits":
             lines.append("    %s.index = %d" % (v, index[0]))
@@ -2939,6 +3730,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
             lines.append("    %s.%s = %d" % (v, field, p[key]))
     if "none_flag_value" in p:
         lines.append("    %s.none_flag_value = %s" % (v, mojo_float(p["none_flag_value"])))
+    if p.get("keep") is False:
+        lines.append("    %s.keep_value = False" % v)  # lane wire-gen2 (A10.4): the record keeps no copy
     if t in ("numbers", "number_list", "int_list"):
         lines.append("    %s.length = %d" % (v, p.get("length", -1)))
         if "length_text" in p:
@@ -2963,7 +3756,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:
         # C9: the alias fixes it (its value is the default above) and its signature has no such keyword
         lines.append("    %s.alias_fixed = True" % v)
-    if "none" in p:
+    if "none" in p and t != "tensor":
+        # (a tensor param's "none": true is its None kind text "": `kind_texts`, lane wire-gen)
         lines.append("    %s.none_number = %s" % (v, mojo_float(p["none"])))
     for key, field in (("min", "low"), ("max", "high")):
         if key in p:
@@ -3150,6 +3944,19 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.call_ops.append(%d)" % (v, words[0]))
         lines.append("    %s.call_ops.append(%d)" % (v, query))
     reading_lines(lines, p, v, e, j, texts)
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md A4): C52 a tensor id list, C58 a path, a BYTES value (A3.3), nn3's
+    # named arrays delivered to a method
+    if t == "tensor":
+        if p.get("list"):
+            lines.append("    %s.tensor_list = True" % v)
+        if p.get("scalar_as_list") == "all":
+            lines.append("    %s.tensor_scalar_list = True" % v)
+    if "path" in p:
+        lines.append("    %s.path = %d" % (v, PATH_CODES[p["path"]]))
+    if p.get("bytes"):
+        lines.append("    %s.takes_bytes = True" % v)
+    if t == "named_arrays":
+        lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
     # C6 lists
     if "length_rule" in p:
         lines.append("    %s.length_rule = 1" % v)
@@ -3224,6 +4031,14 @@ def reading_lines(lines, p, v, e, j, texts):
                     v, kind, mojo_float(number), mojo_str(text)))
     if p.get("fitted") == "prefit":
         lines.append("    %s.est_prefit = True" % v)
+    if p.get("fitted", "clone") != "clone":
+        # lane wire-gen (C53, WIRE_WAVE1_CONTRACT.md A4): SCHEMA_FITTED_PREFIT 1 (beside est_prefit) / _BORROW 2 /
+        # _KEEP 3; the family and the classes a borrowed / kept state must have
+        lines.append("    %s.est_fitted = %d" % (v, FITTED_CODES[p["fitted"]]))
+    if "family" in p:
+        lines.append("    %s.est_family = %d" % (v, family_of(p["family"])))
+    for name in p.get("kinds", []):
+        lines.append("    %s.est_kinds.append(%s)" % (v, mojo_str(name)))
     if "prefit_when" in p:
         lines.append("    %s.est_prefit_when = %d" % (v, cond_of(e, p["prefit_when"], j, p["stage"])))
     if p.get("named"):
@@ -3354,6 +4169,12 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.aux_lent = True")   # pass 3 (lane R1 D11)
     if e.get("aux_slot") == "eval_x":
         out.append("    e.aux_eval_x = True")  # M-MANI SN3 (W1C-CORE's SchemaEstimator.aux_eval_x)
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md A4): C59's admission function (documentation; the core dispatches by
+    # family) and C56's constructed estimator (its table index)
+    if "admit" in e:
+        out.append("    e.admit = String(%s)" % mojo_str(e["admit"]))
+    if "constructs" in e:
+        out.append("    e.constructs = %d" % e["_constructs_index"])
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
@@ -3426,9 +4247,18 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if "state_family" in extra:
             # audit-p3-n-surv SN-STATE (SchemaAttribute.state_family / state_fitted, W2-CORE)
             body.append("    a%d.state_family = %d" % (k, family_of(extra["state_family"])))
+        if "state_fitted" in extra:
             body.append("    a%d.state_fitted = %d" % (k, extra["state_fitted"]))
+        for b in extra.get("state_blocks", []):
+            body.append("    a%d.state_blocks.append(%d)" % (k, b))  # lack-a3 W16
+        if a.get("none_negative"):
+            body.append("    a%d.none_negative = True" % k)  # lack-a3 W15 (SchemaAttribute.none_negative)
         if a.get("dtype_from_block"):
             body.append("    a%d.dtype_from_block = True" % k)  # audit-p3-n-mixbayes R2-G (SchemaAttribute)
+        if "ragged_lengths" in a:
+            # lm1 G5 (lane wire-gen, WIRE_WAVE1_CONTRACT.md B: SchemaAttribute.ragged_block): the I64 lengths block
+            # splitting this U8 block into byte strings
+            body.append("    a%d.ragged_block = %d" % (k, _block_number(a["ragged_lengths"], _ABI)))
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
@@ -3455,6 +4285,13 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
+    # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
+    absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
+                 and o.get("absent_when_empty"))
+    if absent:
+        out.append("    m%d.out_absent_when_empty = %d" % (k, absent))
+    out += wave1_method_lines(e, m, k, texts)
     if m.get("query") is not None:
         rule, size_op = query_size_rule(e, m)
         out.append("    m%d.size_rule = %d" % (k, rule))
@@ -3465,7 +4302,9 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("op") == "NAMES":
         # decision (a) (W1C-CORE's SchemaMethod names_attribute / names_axis / names_prefix)
         spec = m["names"]
-        out.append("    m%d.names_attribute = %d" % (k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
+        if "attribute" in spec:  # (lack-a2 W11: stacking / keep_indicator may read no attribute)
+            out.append("    m%d.names_attribute = %d" % (
+                k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
         if spec.get("axis", 0):
             # (W1C-CORE: -2 is "one", one name, Python's NAMES_AXIS_ONE)
             out.append("    m%d.names_axis = %d" % (k, -2 if spec["axis"] == "one" else spec["axis"]))
@@ -3485,6 +4324,89 @@ def method_pass3_lines(e, m, k, texts):
         name = "FIT" if m["name"] == "fit" else _what(m["name"])
         out.append("    m%d.missing_y = %s" % (k, texts.add("SCHEMA_TEXT_%s_%s_MISSING_Y" % (c_name(e["name"]), name),
                                                             text)))
+    return out
+
+
+def wave1_method_lines(e, m, k, texts):
+    """Lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md A4 / B): a method's wave-1 table lines, written only when the
+    method uses the form (every existing table keeps its lines): C59 `admit`; C54 `arrays` (SchemaArray), `arrays_named`,
+    `arrays_unknown_text`; C55 `out_kinds` / `out_state_index` / `out_holds` / `out_hold_params` / `out_when`, aligned
+    with out_names, for a method with an output of a C55 kind (or an admit method); C60 `sparse_*`; the names rule's
+    `names_kind` / `names_block` / `names_word` / `names_unfitted` (`method_pass3_lines` writes the rest of NAMES)."""
+    out = []
+    if "admit" in m:
+        out.append("    m%d.admit = True" % k)
+    arrays = m.get("arrays", [])
+    names = [a["name"] for a in arrays]
+    for a in arrays:
+        rank = a.get("rank", [0, 8])
+        lo, hi = (rank, rank) if _is_int(rank) else (rank[0], rank[1])
+        mask = 0
+        for d in a.get("dtypes", ["F32"]):
+            mask |= ARRAY_DTYPE_BITS[d]
+        out.append("    m%d.arrays.append(SchemaArray(%s, %d, %d, %d, %d, %s, %s))" % (
+            k, mojo_str(a["name"]), ARRAY_ROLES[a.get("role", "input")], mask, lo, hi,
+            "True" if a.get("optional") else "False", "True" if a.get("variadic") else "False"))
+        j = names.index(a["name"])
+        if "same_count_as" in a:
+            out.append("    m%d.arrays[%d].same_count_as = %d" % (k, j, names.index(a["same_count_as"])))
+        for x in a.get("extents") or []:
+            # lane wire-gen2 (contract A10.1): SchemaArray.shape, one extent text each
+            out.append("    m%d.arrays[%d].shape.append(String(%s))" % (k, j, mojo_str(x)))
+        if a.get("shape"):
+            rule, other = a["shape"].split(":", 1)
+            out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
+            out.append("    m%d.arrays[%d].shape_of = %d" % (k, j, names.index(other)))
+    if m.get("named"):
+        out.append("    m%d.arrays_named = True" % k)
+    if "unknown_text" in m:
+        out.append("    m%d.arrays_unknown_text = %s" % (k, texts.add("SCHEMA_TEXT_%s_METHOD_%s_UNKNOWN_ARRAY" % (
+            c_name(e["name"]), _what(m["name"])), m["unknown_text"])))
+    outs = m.get("outputs") or []
+    if "admit" in m or any(o.get("kind") in C55_KINDS for o in outs):
+        params = [q["name"] for q in m.get("params", [])]
+        for o in outs:
+            kind = o.get("kind", "array")
+            code = OUT_KINDS["array"] if kind in ("array",) or (kind in ("data", "scalar") and "admit" not in m) \
+                else OUT_KINDS[kind]
+            out.append("    m%d.out_kinds.append(%d)" % (k, code))
+            out.append("    m%d.out_state_index.append(%d)" % (k, o.get("_state_index", -1) if kind == "state" else -1))
+            holds = o.get("holds", [])
+            out.append("    m%d.out_holds.append(%d)" % (k, 1 if "self" in holds else 0))
+            out.append("    m%d.out_hold_params.append(%s)" % (k, mojo_str(",".join(h for h in holds if h != "self"))))
+            # (the index of the method keyword whose truthy final value makes the output exist; -1 always written:
+            # C55's "when" names a method keyword, which no estimator cond can name; WIRE_WAVE1_CONTRACT.md B)
+            # (lane wire-gen2, nn-scvi W7: a FALSY "when" is written -2 - index: the output exists when that keyword's
+            # final is falsy; contract B5)
+            if "when" in o:
+                at = params.index(o["when"]["param"])
+                out.append("    m%d.out_when.append(%d)" % (k, at if o["when"].get("truthy", True) else -2 - at))
+            else:
+                out.append("    m%d.out_when.append(-1)" % k)
+    sparse = sparse_rule_of(e, m)
+    if any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", [])):
+        # C60 (lane sparse W.1): EVERY method with an X input writes its rule, 0 (refuse, scikit-learn's refusal in
+        # the estimator's words) when no "sparse" applies (the core's one admission decides: core/member_host_sparse.mojo)
+        out.append("    m%d.sparse_rule = %d" % (k, SPARSE_RULES[sparse["rule"]] if sparse else 0))
+        if sparse:
+            if sparse.get("form", "descriptor") != "descriptor":
+                out.append("    m%d.sparse_form = %d" % (k, SPARSE_FORMS[sparse["form"]]))
+            if "when" in sparse:
+                out.append("    m%d.sparse_hook = %d" % (k, SPARSE_HOOKS[sparse["when"]]))
+            if sparse.get("sorted"):
+                out.append("    m%d.sparse_sorted = True" % k)
+            if sparse.get("output", "dense") != "dense":
+                out.append("    m%d.sparse_output = %d" % (k, SPARSE_OUTPUTS[sparse["output"]]))
+    if m.get("op") == "NAMES":
+        spec = m["names"]
+        if spec.get("kind", "prefixed") != "prefixed":
+            out.append("    m%d.names_kind = %d" % (k, NAMES_KINDS[spec["kind"]]))
+        if "block" in spec:
+            out.append("    m%d.names_block = %d" % (k, _block_number(spec["block"], _ABI)))
+        if "word" in spec:
+            out.append("    m%d.names_word = %d" % (k, spec["word"]))
+        if spec.get("unfitted"):
+            out.append("    m%d.names_unfitted = True" % k)
     return out
 
 
@@ -3685,12 +4607,16 @@ def c_text(estimators, digest):
             if m["op"] == "NAMES":
                 # decision (a): the core's names form, no member op (mojolearn_member_call_named answers a RESULT)
                 out.append(" *   %-18s names of %s axis %s (%s) -> RESULT text \"names\"%s" % (
-                    m["name"], m["names"]["attribute"], m["names"].get("axis", 0), kw.lstrip(", "), pend))
+                    m["name"], m["names"].get("attribute", m["names"].get("kind")), m["names"].get("axis", 0),
+                    kw.lstrip(", "), pend))
                 continue
+            # (lane wire-gen: a C55 output shows its kind; an admit method its array block and "admit")
             shown = m["output"] if "output" in m else "(%s)" % ", ".join(
-                "%s %s%s" % (o["name"], o["dtype"], o.get("shape") or "") for o in m["outputs"])
-            out.append(" *   %-18s MOJOLEARN_OP_%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo,
-                                                                       ", ".join(m["inputs"]), kw, shown, pend))
+                "%s %s%s" % (o["name"], o.get("dtype", o.get("kind")), o.get("shape") or "") for o in m["outputs"])
+            ins = list(m["inputs"]) + ["%s[]" % a["name"] for a in m.get("arrays", [])]
+            adm = " admit" if "admit" in m else ""
+            out.append(" *   %-18s MOJOLEARN_OP_%s%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo, adm,
+                                                                         ", ".join(ins), kw, shown, pend))
         out.append(" * %s attributes:" % e["name"])
         for a in e["attributes"]:
             src = (("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else
@@ -3751,7 +4677,7 @@ def manifest_input(spec):
 
 def manifest_param(p, keyword_only):
     entry = {"name": p["name"], "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
-             "stage": p["stage"], "doc": p["doc"]}
+             "stage": p["stage"], "doc": p.get("doc", "")}
     # W2-GEN (manifest only): 0-based positions (decision (m): R / Julia convert), a **kwargs keyword (R2-F8b), Python's
     # out= of a function (S-DST-OF: the adapters pass the caller's array as that output's dst)
     for key in ("positions", "kwarg"):
@@ -3771,6 +4697,33 @@ def manifest_param(p, keyword_only):
     if c is not None:
         entry["choices"] = c
     entry.update(manifest_reading(p))
+    # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): C52 a tensor id (an adapter maps its language's tensor
+    # object to the id; a list to a TENSORS value), nn3's named arrays (the constructor's dict travels as the
+    # "delivered_by" method's named array block), C58 a path, a method keyword Python takes keyword-only, a BYTES value,
+    # a text an adapter json-encodes
+    if p["type"] == "tensor":
+        entry["reading"] = "tensor"
+        entry["list"] = bool(p.get("list"))
+        entry["none"] = p.get("none") is True
+    elif p["type"] == "named_arrays":
+        entry["reading"] = "named_arrays"
+        entry["delivered_by"] = p["delivered_by"]
+    if "path" in p:
+        entry["path"] = p["path"]
+    if p.get("keyword_only"):
+        entry["keyword_only"] = True
+    if p.get("bytes"):
+        entry["bytes"] = True
+    if p.get("json_text"):
+        entry["json_text"] = True
+    # lane wire-gen2 (lack-a2 W10): the adapters route this keyword's value into the array block (a tuple's items, or
+    # a list of tuples' items, under the repeated key), never as a keyword value
+    if p.get("array_block"):
+        entry["array_block"] = True
+        if "tuple_items" in p:
+            entry["tuple_items"] = p["tuple_items"]
+    if p.get("keep") is False:
+        entry["lent"] = True  # lane wire-gen2 (A10.4): the adapters pass the array MOJOLEARN_VALUE_LENT
     return entry
 
 
@@ -3790,6 +4743,10 @@ def manifest_reading(p):
         out["fitted"] = p.get("fitted", "clone")
         if "prefit_when" in p:
             out["prefit_when"] = True  # the cond itself is the core's (the reader evaluates it)
+        # lane wire-gen (C53): the family / classes a borrowed or kept state must have
+        for key in ("family", "kinds"):
+            if key in p:
+                out[key] = p[key]
     if "default_estimator" in p:
         out["default_estimator"] = {"name": p["default_estimator"]["name"],
                                     "params": dict(p["default_estimator"].get("params") or {})}
@@ -3810,8 +4767,10 @@ def positional_order(m, inputs):
     if "X" not in names:
         return names
     head = ["X"]
+    # (lack-b W8, lane wire-gen: "python_no_y" inserts no ignored y: HMM.fit(X, lengths), Pelt.fit(signal), ALS.fit;
+    # a real y input stays)
     if (m["op"] in ("FIT", "PARTIAL_FIT") or (m["op"] == "SCORE" and m.get("query") is None)
-            or "y" in names):
+            or "y" in names) and not (m.get("python_no_y") and "y" not in names):
         head.append("y")
     if "classes" in names:
         head.append("classes")
@@ -3820,6 +4779,8 @@ def positional_order(m, inputs):
 
 def manifest_method(m):
     inputs = [manifest_input(spec) for spec in m["inputs"]]
+    if "admit" in m:
+        return manifest_admit_method(m, inputs)
     if m["op"] == "NAMES":
         # decision (a): a RESULT of one TEXT field "names" (the feature names, one per column)
         output = {"form": "result", "dtype": "text", "shape": None}
@@ -3828,7 +4789,8 @@ def manifest_method(m):
         # "outputs" lists every one
         first = m["outputs"][0]
         kind = first.get("kind", "array")
-        output = {"form": {"scalar": "scalar", "data": "result"}.get(kind, "rows"), "dtype": first["dtype"],
+        output = {"form": {"scalar": "scalar", "data": "result", "state": "result"}.get(kind, "rows"),
+                  "dtype": first.get("dtype", "I64"),
                   "shape": first.get("shape")}
     elif m["output"] == "self":
         output = {"form": "self", "dtype": None, "shape": None}
@@ -3842,11 +4804,33 @@ def manifest_method(m):
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])
+    # lack-a W1 (lane wire-gen): python_positional may name inputs and python_unused names; the positional order is
+    # the inputs' order less those, then python_positional's (Python's own order: ARIMA.predict(start, end, exog),
+    # IPWEstimator.fit(X, treatment, y): causal D3)
+    # A python_positional that names an INPUT is the WHOLE positional order (an input it leaves out is keyword-only in
+    # Python: DRLearner.fit(Y, T, *, X=None, ...)); one naming keywords only follows the inputs (the old rule)
+    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_unused") or []) for n in by_position)
+    head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
-           "positional": positional_order(m, inputs) + by_position}
+           "positional": head + by_position}
     for key in ("python_name", "nested_result", "python_function"):
         if key in m:
             out[key] = m[key]
+    if "python_unused" in m:
+        out["unused"] = list(m["python_unused"])  # Python's template: name=None, passed nowhere; others skip it
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
+    for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
+                "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
+                "python_property_setter", "python_attribute_setters", "python_star"):
+        if key in m:
+            out[key] = copy.deepcopy(m[key])
+    for key in ("python_no_y", "dict_keywords"):
+        if m.get(key):
+            out[key] = True
+    if "arrays" in m:
+        out["arrays"] = [manifest_array(a) for a in m["arrays"]]
+        if m.get("named"):
+            out["arrays_named"] = True
     if "input_names" in m:
         out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
     if by_position:
@@ -3868,15 +4852,7 @@ def manifest_method(m):
         # fit_transform take the fit method's too, they pass theirs to fit); W2-GEN: but python_positional's
         out["params"] = [manifest_param(q, q["name"] not in by_position) for q in m["params"]]
     if "outputs" in m:
-        out["outputs"] = []
-        for o in m["outputs"]:
-            item = {"name": o["name"], "kind": o.get("kind", "array"), "dtype": o["dtype"],
-                    "shape": o.get("shape"), "role": o.get("role", "values")}
-            if o.get("positions"):
-                item["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
-            if o.get("rank") == "call" or o.get("shape") == "member":
-                item["rank"] = "call"  # the RESULT field's rank is the call's (mojolearn_result_shape)
-            out["outputs"].append(item)
+        out["outputs"] = [manifest_output(o) for o in m["outputs"]]
     if m["op"] == "NAMES":
         out["outputs"] = [{"name": "names", "kind": "data", "dtype": "text", "shape": None, "role": "values"}]
     if m.get("second_in_weights"):
@@ -3887,6 +4863,75 @@ def manifest_method(m):
         # audit-p3-n-split R2-4: a Python protocol method (ParameterGrid's __len__ / __iter__ / __getitem__): each
         # template maps it to its language's idiom (Python the dunder, C++ size / items / at, Go Len / Items / At,
         # Rust len / items / get, Julia Base.length / iterate / getindex, R length / as.list / [[, Mojo __len__ ...)
+        out["protocol"] = PROTOCOLS[m["name"]]
+    return out
+
+
+def manifest_output(o):
+    """A method output's manifest entry (pass 3, 2.6; lane wire-gen C55: the kinds tensor / tensors / state / int /
+    self / none beside array / scalar / data; a state's "family" / "kind_name" / "holds"; a U8 / TEXT field's "text";
+    a data field's "rank" ([lo, hi] / "any" / int / "call"), "rank_of", "per_output"; "when")."""
+    kind = o.get("kind", "array")
+    item = {"name": o["name"], "kind": kind,
+            "dtype": o.get("dtype", {"tensor": "I64", "int": "I64", "tensors": "I64", "state": "I64",
+                                     "scalar": "F64"}.get(kind)),
+            "shape": o.get("shape"), "role": o.get("role", "values")}
+    if o.get("positions"):
+        item["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
+    if o.get("rank") == "call" or o.get("shape") == "member":
+        item["rank"] = "call"  # the RESULT field's rank is the call's (mojolearn_result_shape)
+    elif "rank" in o:
+        item["rank"] = copy.deepcopy(o["rank"])
+    for key in ("text", "rank_of", "family", "kind_name", "holds", "when"):
+        if key in o:
+            item[key] = copy.deepcopy(o[key])
+    if o.get("per_output"):
+        item["per_output"] = True
+    if o.get("absent_when_empty"):
+        item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
+    if o.get("named"):
+        item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
+    return item
+
+
+def manifest_array(a):
+    """A C54 array's manifest entry: name, role, dtypes, rank [lo, hi], optional, variadic, same_count_as, shape."""
+    rank = a.get("rank", [0, 8])
+    out = {"name": a["name"], "role": a.get("role", "input"), "dtypes": list(a.get("dtypes", ["F32"])),
+           "rank": [rank, rank] if _is_int(rank) else list(rank),
+           "optional": bool(a.get("optional")), "variadic": bool(a.get("variadic"))}
+    for key in ("same_count_as", "shape"):
+        if key in a:
+            out[key] = a[key]
+    if "extents" in a:
+        out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
+    return out
+
+
+def manifest_admit_method(m, inputs):
+    """C59 (lane wire-gen, WIRE_WAVE1_CONTRACT.md G2 / A3.4): an admit method's manifest entry: "call": "admit", its
+    keyword params in Python's order (positional first, keyword_only after), its array block, its C55 outputs."""
+    out = {"name": m["name"], "op": m["op"], "fit_output": None, "inputs": inputs, "call": "admit",
+           "output": {"form": "result", "dtype": None, "shape": None, "role": "values"},
+           # (Python's positional order: the named arrays (tensor(x)), the params that are not keyword-only, then the
+           # variadic array list (run(program, *arrays)))
+           "positional": [a["name"] for a in m.get("arrays", []) if not a.get("variadic")]
+           + [q["name"] for q in m.get("params", []) if not q.get("keyword_only")]
+           + [a["name"] for a in m.get("arrays", []) if a.get("variadic")],
+           "query": m.get("query"),
+           "params": [manifest_param(q, bool(q.get("keyword_only"))) for q in m.get("params", [])],
+           "outputs": [manifest_output(o) for o in m.get("outputs", [])]}
+    for key in ("python_name", "c_pending",
+                # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
+                "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
+                "python_required", "none_positional"):
+        if key in m:
+            out[key] = copy.deepcopy(m[key])
+    if "arrays" in m:
+        out["arrays"] = [manifest_array(a) for a in m["arrays"]]
+        if m.get("named"):
+            out["arrays_named"] = True
+    if m["name"] in PROTOCOLS:
         out["protocol"] = PROTOCOLS[m["name"]]
     return out
 
@@ -4093,6 +5138,40 @@ def functions_manifest(functions):
     return [f["_manifest"] for f in functions]
 
 
+#: the old package's modules read for docstrings, parsed once per generator run ({repo path: ast.Module or None})
+_DOC_TREES = {}
+
+
+def docstring_param_doc(e, m, name):
+    """Lane wire-gen2: the doc of an admit method's keyword that the schema leaves empty, from the old package's
+    docstring of the method (e["python"], the class of e's name, the method's Python name): the first sentence that
+    names ``name``, else the docstring's first sentence, else "" (no docstring). Whitespace joined; read once a run."""
+    rel = e.get("python")
+    if not isinstance(rel, str):
+        return ""
+    if rel not in _DOC_TREES:
+        path = REPO / rel
+        try:
+            _DOC_TREES[rel] = ast.parse(path.read_text()) if path.exists() else None
+        except SyntaxError:
+            _DOC_TREES[rel] = None
+    tree = _DOC_TREES[rel]
+    if tree is None:
+        return ""
+    cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == e.get("name")), None)
+    owner = cls.body if cls is not None else tree.body
+    fn_name = m.get("python_name", m.get("name"))
+    fn = next((n for n in owner if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
+    doc = ast.get_docstring(fn) if fn is not None else None
+    if not doc:
+        return ""
+    text = " ".join(doc.split("Example")[0].split())
+    sentences = [s.strip() + ("" if s.strip().endswith(".") else ".") for s in re.split(r"(?<=\.)\s+", text)
+                 if s.strip()]
+    mark = "``%s``" % name
+    return next((s for s in sentences if mark in s), sentences[0] if sentences else "")
+
+
 def manifest_estimators(estimators):
     """The manifest body up to and with "estimators"."""
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
@@ -4102,7 +5181,10 @@ def manifest_estimators(estimators):
                            "integers": 11, "texts": 12,
                            # W2 (W2-CAPI's MOJOLEARN_VALUE_DATETIMES / _CALLABLE): datetime64[ns] values; a callable
                            # (refused by the core in the parameter's words, never by an adapter)
-                           "datetimes": 13, "callable": 14},
+                           "datetimes": 13, "callable": 14,
+                           # ABI 13 (WIRE_WAVE1_CONTRACT.md A3.3): C52's tensor-id list (integers[i] the count,
+                           # handles[i] the ids) and a list of byte strings that may hold NUL (lm1)
+                           "tensors": 10, "bytes": 15},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive)
            "value_flags": {"lent": 256},
@@ -4136,6 +5218,19 @@ def manifest_estimators(estimators):
                  "routed": e["_routed"], "c_pending": e.get("c_pending"),
                  "params": params, "methods": [manifest_method(m) for m in e["methods"]],
                  "attributes": []}
+        # lane wire-gen2: an admit method's keyword with no doc of its own takes it from the OLD package's docstring of
+        # that method (the sentence naming ``<keyword>``; the docstring's first sentence when none names it)
+        for mm, m in zip(entry["methods"], e["methods"]):
+            if mm.get("call") == "admit":
+                for q in mm.get("params") or []:
+                    if not q.get("doc"):
+                        q["doc"] = docstring_param_doc(e, m, q["name"]) (its own, else the estimator's for an F32 / F64
+        # X method): {"rule", "output"} the templates read (a sparse X taken; "same" / "csr" answered sparse). It was
+        # in the table only, so no template saw it
+        for mm, m in zip(entry["methods"], e["methods"]):
+            rule = sparse_rule_of(e, m)
+            if rule and rule.get("rule") != "refuse":
+                mm["sparse"] = {"rule": rule["rule"], "output": rule.get("output", "dense")}
         if "_alias" in e:
             entry["alias_of"] = e["_alias"]["of"]
         if e.get("fixture", "shared") != "shared":
@@ -4149,18 +5244,39 @@ def manifest_estimators(estimators):
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
         entry["modules"] = estimator_modules(e, layout)
         served, tag = formats.get(e["name"], (False, None))
+        if not served and isinstance(e.get("model_file"), str):
+            # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)
+            served, tag = True, e["model_file"]
         entry["model_file"] = served
         entry["model_format"] = tag
         for key in ("python_def", "construct_input"):
             if key in e:
                 entry[key] = e[key]
+        # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static
+        # constructor), nn3's construction through a method's named array block, a class with no fit, Python's
+        # results class of the fitted estimator, C57's receivers (documentation), C59 a family of typed admissions
+        if "constructs" in e:
+            entry["constructs"] = e["constructs"]
+            if e["name"].startswith(e["constructs"] + "."):
+                entry["constructor"] = e["name"][len(e["constructs"]) + 1:]
+        for key in ("construct_with", "receivers"):
+            if key in e:
+                entry[key] = copy.deepcopy(e[key])
+        if e.get("predict_only"):
+            entry["predict_only"] = True
+        if "result_class" in e:
+            entry["result_class"] = {k: v for k, v in e["result_class"].items() if k != "note"}
+        if "admit" in e:
+            entry["admit"] = True
         for a, w in zip(e["attributes"], e["_attributes"]):
             attr = {"name": a["name"], "shape": a["shape"], "rank": w[3], "dtype": a["dtype"], "doc": a["doc"]}
             if "as" in a:
                 # the dtype the core SERVES it as (C26: a float64 word given as an int64 / a bool): an adapter that
                 # read "dtype" alone took int64 bytes for float64 ones (lane AUDIT-GEN)
                 attr["as"] = a["as"]
-            if "c_pending" in a:
+            if "c_pending" in a and "compose" not in a and not a.get("self"):
+                # (misc-b W3: an attribute an adapter builds itself, Python's composed object (seqmc's monitor_) or the
+                # estimator itself (UnobservedComponents' model), is offered: its C reader keeps the refusal text)
                 attr["c_pending"] = a["c_pending"]
             if "list" in a:
                 attr["list"] = True  # pass 3 (2.6): a list of arrays, item by item (mojolearn_estimator_attribute_item)
@@ -4177,14 +5293,29 @@ def manifest_estimators(estimators):
             # (seqss SN6), a dtype each read answers (mixbayes R2-G), the family of a state list's items (surv SN-STATE)
             # lane GENFIX3: a meta-estimator's RESULT attribute, read through mojolearn_estimator_result (the Python
             # template's _ResultAttribute; AUDIT-W2-GEN FOR GENFIX (a))
-            for key in ("none", "positions", "dtype_from_block", "result"):
+            for key in ("none", "positions", "dtype_from_block", "result",
+                        # lane wire-gen (G2): the estimator itself (misc-b W3), a zero-argument method in Python
+                        # (lack-a W5), a list of byte strings split by its lengths block (lm1 G5)
+                        "self", "python_method"):
                 if a.get(key):
                     attr[key] = True
+            if "ragged_lengths" in a:
+                attr["ragged_lengths"] = True
+            if "text" in a:
+                attr["text"] = a["text"]  # lm1 G2: a U8 attribute a template decodes ("json")
             if "compose" in a:
                 attr["compose"] = {"class": a["compose"]["class"], "fields": dict(a["compose"]["fields"]),
                                    "params": dict(a["compose"].get("params") or {})}
             if "state_family" in a:
                 attr["state_family"] = a["state_family"]
+            # lane wire-gen2: lack-b3 W-DICT (a dict over these keys from the float64 values, 0 values {}), lack-b2 W9
+            # (this integer read is the language's None), lack-a3 W15 (a negative value is None)
+            if "dict_keys" in a:
+                attr["dict_keys"] = list(a["dict_keys"])
+            if "none_sentinel" in a:
+                attr["none_sentinel"] = a["none_sentinel"]
+            if a.get("none_negative"):
+                attr["none_negative"] = True
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out
@@ -4472,6 +5603,11 @@ def skip_reason(e):
         return "c_pending"
     if not e["_routed"]:
         return "unrouted"
+    if "conformance_skip" in e:
+        # lane wire-gen2 (nn2a W8): stated by the schema (only "own_smoke": a lane smoke part covers the class)
+        if e["conformance_skip"] != "own_smoke":
+            raise SchemaError("%s: conformance_skip is \"own_smoke\"" % e.get("name"))
+        return "own_smoke"
     given = set(e.get("conformance_construct") or {})
     missing = any(p.get("required") and p.get("name") not in given for p in e.get("params", []))
     if e.get("role") in NO_FIT_ROLES:
@@ -4589,6 +5725,11 @@ def conformance_entry(e):
     entry.update(admit_cases(e))
     entry.update(column_cases(e))
     entry.update(fit_cases(e))
+    # lane wire-gen2 (nn-scvi W8): a transformer whose every TRANSFORM-op method has a query (SCVI's
+    # get_latent_representation ...) answers no plain X transform: a replay asks none (the member would refuse it)
+    transforms = [m for m in e["methods"] if m.get("op") == "TRANSFORM" and "c_pending" not in m]
+    if transforms and all(m.get("query") is not None for m in transforms):
+        entry["plain_transform"] = False
     return entry
 
 
@@ -4653,10 +5794,95 @@ def fit_form_of(e, fit):
 #   "call":      {"method", "keywords": {name: value}, "input": "none" | "x" | "xy"}: the lane digests this one call's
 #                outputs instead of the fitted state (a no-fit lane must give one)
 #   "none":      instead of all of the above: the one sentence why the core verify has no lane for it
-VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note"}
-VERIFY_MAKE_KEYS = {"estimator", "construct", "refs"}
+VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note",
+               # lane wire-gen (nn3 WIRING 5, nn1 W9; WIRE_WAVE1_CONTRACT.md A6 / G4): the lane's own state's C54
+               # arrays filled by a rule, a param given the state output of a call on a make, the multi-call form
+               "arrays", "refs_call", "calls",
+               # lane wire-gen2: p1b2 W-VERIFY (a lane that runs on a GPU column only: IVFIndex's fit builds on a GPU),
+               # nn2a W8 (the "calls" run BEFORE the fit: Sequential's layer methods and compile build the model the
+               # fit trains; the digest is then the fitted state's)
+               "gpu_only", "calls_first"}
+VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
+                    # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
+                    # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
+                    "arrays", "call_make", "fit"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
-VERIFY_CALL_KEYS = {"method", "keywords", "input"}
+VERIFY_CALL_KEYS = {"method", "keywords", "input",
+                    # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
+                    "then_digest"}
+#: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
+VERIFY_FILLS = ("nn3_ramp",)
+#: the keys of one call of the multi-call form (nn1 W9, G4)
+VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+
+
+def _verify_fill(t, fill, where):
+    """nn3's fill {"method": a method of `t` declaring C54 "arrays", "fill": "nn3_ramp", "words": {symbol: int}} (the
+    method is called right after NEW with its arrays filled by the rule, over the shapes the words give)."""
+    methods = {m.get("name"): m for m in t.get("methods", []) if isinstance(m, dict)}
+    if not isinstance(fill, dict) or set(fill) - {"method", "fill", "words"} or fill.get("fill") not in VERIFY_FILLS \
+            or "arrays" not in methods.get(fill.get("method"), {}) \
+            or not isinstance(fill.get("words", {}), dict) \
+            or not all(isinstance(k, str) and _is_int(v) for k, v in fill.get("words", {}).items()):
+        problem(where, "arrays is {\"method\": a method of %s declaring arrays, \"fill\": %s, \"words\": {name: int}}"
+                % (t.get("name"), " | ".join(VERIFY_FILLS)))
+        return None
+    # lane wire-gen2 (contract A10.1; B: "the schema verify entries list the derived words"): the core evaluates each
+    # array's extents over these words, so they name every symbol the method's extents use
+    used = set()
+    for a in methods[fill["method"]].get("arrays") or []:
+        for x in a.get("extents") or [] if isinstance(a, dict) else []:
+            used |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(x)))
+    missing = sorted(used - set(fill.get("words", {})))
+    if missing:
+        problem(where, "the fill's words name no %s (every symbol of %s.%s's array extents)" % (
+            ", ".join(missing), t.get("name"), fill["method"]))
+    return copy.deepcopy(fill)
+
+
+def _verify_call_make(by_name, cm, n_made, where):
+    """{"on": an earlier make, "method": its method answering a state output, "keywords": {name: value}} (nn3)."""
+    if not isinstance(cm, dict) or set(cm) - {"on", "method", "keywords"} or not _is_int(cm.get("on")) \
+            or not 0 <= cm["on"] < max(n_made, 1) or not isinstance(cm.get("keywords", {}), dict):
+        problem(where, "call_make is {\"on\": an earlier make, \"method\", \"keywords\": {name: value}}")
+        return None
+    return copy.deepcopy(cm)
+
+
+def _verify_calls(t, calls, n_made, where, first=False):
+    """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
+    class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
+    arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
+    `first` (nn2a W8 "calls_first"): the calls build the state before its fit, none is digested."""
+    if not isinstance(calls, list) or not calls:
+        problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
+        return None
+    methods = {m.get("name") for m in t.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
+    seen, digests = set(), 0
+    for k, c in enumerate(calls):
+        w = "%s calls[%d]" % (where, k)
+        if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
+            return None
+        if c.get("on", -1) == -1 and c.get("method") not in methods:
+            problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
+        if not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
+            problem(w, "on is -1 (the lane's state) or a make index")
+        for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
+            if not isinstance(v, dict) or "key" not in v:
+                problem(w, "values are function-case values {key, kind, ...} or {key, ref}")
+            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
+                problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
+        if "as" in c:
+            if not (isinstance(c["as"], str) and c["as"].startswith("$")):
+                problem(w, "as is \"$name\"")
+            seen.add(c["as"])
+        if c.get("digest"):
+            digests += 1
+    if first and digests:
+        problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
+    elif not first and digests != 1:
+        problem(where, "exactly one call of calls has \"digest\": true")
+    return copy.deepcopy(calls)
 #: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*)
 VERIFY_CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
@@ -4791,10 +6017,23 @@ def check_conformance_verify(estimators):
             t = target_of(name, w)
             if t is None:
                 continue
+            if "call_make" in mk:
+                # lane wire-gen (nn3): the state output of a call on an earlier make, not a construction by name
+                cm = _verify_call_make(by_name, mk["call_make"], k, w + " call_make")
+                if cm is not None:
+                    makes.append({"estimator": name, "construct": [], "refs": [], "call_make": cm})
+                continue
             construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
-            makes.append({"estimator": name, "construct": _verify_values(name, construct, w + " construct",
-                                                                          t["params"]),
-                          "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")})
+            item = {"estimator": name, "construct": _verify_values(name, construct, w + " construct", t["params"]),
+                    "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
+            if "arrays" in mk:
+                item["arrays"] = _verify_fill(t, mk["arrays"], w + " arrays")
+            if "fit" in mk:
+                # (p1b V1, p1a W3: a make fitted on the lane's fixture before it is handed on)
+                if mk["fit"] is not True or _fit_method_of(t) is None:
+                    problem(w, "fit takes true, on a make whose estimator has a FIT method")
+                item["fit"] = True
+            makes.append(item)
         name = cv.get("estimator", e["name"])
         t = target_of(name, where)
         if t is None:
@@ -4840,8 +6079,11 @@ def check_conformance_verify(estimators):
             c = cv["call"]
             w = where + " call"
             if _keys(c, VERIFY_CALL_KEYS, w):
-                m = next((m for m in t.get("methods", []) if isinstance(m, dict) and m.get("name") == c.get("method")),
-                         None)
+                # lane wire-gen2 (p1b2 x C56): a named constructor ("constructs") makes a state of its class, so its
+                # lane calls the class's method (DistributedIVFIndex.from_index -> DistributedIVFIndex.search)
+                owner = by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
+                m = next((m for m in t.get("methods", []) + owner.get("methods", [])
+                          if isinstance(m, dict) and m.get("name") == c.get("method")), None)
                 if m is None or m.get("op") == "FIT" or m.get("c_pending"):
                     problem(w, "method %r is no served method of %s that is not a fit" % (c.get("method"), name))
                 else:
@@ -4856,9 +6098,43 @@ def check_conformance_verify(estimators):
                         call = {"method": m["name"], "input": word,
                                 "keywords": _verify_values("%s.%s" % (name, m["name"]), c.get("keywords", {}),
                                                            w + " keywords", m.get("params", []))}
-        if not fit and call is None:
-            problem(where, "a lane with no fit digests one call: give \"call\"")
+                        if "then_digest" in c:
+                            # lane wire-gen (nn3): the state given to this param is digested after the call
+                            given = set(c.get("keywords", {})) | set(cv.get("refs", {})) | set(cv.get("refs_call", {}))
+                            if c["then_digest"] not in given:
+                                problem(w, "then_digest names a param the lane gives a made state (refs / refs_call)")
+                            call["then_digest"] = c["then_digest"]
+        calls = None
+        if "calls" in cv:
+            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True)
+            if "call" in cv:
+                problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
+        if not fit and call is None and calls is None:
+            problem(where, "a lane with no fit digests one call: give \"call\" (or \"calls\")")
             continue
+        extra = {}
+        if "arrays" in cv:
+            fill = _verify_fill(t, cv["arrays"], where + " arrays")
+            if fill is not None:
+                extra["arrays"] = fill
+        if "refs_call" in cv:
+            rc = cv["refs_call"]
+            if not isinstance(rc, dict) or not all(isinstance(v, dict) and set(v) == {"call_make"} for v in rc.values()):
+                problem(where, "refs_call is {param: {\"call_make\": {on, method, keywords}}} (nn3)")
+            else:
+                extra["refs_call"] = {p: {"call_make": _verify_call_make(by_name, v["call_make"], len(makes),
+                                                                         "%s refs_call %s" % (where, p))}
+                                      for p, v in rc.items()}
+        if calls is not None:
+            extra["calls"] = calls
+        if "gpu_only" in cv and cv["gpu_only"] is not True:
+            problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
+        if "calls_first" in cv:
+            # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
+            if cv["calls_first"] is not True or calls is None or not fit:
+                problem(where, "calls_first takes true, with \"calls\" and a fit (the calls run before the fit)")
+            else:
+                extra["calls_first"] = True
         fixture = cv.get("fixture", t.get("fixture", "shared") if name != e["name"] else e.get("fixture", "shared"))
         if fixture not in FIXTURES:
             problem(where, "fixture %r (%s)" % (fixture, " | ".join(FIXTURES)))
@@ -4866,10 +6142,11 @@ def check_conformance_verify(estimators):
         e["_verify"] = {
             "estimator": name, "fixture": fixture, "fit_method": fm["name"] if fit else "",
             "fit_form": fit_form_of(t, fm) if fit else "xy", "before_fit": bool(fit and "conformance_before_fit" in t),
-            "gpu_only": "cpu" not in t.get("_devices", ["cpu"]),
+            "gpu_only": cv.get("gpu_only") is True or "cpu" not in t.get("_devices", ["cpu"]),
             "construct": _verify_values(name, construct, where + " construct", t["params"]),
             "refs": _verify_refs(t, cv.get("refs", {}), len(makes), where + " refs"),
             "makes": makes, "grid": grid, "fit_keywords": fit_keywords, "call": call}
+        e["_verify"].update(extra)
 
 
 def conformance_text(estimators, digest):
@@ -5234,6 +6511,20 @@ def names_rule_problems(tree, cls, source, e, m):
                     and b.targets[0].id == m["name"] and isinstance(b.value, ast.Call)):
                 found = b.value
         todo += [_class(tree, b.id) for b in n.bases if isinstance(b, ast.Name)]
+    kind = m["names"].get("kind", "prefixed")
+    if kind != "prefixed":
+        # lane wire-gen (G0, one names rule): another kind's Python form is `names_rule(<KIND>, ...)` (its arguments
+        # are the rule's own) or a def the class writes; the rule's name must be the schema's kind
+        if found is None:
+            defined = any(isinstance(b, ast.FunctionDef) and b.name == m["name"]
+                          for n in (cls, source) if n is not None for b in n.body)
+            return [] if defined else ["%s.%s: no names_rule(%s, ...) and no def in the Python class (op NAMES)" % (
+                e["name"], m["name"], kind.upper())]
+        rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
+        if rule is None or rule.lstrip("_") != kind.upper():
+            return ["%s.%s: Python's names rule %s, schema kind %s" % (e["name"], m["name"], ast.unparse(found),
+                                                                       kind)]
+        return []
     if found is None:
         return ["%s.%s: no `%s = names_rule(PREFIXED, attribute, axis)` in the Python class (op NAMES)" % (
             e["name"], m["name"], m["name"])]
@@ -5299,7 +6590,8 @@ def signature_problems(estimators):
             continue
         args = init.args
         positional = args.args[1:]
-        if e.get("construct_input") == "data" and positional:
+        if e.get("construct_input") and positional and positional[0].arg == e["construct_input"]:
+            # (lane wire-gen: any construct_input name, p1c's BatchFeed(batches, *, start_step))
             # V2 validation (audit-p3-n-sigspec T1): WaveletPacket(data, ...): the data is the constructor's input, not a
             # parameter of the schema
             positional = positional[1:]
@@ -5394,6 +6686,9 @@ def signature_problems(estimators):
             aliases = m.get("input_names") or {}
             inputs = [n for i in inputs for n in ([aliases[i]] if isinstance(aliases.get(i), str)
                                                    else (aliases.get(i) or [i]))]
+            # (lane wire-gen, C54: a method's array block names Python arguments too, data, not keywords; a variadic
+            # list is Python's *args)
+            inputs += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict) and not a.get("variadic")]
             data = {"self", "y", "Y"} | set(inputs)
             if m.get("python_function") and fn.args.args:
                 data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self

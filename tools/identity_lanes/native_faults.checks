@@ -751,6 +751,13 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_meta_feature
 # XLearner. Caught by test_x_learner_coef_rows (two rows, not five). C smoke: smoke_causal.h csl_meta checks
 # XLearner.models_coef_'s ten words (caught).
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch
+# ---- nn2a (lane NN2a, 2026-12-07): Sequential's description built in core (C library family 63 / 64)
+# faults-nn2a-seq-triple-shift: autograd/sequential_admit.mojo:320 _triple packs the height one bit high (both columns: the description words); Sequential.conv3d / max_pool3d / avg_pool3d / adaptive_avg_pool3d / conv_transpose3d, Conv3d / ConvTranspose3d
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_spec_case reads the conv3d record's a0 only, so it does not catch it
+checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_shift.patch
+# faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
+checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
 # ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
 # misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
 # (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).

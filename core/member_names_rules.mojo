@@ -43,6 +43,7 @@ from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_
 from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
+from core.member_families import MEMBER_FAMILY_PREP
 from core.sequence_array_format import sequence_float_text
 from core.native_archive_scalar_text import archive_float_text
 
@@ -76,6 +77,9 @@ comptime _PREP_GROUPS = MEMBER_BLOCK_FAMILY + 5
 comptime _PREP_INFREQUENT = MEMBER_BLOCK_FAMILY + 6
 comptime _PREP_DERIVED = MEMBER_BLOCK_FAMILY + 15
 comptime _PREP_LIST = MEMBER_BLOCK_FAMILY + 16
+# IterativeImputer's kept / indicator column indices (core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6, float32)
+comptime _ITERIMP_KEEP = MEMBER_BLOCK_FAMILY + 14
+comptime _ITERIMP_INDICATOR = MEMBER_BLOCK_FAMILY + 16
 # KBinsDiscretizer's encode word (NEW word 1: 0 'onehot', 1 'onehot-dense', 2 'ordinal'); TargetEncoder's
 # target_type_ code for 'multiclass' (core/schema/prep.json text_codes)
 comptime _KBINS_ORDINAL = 2
@@ -353,10 +357,14 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
                 out.append(names[i] + "_" + String(j) + ".0")
         return _pack(out)
     if m.names_kind == NAMES_KIND_KEEP_INDICATOR:
-        # SimpleImputer (`_keep_indicator`): the kept columns (`_keep`, EXTRA), then `missingindicator_<name>` of each
-        # indicator column (`_indicator`, ANCHOR; empty without add_indicator)
-        var keep = _view_ints(_export_view(plan, state, _PREP_EXTRA))
-        var indicator = _view_ints(_export_view(plan, state, _PREP_ANCHOR))
+        # `_keep_indicator`, ONE body (lane wire-core3, contract A8): the kept columns, then `missingindicator_<name>`
+        # of each indicator column. The two index blocks by the state's family: SimpleImputer (PREP) its `_keep`
+        # (EXTRA) and `_indicator` (ANCHOR; empty without add_indicator); IterativeImputer (the ENSEMBLE family's
+        # owner, core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6) its float32 blocks FAMILY+14 / FAMILY+16
+        # (lane lack-a2's `_keep_indicator_names`, folded here). One compare per names call
+        var prep = e.family == MEMBER_FAMILY_PREP
+        var keep = _view_ints(_export_view(plan, state, _PREP_EXTRA if prep else _ITERIMP_KEEP))
+        var indicator = _view_ints(_export_view(plan, state, _PREP_ANCHOR if prep else _ITERIMP_INDICATOR))
         var names = _input_names(_given_names(e, m.name, keys, values), d)
         return _pack(_keep_then_indicators(keep, indicator, names))
     if m.names_kind == NAMES_KIND_KNN_IMPUTER:

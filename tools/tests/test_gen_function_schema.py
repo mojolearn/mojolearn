@@ -416,9 +416,9 @@ def test_lanes_cases_header(repo):
                  'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
                  'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
                  'static const int64_t MOJOLEARN_FC0_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};',
-                 # 25 fields: capi/tests/function_smoke.c mojolearn_function_case (W2-GEN: + ranks, shapes, etexts,
-                 # edtypes)
-                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no", 0, 0, 0, 0},' % ", ".join(["0"] * 18),
+                 # 26 fields: capi/tests/function_smoke.c mojolearn_function_case (W2-GEN: + ranks, shapes, etexts,
+                 # edtypes; lane wire-gen, p1a W4: + column, the last)
+                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no", 0, 0, 0, 0, 0},' % ", ".join(["0"] * 18),
                  "#define MOJOLEARN_FUNCTION_CASE_COUNT 2"):
         assert want in text, want
     (repo / "capi" / "tests" / "function_conformance_f9.json").write_text(json.dumps({"cases": [
@@ -928,3 +928,128 @@ def test_repository_function_schemas_load():
     assert isinstance(functions, list) and len(constants) == 48 and isinstance(digest, int)
     assert fn.signature_problems(gen, functions) == []
     fn.outputs_of(gen, functions, gen.abi_numbers(), digest)
+
+
+# ---- lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2 / G3)
+
+
+def test_wave1_result_class_one_form(repo):
+    f = good()
+    f["result_object"] = True
+    f["result_class"] = {"name": "BetaResult", "doc": "B.", "fields": ["score"],
+                         "parts": [{"attribute": "info", "class": "BetaInfo", "fields": {"rows": "per_row"}}],
+                         "note": "x"}
+    ok, found = checked(f)
+    assert ok and found == [], found
+    m = fn.manifest_function(gen, f)
+    assert m["result_class"]["name"] == "BetaResult" and "note" not in m["result_class"]
+    for bad, want in (("BetaResult", "result_class is {"), ({"name": "x y"}, "an identifier"),
+                      ({"name": "R", "fields": ["nope"]}, "no visible output"),
+                      ({"name": "R", "bogus": 1}, "bogus")):
+        f2 = good()
+        f2["result_object"] = True
+        f2["result_class"] = bad
+        assert any(want in x for x in checked(f2)[1]), (bad, checked(f2)[1])
+    f3 = good()
+    f3["result_class"] = {"name": "R"}
+    assert any("give result_object or entry_result" in x for x in checked(f3)[1])
+
+
+def test_wave1_python_required_and_output_texts(repo):
+    f = good()
+    f["python_required"] = ["p", "y_true"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["python_required"] == ["p", "y_true"]
+    f["python_required"] = ["nope"]
+    assert any("python_required lists" in x for x in checked(f)[1])
+    for text in ("utf8", "bool", "uint8"):
+        g = good()
+        g["outputs"] = [dict(g["outputs"][1], dtype="U8", text=text)]
+        assert not any("text is" in x for x in checked(g)[1]), text
+
+
+def test_wave1_inplace_list_and_dotted_name(repo):
+    f = list_fn()
+    f["arrays"] = [dict(f["arrays"][0], inplace=True)]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    f["arrays"] = [dict(f["arrays"][0], cast="F32")]
+    assert any("an inplace array is never cast" in x for x in checked(f)[1])
+    g = good()
+    g["name"] = "Holder.seal"
+    g["_path"] = "metrics.Holder.seal"
+    ok, found = checked(g)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, g)["method_of"] == "Holder"
+    assert fn.PYTHON_FILE_RE.match("bindings/mojolearn/ops.py BatchSource.seal")
+
+
+def test_wave1_state_output(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"KaplanMeierFitter": {"name": "KaplanMeierFitter", "kind": 0,
+                                                                  "_family_name": "SURVIVAL"}})
+    f = good()
+    f["entry_result"] = True
+    f["outputs"] = [{"name": "made", "kind": "state", "family": "SURVIVAL", "kind_name": "KaplanMeierFitter",
+                     "dtype": "I64", "entry": True}]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("made"), 3, 3, 1, -1)' in layout
+    assert "    o0.state_family = %d" % gen.family_of("SURVIVAL") in layout and "    o0.state_kind = 0" in layout
+    out = fn.manifest_output(f, f["outputs"][0])
+    assert out["kind"] == "state" and out["kind_name"] == "KaplanMeierFitter" and out["rank"] == 1
+    f["outputs"] = [dict(f["outputs"][0], kind_name="Nope")]
+    assert any("kind_name 'Nope' is no schema estimator" in x for x in checked(f)[1])
+
+
+def test_wave1_estimator_and_gpu_cases(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"Est": {"name": "Est", "params": [{"name": "alpha"}],
+                                                    "methods": [{"name": "fit"}, {"name": "predict"}]}})
+    f = {"name": "fit_par", "_path": "par.fit_par", "takes_estimator": True,
+         "params": [{"name": "estimator", "type": "estimator"}, {"name": "devices", "type": "int_list"}],
+         "outputs": [{"name": "y", "kind": "data"}]}
+    (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
+        "fixtures": {"X": {"dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 2.0]}},
+        "cases": [{"function": "par.fit_par", "column": "gpu", "fixture": "x.py:1",
+                   "make": {"estimator": "Est", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]},
+                   "prefit": {"arrays": [{"key": "X", "fixture": "X"}]},
+                   "values": [{"key": "devices", "kind": "integers", "integers": [0]}],
+                   "arrays": [{"key": "X", "fixture": "X"}],
+                   "same_as": {"method": "fit", "arrays": [{"key": "X", "fixture": "X"}]}}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_estimator_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
+    c = cases[0][1]
+    assert c["estimator_key"] == "estimator" and c["compare"] == "digest" and c["arrays"][0]["data"] == [1.0, 2.0]
+    text = "\n".join(fn.estimator_cases_c_lines(gen, cases))
+    assert "MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT 1" in text and '"par.fit_par", "x.py:1", 1, "Est", "estimator", 0' \
+        in text and "MOJOLEARN_FECC0_KEYS" in text
+    (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
+        "fixtures": {}, "cases": [{"function": "par.fit_par", "fixture": "x", "make": {"estimator": "Nope"},
+                                   "same_as": {"method": "fit"}}]}))
+    del gen._PROBLEMS[:]
+    assert fn.load_estimator_cases(gen, [f]) == [] and any("no served schema estimator" in x for x in gen._PROBLEMS)
+    g = good()
+    checked(g)
+    (repo / "capi" / "tests" / "function_gpu_cases_t.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x", "values": [{"key": "p", "kind": "float", "number": 1.0}]}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [g])
+    assert gen._PROBLEMS == [] and cases[0][1]["column"] == "gpu"
+    assert fn.inline_case(cases[0][1])["column"] == "gpu"
+    assert '"ValueError' not in fn.cases_c_text(gen, cases, 7) and ", 1}," in fn.cases_c_text(gen, cases, 7)
+
+
+def test_wave1_conformance_verify_form(repo, monkeypatch):
+    monkeypatch.setattr(fn, "_ESTIMATORS", {"Session": {"name": "Session", "methods": [{"name": "capture"}]}})
+    f = good()
+    f["conformance"] = {"verify": {"makes": [{"estimator": "Session", "construct": {"record": True}}],
+                                   "calls": [{"on": 0, "method": "capture", "values": [], "as": "prog"}],
+                                   "values": [{"key": "p", "ref": "prog"}], "digest": "result"}}
+    ok, found = checked(f)
+    assert ok and found == [], found
+    f["conformance"]["verify"]["values"] = [{"key": "p", "ref": "nope"}]
+    f["conformance"]["verify"]["digest"] = "make:3"
+    found = checked(f)[1]
+    assert any("a reference is" in x for x in found) and any("digest is" in x for x in found)

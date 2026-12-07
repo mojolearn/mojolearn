@@ -31,6 +31,10 @@ wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11 met
 # ABI 12 (lane CORE-VERIFY): `verify`, the verify inside the core (capi/tests/smoke_verify.h); its output is the report
 # tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
 wave2="$wave2 verify"
+# wave 2 of "everything behind the C interface" (lane wire-core2's list, wired by wire-gen2): the second-wave lanes'
+# smoke parts (capi/tests/smoke_lack_b2.h, smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nngraph.h,
+# smoke_p3nnscvi.h)
+wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nngraph p3nnscvi"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

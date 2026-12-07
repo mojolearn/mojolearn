@@ -309,8 +309,28 @@ def matlab_offered(manifest, taken):
     `matlab_attributes` (the attributes read as properties); `taken` the lower-case names already in +mojolearn
     (a case-insensitive file system holds one file per name), extended here."""
     out, left = [], []
+    # lane wire-gen2 (C56): a named constructor ("Embedding.from_pretrained", "DistributedIVFIndex.from_index") is the
+    # class's STATIC method, made by the entry's name (Model.construct_named) and adopted as the class
+    ctors = {}
+    for e in manifest.get("estimators") or []:
+        made = offer.constructor_of(e)
+        if made is None or e.get("c_pending"):
+            continue
+        cls, ctor = made
+        try:
+            identifier(ctor, "constructor")
+            if len("ml_schema_%s__%s" % (cls, ctor)) > NAME_MAX:
+                raise Refused("its schema file name ml_schema_%s__%s is longer than MATLAB's %d characters" % (
+                    cls, ctor, NAME_MAX))
+        except Refused as why:
+            left.append((e.get("name", ""), None, "MATLAB: %s; make it with mojolearn.Model.construct_named('%s', "
+                         "...)" % (why, e.get("name", ""))))
+            continue
+        ctors.setdefault(cls, []).append((ctor, e))
     for e in manifest.get("estimators") or []:
         name = e.get("name", "")
+        if offer.constructor_of(e) is not None:
+            continue  # the class's static method (above), its schema file written beside the class's
         reason = matlab_estimator_reason(e)
         if reason:
             left.append((name, None, reason))
@@ -377,7 +397,22 @@ def matlab_offered(manifest, taken):
                 continue
             members[aname.lower()] = "the attribute " + aname
             attrs.append(a)
-        out.append(dict(e, matlab_methods=methods, matlab_attributes=attrs))
+        named = []
+        for ctor, c in ctors.get(name, []):
+            if ctor.lower() in members or ctor in RUNTIME_NAMES or ctor in RUNTIME_VERBS:
+                left.append((c.get("name", ""), None, "MATLAB: the name %s is also %s's; make it with "
+                             "mojolearn.Model.construct_named('%s', ...)" % (ctor, members.get(ctor.lower(), "the "
+                                                                                                "runtime"), c["name"])))
+                continue
+            members[ctor.lower()] = "the constructor " + ctor
+            named.append((ctor, c))
+        out.append(dict(e, matlab_methods=methods, matlab_attributes=attrs, matlab_ctors=named))
+    offered = {e["name"] for e in out}
+    for cls, items in sorted(ctors.items()):
+        if cls not in offered:
+            for ctor, c in items:
+                left.append((c.get("name", ""), None, "MATLAB: its class %s is not offered; make it with "
+                             "mojolearn.Model.construct_named('%s', ...)" % (cls, c["name"])))
     return out, left
 
 
@@ -530,6 +565,19 @@ def estimator_file(e):
         lines += ["", "        function v = get.%s(obj)" % a["name"],
                   "            v = obj.attribute('%s');" % a["name"],
                   "        end"]
+    if e.get("matlab_ctors"):
+        # lane wire-gen2 (C56): the named constructors, static: the state made by the entry's name, adopted as this
+        # class (its methods and attributes are the class's)
+        lines += ["    end", "", "    methods (Static)"]
+        for k, (ctor, c) in enumerate(e["matlab_ctors"]):
+            if k:
+                lines.append("")
+            lines += ["        function obj = %s(varargin)" % ctor,
+                      "            %%%s  %s" % (ctor.upper(), doc_line(c.get("doc", ""))),
+                      "            obj = mojolearn.%s(mojolearn.Model.construct_named('%s', varargin));" % (
+                          name, c["name"]),
+                      "        end"]
+        lines += ["    end", "", "    methods"]
     for mname, m in methods:
         lines.append("")
         if m.get("protocol") == "getitem":
@@ -590,22 +638,75 @@ def method_info(m):
     ro = m.get("result_object")
     ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
-            "'y_cols', %d, 'result_object', {%s}, 'nested', %s)" % (
+            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
+            "'array_kw', {%s})" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), y_cols, m_cellstr(ro_attrs),
-                "true" if m.get("nested_result") == "__" else "false"))
+                "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional),
+                # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
+                "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false",
+                # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
+                rich_info(m, positional, True) if any(p.get("array_block") for p in m.get("params") or []) else "[]",
+                m_cellstr([p["name"] for p in m.get("params") or [] if p.get("array_block")])))
 
 
-def schema_file(e):
+#: the output kinds that make a method's call the rich form (C55: Model.m call_rich)
+RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
+
+
+def rich_info(m, positional, array_kw=False):
+    """Lane wire-gen2 (ABI 13; the runtime half is Model.m `call_rich`, lane wire-gen): a method of the rich form (an
+    admit method, C54 arrays, C55 outputs, lm1's byte / id inputs) as the struct call_rich reads; '[]' for any other
+    method (the runtime's generic apply). Every field is data from the manifest: order (Python's positional names, the
+    variadic array list taken from the extra positionals), the input aliases (input_names), the array block, the
+    outputs' kinds / classes / text forms, the RESULT fields read as raw bytes (U8)."""
+    outs = m.get("outputs") or []
+    arrays = list(m.get("arrays") or [])
+    if array_kw:
+        # lane wire-gen2 (lack-a2 W10): a fit's keyword arrays (GradientBoosting's eval_set, group_id, ...) are the
+        # call's array block under their keyword (a cell value: its items under the repeated key); this struct is
+        # used only when one of them is given (Model.apply: 'rich_kw'), every other fit keeps its path
+        arrays += [{"name": p["name"], "dtypes": [], "optional": True, "variadic": False}
+                   for p in m.get("params") or [] if p.get("array_block")]
+        outs = []
+    elif not (m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
+              or any(o.get("kind") in RICH_KINDS for o in outs)):
+        return "[]"
+    variadic = {a["name"] for a in arrays if a.get("variadic")}
+    order = [n for n in positional if n not in variadic]
+    alias_from, alias_to = [], []
+    for target, names in sorted((m.get("input_names") or {}).items()):
+        for n in (names if isinstance(names, list) else [names]):
+            alias_from.append(n)
+            alias_to.append(target)
+    return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
+            "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
+            "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
+            "'raw_fields', {%s})" % (
+                m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
+                "[%s]" % ", ".join("1" if a.get("variadic") else "0" for a in arrays) if arrays else "zeros(1, 0)",
+                ", ".join(m_cellstr(list(a.get("dtypes") or ["F32"])) for a in arrays),
+                "true" if m.get("arrays_named") else "false", "true" if m.get("ragged") else "false",
+                m_str(m.get("x_dtype") or ""), m_cellstr([o.get("name", "") for o in outs]),
+                m_cellstr([o.get("kind", "array") for o in outs]),
+                m_cellstr([o.get("kind_name") or "" for o in outs]),
+                m_cellstr([o.get("text") or "" for o in outs]),
+                m_cellstr([o.get("name", "") for o in outs if o.get("dtype") == "U8"])))
+
+
+def schema_file(e, fname=None):
+    """`fname` (lane wire-gen2, C56): a named constructor's file name ("Embedding__from_pretrained": Model.m's
+    schema_of maps the entry's "." to "__")."""
     name = e["name"]
+    fname = fname or name
     params = e.get("params") or []
     attrs = e.get("attributes") or []
     methods = e.get("methods") or []
     as_pairs = [(a["name"], AS_DTYPES[a["as"]]) for a in attrs if a.get("as") in AS_DTYPES]
     composes = [(a["name"], a["compose"]) for a in attrs if isinstance(a.get("compose"), dict)]
-    lines = ["function s = ml_schema_%s()" % name,
+    lines = ["function s = ml_schema_%s()" % fname,
              "%%ML_SCHEMA_%s  The data +mojolearn/Model.m reads about %s (from capi/mojolearn_api.json)." % (
-                 name.upper(), name),
+                 fname.upper(), name),
              HEAD, "",
              "s = struct();",
              "s.name = %s;" % m_str(name),
@@ -622,7 +723,19 @@ def schema_file(e):
              "s.nones = %s;" % m_cellstr([a["name"] for a in attrs if a.get("none")]),
              "s.as_names = %s;" % m_cellstr([n for n, _ in as_pairs]),
              "s.as_dtypes = %s;" % ("[%s]" % ", ".join("%d" % d for _, d in as_pairs) if as_pairs else "zeros(1, 0)"),
-             "s.compose_names = %s;" % m_cellstr([n for n, _ in composes])]
+             "s.compose_names = %s;" % m_cellstr([n for n, _ in composes]),
+             # lane wire-gen (G2) / wire-gen2: the attributes Model.m answers without a plain read: the model itself
+             # ("self"), a byte attribute holding a text (utf8 / json), a list of byte strings (ragged_lengths), a dict
+             # over keys (dict_keys), a value that is None (none_sentinel)
+             "s.selves = %s;" % m_cellstr([a["name"] for a in attrs if a.get("self")]),
+             "s.text_names = %s;" % m_cellstr([a["name"] for a in attrs if a.get("text")]),
+             "s.text_forms = %s;" % m_cellstr([a["text"] for a in attrs if a.get("text")]),
+             "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a.get("ragged_lengths")]),
+             "s.dict_names = %s;" % m_cellstr([a["name"] for a in attrs if "dict_keys" in a]),
+             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if "dict_keys" in a),
+             "s.sentinel_names = %s;" % m_cellstr([a["name"] for a in attrs if "none_sentinel" in a]),
+             "s.sentinels = %s;" % ("[%s]" % ", ".join("%d" % a["none_sentinel"] for a in attrs if "none_sentinel" in a)
+                                    if any("none_sentinel" in a for a in attrs) else "zeros(1, 0)")]
     specs = []
     for _, c in composes:
         fields = list((c.get("fields") or {}).items())
@@ -1167,6 +1280,10 @@ def render(manifest, conformance, function_conformance=None):
     for e in estimators:
         out[PKG + "%s.m" % e["name"]] = estimator_file(e)
         out[INTERNAL + "ml_schema_%s.m" % e["name"]] = schema_file(e)
+        for ctor, c in e.get("matlab_ctors") or ():
+            # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named)
+            fname = "%s__%s" % (e["name"], ctor)
+            out[INTERNAL + "ml_schema_%s.m" % fname] = schema_file(c, fname)
     for f in functions:
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     for c in constants:

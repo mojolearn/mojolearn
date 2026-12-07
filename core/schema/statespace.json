@@ -254,7 +254,7 @@
       "fixture": "series",
       "aux_lent": true,
       "python": "bindings/mojolearn/statespace.py",
-      "results_class": "UnobservedComponentsResults",
+      "result_class": {"name": "UnobservedComponentsResults"},
       "doc": "Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.",
       "note": "UnobservedComponentsResults (statespace.py:604) is the fitted state's attributes (spec Q13): params, param_names, llf, aic, bic, nobs, nobs_effective, smoothed_state, smoothed_state_cov, mle_retvals; `model` is the state itself. endog is copied once at construction and lent to every fit as the member's y (core/member_host_door.mojo `_aux_lend`: one array in its own rows x cols; a vector is 1 x nobs, one series). The component switches are read by the member at fit in the door's order (bindings/statespace_door.mojo `_uc`: the fit's keywords, then `_uc_unsupported`, `_uc_spec`, seasonal), so every one packs a code of its value's kind and refuses nothing here.",
       "signature": ["endog", "level", "trend", "seasonal", "freq_seasonal", "cycle", "autoregressive", "exog", "irregular", "stochastic_level", "stochastic_trend", "stochastic_seasonal", "stochastic_freq_seasonal", "stochastic_cycle", "damped_cycle", "cycle_period_bounds", "mle_regression", "use_exact_diffuse", "*", "device"],
