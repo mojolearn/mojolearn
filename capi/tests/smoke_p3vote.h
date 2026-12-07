@@ -157,7 +157,10 @@ static void pv_rows_sum_one(const double *p, int64_t n, int64_t k, const char *w
     for (int64_t i = 0; i < n; i++) {
         double s = 0.0;
         for (int64_t c = 0; c < k; c++) s += p[i * k + c];
-        CHECK(fabs(s - 1.0) < 1e-9, "%s: probability row %lld sums to %.17g", what, (long long)i, s);
+        /* the probabilities are float32 values read as double (1/3 + 2/3 in float32 is 1 + 2^-25): four float32
+         * ulps of 1, as the soft-vote and score sums of this file's other checks */
+        CHECK(fabs(s - 1.0) <= 4.0 * 1.1920928955078125e-07, "%s: probability row %lld sums to %.17g", what,
+              (long long)i, s);
     }
 }
 
