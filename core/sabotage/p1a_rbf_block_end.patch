@@ -1,0 +1,12 @@
+diff --git a/core/parallel_classical_plan.mojo b/core/parallel_classical_plan.mojo
+--- a/core/parallel_classical_plan.mojo
++++ b/core/parallel_classical_plan.mojo
+@@ -41,7 +41,7 @@
+     var lo = 0
+     while lo < rows:  # driver-loop: over the row blocks (rows_per_shard rows each)
+         plan.append(lo)
+-        plan.append(min(lo + width, rows))
++        plan.append(min(lo + width - 1, rows))  # SABOTAGE faults-p1a-rbf-block-end (lane P1a, 2026-12-07): each row block ends one row early, so its last row is never transformed (transform_rbf_sampler, GPU column)
+         plan.append(r % slots)
+         lo += width
+         r += 1
