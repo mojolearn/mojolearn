@@ -496,7 +496,7 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
     # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array)
-    var data = List[UInt8](length=max(total * 4, 8), fill=UInt8(0))
+    var data = List[UInt8](unsafe_uninit_length=max(total * 4, 8))  # every rank is copied below (no zero pass)
     _copy_f32(ran.address() + 4 * plan.out, Int(data.unsafe_ptr()), total)
     _ = ran^  # read above
     var fields = List[ResultArray]()
@@ -512,7 +512,7 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
 
 def _bytes_of(address: Int, count: Int, item: Int) -> List[UInt8]:
     """`count` items of `item` bytes at `address`, copied into a result field's bytes (one copy, the door's PACK)."""
-    var data = List[UInt8](length=max(count * item, 8), fill=UInt8(0))
+    var data = List[UInt8](unsafe_uninit_length=max(count * item, 8))  # every item is copied below (no zero pass)
     if count > 0:
         unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address),
                       count=count * item)
@@ -543,7 +543,7 @@ def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int) -> Lis
     """The kept rows' first `width` values of a rows x d float64 block (the door's `_f64_rows`: one block copy per
     kept row)."""
     var kept = len(keep)
-    var data = List[UInt8](length=max(kept * width * 8, 8), fill=UInt8(0))
+    var data = List[UInt8](unsafe_uninit_length=max(kept * width * 8, 8))  # every kept row is copied below
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(kept):  # small-loop(rows: the kept result rows, one block copy each)
         unsafe_memcpy(dest=dst + i * width, src=values.unsafe_ptr() + keep[i] * d, count=width)
