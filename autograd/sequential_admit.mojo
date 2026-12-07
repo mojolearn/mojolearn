@@ -44,7 +44,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import (
-    schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_word_put, schema_characters,
+    schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
+    schema_characters,
 )
 
 # ---- the layer codes (autograd/model.mojo LAYER_*; the door's context `layer_codes`, _x_sequence_model.py:14-75)
@@ -1258,3 +1259,51 @@ def seq_query_bare_code(query: Int) -> Int:
     if query == 95:
         return SEQ_GLOBAL_MAX_POOL
     return -1
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Python's semantics, for the other Sequential admissions (autograd/sequential_compile_admit.mojo, the member)
+
+
+def seq_py_float(v: SchemaValue) raises -> Float64:
+    """Python's float() of a C value, with its errors."""
+    return _float(v)
+
+
+def seq_py_truthy(v: SchemaValue) -> Bool:
+    """Python's bool() of a C value."""
+    return _truthy(v)
+
+
+def seq_py_is_int(v: SchemaValue) -> Bool:
+    """The door's `_integer`: an exact int (a bool and a float are not)."""
+    return _is_int(v)
+
+
+def seq_py_int(v: SchemaValue) raises -> Int:
+    """Python's int() of a C value, with its errors (a float truncates; a str parses as int() parses)."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return Int(v.integer)
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return 1 if v.number != 0.0 else 0
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        var x = v.number
+        if x != x:
+            raise Error("ValueError: cannot convert float NaN to integer")
+        if not isfinite(x):
+            raise Error("OverflowError: cannot convert float infinity to integer")
+        return Int(x)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var parsed = schema_parse_int(v.text)
+        if not parsed.ok:
+            raise Error("ValueError: invalid literal for int() with base 10: " + schema_text_repr(v))
+        return Int(parsed.integer)
+    raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not '"
+        + schema_text_type(v) + "'")
+
+
+def seq_py_items(v: SchemaValue) raises -> List[Float64]:
+    """Python's tuple(v)'s numbers (module note: a str's characters are not numbers here: refused by the caller's
+    float() of each, as Python's)."""
+    var items = _items(v)
+    return items.values^
