@@ -1655,6 +1655,18 @@ def _nest_flat(fields):
     return out
 
 
+def _list_of_items(fields, count):
+    """parity-nn W-NN8 (lane parity; manifest attribute "list_of" with a "method": Adafactor.state): the method's named
+    RESULT fields "<i>.<name>" as Python's list of `count` dicts (item i's {name: array}; an item the core gave no field
+    an empty dict). Arrays stay arrays. Layout only."""
+    out = [{} for _ in range(count)]
+    for key, v in (fields or {}).items():  # driver-loop: over the RESULT's fields (once per read)
+        head, _, leaf = key.partition(".")
+        if head.isdigit() and int(head) < count and leaf:
+            out[int(head)][leaf] = v
+    return out
+
+
 def _flatten_dict(value):
     """python_dict_flatten (nn2b2 W2): a nested dict argument (an optimizer's state_dict) split into the named array
     block (its arrays by dotted name) and a DICT of its numeric leaves (bools, ints, floats; a tuple / list of numbers

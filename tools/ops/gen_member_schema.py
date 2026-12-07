@@ -353,7 +353,9 @@ LIST_KEYS = {"count", "count_at", "step", "dtypes",
              "cycle",
              # lane integ2 (nn2b2: Adafactor.state): one item per value of a construction param, each a dict of these
              # names (manifest only; `attribute_words` makes it a C reader refusal naming state_dict)
-             "count_of", "per_item"}
+             "count_of", "per_item",
+             # parity-nn W-NN8 (lane parity): the (hidden) method whose named RESULT holds the items, "<i>.<field>"
+             "method"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the fit's own label dtype (-1)
           # lane wire-gen (nn3 WIRING 4): an attribute answering an EXISTING state's C handle (a decode session's
@@ -5690,6 +5692,13 @@ def manifest_estimators(estimators):
                 # lane integ2 (nn2b2): one dict per value of that param (Adafactor.state), the adapter builds it from
                 # state_dict(); the C reader refuses it
                 attr["list_of"] = {"count_of": a["list"]["count_of"], "per_item": list(a["list"].get("per_item", []))}
+                if a["list"].get("method"):
+                    # parity-nn W-NN8 (lane parity): the (hidden) method whose named RESULT holds the items
+                    # ("<i>.<field>"): Adafactor.state through state_items
+                    if a["list"]["method"] not in {m["name"] for m in e.get("methods", [])}:
+                        raise SystemExit("%s.%s: list.method %r names no method of the class" % (
+                            e["name"], a["name"], a["list"]["method"]))
+                    attr["list_of"]["method"] = a["list"]["method"]
             if "as" in a:
                 # the dtype the core SERVES it as (C26: a float64 word given as an int64 / a bool): an adapter that
                 # read "dtype" alone took int64 bytes for float64 ones (lane AUDIT-GEN)

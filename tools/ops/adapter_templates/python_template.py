@@ -680,6 +680,9 @@ def python_offered(manifest):
                 continue
             if a.get("param") and a["name"] in params:
                 continue  # lane integ2 (nn2b2 W2): a parameter is an instance attribute already (get_params' value)
+            if a.get("list_of") and a["list_of"].get("method") in {mm["name"] for mm in keep}:
+                attrs.append(a)  # parity-nn W-NN8: read through its (hidden) method, rendered by class_lines
+                continue
             if a.get("list_of"):
                 # lane integ2 (nn2b2: Adafactor.state): one dict per parameter, built by the adapter from state_dict()
                 left.append((name, a["name"], "C path: one dict per %s: read it with state_dict()"
@@ -1620,7 +1623,19 @@ def class_lines(e):
         out.append("")
         for a in attrs:
             doc = doc_line(a.get("doc", ""))
-            if "class_value" in a:
+            if (a.get("list_of") or {}).get("method"):
+                # parity-nn W-NN8 (lane parity): one dict per item of the parameter `count_of` (Adafactor.state), from
+                # the hidden method's named RESULT ("<i>.row_var", ...): layout only, read at each access
+                lo = a["list_of"]
+                target = next(mm for mm in e["offered_methods"] if mm["name"] == lo["method"])
+                # (the item count: the construction's held arrays for a held_arrays param, an optimizer's params;
+                # else the length of the parameter's value)
+                is_held = any(p["name"] == lo["count_of"] and p.get("reading") == "held_arrays" for p in params)
+                count = ("len(self.__dict__.get('_held') or ())" if is_held
+                         else "len(self.get_params(deep=False)[%r] or ())" % lo["count_of"])
+                out.append("    %s = property(lambda self: _list_of_items(self.%s(), %s), doc=%r)"
+                           % (a["name"], def_name(target), count, doc))
+            elif "class_value" in a:
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
                 out.append("    %s = %r" % (a["name"], a["class_value"]))
             elif a.get("param"):
@@ -1763,7 +1778,7 @@ def estimators_py(manifest):
             "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays)", "",
+            "                       _rebuild_from_state, _with_arrays, _list_of_items)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
