@@ -117,6 +117,39 @@
       ],
       "methods": [],
       "attributes": []
+    },
+    {
+      "name": "LayerNorm",
+      "conformance_construct": {"normalized_shape": 3},
+      "conformance_verify": {"construct": {"normalized_shape": 3}, "fit": false, "call": {"method": "forward", "input": "x"}},
+      "kind": 14,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_x_sequence_norm.py",
+      "doc": "Layer normalization layer, as torch.nn.LayerNorm.",
+      "note": "lane NN2a (C_LIBRARY_NN_SURFACE.md 2.2 row LayerNorm, family 64 kind 14): sequence/nn_layer_member.mojo; forward and backward are the model entry's SEQ_LAYER_NORM, the door's host call (bindings/sequence_layers_native_door.mojo:374-404); construction the door's seqln_initialize (:439-481: the weight ones, the bias zeros, the bias only with elementwise_affine). to_device (a resident tensor of the Python image) has no C form.",
+      "signature": ["normalized_shape", "eps", "elementwise_affine", "bias", "numeric_mode", "*", "device"],
+      "words": 5,
+      "fixed": {"0": 14},
+      "params": [
+        {"name": "normalized_shape", "type": "hook", "hook": "autograd/sequential_admit.mojo layer_norm_shape_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|bool|tuple|list|str", "doc": "Trailing shape to normalize over; every dimension positive."},
+        {"name": "eps", "type": "number", "default": 1e-05, "pack": {"word": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Added to the variance inside the square root."},
+        {"name": "elementwise_affine", "type": "truthy", "default": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn a weight (and a bias when bias is True)."},
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn a bias; ignored when elementwise_affine is False."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "F32[n,d]", "note": "the input is kept for backward (sequence/nn_layer_member.mojo module note)."},
+        {"name": "backward", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "output": "F32[n,d]", "note": "after a forward: dx, with weight_grad and bias_grad kept."},
+        {"name": "to_device", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,d]"], "input_names": {"X": "a"}, "output": "F32[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)"}
+      ],
+      "attributes": [
+        {"name": "weight", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Elementwise scale; None without elementwise_affine."},
+        {"name": "bias", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Elementwise shift; None without a bias."},
+        {"name": "weight_grad", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Gradient of weight from the last backward; None before one."},
+        {"name": "bias_grad", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Gradient of bias from the last backward; None before one."},
+        {"name": "eps", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Added to the variance inside the square root."}
+      ]
     }
   ]
 }

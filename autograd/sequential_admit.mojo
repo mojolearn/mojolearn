@@ -1593,3 +1593,40 @@ def sequential_unet_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     except error:
         if validate:
             raise error^
+
+
+def layer_norm_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                          validate: Bool) raises:
+    """LayerNorm's `normalized_shape` (the door's `_norm_shape`, bindings/sequence_layers_native_door.mojo:121-137):
+    an int (a bool is one: Python's isinstance) is one dimension, anything else is tuple()'d; each dimension is
+    Python's int() of it and must be positive. Packs NEW word 4 = the rank and the dimensions after it (words 5 ..).
+    Once per construction."""
+    try:
+        ref v = finals[at]
+        var dims = List[Int]()
+        if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL:
+            dims.append(seq_py_int(v))
+        elif v.kind == SCHEMA_VALUE_TEXT:
+            # tuple() of a str: its characters, each read by int()
+            var characters = schema_characters(v.text)
+            for k in range(len(characters)):  # small-loop(the characters of one argument str)
+                dims.append(seq_py_int(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, characters[k])))
+        else:
+            var items = _items(v)
+            for k in range(len(items.values)):  # small-loop(the normalized shape's dimensions)
+                var x = items.values[k]
+                if not isfinite(x):
+                    raise Error("ValueError: cannot convert float NaN to integer" if x != x
+                        else "OverflowError: cannot convert float infinity to integer")
+                dims.append(Int(x))
+        if len(dims) == 0:
+            raise Error("ValueError: normalized_shape must be positive")
+        for k in range(len(dims)):  # small-loop(the normalized shape's dimensions)
+            if dims[k] < 1:
+                raise Error("ValueError: normalized_shape must be positive")
+        schema_word_put(words, 4, Float64(len(dims)))
+        for k in range(len(dims)):  # small-loop(the normalized shape's dimensions)
+            schema_word_put(words, 5 + k, Float64(dims[k]))
+    except error:
+        if validate:
+            raise error^

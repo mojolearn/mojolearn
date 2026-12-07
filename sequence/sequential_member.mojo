@@ -91,8 +91,8 @@ from autograd.sequential_describe import (
     SEQ_UNET_OUTPUT_MARK,
 )
 from autograd.sequential_admit import (
-    SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D,
-    SEQ_SPEC_WORDS, SEQ_UNET_FORM, SEQ_UNET_WORDS, seq_query_bare_code,
+    SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
+    seq_query_bare_code,
 )
 from autograd.sequential_compile_admit import (
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
@@ -137,9 +137,6 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var generation: Int
     var live: Bool
     var fitted: Bool
-    # a layer specification's state (family NN_LAYER kinds 17 .. 21): its words are the core record's (Sequential.add
-    # reads them through the handle); the slot keeps nothing else
-    var spec: Bool
     # the model: its description and its compile words (empty: not compiled)
     var desc: SeqDesc
     var compiled: List[Float64]
@@ -176,7 +173,6 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.generation = 0
         self.live = False
         self.fitted = False
-        self.spec = False
         self.desc = SeqDesc()
         self.compiled = List[Float64]()
         self.params = List[Float32]()
@@ -229,7 +225,7 @@ def _slot_address(index: Int) raises -> Int:
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SeqMemberSlot]()
 
 
-def _mint(var desc: SeqDesc, spec: Bool = False) raises -> Int:
+def _mint(var desc: SeqDesc) raises -> Int:
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -248,7 +244,6 @@ def _mint(var desc: SeqDesc, spec: Bool = False) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
-        slot[].spec = spec
         slot[].desc = desc^
         slot[].compiled = List[Float64]()
         slot[].token = 0
@@ -384,8 +379,6 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         var src = _F64P(unsafe_from_address=o[0])
         for k in range(o[1]):  # small-loop(the method's option words)
             words.append(src[k])
-    if slot[].spec:
-        raise Error("AttributeError: a layer specification has no Sequential methods (add it to a Sequential)")
     if (query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD:
         if len(words) == 0:
             var code = seq_query_bare_code(query)
@@ -773,13 +766,6 @@ def _new(call: _CallP) raises:
         raise Error("member ABI: a Sequential member takes at least two parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[0])
-    if kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D:
-        # a layer specification (Conv3d .. AFNO2D): admitted and worded by its schema hook
-        # (autograd/sequential_admit.mojo `sequential_spec_hook`); the core's record keeps its words
-        if call[].param_count != SEQ_SPEC_WORDS:
-            raise Error("member ABI: a layer specification takes " + String(SEQ_SPEC_WORDS) + " parameters")
-        call[].state = _mint(SeqDesc(), True)
-        return
     if kind == SEQ_UNET_FORM:
         # UNet(...) (core/schema/nn_sequential.json UNet, a named constructor of Sequential): THE UNET WORDS of
         # autograd/sequential_admit.mojo, the layers appended by the method forms' bodies (`seq_unet`)
@@ -823,9 +809,7 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
-            if probe[].spec:
-                return 0  # a specification is never fitted nor called: it is read through its handle
+            _ = _lookup(call[].state, False)
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)

@@ -34,6 +34,7 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from sequence.sequential_member import sequential_member_v2
+from sequence.nn_layer_member import nn_layer_member_v2
 from sequence.model_host_dispatch import model_native_v1 as nn2a_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as nn2a_model_device_v1
 
@@ -42,8 +43,8 @@ comptime NN2A_ROUTE_FAMILIES = "NnSequential (63), NnLayer (64)"
 
 
 def nn2a_route_serves(family: Int) -> Bool:
-    """Whether `nn2a_route` routes `family` (on either column): NN_SEQUENTIAL and NN_LAYER (the layer specifications
-    kinds 17 .. 21, made by the same member)."""
+    """Whether `nn2a_route` routes `family` (on either column): NN_SEQUENTIAL and NN_LAYER (LayerNorm and the layer
+    specifications, sequence/nn_layer_member.mojo)."""
     return family == MEMBER_FAMILY_NN_SEQUENTIAL or family == MEMBER_FAMILY_NN_LAYER
 
 
@@ -86,5 +87,9 @@ def nn2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     else:
         route.entry = EntryRef(nn2a_model_device_v1, 0)
     plan.route = route
-    plan.member = MemberRef(EntryRef(sequential_member_v2, 0), 0)
+    if family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        plan.member = MemberRef(EntryRef(sequential_member_v2, 0), 0)
+    else:
+        # NN_LAYER: LayerNorm and the layer specifications (sequence/nn_layer_member.mojo), the same model entry
+        plan.member = MemberRef(EntryRef(nn_layer_member_v2, 0), 0)
     return plan^
