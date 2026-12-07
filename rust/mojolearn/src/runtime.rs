@@ -1484,6 +1484,8 @@ impl Params {
 pub struct Options<'a> {
     sample_weight: Option<View<'a>>,
     keywords: Params,
+    /// lane wire-gen2 (lack-a2 W10): a fit's keyword ARRAYS (`keyword_array`), sent in the call's array block.
+    arrays: Vec<(String, View<'a>)>,
 }
 
 impl<'a> Options<'a> {
@@ -1501,6 +1503,14 @@ impl<'a> Options<'a> {
     /// One keyword of the method (`feature_importances`, `copy`, ...).
     pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.keywords.set(name, value);
+        self
+    }
+
+    /// lane wire-gen2 (lack-a2 W10): one array of a fit keyword whose value is arrays (GradientBoosting's eval_set
+    /// tuple (X_val, y_val): call it once per item, in order, with the same name; group_id, pairs, pairs_weight):
+    /// sent in the call's array block under that name, borrowed for the call (the core casts once).
+    pub fn keyword_array(mut self, name: &str, array: impl Into<View<'a>>) -> Self {
+        self.arrays.push((name.to_owned(), array.into()));
         self
     }
 
@@ -2638,7 +2648,60 @@ impl Estimator {
     }
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
+        if let Some(o) = options {
+            if !o.arrays.is_empty() {
+                return self.fit_arrays(info, x, y, o);
+            }
+        }
         self.fit_raw(info, x, y, options, OutBuf::none())
+    }
+
+    /// lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): a fit given keyword arrays, through
+    /// mojolearn_member_call_named with op FIT: the arrays in the array block under their keyword (a tuple's items in
+    /// order), the keywords as named values, no RESULT (the plain fit).
+    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: &Options<'_>) -> Result<()> {
+        let partial = info.op == sys::MOJOLEARN_OP_PARTIAL_FIT;
+        let yarg = Estimator::y_arg(&info, y)?;
+        let (w, w_len, w_dtype) = options.weights();
+        let packed = Packed::params(&options.keywords)?;
+        let keys: Vec<CString> = options
+            .arrays
+            .iter()
+            .map(|(k, _)| c_string(k, "a keyword array's name"))
+            .collect::<Result<Vec<_>>>()?;
+        let key_ptrs: Vec<*const c_char> = keys.iter().map(|k| k.as_ptr()).collect();
+        let ptrs: Vec<*const c_void> = options.arrays.iter().map(|(_, v)| v.data).collect();
+        let dtypes: Vec<i64> = options.arrays.iter().map(|(_, v)| v.dtype).collect();
+        let extents: Vec<[i64; 2]> = options.arrays.iter().map(|(_, v)| [v.rows, v.cols]).collect();
+        let ranks: Vec<i64> = options.arrays.iter().map(|(_, v)| if v.cols > 1 { 2 } else { 1 }).collect();
+        let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
+        let n = ptrs.len() as i64;
+        let flags = x.steps_flag() | if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 };
+        let (family, state) = (self.family, self.state);
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as named_raw; the array block's five arrays hold n entries each, pointing at the caller's
+            // borrowed views and at `keys` / `extents`, all alive past the call; no dst; value and result NULL (a
+            // plain fit keeps no RESULT: lack-a2 W9).
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family, state, info.op, x.data, x.rows, x.cols, x.dtype, yarg.data, yarg.rows, yarg.cols,
+                    yarg.dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
+                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), n, key_ptrs.as_ptr(),
+                    ptrs.as_ptr(), ranks.as_ptr(), shapes.as_ptr(), dtypes.as_ptr(), 0, ptr::null(), ptr::null(),
+                    ptr::null(), ptr::null(), flags, ptr::null_mut(), ptr::null_mut(),
+                )
+            }
+        });
+        check("member_call_named", rc)?;
+        drop((keys, key_ptrs, ptrs, dtypes, extents, ranks, shapes));
+        match yarg.labels {
+            Some(LabelForm::Core) => self.labels = LabelState::Core,
+            Some(LabelForm::Codes) => self.labels = LabelState::Codes,
+            Some(LabelForm::Text) => self.labels = LabelState::Text(self.text_classes()?),
+            None if !partial => self.labels = LabelState::Unset,
+            None => {}
+        }
+        self.collect_warnings()
     }
 
     /// The size of a fit's output, asked BEFORE the fit (header, mojolearn_member_outputs, ABI 10: "A FIT OUTPUT ...
