@@ -1238,6 +1238,12 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         # datetime64[ns] times (audit-p3-n-prophet X3): their float64 view packed as an ARRAY's, 1 at the param's word
         # (the RUN's day conversion rounds Float64(ns) first: the same days as Python's int64 nanoseconds)
         _put_at(sink, p.datetime_word, 1.0)
+        if p.pack != SCHEMA_PACK_AUX:
+            # every other pack reads only the elements, the count and the columns (`_array_pack`): the value itself,
+            # no copy of its elements (lane care-members: a copy per pack, and the staged path packs at every fit stage)
+            _array_pack(e, p, value, sink)
+            return False
+        # an AUX pack keeps the value it is given: an ARRAY's (the kind the aux readers take)
         var stamped = SchemaValue(SCHEMA_VALUE_ARRAY, value.numbers.copy(), value.cols, List[String]())
         _array_pack(e, p, stamped, sink)
         return False

@@ -403,9 +403,13 @@ def _digest(side: _Side) raises -> String:
         for b in range(len(tup)):  # small-loop(the shape's bytes)
             data.append(tup[b])
         var count = _count(side.shape[k]) * member_dtype_bytes(side.dtype[k])
-        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=side.address[k])
-        for b in range(count):  # one side's output bytes, once per check (a verification tool, never a product call)
-            data.append(src[b])
+        if count > 0:
+            # one side's output bytes, ONE copy per output (lane care-members: was one append call per byte, the list
+            # regrown as it went); the same bytes in the same order
+            var at = len(data)
+            data.resize(at + count, UInt8(0))
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()) + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=side.address[k]), count=count)
     return sha256_hex(data)
 
 

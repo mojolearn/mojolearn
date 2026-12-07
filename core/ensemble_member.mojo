@@ -217,6 +217,7 @@ from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
+from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -3367,8 +3368,10 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(fold_x)  # read through the scatter above
     # 5. The final estimator on the float32 meta features.
     slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
-        slot[].meta32[i] = meta[i].cast[DType.float32]()
+    # one rounding pass of the meta features (the door's float32 admission), over row tasks (lane care-members sweep:
+    # was a serial pass over every element per fit); the same rounding
+    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
+                   False)
     _ = len(meta)
     _ = len(fold_rows)  # the fold draws are read through the fold sets above
     _ = len(fold_counts)
@@ -4140,23 +4143,36 @@ def _bag_target_check(slot: _SlotPtr, y: Int, n: Int, whole: Bool, draw_at: List
     that reads every row (`whole`: its kind takes sample_weight and fits the whole y with its draw's counts, scikit-
     learn 1.9.1 _bagging.py:164-178) checks the whole y, the same check for every member: once. A member fitted on
     its gathered draw checks its drawn targets, gathered once per member (the forest door's member y). Before any
-    member fit; nothing per row here but the gathers and the parallel extremes."""
+    member fit; nothing per row here but the gathers and the parallel extremes.
+    Lane care-members: ONE gather buffer for every member (sized once to the largest draw; was a new list per member)
+    and the whole y checked at most once (a member with no draw of its own reads the whole y: was re-scanned per such
+    member). Same checks, same order, same refusal; serial over the members because the first member refused is the
+    one reported (each step is parallel over the rows inside)."""
     var config = _forest_config_of(slot[].base_plans[0], slot[].bag_targets[0], slot[].bag_targets[1],
                                    slot[].bag_targets[2], slot[].bag_targets[3])
     var need = forest_target_need(config)
     if need == FOREST_TARGET_ANY:
         return
     var units = 1 if whole else len(draw_at)
-    var drawn = List[Float32]()
+    var widest = 1
+    if not whole:
+        for u in range(units):  # small-loop(the members' draw sizes, once per fit)
+            if draw_at[u] != 0 and draw_n[u] > widest:
+                widest = draw_n[u]
+    var drawn = List[Float32](length=widest if not whole else 1, fill=0.0)
     var one = List[Int32](length=1, fill=Int32(0))
+    var whole_checked = False
     for u in range(units):  # driver-loop: over the members whose targets differ (one when every member reads all rows)
         var at = y
         var rows = n
         if not whole and draw_at[u] != 0:
             rows = draw_n[u]
-            drawn = List[Float32](length=max(rows, 1), fill=0.0)
             _ = xt_gather_f32(slot[].glue, y, draw_at[u], Int(one.unsafe_ptr()), Int(drawn.unsafe_ptr()), n, 1, rows, 1)
             at = Int(drawn.unsafe_ptr())
+        elif whole_checked:
+            continue  # the whole y passed its check already: the same check, the same answer
+        else:
+            whole_checked = True
         var finite = host_all_finite_f32(_F32P(unsafe_from_address=at), rows)
         var lowest = 0.0
         var highest = 1.0
@@ -6246,8 +6262,9 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var meta = List[Float64](length=max(n * width, 1), fill=0.0)
     _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
     var meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
-        meta32[i] = meta[i].cast[DType.float32]()
+    # one rounding pass of the meta features, as the door's float32 admission: the core's converter over row tasks
+    # (lane care-members: was a serial pass over every element per predict call); the same rounding, the same words
+    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
     _ = len(meta)
     var plan = slot[].plans[bases].copy()
     var final = member_call_of(plan, slot[].states[bases])
@@ -6324,8 +6341,9 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
             order[i] = Int32(i)
         for u in range(len(slot[].plans)):  # driver-loop: over the voting members
             _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
-            for i in range(n):  # small-loop(one member's codes as float32, the door's block of its labels)
-                block[i] = Float32(codes[i])
+            # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
+            # care-members: was a serial pass over the rows per member); the same words (small ints are exact)
+            member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(block.unsafe_ptr()), MEMBER_F32, n, 1, False)
             _ = xt_scatter(slot[].glue, call[].dst.data, Int(block.unsafe_ptr()), Int(order.unsafe_ptr()), n,
                            width, n, 1, u)
         _ = len(codes)

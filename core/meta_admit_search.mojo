@@ -628,14 +628,6 @@ def _sampled(var grid: List[_Candidate], n_iter: Int, seed: Int) raises -> List[
     return out^
 
 
-def _value_start(record: MemberSchemaRecord, entry: Int) -> Int:
-    """The first value of grid entry `entry` in `record.grid_values` (the entries' values end to end)."""
-    var start = 0
-    for k in range(entry):  # small-loop(the grid entries before it)
-        start += record.grid_counts[k]
-    return start
-
-
 def _is_param(ne: SchemaEstimator, key: String) -> Bool:
     """`key` is a constructor parameter of the base's class (its schema lists every one)."""
     for j in range(len(ne.params)):  # small-loop(the class's parameters)
@@ -644,18 +636,47 @@ def _is_param(ne: SchemaEstimator, key: String) -> Bool:
     return False
 
 
-def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, c: _Candidate, base_keys: List[String],
-                      base_values: List[SchemaValue], mut keys: List[String], mut values: List[SchemaValue]) raises:
+struct _GridIndex(Movable):
+    """What every candidate of one fit reads of the grid's ENTRIES, resolved ONCE per fit (lane care-members: these
+    were answered again per candidate: a scan of the class's parameters per grid key, a sum of the counts before each
+    entry, a name test per key): per entry, the first of its values in `record.grid_values` (`starts`), whether its key
+    is a parameter of the base's class (`known`), whether it names a device (`device`: `device` or `<step>__device`)
+    and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate."""
+    var starts: List[Int]
+    var known: List[Bool]
+    var device: List[Bool]
+    var nested: List[Bool]
+
+    def __init__(out self, ne: SchemaEstimator, record: MemberSchemaRecord):
+        var entries = len(record.grid_keys)
+        self.starts = List[Int](capacity=entries)
+        self.known = List[Bool](capacity=entries)
+        self.device = List[Bool](capacity=entries)
+        self.nested = List[Bool](capacity=entries)
+        var start = 0
+        for k in range(entries):  # small-loop(the grid entries, once per fit)
+            self.starts.append(start)
+            start += record.grid_counts[k]
+            ref key = record.grid_keys[k]
+            self.known.append(_is_param(ne, key))
+            self.device.append(key == "device" or key.endswith("__device"))
+            self.nested.append(key.find("__") >= 0)
+
+
+def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate,
+                      base_keys: List[String], base_values: List[SchemaValue], mut keys: List[String],
+                      mut values: List[SchemaValue]) raises:
     """The base's named values with candidate `c`'s parameters set (`msel_native_set_params(clone, candidate)`):
     a given key's value replaced, another key appended. A key that is no parameter of the base's class (a typo, or
     a nested `a__b` key over a leaf base, which has no nested estimator) is refused in the door's set_params words
     before anything changes, the first in the candidate dict's (sorted) key order (bindings/msel_estimator_native_door
     .mojo:824-826; audit p3-e1c: the C path refused `a__b` as c_pending and any other unknown key in the reader's
     `__init__()` words). `a__b` over a META base is refused before (`_META_GRID_PENDING`); a META base's own keys take
-    this body too (audit-p3-e0b: its candidates are then re-admitted, `_meta_candidate`)."""
+    this body too (audit-p3-e0b: its candidates are then re-admitted, `_meta_candidate`). `grid`: the entries' answers
+    resolved once per fit (`_GridIndex`)."""
     var unknown = String("")
     for k in range(len(c.picks)):  # small-loop(the grid entries)
-        if c.picks[k] >= 0 and not _is_param(ne, record.grid_keys[k]):
+        if c.picks[k] >= 0 and not grid.known[k]:
             if unknown.byte_length() == 0 or _byte_less(record.grid_keys[k], unknown):
                 unknown = record.grid_keys[k].copy()
     if unknown.byte_length() > 0:
@@ -666,7 +687,7 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, c: _Candi
         if c.picks[k] < 0:
             continue
         ref key = record.grid_keys[k]
-        var value = record.grid_values[_value_start(record, k) + c.picks[k]].copy()
+        var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
         var at = _at(keys, key)
         if at >= 0:
             values[at] = value^
@@ -1122,17 +1143,16 @@ def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool
 # ------------------------------------------------------------ THE FIT'S ADMISSION
 
 
-def _host_folds(record: MemberSchemaRecord, candidates: List[_Candidate]) -> Bool:
+def _host_folds(grid: _GridIndex, candidates: List[_Candidate]) -> Bool:
     """A drawn candidate names a `device` (its own, or a nested member's `<step>__device`: bindings/
     msel_member_device_unpack.mojo `msel_params_name_device`, read over the door's candidates :4292-4297): the fold
     rows stay on the host. Audit p3-e1c: this read every grid key (a RandomizedSearchCV's undrawn dicts too) and
-    missed `__device`."""
-    for c in range(len(candidates)):  # driver-loop: over the drawn candidates (their keys' names, once per fit)
+    missed `__device`. Lane care-members: each key's name test is `grid.device`, made once per fit (was a string
+    compare per key per candidate)."""
+    for c in range(len(candidates)):  # driver-loop: over the drawn candidates (one Bool per entry, once per fit)
         for k in range(len(candidates[c].picks)):  # small-loop(the grid entries)
-            if candidates[c].picks[k] >= 0:
-                ref key = record.grid_keys[k]
-                if key == "device" or key.endswith("__device"):
-                    return True
+            if candidates[c].picks[k] >= 0 and grid.device[k]:
+                return True
     return False
 
 
@@ -1203,6 +1223,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     # not have), then, in the candidate loop, the META admitted again from those values (`_meta_candidate`), as the
     # Python search admits each candidate's clone. A nested `a__b` key stays refused in words.
     var meta_grid = meta_base and len(record.grid_dicts) > 0
+    var grid = _GridIndex(ne, record)  # the entries' answers, once per fit (lane care-members)
     if meta_base and not meta_grid:
         # a nested META base and no grid: its clone is the current state's candidate (every candidate is the base)
         var plans = meta_state_plans(entry[].state)
@@ -1216,16 +1237,16 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         for c in range(len(candidates)):  # driver-loop: over the candidates (set_params, once each per fit)
             if meta_grid:
                 for k in range(len(candidates[c].picks)):  # small-loop(the grid entries)
-                    if candidates[c].picks[k] >= 0 and record.grid_keys[k].find("__") >= 0:
+                    if candidates[c].picks[k] >= 0 and grid.nested[k]:
                         raise Error(_META_GRID_PENDING)
             var keys = List[String]()
             var values = List[SchemaValue]()
-            _candidate_values(ne, record, candidates[c], base_keys, base_values, keys, values)
+            _candidate_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
             schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
             cand_keys.append(keys^)
             cand_values.append(values^)
     # where the fold rows live (the docstring of `_admit_search`): the search's own device, or a candidate naming one
-    if _host_folds(record, candidates):
+    if _host_folds(grid, candidates):
         settings.host_folds = True
     var multi_y = classifier and y.given() and y.cols > 1
     var scoring = _scorers(e, ne, settings, classifier, labels, multi_y)
@@ -1674,8 +1695,8 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     var candidates = _drawn(entry, e, fitted)
     var keys = List[String]()
     var values = List[SchemaValue]()
-    _candidate_values(ne, record, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0], keys,
-                      values)
+    _candidate_values(ne, record, _GridIndex(ne, record), candidates[fitted.best()], record.nested_keys[0],
+                      record.nested_values[0], keys, values)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
         labels.append(record.labels[0].copy())
@@ -1741,14 +1762,15 @@ def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
     var score_failed = List[String]()
     meta_state_search_failures_read(entry[].state, fit_failed, score_failed)
     var found = MemberNoticeTexts()
-    var held = List[Float64]()
+    # the search words copied ONCE (`_fitted`'s one copy, moved here; lane care-members: a second whole copy of every
+    # table was made here, at every notice read: count, then each index)
+    var fitted = _Fitted(List[Float64]())
     try:
-        held = _fitted(entry).words.copy()
+        fitted = _fitted(entry)
     except:
         # a search that is not fitted (or whose fit refused before its member fit) has no warnings: every other
         # state answers 0 then (`member_notices_take` reads nothing), never a refusal (audit p3-e1c)
         return found^
-    var fitted = _Fitted(held^)
     _sampler_warning(found, e, record, fitted)
     for i in range(len(notices)):  # driver-loop: over the units' notices (a few warnings each)
         var plain = List[Float64]()
