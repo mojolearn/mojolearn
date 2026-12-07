@@ -29,8 +29,8 @@
          "stage": "construct", "value": "str|None", "doc": "Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self"},
-        {"name": "solve", "op": "PREDICT", "inputs": ["X:F32[n,r]"], "output": "F32[n,r]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self", "input_names": {"X": "A"}},
+        {"name": "solve", "op": "PREDICT", "inputs": ["X:F32[n,r]"], "output": "F32[n,r]", "input_names": {"X": "B"}}
       ],
       "attributes": [
         {"name": "L_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Lower-triangular factor, strict upper triangle zero."},
