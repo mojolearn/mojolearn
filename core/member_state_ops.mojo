@@ -47,6 +47,10 @@ from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from training.optim_schema import SCHEMA_NONE_NAN_BITS
 from training.optimizer_schedule_plan import optimizer_schedule_config_kind
+from core.member_families import MEMBER_FAMILY_NLME
+from nlme.nmtran import nmtran_parse
+from nlme.nmtran_entry import nmtran_text
+from nlme.nmtran_values import nmtran_settings
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.parallel_member import parallel_member_attach, parallel_member_v1
@@ -213,6 +217,17 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             except:
                 pass
             raise error^
+    if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
+        # leftovers3 (lack-b3 doubt): from_nmtran's state answers get_params / set_params / clone as Python's
+        # NonlinearMixedEffects instance: the record is that class's, its named values the merged constructor values
+        try:
+            _nmtran_record(handle, e, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NN_SCHEDULE:
         # leftovers3 (nn2b2 doubt): a schedule's from_config state is the class its cfg's kind names, its get_params
         # cfg's values (Python's staticmethod returns that class's instance); one compare for every other construction
@@ -320,6 +335,47 @@ def _schedule_from_config(handle: Int, keys: List[String], values: List[SchemaVa
     minted[].record.kind = target.kind
     minted[].record.name = target.name.copy()
     minted[].plan.kind = target.kind
+    member_host_record_settings(minted[].record, names, settings)
+
+
+def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises:
+    """NonlinearMixedEffects.from_nmtran (leftovers3, lack-b3 doubt): Python returns a NonlinearMixedEffects whose
+    get_params are the control stream's values merged with the caller's (nlme/nmtran_values.mojo `nmtran_settings`,
+    the same merge the hook packed into NEW). The record takes that class (index, name, kind) and those values, so
+    get_params, set_params, clone and the save archive (which makes NonlinearMixedEffects from them; the stream and
+    its outputs travel in the member's walk) are the instance's. Once per from_nmtran construction: one more parse of
+    the stream (the hook's parse is not kept across the reader; nothing per call or per record)."""
+    var stream_at = -1
+    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+        if keys[k] == "control_stream":
+            stream_at = k
+    if stream_at < 0 or values[stream_at].kind != SCHEMA_VALUE_TEXT:
+        return
+    # a construction by name validated the stream at its hook (Python's from_nmtran raises at once), so it parses
+    var base = String("")
+    var text = nmtran_text(values[stream_at].text, base)
+    var m = nmtran_parse(text, base)
+    var entry_names = List[String](capacity=len(e.params))
+    var finals = List[SchemaValue](capacity=len(e.params))
+    var at = -1
+    for i in range(len(e.params)):  # small-loop(the named constructor's parameters, once per construction)
+        entry_names.append(e.params[i].name.copy())
+        if e.params[i].name == "control_stream":
+            at = i
+        var given = -1
+        for k in range(len(keys)):  # small-loop(the given values)
+            if keys[k] == e.params[i].name:
+                given = k
+        finals.append(values[given].copy() if given >= 0 else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    var names = List[String]()
+    var settings = List[SchemaValue]()
+    nmtran_settings(entry_names, finals, at, m, names, settings)
+    var index = e.constructs  # the schema index of the class the named constructor makes
+    ref target = schema_estimator_ref(index)[]
+    var minted = member_state_find(handle)
+    minted[].record.index = index
+    minted[].record.kind = target.kind
+    minted[].record.name = target.name.copy()
     member_host_record_settings(minted[].record, names, settings)
 
 
