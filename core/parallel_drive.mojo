@@ -109,9 +109,15 @@ def par_route_admit(devices: List[Int], operation: String, cooperative: Bool) ra
 def par_identical_admit(refusal: String) raises:
     """The drivers' IDENTICAL rule (`public_identical_admit`, `shard_identical_admit`, `gpc_mode_admit`, ...): in C the
     estimator's numeric mode is its library's (one library is one mode), so a `fast` library refuses in the driver's
-    words. Compile time on an identical library."""
+    words. Compile time on an identical library.
+
+    fast-refusals (2026-12-07): only the drivers with no `fast` multi-device form still call this (the distributed
+    IVF index, ParallelForestPredictor's parallel_groves archive, reference shards, the cooperative GBDT, graph and
+    UMAP drivers); the scalers, GPC, ARIMA / Holt-Winters forecasting, ParallelQueries and the IsolationForest fit
+    run in a `fast` library. Its `fast` words name the missing kernel after the driver's own words."""
     comptime if MEMBER_ROUTE_MODE != 1:
-        raise Error("ValueError: " + refusal)
+        raise Error("NotImplementedError: " + refusal
+                    + ": this fast library has no multi-device kernel for it; the identical library runs it")
 
 
 def par_state(handle: Int, refusal: String) raises -> MemberStatePtr:
