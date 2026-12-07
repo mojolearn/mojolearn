@@ -91,7 +91,9 @@ from autograd.program_optimize import program_optimize
 from autograd.program_tools import program_op_name
 from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
-from autograd.control_checkpoint import control_save
+from autograd.control_checkpoint import control_save, control_load
+from autograd.session_weights_load import session_weights_checkpoint, session_weights_named_arrays
+from autograd.import_reader import onnx_info, onnx_buffers, onnx_close
 from autograd.model_checkpoint import ops_save_state, ops_load_state, ops_load_program
 from autograd.gradient_diagnostics import gradient_report, ValueSummary
 from autograd.profile import ag_profile_report, ag_profile_reset
@@ -120,7 +122,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_LOAD_TRAINING, _SOP_ZERO_GRAD, _SOP_OPTIMIZER, _SOP_STEP, _SOP_SCHEDULER_STEP, _SOP_LEARNING_RATE,
     _SOP_OPTIMIZER_STATE, _SOP_LOAD_OPTIMIZER_STATE, _SOP_PG_LEARNING_RATES, _SOP_MAMBA_BLOCK, _SOP_ATTENTION_BLOCK,
     _SOP_MAMBA_STEP, _SOP_ATTENTION_STEP, _SOP_LSTM, _SOP_GRU, _SOP_RNN, _SOP_LM_ROWS, _SOP_LM_PICK, _SOP_LM_ALIVE,
-    _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK,
+    _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK, _SOP_LOAD_CONTROL, _SOP_LOAD_WEIGHTS,
 )
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
 
@@ -712,6 +714,73 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made.pid = pid
         sink.out_state = _mint(made^)
         sink.out_state_kind = SESSION_KIND_PROGRAM
+        return
+    if query == _SOP_LOAD_CONTROL:
+        # ops door:863 (lane nn1b): load_control(path) -> Python's dict {kind, max_iterations, body, condition,
+        # otherwise, optimizer, seed} (bindings/autograd_control_checkpoint_pyapi_pack.mojo `control_load_py`): the
+        # three Programs are NEW STATES of this family holding this session (outputs 0-2, C55): body through
+        # `out_state`, condition and otherwise as [kind, member handle] pairs in the slot's `more_states` (the core's
+        # mint reads them right after the call: WIRING W1; otherwise's handle 0 for a while loop, which has none);
+        # kind as text, max_iterations / optimizer absent for Python's None, seed an int (its 64 bits)
+        var r = control_load[E, KIND](sid, a.text(0))
+        var made_body = SessionSlot()
+        made_body.kind = SESSION_KIND_PROGRAM
+        made_body.owner = handle
+        made_body.pid = r.ids[0]
+        var minted = List[Int]()
+        try:
+            minted.append(_mint(made_body^))
+            var made_cond = SessionSlot()
+            made_cond.kind = SESSION_KIND_PROGRAM
+            made_cond.owner = handle
+            made_cond.pid = r.ids[1]
+            minted.append(_mint(made_cond^))
+            if r.kind == 0:
+                var made_else = SessionSlot()
+                made_else.kind = SESSION_KIND_PROGRAM
+                made_else.owner = handle
+                made_else.pid = r.ids[2]
+                minted.append(_mint(made_else^))
+        except error:
+            for k in range(len(minted)):  # small-loop(the states made before the refusal: at most two)
+                _ = _lookup(minted[k], True)
+            for j in range(len(r.ids)):  # small-loop(the loaded programs: two or three)
+                s[].program_free(r.ids[j])
+            raise error^
+        sink.out_state = minted[0]
+        sink.out_state_kind = SESSION_KIND_PROGRAM
+        slot[].more_states.clear()
+        slot[].more_states.append(Int64(SESSION_KIND_PROGRAM))
+        slot[].more_states.append(Int64(minted[1]))
+        slot[].more_states.append(Int64(SESSION_KIND_PROGRAM))
+        slot[].more_states.append(Int64(minted[2]) if len(minted) > 2 else Int64(0))
+        sink.more_states = Int(slot[].more_states.unsafe_ptr())
+        sink.more_count = 2
+        sink.put_text("kind", String("while") if r.kind == 1 else String("if"))
+        var limit = List[Int64]()
+        if r.kind == 1:
+            limit.append(Int64(r.limit))
+        sink.put_int64s("max_iterations", limit, 0 if r.kind == 1 else 1)
+        var optimizer = List[Int64]()
+        if r.training:
+            optimizer.append(Int64(r.optimizer))
+        sink.put_int64s("optimizer", optimizer, 0 if r.training else 1)
+        sink.put_int(6, "seed", Int(r.seed))
+        return
+    if query == _SOP_LOAD_WEIGHTS:
+        # ops door:892 (lane nn1b): load_weights(path, names, *, source=None): the records are built in core
+        # (autograd/session_weights_load.mojo; the door calls the same body for a path): a path's safetensors
+        # checkpoint, or (source='torch', path None) the caller's named arrays; answers the handles in the order given
+        var names = a.texts(1)
+        var source = String("") if a.nil(2) else a.text(2)
+        var path_given = not a.nil(0)
+        var handles = List[Int]()
+        if path_given:
+            handles = session_weights_checkpoint[E, KIND](sid, a.text(0), source, names)
+        else:
+            handles = session_weights_named_arrays[E, KIND](sid, source, names, arrays.arrays, arrays.count,
+                arrays.ranks, arrays.shapes, arrays.dtypes, arrays.keys)
+        sink.put_ids("handles", handles)
         return
     if query == _SOP_LOAD_TRAINING:
         # ops door:871: (path, *, source=None) -> the program (a state), the optimizer id, the parameter ids
@@ -1845,6 +1914,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     var a = SessionArgs(call[].values, call[].value_count)
     var arrays = SessionArrays(call[].arrays, call[].array_count, call[].array_ranks, call[].array_shapes,
                                call[].array_dtypes)
+    arrays.keys = call[].array_keys
     var sink = SessionSink(call[].dsts, call[].dst_count, call[].dst_ranks, call[].dst_shapes, call[].dst_dtypes,
                            call[].result_sink)
     var query = call[].block
@@ -1860,10 +1930,13 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
         _source_method(slot, query, a, sink)
     else:
-        raise Error("NotImplementedError: mojolearn core: GraphIR has no method of query " + String(query))
+        _graph_method(slot, query, a, sink)
     call[].value = sink.value
     call[].out_state = sink.out_state
     call[].out_state_kind = sink.out_state_kind
+    # lane nn1b (WIRING W1): the later NEW states of the call (load_control), read by the core's mint after it
+    call[].out_states = sink.more_states
+    call[].out_state_count = sink.more_count
     return 0
 
 
