@@ -21,6 +21,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define LACKA_N MOJOLEARN_CONFORMANCE_ROWS
@@ -71,6 +72,8 @@ static void lacka_weighted_accuracy(const char *est, int64_t family, int64_t sta
     CHECK(one == plain, "lack-a: %s.score with all-one sample_weight %.17g, without %.17g", est, one, plain);
     CHECK(two == plain, "lack-a: %s.score with all-two sample_weight %.17g, without %.17g", est, two, plain);
 }
+
+static void smoke_lacka2(const double *labels);
 
 static void smoke_lacka(void) {
     double labels[LACKA_N];
@@ -162,6 +165,118 @@ static void smoke_lacka(void) {
                                            &result));
             CHECK(result != 0, "lack-a: LinearDiscriminantAnalysis.get_feature_names_out kept no RESULT");
             if (result) OK(mojolearn_result_free(result));
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+    smoke_lacka2(labels);
+}
+
+/* ---- lane lack-a2 (2026-12-07): model files, model_, kernel_ through C ----
+ *   GBDT FILE   GradientBoosting(n_estimators=4, random_state=3) fitted on the fixture: model_ is ONE NUL-ended text;
+ *               mojolearn_model_save names "mojolearn-gbdt-1"; the loaded state's predict has the same bytes.
+ *   GP FILE     GaussianProcessRegressor() fitted on the fixture: "mojolearn-gp-1", the loaded predict the same bytes;
+ *               kernel_ is a NEW state of class Product (the default ConstantKernel * RBF), freed by the caller.
+ * Every expectation is a property of the contract (same bytes after a round trip), no stored number. */
+
+/* the model file's bytes of a fitted state (two calls), its format tag checked; NULL when refused */
+static unsigned char *lacka_save(int64_t family, int64_t state, const char *tag, int64_t *len) {
+    *len = 0;
+    int64_t rc = mojolearn_model_save(family, state, NULL, 0, len);
+    CHECK(rc == 0 && *len > 22, "lack-a2: mojolearn_model_save sizing refused (%s): %s", tag, last_error());
+    if (rc != 0 || *len <= 0) return NULL;
+    unsigned char *bytes = malloc((size_t)*len);
+    OK(mojolearn_model_save(family, state, bytes, *len, len));
+    char got[64];
+    int64_t tl = 0;
+    OK(mojolearn_model_format(bytes, *len, got, (int64_t)sizeof got, &tl));
+    CHECK(tl == (int64_t)strlen(tag) && !strncmp(got, tag, (size_t)tl), "lack-a2: the saved format is '%.*s', not %s",
+          (int)tl, got, tag);
+    return bytes;
+}
+
+/* predict of a fitted state over the fixture into dst (n float32 values) */
+static void lacka_predict(int64_t family, int64_t state, float *dst) {
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, LACKA_N, LACKA_D,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, dst, LACKA_N, 1,
+                             MOJOLEARN_DTYPE_F32, 0, NULL));
+}
+
+/* save, load, predict: the loaded state answers the same bytes */
+static void lacka_round(const char *est, const char *tag, int64_t family, int64_t state) {
+    float before[LACKA_N], after[LACKA_N];
+    memset(before, 0, sizeof before);
+    memset(after, 0, sizeof after);
+    lacka_predict(family, state, before);
+    int64_t len = 0;
+    unsigned char *bytes = lacka_save(family, state, tag, &len);
+    if (!bytes) return;
+    int64_t f2 = -1, s2 = 0;
+    OK(mojolearn_model_load(bytes, len, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2));
+    free(bytes);
+    if (s2 == 0) return;
+    lacka_predict(f2, s2, after);
+    CHECK(!memcmp(before, after, sizeof before), "lack-a2: %s predicts other bytes after save and load", est);
+    OK(mojolearn_member_free(f2, s2));
+}
+
+static void smoke_lacka2(const double *labels) {
+    double y[LACKA_N];
+    for (int i = 0; i < LACKA_N; i++) y[i] = labels[i];
+
+    /* GradientBoosting: model_, mojolearn-gbdt-1 */
+    {
+        const char *keys[2] = {"n_estimators", "random_state"};
+        int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        double numbers[2] = {0, 0};
+        int64_t integers[2] = {4, 3};
+        int64_t family = -1, state = 0;
+        OK(mojolearn_estimator_new_named("GradientBoosting", 2, keys, kinds, numbers, integers, NULL, NULL, &family,
+                                         &state));
+        if (state) {
+            OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, LACKA_N, LACKA_D, MOJOLEARN_DTYPE_F32, y,
+                                    LACKA_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0,
+                                    0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            static char text[1 << 20];
+            int64_t rows = 0, cols = 0, dtype = -1;
+            OK(mojolearn_estimator_attribute("GradientBoosting", state, "model_", text, (int64_t)sizeof text,
+                                             MOJOLEARN_DTYPE_TEXT, &rows, &cols, &dtype));
+            CHECK(dtype == MOJOLEARN_DTYPE_TEXT && cols > 1 && cols <= (int64_t)sizeof text && text[cols - 1] == 0 &&
+                      (int64_t)strlen(text) == cols - 1,
+                  "lack-a2: GradientBoosting.model_ is not one NUL-ended text (%lld bytes, dtype %lld)",
+                  (long long)cols, (long long)dtype);
+            lacka_round("GradientBoosting", "mojolearn-gbdt-1", family, state);
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+
+    /* GaussianProcessRegressor: mojolearn-gp-1, kernel_ */
+    {
+        int64_t family = -1, state = 0;
+        OK(mojolearn_estimator_new_named("GaussianProcessRegressor", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                         &state));
+        if (state) {
+            OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, LACKA_N, LACKA_D, MOJOLEARN_DTYPE_F32, y,
+                                    LACKA_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0,
+                                    0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            int64_t result = 0, rows = 0, cols = 0, dtype = 0;
+            int64_t handle[1] = {0}, handle_family[1] = {-1};
+            OK(mojolearn_estimator_result(state, "kernel_", &result));
+            if (result) {
+                OK(mojolearn_result_get(result, "kernel_", handle, sizeof handle, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                        &dtype));
+                OK(mojolearn_result_get(result, "family", handle_family, sizeof handle_family, MOJOLEARN_DTYPE_I64,
+                                        &rows, &cols, &dtype));
+                OK(mojolearn_result_free(result));
+            }
+            if (handle[0] != 0) {
+                char name[64];
+                int64_t nl = 0;
+                OK(mojolearn_estimator_class(handle[0], name, (int64_t)sizeof name, &nl));
+                CHECK(nl == 7 && !strncmp(name, "Product", 7), "lack-a2: GaussianProcessRegressor.kernel_ is a %.*s",
+                      (int)nl, name);
+                OK(mojolearn_member_free(handle_family[0], handle[0]));
+            }
+            lacka_round("GaussianProcessRegressor", "mojolearn-gp-1", family, state);
             OK(mojolearn_member_free(family, state));
         }
     }

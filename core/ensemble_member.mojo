@@ -240,7 +240,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
     member_outputs, member_output_dtype, member_outputs_of,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_EXPORT,
@@ -429,6 +429,12 @@ comptime META_BLOCK_STACK_METHODS = MEMBER_BLOCK_FAMILY + 14
 #: support_ / ranking_ of the C path), float32 1 x d views of `rfe_support` / `rfe_ranking`.
 comptime META_BLOCK_RFE_SUPPORT = MEMBER_BLOCK_FAMILY + 17
 comptime META_BLOCK_RFE_RANKING = MEMBER_BLOCK_FAMILY + 18
+#: (lane lack-a2) RFE get_support(): the support mask as bool bytes (U8 1 x d), and get_support(indices=True): the kept
+#: columns (I64 1 x k), by name only (the RESULT blocks of the RFE kind's query RFE_QUERY_SUPPORT, which only checks
+#: the state is fitted). FAMILY + 21 and + 22: the next free META blocks (META_BLOCK_BAG_FEATURES note).
+comptime META_BLOCK_RFE_MASK = MEMBER_BLOCK_FAMILY + 21
+comptime META_BLOCK_RFE_INDICES = MEMBER_BLOCK_FAMILY + 22
+comptime RFE_QUERY_SUPPORT = 0  # (+ 1: get_support(indices=True), its own RESULT block)
 #: `fit_loop_` of a Bagging or AdaBoost state (lane p3-e0b; the Python doors' tuple, bindings/forest_fit_loop_pack.mojo
 #: `forest_fit_loop_store`): float64 1 x 2 [iterations, milliseconds], kept in the state by its fit
 #: (`loop_words`); a state whose fit recorded no loop (an import) answers Python's AttributeError.
@@ -1433,6 +1439,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rfe_support: List[Float32]
     var rfe_ranking: List[Float32]
     var rfe_columns: List[Int32]
+    # (lane lack-a2) get_support(): the support mask as bool bytes, and get_support(indices=True): the kept columns as
+    # int64 (export blocks META_BLOCK_RFE_MASK / _INDICES by name, built per ask from rfe_support / rfe_columns)
+    var rfe_mask: List[UInt8]
+    var rfe_indices: List[Int64]
     var rfe_words: List[Float64]
     # Lane mf-del5b: the plan entry's dotted-getter hops (`meta_plan_rfe`; empty: a leaf base).
     var rfe_hops: List[Float64]
@@ -1559,6 +1569,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.rfe_support = List[Float32]()
         self.rfe_ranking = List[Float32]()
         self.rfe_columns = List[Int32]()
+        self.rfe_mask = List[UInt8]()
+        self.rfe_indices = List[Int64]()
         self.rows_x = List[Int64]()
         self.rows_y = List[Int64]()
         self.rows_w = List[Int64]()
@@ -1600,7 +1612,8 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # V5 (lane p3-e0b): EnsembleMemberSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights` (audit-p3-e1d SHARED NEED 7),
 # `bag_targets` (a C Bagging's deviance target codes) and `loop_words`, `feature_iota`, `stack_words` (the C
 # attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV5", 5]
+# V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV6", 6]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -5769,6 +5782,13 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     final estimator's own call on them (`self.estimator_.<op>(self.transform(X)[, y])`); transform writes
     the block. The caller's dst, y, weights and flags are the final call's."""
     _fitted(slot)
+    if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # get_support (lane lack-a2): RFE_QUERY_SUPPORT reads no X; its RESULT is the export block the method names
+        # (META_BLOCK_RFE_MASK, or META_BLOCK_RFE_INDICES for indices=True), so the query only checks the fit (above)
+        if call[].block != RFE_QUERY_SUPPORT and call[].block != RFE_QUERY_SUPPORT + 1:
+            raise Error("member ABI: an RFE member answers queries 0 (get_support) and 1 (its indices) only, not "
+                + String(call[].block))
+        return
     var name = _name(slot[].kind)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: an RFE member reads whole host views (no row or column index)")
@@ -7007,6 +7027,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rfe_support.unsafe_ptr()), 1, len(slot[].rfe_support), MEMBER_F32)
     elif block == META_BLOCK_RFE_RANKING and _rfe_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].rfe_ranking.unsafe_ptr()), 1, len(slot[].rfe_ranking), MEMBER_F32)
+    elif block == META_BLOCK_RFE_MASK and _rfe_kind(slot[].kind) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # get_support() (lane lack-a2): the support words as bool bytes, once per ask (by name only)
+        var d = len(slot[].rfe_support)
+        slot[].rfe_mask = List[UInt8](length=d, fill=UInt8(0))
+        for j in range(d):  # small-loop(the input columns, once per get_support)
+            if slot[].rfe_support[j] != 0.0:
+                slot[].rfe_mask[j] = UInt8(1)
+        call[].dst = MemberMatrix(Int(slot[].rfe_mask.unsafe_ptr()), 1, d, MEMBER_U8)
+    elif block == META_BLOCK_RFE_INDICES and _rfe_kind(slot[].kind) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # get_support(indices=True) (lane lack-a2): the kept columns in ascending order, int64 (numpy's intp)
+        var k = len(slot[].rfe_columns)
+        slot[].rfe_indices = List[Int64](capacity=k)
+        for j in range(k):  # small-loop(the kept columns, once per get_support)
+            slot[].rfe_indices.append(Int64(slot[].rfe_columns[j]))
+        call[].dst = MemberMatrix(Int(slot[].rfe_indices.unsafe_ptr()), 1 if k > 0 else 0, k, MEMBER_I64)
     elif block == META_BLOCK_BATCHED and _bag_kind(slot[].kind) and slot[].batched:
         # lane META-SAVE: THE BATCHED ROUTE's mark (one word; its IMPORT reads none of it): the scalars' first word
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, 1, MEMBER_F64)

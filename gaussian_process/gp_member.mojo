@@ -177,6 +177,13 @@ comptime _B_PI_BINARY = MEMBER_BLOCK_FAMILY + 18
 comptime _B_WSR_BINARY = MEMBER_BLOCK_FAMILY + 19
 comptime _B_SPEC_THETA = MEMBER_BLOCK_FAMILY + 20
 comptime _B_SPEC_BOUNDS = MEMBER_BLOCK_FAMILY + 21
+#: `kernel_` (lane lack-a2), by name only (never in the index walk: a save's blocks are unchanged): float64 1 x
+#: (1 + GP_SPEC_HEAD - 1 + the table) = [the root node's SPECIFICATION kind (core/gp_schema.mojo GP_SPEC_*), N, S, F,
+#: B, kinds[N], parameters[N], lengths[N], scales[S], targets[N], bounds[B]]: the canonical words of a kernel
+#: specification state (core/gp_schema.mojo THE KERNEL SPECIFICATIONS) holding the FITTED parameters and length
+#: scales (the regressor's optimized kernel_, the classifier's kernel as used), structure, targets and bounds as the
+#: state's NEW words gave them. core/member_host_door.mojo `member_host_attribute_state` makes the spec state from it.
+comptime _B_KERNEL_SPEC = MEMBER_BLOCK_FAMILY + 22
 comptime _GPC_BLOCKS = 9
 comptime _KIND_GPR = 0
 comptime _KIND_GPC = 1
@@ -261,6 +268,9 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var call_grad: List[Float64]
     var clamped: List[Int32]
     var n_clamped: List[Float64]
+    # (lane lack-a2) the fitted kernel's CANONICAL SPEC WORDS (`_kernel_spec`, export block _B_KERNEL_SPEC by name: kernel_
+    # as a kernel specification state, core/member_host_door.mojo `member_host_attribute_state`); rebuilt per ask
+    var spec: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -315,6 +325,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.call_grad = List[Float64]()
         self.clamped = List[Int32]()
         self.n_clamped = List[Float64]()
+        self.spec = List[Float64]()
 
     def clear(mut self):
         self.fitted = False
@@ -358,6 +369,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.call_grad = List[Float64]()
         self.clamped = List[Int32]()
         self.n_clamped = List[Float64]()
+        self.spec = List[Float64]()
 
 
 struct GpMemberStore(Defaultable, Movable):
@@ -377,7 +389,9 @@ struct GpMemberStore(Defaultable, Movable):
 # V3 (lane M-GP, pass 3): GpMemberSlot gained the C path's kept answers (call_lml, call_grad, clamped, n_clamped); a
 # new name, so a binary built with the V2 slot layout (the Python image and the C library load this store by name in
 # one process) never reads a V3 slot
-comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV3", 3]
+# V4 (lane lack-a2): GpMemberSlot gained `spec` (the kernel_ spec words); a new name, so a V3 binary in the same process
+# never reads a V4 slot
+comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV4", 4]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -1204,6 +1218,8 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].runs.unsafe_ptr()), runs, 4, MEMBER_F64)
     elif block == _B_LML_CALL or block == _B_GRAD_CALL:
         _call_lml_export(slot, call, block)
+    elif block == _B_KERNEL_SPEC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = _kernel_spec(slot)  # kernel_ (lane lack-a2): the fitted kernel, a spec state's words
     elif block == _B_CLAMPED or block == _B_N_CLAMPED:
         # the last predict(return_std=True)'s clamp flags and their count (the public `clamped_` / `n_clamped_`,
         # which Python sets on that call: before one, the attribute does not exist)
@@ -1218,6 +1234,49 @@ def _export(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a Gp member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
+
+
+def _kernel_spec(slot: _Slot) raises -> MemberMatrix:
+    """`_B_KERNEL_SPEC` (lane lack-a2; module constant note): the fitted kernel's canonical spec words in `slot.spec`
+    (rebuilt per ask: once per kernel_ read), as a float64 1 x words view. The NEW words' table (header words 8 .. 11
+    and the postfix arrays after the 12-word header) is copied, its parameters[N] and scales[S] replaced by the
+    fitted kernel's (`slot.kernel`, float32 widened exactly); the root (the last postfix node) names the kind."""
+    ref p = slot[].params
+    if len(p) < 12:
+        raise Error("member ABI: a Gp state holds no kernel table")
+    var n = Int(p[8])
+    var s = Int(p[9])
+    if n < 1 or len(slot[].kernel.kinds) != n or len(p) < 12 + 4 * n + s:
+        raise Error("member ABI: the Gp state's fitted kernel does not match its table")
+    var root = Int(slot[].kernel.kinds[n - 1])
+    # the member's node codes (gaussian_process/checks/kernels.mojo GP_K_*) -> the specification kinds (gp_kernels.json)
+    var kind = 2
+    if root == 1:
+        kind = 3
+    elif root == 2:
+        kind = 4
+    elif root == 3:
+        kind = 5
+    elif root == 4:
+        kind = 8
+    elif root == 5:
+        kind = 9
+    elif root == 6:
+        kind = 6
+    elif root == 7:
+        kind = 7
+    elif root != 0:
+        raise Error("member ABI: the Gp kernel's root node code " + String(root) + " names no kernel class")
+    var words = List[Float64](capacity=1 + len(p) - 8)
+    words.append(Float64(kind))
+    for k in range(8, len(p)):  # small-loop(the kernel table's words, once per kernel_ read)
+        words.append(p[k])
+    for i in range(n):  # small-loop(the kernel's nodes: the fitted parameters)
+        words[1 + 4 + n + i] = Float64(slot[].kernel.parameters[i])
+    for j in range(s):  # small-loop(the kernel's length scales: the fitted values)
+        words[1 + 4 + 3 * n + j] = Float64(slot[].kernel.scales[j])
+    slot[].spec = words^
+    return MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
 
 
 def _call_lml_export(slot: _Slot, call: _Call, block: Int) raises:
@@ -1724,6 +1783,8 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()), m, 3, MEMBER_F64)
     elif block == _B_LML_CALL or block == _B_GRAD_CALL:
         _call_lml_export(slot, call, block)
+    elif block == _B_KERNEL_SPEC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = _kernel_spec(slot)  # kernel_ (lane lack-a2): the kernel as used, a spec state's words
     elif block == _B_Y_BINARY or block == _B_L_BINARY or block == _B_PI_BINARY or block == _B_WSR_BINARY:
         # the binary model's own arrays (lane M-GP): Python publishes y_train_, L_, pi_ and W_sr_ only for two classes
         # (bindings/gp_classifier_native_door.mojo `_gpc_set_fitted`); past two the attribute does not exist

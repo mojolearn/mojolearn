@@ -55,12 +55,17 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_HOME_HOST,
 )
-from core.member_host_door import MemberNamed, member_host_new_named, member_host_labels_restore, member_host_fit
+from core.member_host_door import (
+    MemberNamed, member_host_new_named, member_host_labels_restore, member_host_fit, member_host_new_words,
+    member_host_nested,
+)
+from core.member_state_table import member_state_mint, member_state_find, member_state_release  # lane lack-a2
 from core.member_host_surface import member_host_shape_from_fit
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_route_rule import member_route_mode_refusal
 
@@ -555,6 +560,17 @@ struct ArchiveLoad(Movable):
     # completion rebuilds from its machines and the file holds (the kernel SVM's binary n_iter_, which its
     # `_binary_layout` resets to the machine table's 0); empty for every other format
     var after: List[ArchiveBlock]
+    # (lane lack-a2) flags or-ed into the COMPLETING import only (the last block's, with MEMBER_IMPORT_DONE): ARIMA's
+    # MEMBER_SERIES_MAJOR, which marks the loaded state public-form (tsa/forecast_member.mojo THE C FORM) without
+    # borrowing anything (its scalars block is copied whatever the flag); 0 for every other format
+    var done_flags: Int
+    # (lane lack-a2) a NESTED SPECIFICATION the estimator is made with (a GP's saved kernel): schema estimator
+    # `spec_index` (-1: none) made from its NEW words `spec_words` (core/member_host_door.mojo `member_host_new_words`),
+    # minted, given as the ESTIMATOR value named `spec_key`, and freed once the estimator is made (it packs the
+    # specification's words into its own, as for a caller's kernel handle)
+    var spec_key: String
+    var spec_index: Int
+    var spec_words: List[Float64]
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -564,6 +580,10 @@ struct ArchiveLoad(Movable):
         self.fit_rows = List[ArchiveBlock]()
         self.absent = List[String]()
         self.after = List[ArchiveBlock]()
+        self.done_flags = 0
+        self.spec_key = String("")
+        self.spec_index = -1
+        self.spec_words = List[Float64]()
         self.classes = 0
         self.labels_dtype = -1
         self.labels_count = 0
@@ -711,6 +731,46 @@ def _free_made(made: MemberNamed):
         pass  # best effort: the first refusal is raised
 
 
+def _spec_minted(index: Int, var words: List[Float64]) raises -> Int:
+    """(lane lack-a2) A specification state of schema estimator `index` from its NEW words, minted (its C handle)."""
+    var made = member_host_new_words(index, words^)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        _free_made(made)
+        raise error^
+
+
+def _spec_free(handle: Int):
+    """(lane lack-a2) Free a minted specification state (its member state and its table entry). Never raises."""
+    if handle <= 0:
+        return
+    try:
+        var entry = member_state_find(handle)
+        var free = MemberCall(entry[].plan.route, entry[].state)
+        try:
+            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        member_state_release(handle)
+    except:
+        pass
+
+
+def _named_freeing(index: Int, keys: List[String], values: List[SchemaValue], spec_handle: Int) raises -> MemberNamed:
+    """`member_host_new_named`, the specification state (if any) freed after it on every path: the estimator packs
+    the specification's words into its own at construction."""
+    try:
+        var made = member_host_new_named(index, keys, values)
+        _spec_free(spec_handle)
+        return made^
+    except error:
+        _spec_free(spec_handle)
+        raise error^
+
+
 def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed:
     """THE ONE TAIL of every format's load: the state of schema estimator `load.estimator` made by name from the
     saved hyperparameters (core/member_host_door.mojo `member_host_new_named`: the construct-stage checks, the NEW
@@ -739,7 +799,16 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         load.put("device", archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU else String("cpu")))
     if load.mode == 0 and _schema_has_param(index, "numeric_mode"):
         load.put("numeric_mode", archive_value_text(String("fast")))
-    var made = member_host_new_named(index, load.keys, load.values)
+    var spec_handle = 0
+    if load.spec_index >= 0:
+        # (lane lack-a2) the saved nested specification (a GP's kernel) as a minted state, its ESTIMATOR value
+        spec_handle = _spec_minted(load.spec_index, load.spec_words.copy())
+        var entry = member_state_find(spec_handle)
+        var handles: List[Int64] = [Int64(spec_handle)]
+        var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+        value.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, spec_handle))
+        load.put(load.spec_key, value^)
+    var made = _named_freeing(index, load.keys, load.values, spec_handle)
     try:
         if len(load.fit_rows) > 0:
             # the training rows' fit (the member's own FIT: its admission, the saved settings, its seed)
@@ -762,7 +831,7 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 ref item = load.blocks[i]
                 var call = MemberCall(made.plan.route, made.state)
                 call.block = item.block
-                call.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
+                call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
                 call.classes = load.classes if i == count - 1 else 0
                 call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)

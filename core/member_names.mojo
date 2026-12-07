@@ -30,6 +30,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT, SCHEMA_NAMES_MASKED,
     SCHEMA_NAMES_TREES_EMBEDDING, SCHEMA_NAMES_VOTING, SCHEMA_HANDLE_DROP, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_NAMES_STACKING, SCHEMA_NAMES_KEEP_INDICATOR, SCHEMA_VALUE_BOOL,
 )
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
@@ -92,6 +93,10 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
         return _trees_embedding_names(plan, record, state, e, method, keys, values)
     if m.names_rule == SCHEMA_NAMES_VOTING:
         return _voting_names(plan, record, state, e, method, keys, values)
+    if m.names_rule == SCHEMA_NAMES_STACKING:
+        return _stacking_names(plan, record, state, e, method, keys, values)
+    if m.names_rule == SCHEMA_NAMES_KEEP_INDICATOR:
+        return _keep_indicator_names(plan, record, state, e, method, keys, values)
     var count = 1
     var width = -1  # the input width a stateless class checks input_features against (its parameter's columns)
     if m.names_word >= 0:
@@ -319,4 +324,95 @@ def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
         else:
             for c in range(classes):  # small-loop(the fitted classes)
                 out.append(base + "_" + members.keys[i] + String(c))
+    return _shown(out)
+
+
+# ---- lane lack-a2 (2026-12-07): STACKING (StackingClassifier / StackingRegressor) and KEEP_INDICATOR
+# (IterativeImputer), as bindings/feature_names_pack.mojo `_stacking` (:557) and `_keep_indicator` (:484) make them;
+# each once per call over fitted metadata (the members, the input columns).
+
+
+def _named_bool(record: MemberSchemaRecord, name: String) -> Bool:
+    """A Bool named value of the state (`passthrough`), False when not given (its schema default)."""
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
+        if record.keys[k] == name:
+            ref v = record.values[k]
+            if v.kind == SCHEMA_VALUE_BOOL or v.kind == SCHEMA_VALUE_TEXT:
+                return v.number != 0.0
+            return v.kind != SCHEMA_VALUE_NONE and v.number != 0.0
+    return False
+
+
+def _stacking_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, method: Int,
+                    keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
+    """STACKING (`_stacking`): `<class name lower>_<estimator name>` for each estimator that is not 'drop' whose
+    fitted width is 1, else `<...>_<name><k>` for k < its width (the meta features each member feeds the final
+    estimator: core/ensemble_member.mojo META_BLOCK_WIDTHS, int64 1 x stacked members), then, with
+    passthrough=True, the input names (given, else x0 ..)."""
+    var passthrough = _named_bool(record, String("passthrough"))
+    var names = _input_names(plan, record, state, e, method, keys, values, passthrough)
+    var base = e.name.lower()
+    var at = -1
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
+        if record.keys[k] == "estimators":
+            at = k
+    if at < 0:
+        raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
+    ref members = record.values[at]
+    var widths_view = _export_view(plan, state, MEMBER_BLOCK_FAMILY + 1)  # META_BLOCK_WIDTHS
+    var count = widths_view.rows * widths_view.cols
+    if widths_view.dtype != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "'s member widths are not int64 words")
+    var widths = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=widths_view.data)
+    var active = List[String]()
+    for i in range(len(members.keys)):  # driver-loop: over the ensemble's members (model structure), once per call
+        if i < len(members.handles) and members.handles[i] == Int64(SCHEMA_HANDLE_DROP):
+            continue
+        active.append(members.keys[i])
+    if count != len(active):
+        raise Error("ValueError: the fitted member widths must be one per active estimator")
+    var out = List[String]()
+    for i in range(len(active)):  # driver-loop: over the active members (model structure)
+        var width = Int(widths[i])
+        if width == 1:
+            out.append(base + "_" + active[i])
+        else:
+            for k in range(width):  # small-loop(one member's output columns, metadata)
+                out.append(base + "_" + active[i] + String(k))
+    if passthrough:
+        for i in range(len(names)):  # small-loop(the input columns' names)
+            out.append(names[i])
+    return _shown(out)
+
+
+def _index_list(view: MemberMatrix) -> List[Int]:
+    """A float32 1 x n index view (the IterativeImputer owner's) as ints, copied once (the next export of the same
+    owner may reuse the words)."""
+    var count = view.rows * view.cols
+    var out = List[Int](capacity=count)
+    if count > 0:
+        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
+        for i in range(count):  # small-loop(the columns of one index list, once per call)
+            out.append(Int(src[i]))
+    return out^
+
+
+def _keep_indicator_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                          method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
+    """KEEP_INDICATOR (`_keep_indicator`): the input names (given, else x0 ..) of the kept columns, then
+    `missingindicator_<name>` of each indicator column. The kept and indicator column indices are the IterativeImputer
+    owner's float32 export blocks MEMBER_BLOCK_FAMILY + 14 and + 16 (core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4
+    and + 6); an index outside the names is numpy's IndexError, as Python's."""
+    var keep = _index_list(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 14))
+    var indicator = _index_list(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 16))
+    var names = _input_names(plan, record, state, e, method, keys, values, True)
+    var out = List[String](capacity=len(keep) + len(indicator))
+    for i in range(len(keep)):  # small-loop(the kept columns, once per call)
+        if keep[i] < 0 or keep[i] >= len(names):
+            raise Error("IndexError: index out of range")
+        out.append(names[keep[i]])
+    for i in range(len(indicator)):  # small-loop(the indicator columns, once per call)
+        if indicator[i] < 0 or indicator[i] >= len(names):
+            raise Error("IndexError: index out of range")
+        out.append("missingindicator_" + names[indicator[i]])
     return _shown(out)

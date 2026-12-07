@@ -111,6 +111,8 @@ comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW wo
 comptime II_OWNER_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
+#: (lane lack-a2) initial_imputer_: its spec words, then its five fitted blocks (`_initial_export`), by name only
+comptime II_BLOCK_INITIAL = MEMBER_BLOCK_FAMILY + 10
 
 #: The door's `_POSTERIOR_WORDS` (bindings/prep_iterimp_native_door.mojo:169).
 comptime II_POSTERIOR_WORDS = (
@@ -187,6 +189,10 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     var step_classes: List[List[Float32]]
     var notices: List[Float64]
     var scalar_words: List[Float64]
+    # (lane lack-a2) initial_imputer_: the SimpleImputer spec words and its float32 kept / indicator indices, built per
+    # ask for `member_host_attribute_state` (export blocks II_BLOCK_INITIAL ..)
+    var initial_words: List[Float64]
+    var initial_keep: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -233,6 +239,8 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.step_classes = List[List[Float32]]()
         self.notices = List[Float64]()
         self.scalar_words = List[Float64]()
+        self.initial_words = List[Float64]()
+        self.initial_keep = List[Float32]()
 
 
 struct _OwnerStore(Defaultable, Movable):
@@ -249,7 +257,9 @@ struct _OwnerStore(Defaultable, Movable):
 
 
 # One store per process by name: this file is compiled into the C library only (SECOND BINARY: none).
-comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV1", 1]
+# V2 (lane lack-a2): the slot gained initial_words / initial_keep; a new name, so a V1 binary in the same process
+# never reads a V2 slot
+comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV2", 2]
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
 
@@ -775,6 +785,52 @@ def _outputs(call: _CallPtr) raises:
     raise Error("member ABI: an IterativeImputer member's output width is known after its fit")
 
 
+def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """`initial_imputer_` (lane lack-a2; decision (d) with "state_fitted", core/member_host_door.mojo
+    `member_host_attribute_state`): the fitted SimpleImputer the fit ran first, as a NEW fitted state of the PREP
+    family. II_BLOCK_INITIAL: its spec words [kind 7, then its ten NEW words (core/prep_member.mojo SimpleImputer:
+    kind, strategy, the missing mark and value, the median select, the blocked statistics, fill_value,
+    keep_empty_features, add_indicator 0 (scikit-learn's initial imputer adds none), the R3 work region), read from
+    this state's NEW words as `_fit`'s ImputerFit reads them]; then its fitted blocks in its IMPORT order: + 1 the
+    scalars [n_features_in_, statistics_ is _fill], + 2 statistics_, + 3 `_fill`, + 4 the kept column indices, + 5
+    the indicator columns (none). Built per ask (a handful of words; the indices once per read)."""
+    var block = call[].block
+    ref w = slot[].words
+    if block == II_BLOCK_INITIAL:
+        slot[].initial_words = [
+            7.0, 7.0, w[II_OWNER_STRATEGY], w[II_OWNER_MARK], w[II_OWNER_MISSING], w[II_OWNER_QSELECT],
+            w[II_OWNER_STATS], w[II_OWNER_FILL], w[II_OWNER_KEEP_EMPTY], 0.0, w[II_OWNER_WORK],
+        ]
+        call[].dst = MemberMatrix(Int(slot[].initial_words.unsafe_ptr()), 1, len(slot[].initial_words), MEMBER_F64)
+    elif block == II_BLOCK_INITIAL + 1:
+        slot[].initial_words = [Float64(slot[].d), 1.0 if slot[].shared else 0.0]
+        call[].dst = MemberMatrix(Int(slot[].initial_words.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == II_BLOCK_INITIAL + 2:
+        call[].dst = MemberMatrix(Int(slot[].statistics.unsafe_ptr()), 1, len(slot[].statistics), MEMBER_F32)
+    elif block == II_BLOCK_INITIAL + 3:
+        if slot[].shared:
+            call[].dst = MemberMatrix(Int(slot[].statistics.unsafe_ptr()), 1, len(slot[].statistics), MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].fill.unsafe_ptr()), 1, len(slot[].fill), MEMBER_F32)
+    elif block == II_BLOCK_INITIAL + 4:
+        slot[].initial_keep = List[Float32](capacity=len(slot[].keep))
+        for k in range(len(slot[].keep)):  # small-loop(the kept columns, once per initial_imputer_ read)
+            slot[].initial_keep.append(Float32(slot[].keep[k]))
+        call[].dst = MemberMatrix(Int(slot[].initial_keep.unsafe_ptr()), 1 if len(slot[].keep) > 0 else 0,
+                                  len(slot[].keep), MEMBER_F32)
+    elif block == II_BLOCK_INITIAL + 6:
+        # (lane lack-a2) THIS imputer's indicator columns (add_indicator), float32 indices, for get_feature_names_out
+        # (core/member_names.mojo `_keep_indicator_names`; + 4 above is the kept columns); none without add_indicator
+        slot[].initial_keep = List[Float32](capacity=len(slot[].indicator))
+        for k in range(len(slot[].indicator)):  # small-loop(the indicator columns, once per names call)
+            slot[].initial_keep.append(Float32(slot[].indicator[k]))
+        call[].dst = MemberMatrix(Int(slot[].initial_keep.unsafe_ptr()), 1 if len(slot[].indicator) > 0 else 0,
+                                  len(slot[].indicator), MEMBER_F32)
+    else:
+        call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)  # the initial imputer adds no indicator
+    call[].out_cols = 3
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """The fitted attributes' blocks: MEMBER_BLOCK_SCALARS (II_OWNER_SCALARS float64 words), MEMBER_BLOCK_FAMILY (the
     initial imputer's statistics_, float32 1 x d), MEMBER_BLOCK_NOTICES (the steps' fit notices)."""
@@ -789,6 +845,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
     elif call[].block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].statistics.unsafe_ptr()), 1, len(slot[].statistics), MEMBER_F32)
+    elif call[].block >= II_BLOCK_INITIAL and call[].block <= II_BLOCK_INITIAL + 6:
+        _initial_export(slot, call)
     else:
         raise Error("member ABI: an IterativeImputer member has no fitted-state block " + String(call[].block))
 

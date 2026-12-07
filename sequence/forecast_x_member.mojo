@@ -89,6 +89,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
+    MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
     member_call_from_spans, member_unsupported,
@@ -1157,9 +1158,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a FORECAST_X member has two fitted blocks by index (scalars, series)")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_SERIES
+        if block < 0 or block > (2 if _croston(slot[].kind) else 1):
+            raise Error("member ABI: a FORECAST_X member has two fitted blocks by index (scalars, series; Croston also "
+                + "mean_)")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_SERIES if block == 1 else MEMBER_BLOCK_FAMILY + 1)
     var kind = slot[].kind
     # the two read before a fit too, as Python's (set at construction): VAR.neqs and STL.config
     var settings = ((kind == FX_KIND_VAR and block == MEMBER_BLOCK_FAMILY + 7 and len(slot[].i64) == 1)
@@ -1233,7 +1235,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             else:
                 call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * b, b, 1, MEMBER_I32)
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = 3 if _croston(kind) else 2  # (lane lack-a2) Croston's walk carries mean_ (its fit keeps no series)
 
 
 def _outputs_named(slot: _SlotP, call: _CallP):
@@ -1320,9 +1322,10 @@ def _outputs(call: _CallP, fitted_batch: Int) raises:
 
 
 def _capabilities() -> Int:
-    # no MEMBER_CAN_IMPORT: a state is not rebuilt from blocks here (save / load is lane S1's, C_LIBRARY_PASS3_SPEC.md
-    # 6; RESULT owed work); no MEMBER_BORROWS_FIT: every fit copies what the state reads later
-    return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_FORECAST
+    # MEMBER_CAN_IMPORT (lane lack-a2): `_import` rebuilds a state from its walk (the check hand-over); was none
+    # (`_capabilities` was without it); no MEMBER_BORROWS_FIT: every fit copies what the state reads later
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_FORECAST
+            | MEMBER_CAN_IMPORT)
 
 
 # ---------------------------------------------------------------- NEW
@@ -1416,6 +1419,69 @@ def _new(call: _CallP) raises:
     call[].state = handle
 
 
+def _import(slot: _SlotP, call: _CallP) raises:
+    """IMPORT (lane lack-a2; the check hand-over of core/member_meta_archive.mojo walks the BY_INDEX blocks): the
+    scalars and the stored series copied in (Croston: its mean_ too, its fit keeping no series); MEMBER_IMPORT_DONE
+    rebuilds the state. Croston's state IS its mean_ and its shape (set directly); every other kind's fitted state is
+    a function of the stored series and the state's NEW words, so it is the kind's own FIT over the stored series (the
+    same RUN, the same bits): GARCH's y, VAR's / STL's / ExponentialSmoothing's endog (as the core lends it at a fit),
+    VAR's maxlags and trend from its scalars (words 3, 4) as the fit's option words. Once per import."""
+    var block = call[].block
+    var kind = slot[].kind
+    var count = call[].x.rows * call[].x.cols
+    if block == MEMBER_BLOCK_SCALARS:
+        if not call[].x.dense_host(MEMBER_F64):
+            raise Error("TypeError: a " + _class(kind) + " member reads its scalars block as a dense host float64 view")
+        if count != 7:
+            raise Error("member ABI: a FORECAST_X scalars block is seven float64 words")
+        var words = List[Float64](length=7, fill=0.0)
+        _copy(call[].x.data, Int(words.unsafe_ptr()), 14)  # 7 float64 words as 14 float32-sized moves
+        slot[].scalars = words^
+    elif block == _BLOCK_SERIES or (_croston(kind) and block == MEMBER_BLOCK_FAMILY + 1):
+        var words = List[Float32](length=count, fill=Float32(0.0))
+        if count > 0:
+            _dense_in(call[].x, "a fitted block", _class(kind))
+            _copy(call[].x.data, Int(words.unsafe_ptr()), count)
+        if block == _BLOCK_SERIES:
+            slot[].series = words^
+        else:
+            slot[].b1 = words^
+    else:
+        raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != 7:
+        raise Error("member ABI: a fitted " + _class(kind) + " state needs its scalars block")
+    var batch = Int(slot[].scalars[1])
+    var n = Int(slot[].scalars[2])
+    if _croston(kind):
+        if batch < 1 or len(slot[].b1) != batch:
+            raise Error("member ABI: a fitted Croston state needs one mean_ word per series")
+        slot[].batch = batch
+        slot[].n = n
+        slot[].fitted = True
+        return
+    var series = slot[].series.copy()  # the fit replaces the slot's series with its own copy of what it reads
+    var rows = n if kind == FX_KIND_VAR else batch
+    var cols = batch if kind == FX_KIND_VAR else n
+    if rows < 1 or cols < 1 or len(series) != rows * cols:
+        raise Error("member ABI: the " + _class(kind) + " series block does not match its scalars block")
+    var fit = MemberCall(call[].route, call[].state)
+    fit.y = MemberMatrix(Int(series.unsafe_ptr()), rows, cols, MEMBER_F32)
+    var options = List[Float64]()
+    if kind == FX_KIND_VAR:
+        options = [slot[].scalars[3], slot[].scalars[4]]  # maxlags (k_ar), trend (k_trend)
+        fit.flags = MEMBER_FIT_OPTIONS
+        fit.params = Int(options.unsafe_ptr())
+        fit.param_count = len(options)
+    elif kind != FX_KIND_GARCH:
+        fit.flags = MEMBER_SEEDS_LENT  # endog as the core lends it at a fit
+    _fit(slot, _CallP(unsafe_from_address=Int(MutPointer(to=fit))))
+    _ = fit.state  # the call the fit read through its address
+    _ = len(series)  # read by the fit through `fit.y`
+    _ = len(options)
+
+
 def _forecast_x_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1449,8 +1515,7 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        raise Error("NotImplementedError: mojolearn core C API: a " + _class(slot[].kind) + " state is not imported "
-            + "from blocks yet (owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
+        _import(slot, call)
     else:
         member_unsupported(_class(slot[].kind), operation)
     return 0
