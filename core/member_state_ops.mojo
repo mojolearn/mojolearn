@@ -277,6 +277,7 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
     ref plan = entry[].plan
     var minted = List[Int]()
     var taken_words = False
+    var later = 0  # lane nn1b W1 (integ2): the state outputs after the first take call.out_states' pairs in order
     for k in range(len(method.out_kinds)):  # small-loop(the outputs of one method)
         if method.out_kinds[k] != SCHEMA_OUT_STATE:
             continue
@@ -286,6 +287,12 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
             kind = call.out_state_kind
             member_handle = call.out_state
             taken_words = True
+        elif taken_words and call.out_states != 0:
+            if later < call.out_state_count:
+                var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
+                kind = Int(pairs[2 * later])
+                member_handle = Int(pairs[2 * later + 1])
+            later += 1
         elif k < len(method.out_blocks) and method.out_blocks[k] >= 0:
             var export = MemberCall(plan.route, entry[].state)
             export.block = method.out_blocks[k]

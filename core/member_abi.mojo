@@ -144,7 +144,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 #: Words APPENDED to the end of `MemberCall` (round 5: out_dtype, scope, pin, devices, device_count; round 6:
 #: pin_kept; lane mf-img3: groups; lane mf-left4: eval_x, eval_y, pairs, pairs_weight, cat_keys,
 #: eval_cat_keys; lane mf-hostent5: permutation; lane mf-tail5: y_given; lane vdf-scope-pins: y_pin, y_pin_kept,
-#: weights_pin, weights_pin_kept) do not
+#: weights_pin, weights_pin_kept; lane nn1b / integ2: out_states, out_state_count) do not
 #: bump it: every image of one build compiles this file, and a member that does not read them is unchanged.
 comptime MEMBER_CALL_LAYOUT = 4
 
@@ -1002,6 +1002,13 @@ struct MemberCall(Movable):
     var result_sink: Int
     var out_state: Int
     var out_state_kind: Int
+    #   out_states / _count      (lane nn1b W1, appended; integ2) the 2nd, 3rd ... NEW states of one call
+    #                            (Session.load_control's condition and otherwise): the address of int64 pairs
+    #                            [kind, member handle], kept alive by the member past the call, and their count;
+    #                            0 / 0 for every member that makes at most one (core/member_state_ops.mojo
+    #                            `member_state_outputs` reads them only after the first state output)
+    var out_states: Int
+    var out_state_count: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1059,6 +1066,8 @@ struct MemberCall(Movable):
         self.result_sink = 0
         self.out_state = 0
         self.out_state_kind = -1
+        self.out_states = 0
+        self.out_state_count = 0
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no
