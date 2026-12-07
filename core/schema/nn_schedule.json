@@ -25,16 +25,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
-        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
       ]
@@ -58,16 +58,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
-        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
       ]
@@ -101,16 +101,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
-        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
       ]
@@ -139,13 +139,13 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
@@ -182,13 +182,13 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
@@ -224,13 +224,13 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
       ],
       "methods": [
-        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
-        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["n"],
          "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
          "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
-        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
