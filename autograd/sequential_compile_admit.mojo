@@ -17,16 +17,20 @@ door's fit reads the dict: bindings/sequential_execution_pack.mojo:211-218 and `
   training words follow; [25 .. 27] clip_norm, clip_value, accumulation_steps; [28] 1: the loss words follow;
   [29 .. 31] ignore_index, p, the token mask.
 
-`param_groups` and `no_decay` are refused on the C path when given (c_refuse_unless_default in the schema: a list of
-dicts naming parameter groups has no C value form yet, RESULT); their Python-order refusal with the optimizers and
-schedules that never take groups is kept here first.
+`param_groups` and `no_decay` (lane nn2b2): a list of nn.ParamGroup spec values and a suffix text (or texts), admitted
+by `seq_compile_groups_encode` (the door's `pgseq_compile_groups`) after the refusal with the optimizers and schedules
+that never take groups, and stored after the compile words (SEQ_PG_MARK).
 
 Python-free; once per compile call (never inside a fit's loop). Serial by nature.
 """
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
+# lane nn2b2: compile(param_groups=, no_decay=) (the ParamGroup reader is a leaf: no cycle through the schema table)
+from training.param_group_spec import param_group_read
+from autograd.nn_pg import pg_admit_key
+from autograd.nn_pgseq import PGSEQ_GROUP_WORDS, pgseq_admit_schedule
 from core.member_schema_text import schema_word_put, schema_text_type
 from autograd.sequential_admit import seq_py_float, seq_py_truthy, seq_py_is_int, seq_py_int, seq_py_items
 from autograd.nn_optim import (
@@ -34,7 +38,7 @@ from autograd.nn_optim import (
     NN_SCHED_LINEAR_WARMUP, NN_SCHED_MULTI_STEP, NN_SCHED_ONE_CYCLE, NN_SCHED_PLATEAU, NN_SCHED_WARM_RESTARTS,
     NN_CYCLIC_EXP_RANGE, NN_CYCLIC_TRIANGULAR, NN_CYCLIC_TRIANGULAR2, NN_OPT_ADADELTA, NN_OPT_ADAMAX, NN_OPT_NADAM,
     NN_OPT_RADAM, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_CYCLIC, NN_SCHED_LINEAR, NN_SCHED_POLYNOMIAL,
-    NN_SCHED_WARMUP_COSINE, nn_optim_admit, nn_train_admit,
+    NN_SCHED_WARMUP_COSINE, nn_optim_admit, nn_train_admit, nn_positive_lr,
 )
 from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT, nn_loss_admit
 
@@ -539,15 +543,239 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     w[SEQ_C_TOL] = seq_py_float(o[_O_TOL])
     w[SEQ_C_NO_CHANGE] = Float64(seq_py_int(o[_O_NO_CHANGE]))
     # param_groups and no_decay (the door :1509-1519): the optimizers and schedules that never take groups refuse
-    # them first, in the door's words; the C path then refuses a given group (the schema's c_refuse_unless_default)
+    # them first, in the door's words; then the groups are admitted and stored after the compile words (lane nn2b2:
+    # bindings/nn_pgseq_compile_pack.mojo `pgseq_compile_groups` in core, `seq_compile_groups_encode`)
     if o[_O_PARAM_GROUPS].kind != SCHEMA_VALUE_NONE or o[_O_NO_DECAY].kind != SCHEMA_VALUE_NONE:
         if (optimizer == "nadam" or optimizer == "adamax" or optimizer == "radam" or optimizer == "adadelta"
                 or sched >= NN_SCHED_LINEAR):
             raise Error("ValueError: param_groups and no_decay are not available with " + optimizer
                 + " or the schedule " + schedule)
-        raise Error("NotImplementedError: mojolearn core C API: Sequential.compile(param_groups=, no_decay=) is not "
-            + "supported yet")
+        seq_compile_groups_encode(o, optimizer, sched, opt, w)
     return w^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# compile(param_groups=, no_decay=) (lane nn2b2; bindings/nn_pgseq_compile_pack.mojo `pgseq_compile_groups`, its checks
+# in its order and words). param_groups is a list of nn.ParamGroup spec values (training/param_group_spec.mojo: each
+# group's given keys in the dict's order), no_decay a text or a list of texts. The groups follow the compile words:
+#   [32] SEQ_PG_MARK, [33] U (user groups), then per group: L, its L layer indices, N, then per name its byte count
+#   and bytes; then S (no_decay suffixes), per suffix its byte count and bytes; then W, then the W PGSEQ words (the U
+#   user groups', the default group's, then, with suffixes, each of their no-decay twins: the door's "words").
+# The member decodes them once at compile (`seq_compile_groups_decode`) and resolves them against the program's
+# tensors once per program rebuild (autograd/nn_pgseq.mojo pgseq_resolve). Once per compile call.
+comptime SEQ_PG_MARK = 1.0
+
+
+def _pg_where(g: Int) -> String:
+    return "param_groups[" + String(g) + "]"
+
+
+def _pg_words_of(var o: List[SchemaValue], optimizer: String, no_decay_twin: Bool) raises -> List[Float64]:
+    """The door's `_group_words`: one group's PGSEQ_GROUP_WORDS words from compile's options with the group's values
+    put in (compile's own body, the groups taken out so it does not recurse)."""
+    o[_O_PARAM_GROUPS] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    o[_O_NO_DECAY] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var lr = seq_py_float(o[_O_LR])
+    if not nn_positive_lr(Float32(lr)):
+        raise Error("ValueError: a parameter group's lr must be positive and finite in float32")
+    var c = seq_compile_words(o)
+    var w = List[Float64](capacity=PGSEQ_GROUP_WORDS)
+    w.append(lr)
+    w.append(c[SEQ_C_FLAGS])
+    w.append(c[SEQ_C_F1])
+    w.append(c[SEQ_C_F2])
+    w.append(c[SEQ_C_EPS])
+    w.append(0.0 if no_decay_twin else c[SEQ_C_WD])
+    w.append(c[SEQ_C_F7])
+    w.append(0.0)
+    return w^
+
+
+def _pg_put(mut o: List[SchemaValue], g: Int, key: String, v: SchemaValue, optimizer: String, kind: Int) raises:
+    """The door's `_put`: group g's `key` into its copy of compile's options, refusing in words what a group cannot
+    set."""
+    var where = _pg_where(g)
+    if key == "max_grad_norm" or key == "trust_clip" or key == "always_adapt":
+        raise Error("ValueError: " + where + ": '" + key + "' is optimizer-wide: the clip is computed over the "
+            + "gradients of every group; pass it to compile, not to a group")
+    if key == "dampening":
+        raise Error("ValueError: " + where + ": Sequential.compile has no 'dampening'")
+    if optimizer == "sgd" and (key == "momentum" or key == "nesterov"):
+        raise Error("ValueError: " + where + ": the sgd optimizer has no momentum; compile with "
+            + "optimizer='momentum' to give groups their own momentum")
+    pg_admit_key(kind, key, g)
+    if key == "lr":
+        o[_O_LR] = v.copy()
+    elif key == "weight_decay":
+        o[_O_WD] = v.copy()
+    elif key == "momentum":
+        o[_O_MOMENTUM] = v.copy()
+    elif key == "nesterov":
+        o[_O_NESTEROV] = v.copy()
+    elif key == "betas":
+        if len(v.numbers) != 2:
+            raise Error("ValueError: " + where + ": betas must be two values (beta1, beta2)")
+        o[_O_BETA1] = SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[0], String(""))
+        o[_O_BETA2] = SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[1], String(""))
+    elif key == "beta1":
+        o[_O_BETA1] = v.copy()
+    elif key == "beta2":
+        o[_O_BETA2] = v.copy()
+    elif key == "eps":
+        o[_O_EPS] = v.copy()
+    elif key == "alpha":
+        o[_O_ALPHA] = v.copy()
+    elif key == "centered":
+        o[_O_CENTERED] = v.copy()
+    elif key == "lr_decay":
+        o[_O_LR_DECAY] = v.copy()
+    elif key == "initial_accumulator_value":
+        o[_O_INITIAL_ACC] = v.copy()
+    else:
+        raise Error("ValueError: " + where + ": unknown parameter group key '" + key + "'")
+
+
+def _put_text(mut w: List[Float64], text: String):
+    var bytes = text.as_bytes()
+    w.append(Float64(len(bytes)))
+    for j in range(len(bytes)):  # small-loop(one name's bytes, once per compile)
+        w.append(Float64(Int(bytes[j])))
+
+
+def seq_compile_groups_encode(o: List[SchemaValue], optimizer: String, sched: Int, kind: Int,
+                              mut w: List[Float64]) raises:
+    """`pgseq_compile_groups`: admit param_groups and no_decay and store them after the compile words (module note
+    above). Nothing is stored when both are None."""
+    pgseq_admit_schedule(sched)
+    ref groups = o[_O_PARAM_GROUPS]
+    var handles = List[Int]()
+    if groups.kind != SCHEMA_VALUE_NONE:
+        if groups.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            raise Error("TypeError: param_groups must be a list of dicts")
+        for j in range(len(groups.handles)):  # driver-loop: over the given groups (compile, once)
+            handles.append(Int(groups.handles[j]))
+    var suffixes = List[String]()
+    ref nd = o[_O_NO_DECAY]
+    if nd.kind != SCHEMA_VALUE_NONE:
+        if nd.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: no_decay must be a parameter-name suffix such as 'bias', or a list of them")
+        if len(nd.texts) == 0:
+            suffixes.append(nd.text.copy())
+        for j in range(len(nd.texts)):  # driver-loop: over the no_decay suffixes (compile, once)
+            suffixes.append(nd.texts[j].copy())
+        if len(suffixes) < 1:
+            raise Error("TypeError: no_decay must be a parameter-name suffix such as 'bias', or a list of them")
+        for j in range(len(suffixes)):  # driver-loop: over the no_decay suffixes (compile, once)
+            if suffixes[j].byte_length() < 1:
+                raise Error("TypeError: no_decay must hold parameter-name suffixes such as 'bias'")
+    var head = List[Float64]()
+    var words = List[Float64]()
+    head.append(SEQ_PG_MARK)
+    head.append(Float64(len(handles)))
+    for g in range(len(handles)):  # driver-loop: over parameter groups (compile, once)
+        var spec = param_group_read(handles[g])
+        if spec.has_layers == spec.has_params:
+            raise Error("ValueError: " + _pg_where(g) + " takes 'layers' (layer indices) or 'params' (parameter names "
+                + "such as '0.weight'), one of the two")
+        # the member list must be a list (Python's isinstance(members, (list, tuple)))
+        for k in range(len(spec.keys)):  # small-loop(the group's keys)
+            var key = spec.keys[k].copy()
+            if (key == "layers" or key == "params") and (spec.values[k].kind == SCHEMA_VALUE_INT
+                    or (spec.values[k].kind == SCHEMA_VALUE_TEXT and len(spec.values[k].texts) == 0)):
+                raise Error("TypeError: " + _pg_where(g) + "['" + key + "'] must be a list")
+        if spec.has_layers:
+            if not spec.layers_ok:
+                raise Error("TypeError: " + _pg_where(g) + "['layers'] holds layer indices (integers >= 0)")
+            if len(spec.layers) < 1:
+                raise Error("ValueError: " + _pg_where(g) + " has no parameters")
+            for i in range(len(spec.layers)):  # driver-loop: over the group's layers (compile, once)
+                if spec.layers[i] < 0:
+                    raise Error("TypeError: " + _pg_where(g) + "['layers'] holds layer indices (integers >= 0)")
+        else:
+            if len(spec.ids) > 0:
+                raise Error("TypeError: " + _pg_where(g) + "['params'] holds parameter names such as '0.weight' "
+                    + "(model.state_dict()'s keys)")
+            if len(spec.names) < 1:
+                raise Error("ValueError: " + _pg_where(g) + " has no parameters")
+        head.append(Float64(len(spec.layers)))
+        for i in range(len(spec.layers)):  # driver-loop: over the group's layers (compile, once)
+            head.append(Float64(spec.layers[i]))
+        head.append(Float64(len(spec.names)))
+        for i in range(len(spec.names)):  # driver-loop: over the group's names (compile, once)
+            _put_text(head, spec.names[i])
+        var opts = o.copy()
+        for k in range(len(spec.keys)):  # driver-loop: over the group's keys (compile, once)
+            var key = spec.keys[k].copy()
+            if key == "layers" or key == "params":
+                continue
+            _pg_put(opts, g, key, spec.values[k], optimizer, kind)
+        var gw = _pg_words_of(opts^, optimizer, False)
+        for k in range(PGSEQ_GROUP_WORDS):  # small-loop(8: a group's words)
+            words.append(gw[k])
+    # the default group: compile's own settings
+    var d = _pg_words_of(o.copy(), optimizer, False)
+    for k in range(PGSEQ_GROUP_WORDS):  # small-loop(8: a group's words)
+        words.append(d[k])
+    if len(suffixes) > 0:
+        # each group's no-decay twin (its words with weight_decay 0), the user groups' then the default's
+        var U = len(handles)
+        for g in range(U + 1):  # driver-loop: over parameter groups (compile, once)
+            for k in range(PGSEQ_GROUP_WORDS):  # small-loop(8: a group's words)
+                words.append(0.0 if k == 5 else words[g * PGSEQ_GROUP_WORDS + k])
+    head.append(Float64(len(suffixes)))
+    for j in range(len(suffixes)):  # driver-loop: over the no_decay suffixes (compile, once)
+        _put_text(head, suffixes[j])
+    head.append(Float64(len(words)))
+    for k in range(len(head)):  # driver-loop: over the stored group words (compile, once)
+        w.append(head[k])
+    for k in range(len(words)):  # driver-loop: over the PGSEQ words (compile, once)
+        w.append(words[k])
+
+
+def _take_text(words: List[Float64], mut at: Int) -> String:
+    var n = Int(words[at])
+    at += 1
+    var bytes = List[UInt8](capacity=n)
+    for j in range(n):  # small-loop(one name's bytes, once per compile)
+        bytes.append(UInt8(Int(words[at + j])))
+    at += n
+    return String(from_utf8=Span(bytes))
+
+
+def seq_compile_groups_decode(words: List[Float64], mut layers: List[List[Int]], mut names: List[List[String]],
+                              mut no_decay: List[String], mut pg_words: List[Float64]) raises:
+    """The member's side of `seq_compile_groups_encode`: the groups after the compile words (empty lists: none)."""
+    layers = List[List[Int]]()
+    names = List[List[String]]()
+    no_decay = List[String]()
+    pg_words = List[Float64]()
+    if len(words) <= SEQ_COMPILE_WORDS or words[SEQ_COMPILE_WORDS] != SEQ_PG_MARK:
+        return
+    var at = SEQ_COMPILE_WORDS + 1
+    var U = Int(words[at])
+    at += 1
+    for g in range(U):  # driver-loop: over parameter groups (compile, once)
+        var ls = List[Int]()
+        var nl = Int(words[at])
+        at += 1
+        for i in range(nl):  # driver-loop: over the group's layers
+            ls.append(Int(words[at + i]))
+        at += nl
+        var ns = List[String]()
+        var nn = Int(words[at])
+        at += 1
+        for i in range(nn):  # driver-loop: over the group's names
+            ns.append(_take_text(words, at))
+        layers.append(ls^)
+        names.append(ns^)
+    var S = Int(words[at])
+    at += 1
+    for j in range(S):  # driver-loop: over the no_decay suffixes
+        no_decay.append(_take_text(words, at))
+    var W = Int(words[at])
+    at += 1
+    for k in range(W):  # driver-loop: over the PGSEQ words
+        pg_words.append(words[at + k])
 
 
 def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
