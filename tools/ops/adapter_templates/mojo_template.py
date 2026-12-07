@@ -132,6 +132,8 @@ def init_text(e):
         # ABI 11 (sigspec T1, "construct_input": "data"): Python's constructor takes the data and fits
         args += ["data: List[Float32]", "data_rows: Int", "data_cols: Int"]
     for p in e["params"]:
+        if p.get("reading") == "named_arrays":
+            continue   # lane wire-gen (nn3 construct_with): an array block, never a named value (mojo_offered LEFTs it)
         mojo_type, helper = param_type(p)
         if mojo_type is None:
             continue
@@ -748,6 +750,74 @@ def named_method_text(m):
         "        return %s(%s.value)" % (ret, call)]
 
 
+def admit_reason(m):
+    """Lane wire-gen (C59): why Member.call_admit does not serve an admit method, or None."""
+    kinds = [o.get("kind") for o in m.get("outputs") or []]
+    if "state" in kinds:
+        return ("a \"state\" output: the new object is a C state handle the core mints for the C library; Mojo's "
+                "Member holds a member state, not a C handle (no Member form for it yet)")
+    if m.get("arrays_named"):
+        return "a NAMED array block (the caller's array names): Member.call_admit passes the declared order only"
+    return None
+
+
+def admit_method_text(m):
+    """Lane wire-gen (C59; Member.call_admit): an admit method. Its declared arrays as MemberMatrix views (a variadic
+    list a List[MemberMatrix]; MemberMatrix() an absent optional one), its keywords Optional (None: not given; the
+    core checks them in Python's order and words, a required one refused when absent), a tensor id an Int and a list
+    of them a List[Int64]. Returns the call's NamedOutputs (RESULT fields by name; `.value` a scalar) and, for a method
+    with word outputs (tensor ids, ints), those words beside it."""
+    name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(offer.public_name(m)))
+    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_"}
+    args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
+                      "        var arrays_ = List[MemberMatrix]()"]
+    for a in m.get("arrays") or []:
+        arg = mojo_arg(a["name"], taken)
+        taken.add(arg)
+        if a.get("variadic"):
+            args.append("%s: List[MemberMatrix]" % arg)
+            body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
+                     "            arrays_.append(%s[k_])" % arg]
+        else:
+            args.append("%s: MemberMatrix" % arg)
+            body.append("        arrays_.append(%s)" % arg)
+    kw = []
+    for q in m.get("params", []):
+        arg = mojo_arg(q["name"], taken)
+        taken.add(arg)
+        key = json.dumps(q["name"])
+        if q.get("reading") == "tensor":
+            ty, helper = ("List[Int64]", "named_tensors") if q.get("list") else ("Int", "named_int")
+        else:
+            if not keyword_offered(q):
+                continue   # the core's default holds (a header line: mojo_offered)
+            ty, helper = param_type(q)
+            if ty is None or helper is None or ty in (ARRAY, DICT, LIST) or ty.startswith("Optional["):
+                continue
+        kw.append("%s: Optional[%s] = None" % (arg, ty))
+        body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
+                 "            values.append(%s(%s.value()))" % (helper, arg)]
+    if kw:
+        args += ["*"] + kw
+    kinds = [o.get("kind") for o in m.get("outputs") or []]
+    body.append("        var flags_ = List[Bool]()")
+    for k in kinds:
+        body.append("        flags_.append(%s)" % ("True" if k in ("tensor", "int") else "False"))
+    has_words = any(k in ("tensor", "int") for k in kinds)
+    if not has_words:
+        body.append("        var words_ = List[Int64]()")
+    body.append("        return self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
+        op_word(m), m["query"] if m.get("query") is not None else -1))
+    doc = '        """`%s` (the Python method %s): a typed core admission. Outputs: %s%s."""' % (
+        name, m["name"], ", ".join("%s (%s)" % (o.get("name"), o.get("kind")) for o in m.get("outputs") or [])
+        or "none", "; output k's word (a tensor id, an int) is words_[k]" if has_words else "")
+    if has_words:
+        # the word outputs into the caller's list (Mojo: one NamedOutputs return, the words beside it)
+        args = ["mut words_: List[Int64]"] + args
+    sig = "".join(", " + a for a in args)
+    return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
+
+
 def mojo_offered(manifest):
     """offer.offered, less the methods Mojo has no form for (mojo_reason), plus the parts of offered methods and
     the attributes it leaves out: (estimators, left). ABI 10 (lane A3-R): a method offer.py leaves out that
@@ -759,7 +829,9 @@ def mojo_offered(manifest):
     for est, method, reason in left:
         e = next((x for x in estimators if x["name"] == est), None) if method and est in offered_names else None
         m = next((x for x in e["methods"] if x["name"] == method), None) if e is not None else None
-        if m is not None and named_reason(m) is None:
+        if m is not None and offer.call_form(m) == "admit":
+            still_left.append((est, method, reason))   # lane wire-gen: offer.py's reason for an admit method stands
+        elif m is not None and named_reason(m) is None:
             e.setdefault("named_methods", []).append(m)
             skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q) and not names_input(m, q)]
             if skipped and m.get("protocol") != "getitem":
@@ -772,6 +844,14 @@ def mojo_offered(manifest):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         keep = []
         for m in e["offered_methods"]:
+            if offer.call_form(m) == "admit":
+                # lane wire-gen (C59): Member.call_admit (admit_method_text)
+                why = admit_reason(m)
+                if why:
+                    left.append((e["name"], m["name"], why))
+                else:
+                    e.setdefault("admit_methods", []).append(m)
+                continue
             if e.get("construct_input") == "data" and m["name"] == "fit":
                 # ABI 11 (sigspec T1): the constructor takes the data and fits (init_text); no fit method
                 why = mojo_reason(m)
@@ -799,6 +879,9 @@ def mojo_offered(manifest):
             keep.append(m)
         e["offered_methods"] = keep
         e.setdefault("named_methods", [])
+        if e.get("construct_with"):
+            left.append((e["name"], None, "its construction hands a dict of arrays to %s (construct_with): the Mojo "
+                         "constructor makes the state by name only; call that method after it" % e["construct_with"]))
         if e.get("kwargs"):
             left.append((e["name"], None, "the aliases its Python **kwargs take: Mojo offers the named parameters "
                          "only"))
@@ -811,6 +894,12 @@ def mojo_offered(manifest):
                 # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
                 left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Member "
                              "reader of its fields here yet"))
+            elif a.get("self"):
+                left.append((e["name"], a["name"], "the estimator itself (misc-b W5): the struct is that object"))
+            elif a.get("ragged_lengths") or a.get("text"):
+                # lm1 G2 / G5: a U8 attribute of UTF-8 text, a JSON document or byte strings split by a lengths block
+                left.append((e["name"], a["name"], "a text / byte-string attribute (lm1 G2, G5): Member reads numbers as "
+                             "float64 only (no byte reader)"))
             elif a.get("none") or a.get("compose") or a.get("state"):
                 attrs.append(a)   # None (no read), a struct of reads, a new Member (attribute_text)
             elif dt in ("text", "TEXT") or a.get("dtype_from_block"):
@@ -832,7 +921,7 @@ def op_names(estimators):
     """The MEMBER_OP_* names the generated structs use (imported by name; FIT always)."""
     ops = {"FIT"}
     for e in estimators:
-        for m in e["offered_methods"] + e.get("named_methods", []):
+        for m in e["offered_methods"] + e.get("named_methods", []) + e.get("admit_methods", []):
             if m["op"] != "NAMES":   # the names op is the schema's SCHEMA_OP_NAMES (`op_word`)
                 ops.add(m["op"])
             if m.get("fit_output"):
@@ -1278,6 +1367,15 @@ def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py;
     # lane A2-R: its cases replayed from Mojo (mojo_api/function_conformance_generated.mojo, `function_cases_text`)
     estimators, left = mojo_offered(manifest)
+    # lane wire-gen (C56): "<Class>.<method>" is a static constructor of <Class> (made by the ENTRY's name)
+    constructors = {}
+    for e in [x for x in estimators if offer.constructor_of(x)]:
+        cls, method = offer.constructor_of(e)
+        constructors.setdefault(cls, []).append((e, method))
+    estimators = [x for x in estimators if not offer.constructor_of(x)]
+    for cls, items in constructors.items():
+        if cls not in {x["name"] for x in estimators}:
+            left += [(e["name"], None, "its class %s has no Mojo struct here" % cls) for e, _ in items]
     left += construct_left(estimators, conformance)
     ops = op_names(estimators)
     # the structs first (ABI 11: a record a struct cannot hold is LEFT into the header written after them)
@@ -1288,6 +1386,15 @@ def render(manifest, conformance, function_conformance=None):
                 '    """%s"""' % e["doc"].rstrip("."),
                 "", "    var member: Member", ""]
         out += init_text(e)
+        for ce, method in constructors.get(e["name"], []):
+            out += ["", "    @staticmethod",
+                    "    def %s(var keys: List[String], var values: List[SchemaValue]) raises -> %s:" % (
+                        mojo_field(method), e["name"]),
+                    '        """Python\'s %s.%s(...): made by that constructor\'s name from named values (its params %s; '
+                    'the core checks them)."""' % (e["name"], method, ", ".join(p["name"] for p in ce["params"])
+                                                   or "none"),
+                    "        return %s(wrapped=Member(String(%s), keys^, values^))" % (e["name"],
+                                                                                    json.dumps(ce["name"]))]
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["offered_methods"]:
             out.append("")
@@ -1311,6 +1418,9 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("named_methods", []):
             out.append("")
             out += named_method_text(m)
+        for m in e.get("admit_methods", []):
+            out.append("")
+            out += admit_method_text(m)
         for a in e["offered_attributes"]:
             if a.get("compose"):
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads
@@ -1412,6 +1522,7 @@ def render(manifest, conformance, function_conformance=None):
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
+             "    named_tensors,",
              ")",
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",

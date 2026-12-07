@@ -65,7 +65,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT,
 )
 from std.collections import Optional
@@ -309,6 +309,18 @@ def named_texts(values: List[String]) raises -> SchemaValue:
         joined += values[k]
     var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
     listed.texts = values.copy()
+    return listed^
+
+
+def named_tensors(ids: List[Int64]) -> SchemaValue:
+    """Lane wire-gen (C52): a list of session tensor ids (C MOJOLEARN_VALUE_TENSORS), as the C library decodes it
+    (WIRE_WAVE1_CONTRACT.md A3.3): a NUMBERS value, cols 0, its float64 views beside the exact ids (`exact`). One id
+    alone is `named_int`."""
+    var views = List[Float64](capacity=len(ids))
+    for k in range(len(ids)):  # small-loop(the ids of one parameter value, once per value)
+        views.append(Float64(ids[k]))
+    var listed = SchemaValue(views^)
+    listed.exact = ids.copy()
     return listed^
 
 
@@ -918,6 +930,68 @@ struct Member(Movable):
             call.block = query
         var kept = List[ResultArray]()
         member_host_call_result(self.plan, self.record, operation, call, keys, values, kept)
+        return NamedOutputs(call.value, kept^)
+
+    def call_admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                   arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
+        """Lane wire-gen (C59; WIRE_WAVE1_CONTRACT.md A2-A3, ABI 13): an ADMIT method (a typed core admission:
+        ops.Session, a block, a tokenizer). No X; the KEYWORDS by name (the core checks them in Python's order and
+        words); the ARRAY BLOCK `arrays` in the declared order (a variadic list last; `MemberMatrix()` an absent
+        optional one), each a rows x cols view (rank 2, or rank 1 when cols is 0), borrowed for the call;
+        `word_outputs[k]` True for an output of one int64 word (a tensor id, an int), written into `words[k]` (dst k;
+        every other output's dst is NULL); the RESULT's fields (tensors,
+        data) and the call's value returned. A "state" output is the C library's (a new C handle): not this form.
+        The words the core reads (the pointers, ranks, shapes, dtypes) live in this frame for the call."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.flags = 0
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var n = len(arrays)
+        var ptrs = List[Int](capacity=n)
+        var ranks = List[Int64](capacity=n)
+        var dtypes = List[Int64](capacity=n)
+        var extents = List[Int64](length=2 * n, fill=0)
+        for k in range(n):  # driver-loop: over the method's arrays (a few)
+            ptrs.append(arrays[k].data)
+            ranks.append(Int64(1 if arrays[k].cols == 0 else 2))
+            dtypes.append(Int64(arrays[k].dtype))
+            extents[2 * k] = Int64(arrays[k].rows)
+            extents[2 * k + 1] = Int64(arrays[k].cols)
+        var shapes = List[Int](capacity=n)
+        for k in range(n):  # driver-loop: over the method's arrays (the shape words' addresses, after `extents` is full)
+            shapes.append(Int(extents.unsafe_ptr()) + 16 * k)
+        var words_out = len(word_outputs)
+        words = List[Int64](length=words_out, fill=0)
+        var dsts = List[Int](capacity=words_out)
+        var dranks = List[Int64](length=words_out, fill=1)
+        var ddtypes = List[Int64](length=words_out, fill=Int64(MEMBER_I64))
+        var one = List[Int64](length=1, fill=1)
+        var dshapes = List[Int](capacity=words_out)
+        for k in range(words_out):  # driver-loop: over the method's outputs (a few)
+            if word_outputs[k]:
+                dsts.append(Int(words.unsafe_ptr()) + 8 * k)
+                dshapes.append(Int(one.unsafe_ptr()))
+            else:
+                dsts.append(0)
+                dshapes.append(0)
+                dranks[k] = 0
+        # ABI 13 (wire-core A2): the appended MemberCall words, borrowed for the call
+        call.arrays = Int(ptrs.unsafe_ptr()) if n > 0 else 0
+        call.array_count = n
+        call.array_ranks = Int(ranks.unsafe_ptr()) if n > 0 else 0
+        call.array_shapes = Int(shapes.unsafe_ptr()) if n > 0 else 0
+        call.array_dtypes = Int(dtypes.unsafe_ptr()) if n > 0 else 0
+        call.dsts = Int(dsts.unsafe_ptr()) if words_out > 0 else 0
+        call.dst_count = words_out
+        call.dst_ranks = Int(dranks.unsafe_ptr()) if words_out > 0 else 0
+        call.dst_shapes = Int(dshapes.unsafe_ptr()) if words_out > 0 else 0
+        call.dst_dtypes = Int(ddtypes.unsafe_ptr()) if words_out > 0 else 0
+        var kept = List[ResultArray]()
+        member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
+        # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
+        _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes) + len(dsts) + len(dranks)
+        _ = len(ddtypes) + len(one) + len(dshapes) + len(words)
         return NamedOutputs(call.value, kept^)
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
