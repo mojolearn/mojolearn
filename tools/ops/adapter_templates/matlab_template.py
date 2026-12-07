@@ -580,7 +580,7 @@ def method_info(m):
     if fixed:
         y_cols = int(fixed.group(1))
     ro = m.get("result_object")
-    ro_attrs = ro.get("attributes") or [] if isinstance(ro, dict) else []
+    ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'y_cols', %d, 'result_object', {%s}, 'nested', %s)" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
