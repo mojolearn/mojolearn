@@ -112,9 +112,9 @@ def _text_at(address: Int, length: Int) -> String:
     return text^
 
 
-def _seconds(start: UInt, stop: UInt) -> String:
+def _seconds(start: Int, stop: Int) -> String:
     """Python's round(wall, 6) of a perf_counter difference, as JSON."""
-    var micros = Int(stop - start) // 1000
+    var micros = (stop - start) // 1000
     var whole = micros // 1000000
     var frac = String(micros % 1000000)
     while frac.byte_length() < 6:  # small-loop(at most six digits)
@@ -203,14 +203,18 @@ def _view_of(address: Int, dtype: Int, rows: Int, cols: Int, rank: Int) -> Runti
 
 def _other_error(library: OwnedDLHandle) -> String:
     """The other library's last refusal text (mojolearn_core_last_error: size, then copy)."""
-    var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
-    if n <= 0:
+    # never raises: it words a refusal already being raised (a lookup that fails answers the no-text words)
+    try:
+        var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
+        if n <= 0:
+            return String("(no refusal text)")
+        var buf = List[UInt8](length=n + 1, fill=0)
+        _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
+        var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
+        _ = buf
+        return text^
+    except:
         return String("(no refusal text)")
-    var buf = List[UInt8](length=n + 1, fill=0)
-    _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
-    var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
-    _ = buf
-    return text^
 
 
 def _fit_both_twin(handle: Int) raises -> Int:

@@ -47,7 +47,7 @@ comptime _V3M1 = SharedSlot[MemberLateEntries, "MojolearnMemberLateEntriesV3M1V1
 comptime _LatePtr = MutPointer[MemberLateEntries, MutUntrackedOrigin]
 
 
-def _late() -> _LatePtr:
+def _late() raises -> _LatePtr:
     """This library's slot (its vendor and mode are compile-time words: one branch is compiled)."""
     var at = 0
     comptime if MEMBER_ROUTE_VENDOR == 0 and MEMBER_ROUTE_MODE == 1:
@@ -69,7 +69,7 @@ def _late() -> _LatePtr:
     return _LatePtr(unsafe_from_address=at)
 
 
-def member_late_publish(family: Int, entry: NativeDescriptorCall):
+def member_late_publish(family: Int, entry: NativeDescriptorCall) raises:
     """Publish `family`'s member entry for this library (a no-op when it is published). Once per construction of a
     late-bound family, by core/member_state_ops.mojo; one lock and a scan of a list of one or two."""
     var slot = _late()

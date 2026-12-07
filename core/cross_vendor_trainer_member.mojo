@@ -75,8 +75,11 @@ from std.math import isfinite
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_LAYOUT_COLUMN_MAJOR,
+    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
 )
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
+#: imported from there: the door imports the route resolver, whose rows import this member, a module cycle)
+comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.member_result import member_result_array
@@ -1273,9 +1276,12 @@ def _commit(c: CrossWorkerPtr, t: CrossTrainerPtr) raises:
         # the archive's metadata: the trainer's admitted state at this step (the four arrays are the witness buffers
         # RUN just wrote); the archive's own admission runs in the codec (`byte_binary_state_check`)
         _publish(t)
-        var directory = c[].checkpoint_dir.copy()
-        while directory.byte_length() > 0 and directory.endswith("/"):  # small-loop(trailing separators)
-            directory = String(directory[byte=0:directory.byte_length() - 1])
+        ref given = c[].checkpoint_dir
+        var end = given.byte_length()
+        var given_bytes = given.as_bytes()
+        while end > 0 and given_bytes[end - 1] == UInt8(ord("/")):  # small-loop(trailing separators)
+            end -= 1
+        var directory = String(given[byte=0:end])
         checkpoint_path = directory + "/ckpt_" + _zfill8(w.commit_step) + ".blm"
         checkpoint_sha = byte_binary_checkpoint_write(checkpoint_path, t[].meta, t[].shape, w.snapshot[0], w.snapshot[1],
                                                       w.snapshot[2], w.snapshot[3])

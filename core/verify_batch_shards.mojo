@@ -65,9 +65,12 @@ def _safe(name: String) -> String:
 
 def batch_source_light_write(lane: String, tamper: Bool) raises -> String:
     """Write the light shard fixture (module note) for lane `lane`; its directory."""
-    var base = getenv("TMPDIR", "/tmp")
-    while base.byte_length() > 1 and base.endswith("/"):  # small-loop(trailing slashes of one path)
-        base = String(base[byte = 0 : base.byte_length() - 1])
+    var raw = getenv("TMPDIR", "/tmp")
+    var end = raw.byte_length()
+    var raw_bytes = raw.as_bytes()
+    while end > 1 and raw_bytes[end - 1] == UInt8(ord("/")):  # small-loop(trailing slashes of one path)
+        end -= 1
+    var base = String(raw[byte=0:end])
     var pid = Int(external_call["getpid", c_int]())
     var directory = base + "/mojolearn-verify-shards-" + String(pid) + "-" + _safe(lane)
     if not isdir(directory):

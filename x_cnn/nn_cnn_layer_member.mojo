@@ -1188,18 +1188,20 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
                 part.append(String(given.names[k].removeprefix(prefixes[i])))
         var sub = NnNamed(part^)
         if i % 2 == 0:
-            ref conv = b.conv1 if i == 0 else (b.conv2 if i == 2 else b.ds_conv)
+            # the sublayer's flag read in place (a conditional expression of the layers would copy them)
+            var has_bias = b.conv1.bias if i == 0 else (b.conv2.bias if i == 2 else b.ds_conv.bias)
             var wanted: List[String] = ["weight"]
-            if conv.bias:
+            if has_bias:
                 wanted.append("bias")
             _check_names(sub, wanted, "Conv")
         else:
-            ref bn = b.bn1 if i == 1 else (b.bn2 if i == 3 else b.ds_bn)
+            var affine = b.bn1.affine if i == 1 else (b.bn2.affine if i == 3 else b.ds_bn.affine)
+            var track = b.bn1.track if i == 1 else (b.bn2.track if i == 3 else b.ds_bn.track)
             var wanted = List[String]()
-            if bn.affine:
+            if affine:
                 wanted.append("weight")
                 wanted.append("bias")
-            if bn.track:
+            if track:
                 wanted.append("running_mean")
                 wanted.append("running_var")
                 wanted.append("num_batches_tracked")

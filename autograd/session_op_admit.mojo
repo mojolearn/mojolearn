@@ -280,7 +280,12 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
             var total = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
             return total // v.cols if v.cols > 0 else total
         if kind == SCHEMA_VALUE_TEXT:
-            return len(v.text)
+            # Python's len(str): the code points (every UTF-8 byte that is not a continuation byte)
+            var points = 0
+            for b in v.text.as_bytes():  # small-loop(the bytes of one str value, once per len())
+                if (Int(b) & 0xC0) != 0x80:
+                    points += 1
+            return points
         raise Error("TypeError: object of type '" + self.type_name(k) + "' has no len()")
 
     def width(self, k: Int) -> Int:

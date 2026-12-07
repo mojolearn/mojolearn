@@ -273,10 +273,12 @@ struct StCheckpoint(Copyable, Movable):
 
 
 def _st_strip_slash(path: String) -> String:
-    var out = path
-    while out.byte_length() > 1 and out.endswith("/"):  # small-loop(the trailing slashes of one path)
-        out = String(out[byte = 0 : out.byte_length() - 1])
-    return out^
+    # the end past the trailing slashes found first, then ONE slice (no string rebuilt per slash)
+    var end = path.byte_length()
+    var bytes = path.as_bytes()
+    while end > 1 and bytes[end - 1] == UInt8(ord("/")):  # small-loop(the trailing slashes of one path)
+        end -= 1
+    return String(path[byte=0:end])
 
 
 def _st_sorted(var names: List[String]) -> List[String]:
@@ -385,7 +387,8 @@ def st_checkpoint_index(mut ck: StCheckpoint) raises:
     if ck.indexed:
         return
     for p in range(len(ck.paths)):  # driver-loop: load and index each shard once
-        var fi = _st_checkpoint_file(ck, ck.paths[p])
+        var path = ck.paths[p].copy()  # one path per shard, once per checkpoint: the call mutates ck
+        var fi = _st_checkpoint_file(ck, path)
         for i in range(len(ck.files[fi].infos)):  # driver-loop: merge one shard's records
             var name = ck.files[fi].infos[i].name.copy()
             if name in ck.by_name:

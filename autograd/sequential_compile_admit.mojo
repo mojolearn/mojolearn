@@ -732,7 +732,7 @@ def seq_compile_groups_encode(o: List[SchemaValue], optimizer: String, sched: In
         w.append(words[k])
 
 
-def _take_text(words: List[Float64], mut at: Int) -> String:
+def _take_text(words: List[Float64], mut at: Int) raises -> String:
     var n = Int(words[at])
     at += 1
     var bytes = List[UInt8](capacity=n)

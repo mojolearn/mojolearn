@@ -67,8 +67,9 @@ from core.member_abi import (
     MemberCall, MemberMatrix, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
-    MEMBER_FAMILY_QUERY, MEMBER_CLASSES_LABELS, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes,
+    MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
+from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_table import MemberStatePtr
 from core.member_state_ops import member_state_fit
 from core.member_host_door import (
