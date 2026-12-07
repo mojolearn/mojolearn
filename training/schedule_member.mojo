@@ -73,7 +73,12 @@ comptime SCHED_BLOCK_PEAK = MEMBER_BLOCK_FAMILY + 4
 comptime SCHED_BLOCK_WARMUP = MEMBER_BLOCK_FAMILY + 5
 comptime SCHED_BLOCK_TOTAL = MEMBER_BLOCK_FAMILY + 6
 comptime SCHED_BLOCK_MIN = MEMBER_BLOCK_FAMILY + 7
-comptime SCHED_BLOCK_COUNT = 9
+# lane nn2b2: the attributes Python stores beside the spec (the SCALARS block holds the spec's numbers: peak_lr /
+# base_lr / max_lr f0, min_lr / gamma / div_factor f1, final_div_factor f2, pct_start f3, warmup_steps / step_size a,
+# total_steps b (warmup three, -1 None) or c (OneCycleLR)); OneCycleLR's anneal_strategy text and three_phase flag
+comptime SCHED_BLOCK_ANNEAL = MEMBER_BLOCK_FAMILY + 8
+comptime SCHED_BLOCK_THREE_PHASE = MEMBER_BLOCK_FAMILY + 9
+comptime SCHED_BLOCK_COUNT = 11
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
 comptime _CHUNK = 256
@@ -124,6 +129,8 @@ struct ScheduleSlot(Copyable, Movable, Defaultable):
     var config_reals: List[Float64]   # [peak_lr, min_lr]
     var config_ints: List[Int64]      # [warmup_steps, total_steps (-1: None)]
     var scalars: List[Float64]
+    var anneal: List[UInt8]           # lane nn2b2: OneCycleLR's anneal_strategy, NUL-ended (a TEXT export block)
+    var flag: List[UInt8]             # lane nn2b2: three_phase
 
     def __init__(out self):
         self.generation = 0
@@ -138,6 +145,8 @@ struct ScheduleSlot(Copyable, Movable, Defaultable):
         self.config_reals = List[Float64](length=2, fill=0.0)
         self.config_ints = List[Int64](length=2, fill=Int64(0))
         self.scalars = List[Float64](length=8, fill=0.0)
+        self.anneal = List[UInt8](length=1, fill=UInt8(0))
+        self.flag = List[UInt8](length=1, fill=UInt8(0))
 
 
 struct ScheduleStore(Defaultable, Movable):
@@ -270,6 +279,13 @@ def _new(call: _CallPtr) raises:
         slot.spec = optimizer_cycle_schedule(w.word(1, 0.0), w.int_word(2, 0), w.word(3, 0.3), anneal,
                                              w.word(5, 25.0), w.word(6, 1e4))
         slot.three_phase = w.word(7, 0.0) != 0.0
+        # the attributes Python stores as given (anneal_strategy, three_phase): their export blocks' words, once here
+        slot.anneal = List[UInt8]()
+        var bytes = anneal.as_bytes()
+        for j in range(len(bytes)):  # small-loop(the strategy's bytes)
+            slot.anneal.append(bytes[j])
+        slot.anneal.append(0)
+        slot.flag[0] = UInt8(1) if slot.three_phase else UInt8(0)
     else:
         # ConstantLR passes total_steps None and min_lr 0.0 (its Python __init__)
         var constant = kind == SCHED_KIND_CONSTANT
@@ -346,6 +362,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].config_ints.unsafe_ptr()) + 8, 1, 1, MEMBER_I64)
     elif block == SCHED_BLOCK_MIN:
         call[].dst = MemberMatrix(Int(slot[].config_reals.unsafe_ptr()) + 8, 1, 1, MEMBER_F64)
+    elif block == SCHED_BLOCK_ANNEAL:
+        call[].dst = MemberMatrix(Int(slot[].anneal.unsafe_ptr()), 1, len(slot[].anneal), 5)  # SCHEMA_DTYPE_TEXT
+    elif block == SCHED_BLOCK_THREE_PHASE:
+        call[].dst = MemberMatrix(Int(slot[].flag.unsafe_ptr()), 1, 1, 4)  # MEMBER_U8
     elif block == MEMBER_BLOCK_SCALARS:
         var s = slot[].spec
         slot[].scalars[0] = Float64(s.kind)

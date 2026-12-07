@@ -12,6 +12,12 @@
       "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "step_size", "gamma", "*", "device"],
       "words": 4, "fixed": {"0": 0},
+      "attributes": [
+        {"name": "base_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The rate of steps 1 .. step_size, as stored (float32-rounded)."},
+        {"name": "step_size", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps between decays."},
+        {"name": "gamma", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Decay factor, as stored."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: StepLR: base_lr must be a real number", "TypeError: StepLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of steps 1 .. step_size; finite and >= 0."},
         {"name": "step_size", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer"], "stage": "construct", "value": "int", "doc": "Steps between decays; >= 1."},
@@ -41,6 +47,11 @@
       "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "gamma", "*", "device"],
       "words": 3, "fixed": {"0": 1},
+      "attributes": [
+        {"name": "base_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The rate of step 1, as stored (float32-rounded)."},
+        {"name": "gamma", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Decay per step, as stored."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: base_lr must be a real number", "TypeError: ExponentialLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of step 1; finite and >= 0."},
         {"name": "gamma", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: gamma must be a real number", "TypeError: ExponentialLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay per step; finite and >= 0."},
@@ -69,6 +80,16 @@
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
       "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
       "words": 8, "fixed": {"0": 2},
+      "attributes": [
+        {"name": "max_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Peak rate, as stored."},
+        {"name": "total_steps", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps of the cycle."},
+        {"name": "pct_start", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "Fraction of the cycle spent rising."},
+        {"name": "anneal_strategy", "block": "FAMILY+8", "shape": "scalar", "dtype": "TEXT", "doc": "'cos' or 'linear'."},
+        {"name": "div_factor", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Initial rate = max_lr / div_factor."},
+        {"name": "final_div_factor", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Final rate = initial / final_div_factor."},
+        {"name": "three_phase", "block": "FAMILY+9", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "As given."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
         {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},

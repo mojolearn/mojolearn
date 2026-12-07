@@ -10,8 +10,8 @@
  *     first 4 draws, exactly (each a float32 widened); the next call draws stream 1 (another value)
  *   checks/oracle_fixtures/training/StepLR.oracle case "base" (base_lr 0.1, step_size 30, gamma 0.1): lr_at(1) and
  *     lr_at(31), within the fixture's plain tolerance 1e-7 (torch's float64 against the float32 rate)
- *   WarmupLinearLR has no fixture: the property of its definition (peak_lr after warmup_steps: lr_at(warmup) ==
- *     peak_lr exactly, lr_at(1) == peak_lr / warmup) owes a fixture (nn2b-RESULT.md).
+ *   WarmupLinearLR: the property of its definition (lr_at(warmup) == peak_lr exactly) and (lane nn2b2) the fixture
+ *     checks/oracle_fixtures/training/WarmupLinearLR.oracle case "decay" at ten steps (`n2b_warmup_linear_fixture`).
  * Refusals: the doors' words (training/optimizer_schedule_plan.mojo:49, bindings/generator_draw_native_door.mojo:309,
  * bindings/generator_state_native_pack.mojo:24).
  *
@@ -131,6 +131,40 @@ static void n2b_generator(void) {
     REFUSED(n2b_new("Generator", 1, ckeys, ckinds, cnum, cint, &family, &state), "Generator with a negative seed");
 }
 
+/* lane nn2b2: checks/oracle_fixtures/training/WarmupLinearLR.oracle case "decay" (PEAK and LOW float64 bit patterns,
+ * WARMUP 5, TOTAL 50, items 60, plain tolerance 1e-7): lr_values(60) at ten steps (t, the fixture's out value bits) */
+static const int64_t n2b_wl_steps[10] = {1, 2, 5, 6, 7, 28, 49, 50, 51, 60};
+static const int64_t n2b_wl_want[10] = {4551510721996783616LL, 4556014321624154112LL, 4562254509136412672LL,
+                                        4562153052039113751LL, 4561956767357317211LL, 4557695569270762519LL,
+                                        4539847191364271400LL, 4532020583461814272LL, 4532020583461814272LL,
+                                        4532020583461814272LL};
+
+static void n2b_warmup_linear_fixture(void) {
+    int64_t family = -1, state = 0, result = 0;
+    const char *keys[4] = {"peak_lr", "warmup_steps", "total_steps", "min_lr"};
+    int64_t kinds[4] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
+    double num[4] = {n2b_f64(4562254508917369340LL), 5.0, 50.0, n2b_f64(4532020583610935537LL)};
+    int64_t ints[4] = {0, 5, 50, 0};
+    OK(n2b_new("WarmupLinearLR", 4, keys, kinds, num, ints, &family, &state));
+    if (state == 0) return;
+    const char *vkeys[1] = {"n"};
+    int64_t vkinds[1] = {MOJOLEARN_VALUE_INT};
+    double vnum[1] = {60.0};
+    int64_t vint[1] = {60};
+    OK(n2b_call(family, state, N2B_LR_VALUES, NULL, 0, 0, 1, vkeys, vkinds, vnum, vint, &result));
+    float values[N2B_CAP];
+    int64_t n = n2b_field(result, "values", values, 4, MOJOLEARN_DTYPE_F32);
+    CHECK(n == 60, "WarmupLinearLR.lr_values(60): %lld rates", (long long)n);
+    for (int k = 0; k < 10 && n == 60; k++) {
+        double want = n2b_f64(n2b_wl_want[k]);
+        double got = (double)values[n2b_wl_steps[k] - 1];
+        CHECK(fabs(got - want) <= 1e-7 * fabs(want), "WarmupLinearLR.lr_at(%lld) = %.17g (WarmupLinearLR.oracle decay %.17g)",
+              (long long)n2b_wl_steps[k], got, want);
+    }
+    if (result) mojolearn_result_free(result);
+    OK(mojolearn_member_free(family, state));
+}
+
 static void n2b_schedules(void) {
     int64_t family = -1, state = 0, result = 0;
     const char *keys[3] = {"base_lr", "step_size", "gamma"};
@@ -198,6 +232,7 @@ static void n2b_schedules(void) {
         if (result) mojolearn_result_free(result);
         OK(mojolearn_member_free(family, state));
     }
+    n2b_warmup_linear_fixture();
 }
 
 static void smoke_p3nn2b(void) {
