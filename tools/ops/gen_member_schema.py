@@ -2320,10 +2320,13 @@ def check_method(e, m, where):
     if "python_block_keywords" in m:
         bk = m["python_block_keywords"]
         param_names = {q.get("name") for q in m.get("params", []) if isinstance(q, dict)}
+        # (genfix round 7, W-NN13's own words: "names not a param UNLESS named by flag / count": Program.fit's
+        # targets array keyword and its `targets` flag param share the name; each item may carry its "doc")
         ok = isinstance(bk, list) and bk and all(
-            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count"}
+            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count", "doc"}
             and isinstance(i.get("name"), str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", i["name"])
-            and i["name"] not in param_names
+            and (i["name"] not in param_names or i["name"] in (i.get("flag"), i.get("count")))
+            and isinstance(i.get("doc", ""), str)
             and all(i.get(k) is None or i.get(k) in param_names for k in ("flag", "count")) for i in bk)
         arrays_m = m.get("arrays") if isinstance(m.get("arrays"), list) else []
         if not ok or not arrays_m or not (isinstance(arrays_m[-1], dict) and arrays_m[-1].get("variadic")):
@@ -2607,8 +2610,12 @@ def check_wave1_method(e, m, w):
         problem(w, "ragged is {\"X\": \"y\"}: X the items back to back, y their lengths (lm1 G4)")
     if "core_answer" in m and not (isinstance(m["core_answer"], str) and re.match(r"^[a-z_]\w*$", m["core_answer"])):
         problem(w, "core_answer is the core function answering the method (documentation)")
-    if "python_dict_keyword" in m and (not isinstance(m["python_dict_keyword"], str) or not m.get("dict_keywords")):
-        problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords")
+    # (genfix round 7: also the dict argument of a NAMED array block, "named": true: python_template.dict_argument
+    # names it from this key (MoEBlock.load_state_dict(sd), CausalLM.resume_generation(checkpoint)), else state_dict)
+    if "python_dict_keyword" in m and (not isinstance(m["python_dict_keyword"], str)
+                                       or not (m.get("dict_keywords") or m.get("named") is True)):
+        problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords or a named "
+                   "array block")
     if "python_tuple_keyword" in m:
         pt = m["python_tuple_keyword"]
         # (lane wire-gen2, nn2a2: a tuple's items may be the method's C54 arrays too: fit(graph=(graph, weight)))
