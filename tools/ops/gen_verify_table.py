@@ -484,6 +484,10 @@ def calls_lines(calls, fixture, where, makes_count):
             else:
                 out += function_value_lines(v, w, owner=var)
         for a in call.get("arrays", []):
+            if "from" not in a and "name" in a and "key" not in a:
+                # lane wire-gen2 (nn-graph W4): an explicit light array {"name", "dtype", "shape", "values"} in the
+                # method's declared order: the case array's data form
+                a = {"key": a["name"], "dtype": a["dtype"], "shape": a["shape"], "data": a["values"]}
             out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
         if call.get("digest"):
             if digest >= 0:

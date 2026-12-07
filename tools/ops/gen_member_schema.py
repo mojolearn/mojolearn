@@ -2557,8 +2557,15 @@ def check_admit_outputs(e, m, w):
         if not _keys(o, METHOD_OUTPUT_KEYS, wo):
             continue
         name = o.get("name")
-        if not isinstance(name, str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", name) or name in names:
-            problem(wo, "name is the output's name, once per method")
+        # (lane wire-gen2, nn-scvi W7: one name may be given twice when the two outputs exist under opposite "when"
+        # of one keyword: SCVI.get_elbo's scalar for return_mean=True, the per-cell field otherwise)
+        twin = next((p for p in m["outputs"][:k] if isinstance(p, dict) and p.get("name") == name), None)
+        split = (twin is not None and isinstance(twin.get("when"), dict) and isinstance(o.get("when"), dict)
+                 and twin["when"].get("param") == o["when"].get("param")
+                 and twin["when"].get("truthy") != o["when"].get("truthy") and names.count(name) == 1)
+        if not isinstance(name, str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", name) or (name in names
+                                                                                            and not split):
+            problem(wo, "name is the output's name, once per method (twice only under opposite \"when\")")
         names.append(name)
         kind = o.get("kind")
         if kind not in OUT_KINDS or kind == "array":
@@ -2568,9 +2575,9 @@ def check_admit_outputs(e, m, w):
             problem(wo, "an admit method's output has no export block (the member writes its dst / RESULT field)")
         if "when" in o:
             wn = o["when"]
-            if not isinstance(wn, dict) or set(wn) != {"param", "truthy"} or wn.get("truthy") is not True \
+            if not isinstance(wn, dict) or set(wn) != {"param", "truthy"} or not isinstance(wn.get("truthy"), bool) \
                     or wn.get("param") not in own:
-                problem(wo, "when is {\"param\": <a keyword of the method>, \"truthy\": true} (C55)")
+                problem(wo, "when is {\"param\": <a keyword of the method>, \"truthy\": true / false} (C55)")
         if kind == "state":
             check_state_output(e, m, o, wo, needs_block=False)
             continue
@@ -4315,7 +4322,13 @@ def wave1_method_lines(e, m, k, texts):
             out.append("    m%d.out_hold_params.append(%s)" % (k, mojo_str(",".join(h for h in holds if h != "self"))))
             # (the index of the method keyword whose truthy final value makes the output exist; -1 always written:
             # C55's "when" names a method keyword, which no estimator cond can name; WIRE_WAVE1_CONTRACT.md B)
-            out.append("    m%d.out_when.append(%d)" % (k, params.index(o["when"]["param"]) if "when" in o else -1))
+            # (lane wire-gen2, nn-scvi W7: a FALSY "when" is written -2 - index: the output exists when that keyword's
+            # final is falsy; contract B5)
+            if "when" in o:
+                at = params.index(o["when"]["param"])
+                out.append("    m%d.out_when.append(%d)" % (k, at if o["when"].get("truthy", True) else -2 - at))
+            else:
+                out.append("    m%d.out_when.append(-1)" % k)
     sparse = sparse_rule_of(e, m)
     if any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", [])):
         # C60 (lane sparse W.1): EVERY method with an X input writes its rule, 0 (refuse, scikit-learn's refusal in
@@ -5602,6 +5615,11 @@ def conformance_entry(e):
     entry.update(admit_cases(e))
     entry.update(column_cases(e))
     entry.update(fit_cases(e))
+    # lane wire-gen2 (nn-scvi W8): a transformer whose every TRANSFORM-op method has a query (SCVI's
+    # get_latent_representation ...) answers no plain X transform: a replay asks none (the member would refuse it)
+    transforms = [m for m in e["methods"] if m.get("op") == "TRANSFORM" and "c_pending" not in m]
+    if transforms and all(m.get("query") is not None for m in transforms):
+        entry["plain_transform"] = False
     return entry
 
 
