@@ -150,6 +150,15 @@ comptime _INDEX_SPAN = 16777216
 comptime _HEADER = 12
 comptime _SCALARS = 16
 comptime _BLOCKS = 10
+#: THE ONE-CLASS FIT FORM (lane p1b2, 2026-12-07; parallel_gaussian_process.fit_gaussian_process_classifier's class
+#: split, core/parallel_fn_entry.mojo `_fit_gpc`): a classifier FIT with this family-local flag (bit 2^48, read by this
+#: member only: core/member_abi.mojo THE FIT FLAG TABLE) fits ONLY the binary fits [c0, c1) of its one-vs-rest set (the
+#: old door's worker fit per class column, bindings/parallel_shard_native_door.mojo GPC_CLASS_FIT), `call.value` =
+#: c0 * GP_CLASS_RANGE_SPAN + c1, on the codes (`call.classes` the whole class count k). Its state holds c1 - c0 fits
+#: (`members`, `columns` the range's class columns): it is exported and joined by the driver, never queried. Each binary
+#: fit is its own class column's, so the joined state equals the plain fit. 0 (every other caller): every fit.
+comptime GP_FIT_CLASS_RANGE = 281474976710656  # 2^48
+comptime GP_CLASS_RANGE_SPAN = 1048576
 comptime _B_X = MEMBER_BLOCK_FAMILY
 comptime _B_Y = MEMBER_BLOCK_FAMILY + 1
 comptime _B_L = MEMBER_BLOCK_FAMILY + 2
@@ -1412,6 +1421,19 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
     _drop_device(slot)
     slot[].clear()
     _gpc_layout(slot, n, d, k)
+    if (call[].flags & GP_FIT_CLASS_RANGE) != 0:
+        # THE ONE-CLASS FIT FORM: only the binary fits [c0, c1) of the layout's columns (one compare for every other fit)
+        var word = Int(call[].value)
+        var c0 = word // GP_CLASS_RANGE_SPAN
+        var c1 = word % GP_CLASS_RANGE_SPAN
+        if c0 < 0 or c1 <= c0 or c1 > slot[].members:
+            raise Error("member ABI: a Gp classifier's one-class fit names fits [" + String(c0) + ", " + String(c1)
+                + ") of " + String(slot[].members))
+        var columns = List[Int](capacity=c1 - c0)
+        for c in range(c0, c1):  # small-loop(the range's class columns)
+            columns.append(slot[].columns[c])
+        slot[].columns = columns^
+        slot[].members = c1 - c0
     var m = slot[].members
     slot[].y01 = List[Float32](length=m * n, fill=Float32(0))
     slot[].pis = List[Float32](length=m * n, fill=Float32(0))
