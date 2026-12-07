@@ -583,6 +583,16 @@ checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_sl
 # of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
 # C smoke: none (the reader's element_text refuses a fraction first on the C path)
 checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch
+# ---- lm3 (lane LM3, 2026-12-07: the Hugging Face model functions and family 72 LM_CAUSAL in core)
+# faults-lm3-plan-head-dim: transformer/hf_config_plan.mojo:401 `_config_transformer` plan.head_dim one too large (both
+# columns; host work by nature); models.plan_for (and the Python door's planner, the same body). Caught by
+# hf_plan_for_check case 0 (head_dim 4). C smoke: function_conformance_lm3.json's first plan_for case is the core
+# verify's lane of models.plan_for: its digest moves (caught at the release's verify).
+checks/native_tests/hf_plan_for_check.mojo	transformer/sabotage/lm3_plan_head_dim.patch
+# faults-lm3-safetensors-data-start: transformer/safetensors_core.mojo:170 `st_file_open` data section four bytes late
+# (both columns); SafetensorsFile, Checkpoint (read). Caught by safetensors_core_check cases 1-5, 7, 8. C smoke:
+# smoke_p3lm3.h's read('b') / read('c') / Checkpoint.read('a') values (caught).
+checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safetensors_data_start.patch
 # ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
 # faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
 # twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)
