@@ -85,6 +85,14 @@ saved = save_state(model)            # plain Julia data
 model3 = restore_state(saved)
 ```
 
+## Functions
+
+A function keeps its Python name. One of a Python module lives in a submodule named in Julia's form for a module
+(CamelCase): `mojolearn.metrics.r2_score` is `Mojolearn.Metrics.r2_score`, `mojolearn.fft.fft` is
+`Mojolearn.Fft.fft`, `mojolearn.model_selection.train_test_split` is `Mojolearn.ModelSelection.train_test_split`.
+A function of the top-level module is the package's own (`Mojolearn.solve`). Arrays are arguments in the reference
+API's order; the other parameters are keywords.
+
 ## The device and mode
 
 `mojolearn_column()` says which device and numeric mode the loaded library runs: `device` (`:cpu` or `:gpu`),

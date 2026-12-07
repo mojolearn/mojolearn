@@ -18,18 +18,18 @@ const _OUTPUT = (self = 0, rows = 1, scalar = 2, result = 3,)
 const _ROLE = (values = 0, class_codes = 1, cluster_labels = 2,)
 const _LIST_WORDS = (drop = -1, passthrough = -2,)
 
-"""The public module `chem` of the Mojolearn core: its functions and constants."""
-module chem
+"""The public module `Chem` of the Mojolearn core (Python's `mojolearn.chem`): its functions and constants."""
+module Chem
 import ..Mojolearn
 
 """The columns of molecular_descriptors, in order (RDKit's descriptor names)."""
 const DESCRIPTOR_NAMES = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
 
-end # module chem
-export chem
+end # module Chem
+export Chem
 
-"""The public module `astro` of the Mojolearn core: its functions and constants."""
-module astro
+"""The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
+module Astro
 import ..Mojolearn
 
 """The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84)."""
@@ -44,11 +44,11 @@ const R_EARTH = 6378137.0
 """The Earth's rotation rate (rad / s, WGS-84)."""
 const OMEGA_EARTH = 7.292115e-05
 
-end # module astro
-export astro
+end # module Astro
+export Astro
 
-"""The public module `resample` of the Mojolearn core: its functions and constants."""
-module resample
+"""The public module `Resample` of the Mojolearn core (Python's `mojolearn.resample`): its functions and constants."""
+module Resample
 import ..Mojolearn
 
 """Statistic names accepted by bootstrap and permutation_test, with their integer codes."""
@@ -56,19 +56,19 @@ const STATISTICS = Dict("mean" => 0, "std" => 1, "quantile" => 2, "pearson" => 3
 
 # ... METHODS, ALTERNATIVES, INTEGRANDS the same way
 
-end # module resample
-export resample
+end # module Resample
+export Resample
 
-# ... linalg the same way
+# ... Linalg the same way
 
-"""The public module `linalg_fast` of the Mojolearn core: its functions and constants."""
-module linalg_fast
+"""The public module `LinalgFast` of the Mojolearn core (Python's `mojolearn.linalg_fast`): its functions and constants."""
+module LinalgFast
 import ..Mojolearn
 
 """The fused GEMM epilogues and their codes (None: no epilogue)."""
 const EPILOGUES = [(nothing, 0), ("bias", 1), ("bias_residual", 2), ("bias_silu", 3), ("bias_gelu", 4)]
 
-end # module linalg_fast
-export linalg_fast
+end # module LinalgFast
+export LinalgFast
 
 # ... lowbit, ensemble, models, models_config, models_safetensors, cross_vendor the same way
