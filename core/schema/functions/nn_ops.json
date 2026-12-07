@@ -1,0 +1,77 @@
+{
+  "module": "ops",
+  "source": "lane NN1 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.1, 7.1). bindings/mojolearn/_gradcheck.py:30 gradcheck (its one native call: the Session door's operation 'gradcheck', bindings/autograd_ops_frontend_pyapi_door.mojo `_gradcheck_py` :638 and `_gradcheck_pack` :677; the check autograd/nn_gradcheck.mojo `gradcheck_inputs`); bindings/mojolearn/ops.py:4484 BatchSource.seal (bindings/batch_source_pyapi_door.mojo 'seal'; autograd/batch_source.mojo `batch_source_seal`). THE C FORM: autograd/session_member.mojo `nn1_gradcheck_entry_v1` and `nn1_seal_entry_v1`, routed by core/function_rows_nn1.mojo. GradcheckError (_gradcheck.py:11) is an adapter idiom (AO): the core refuses in the words 'GradcheckError: <message>' and each adapter raises its own class, the mismatches being the report's.",
+  "functions": [
+    {
+      "name": "gradcheck",
+      "python": "bindings/mojolearn/_gradcheck.py gradcheck",
+      "doc": "Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.",
+      "signature": ["forward", "backward", "inputs", "*", "saved", "outputs", "expected", "eps", "atol", "rtol", "seed", "raise_exception", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.nn.gradcheck.v1", "operation": 0, "host": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "device": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 3},
+      "arrays": [
+        {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
+      ],
+      "aux_counts": [{"address": 2, "count": {"int": 5}}],
+      "params": [
+        {"name": "forward", "type": "estimator", "required": true, "default": null, "pack": {"int": 0}, "fitted": "borrow",
+         "kind_texts": ["TypeError: gradcheck: forward must be a Program", "TypeError: gradcheck: forward must be a Program", "TypeError: gradcheck: forward must be a Program", "TypeError: gradcheck: forward must be a Program", "TypeError: gradcheck: forward must be a Program"],
+         "stage": "construct", "value": "estimator", "doc": "The forward Program, as passed to Session.custom_op."},
+        {"name": "backward", "type": "estimator", "required": true, "default": null, "pack": {"int": 1}, "fitted": "borrow",
+         "kind_texts": ["TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program"],
+         "stage": "construct", "value": "estimator", "doc": "The backward Program, as passed to Session.custom_op."},
+        {"name": "saved", "type": "int_list", "default": [], "pack": {"address": 2}, "scalar_as_list": "all",
+         "element_text": "TypeError: saved must be an integer",
+         "kind_texts": ["", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: object of type 'NoneType' has no len()"],
+         "stage": "construct", "value": "list", "doc": "As in Session.custom_op: the forward outputs kept for the backward."},
+        {"name": "outputs", "type": "ignored", "default": null, "pack": {"int": 2},
+         "kind_texts": ["", "TypeError: outputs must be an integer", "TypeError: outputs must be an integer", "TypeError: outputs must be an integer", ""],
+         "stage": "construct", "value": "int|None", "doc": "As in Session.custom_op: how many of the forward's outputs the operation returns (None: all)."},
+        {"name": "expected", "type": "estimator", "default": null, "pack": {"int": 3}, "fitted": "borrow",
+         "kind_texts": ["TypeError: gradcheck: expected must be a Program or None", "TypeError: gradcheck: expected must be a Program or None", "TypeError: gradcheck: expected must be a Program or None", "TypeError: gradcheck: expected must be a Program or None", ""],
+         "stage": "construct", "value": "estimator|None", "doc": "(x_0, ..., x_{n-1}, grad_y_0, ..., grad_y_{m-1}) -> (grad_x, ...): the rule you intend, compared elementwise; None checks against the finite difference."},
+        {"name": "eps", "type": "number", "default": 0.005, "pack": {"float": 0},
+         "kind_texts": ["", "", "", "TypeError: gradcheck: eps must be a native real scalar without conversion hooks", "TypeError: gradcheck: eps must be a native real scalar without conversion hooks"],
+         "stage": "construct", "value": "float", "doc": "The finite-difference step; it must be positive."},
+        {"name": "atol", "type": "number", "default": 1e-05, "pack": {"float": 1},
+         "kind_texts": ["", "", "", "TypeError: gradcheck: atol must be a native real scalar without conversion hooks", "TypeError: gradcheck: atol must be a native real scalar without conversion hooks"],
+         "stage": "construct", "value": "float", "doc": "The absolute tolerance."},
+        {"name": "rtol", "type": "number", "default": 0.01, "pack": {"float": 2},
+         "kind_texts": ["", "", "", "TypeError: gradcheck: rtol must be a native real scalar without conversion hooks", "TypeError: gradcheck: rtol must be a native real scalar without conversion hooks"],
+         "stage": "construct", "value": "float", "doc": "The relative tolerance."},
+        {"name": "seed", "type": "number", "default": 0, "pack": {"int": 4}, "min": {"value": 0, "text": "ValueError: seed must be in [0, 2**64)"},
+         "kind_texts": ["", "TypeError: seed must be an integer", "TypeError: seed must be an integer", "TypeError: seed must be an integer", "TypeError: seed must be an integer"],
+         "stage": "construct", "value": "int", "doc": "Seed of the upstream gradient and the directions."},
+        {"name": "raise_exception", "type": "truthy", "default": true, "pack": {"int": 7},
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "Raise GradcheckError on a disagreement; with False, return False instead."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "Numeric mode of the recording session the check runs in: None uses the library's."},
+        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the check runs: None on this library's column."}
+      ],
+      "outputs": [
+        {"name": "passed", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "doc": "1 when every input agrees, else 0 (Python's True / False)."},
+        {"name": "report", "kind": "data", "dtype": "U8", "text": "json", "pack": {"address": 1}, "capacity": {"int": 6}, "bound": "1048576", "count": "result", "doc": "The check as JSON: passed, message, mismatches (the inputs that disagree) and entries (one object per float input: input, shape, difference, tolerance, agrees, and analytical / numerical, or expected_max / worst against an expected rule)."}
+      ]
+    },
+    {
+      "name": "BatchSource.seal",
+      "python": "bindings/mojolearn/ops.py BatchSource.seal",
+      "doc": "Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).",
+      "signature": ["path"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.nn.batch_source_seal.v1", "operation": 0, "host": "autograd/session_member.mojo nn1_seal_entry_v1", "device": "autograd/session_member.mojo nn1_seal_entry_v1", "layout": "descriptor", "addresses": 1, "ints": 1, "floats": 0},
+      "arrays": [],
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "default": null, "path": "dir",
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "The shard directory."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "scalar", "dtype": "I64", "result": true, "doc": "What the seal returns: the count the native seal answers (autograd/batch_source.mojo batch_source_seal)."}
+      ]
+    }
+  ]
+}
