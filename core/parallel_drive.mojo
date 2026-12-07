@@ -20,9 +20,9 @@ process-lifetime contexts. The old doors ran a worker PROCESS per device; the co
     the devices as the old pool dealt them (shard r to device r mod D), each device's shards run by ONE unit that
     binds that one device to its thread (its contexts open on that device: core/neural_context.mojo `process_ctx`
     takes the plan's root) and holds its own copy of the estimator (a TWIN: `par_twin_unfitted` /
-    `par_twin_fitted`, the old worker's estimator), freed at the unit's end. The units run on the host's workers
-    together (one per device) when the estimator's kind is MEMBER_GIL_FREE, else one after the other on the calling
-    thread (core/member_abi.mojo MEMBER_GIL_FREE: a kind without it may rely on serialized callers). The CPU column
+    `par_twin_fitted`, the old worker's estimator; a copy of a FITTED state is placed once per fit and reused: THE
+    TWIN CACHE below). The units run on the host's workers TOGETHER for every kind (lane p1b2, `par_dispatch`:
+    each unit owns its states; MEMBER_GIL_FREE is a CPython rule this library does not have). The CPU column
     runs the same units on the host (the old CPU-only install's host pool: one worker per index), so every shard
     driver has a CPU form there.
 
