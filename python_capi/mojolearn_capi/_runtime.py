@@ -1729,6 +1729,8 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
+    if reading == "json_text" and x is not None and not isinstance(x, str):
+        x = _json.dumps(x)  # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once
     if reading == "tuple_texts" and isinstance(x, (list, tuple)):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
@@ -2399,6 +2401,8 @@ class _Estimator:
     # lane wire-gen (nn3 "construct_with"): the constructor parameters of reading "named_arrays", handed to a method's
     # named array block after the construction (`_construct_with`), never sent as a value of the construction
     _DELIVERED = frozenset()
+    #: parity-par W-PAR2: the parameters the core reads as JSON text (the manifest's "json_text")
+    _JSON_TEXT_PARAMS = frozenset()
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
     _MODEL_FORMAT = None
@@ -2465,6 +2469,10 @@ class _Estimator:
             elif name in cls._FOLD_PARAMS and _explicit_folds(v):
                 grids.append((name, v))  # explicit (train, test) folds: handed fold by fold after the construction
             else:
+                if name in cls._JSON_TEXT_PARAMS and v is not None and not isinstance(v, str):
+                    # parity-par W-PAR2 (lane parity): a parameter the core reads as JSON text (Worker's address pair,
+                    # expected_commits), encoded once per construction, as a function's json_text params
+                    v = _json.dumps(v)
                 _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
         extra = self.__dict__.get("_extra")
         if extra:
@@ -2733,6 +2741,8 @@ class _Estimator:
         named = _Named()
         held = {}
         for key, value in plain.items():
+            if key in self._JSON_TEXT_PARAMS and value is not None and not isinstance(value, str):
+                value = _json.dumps(value)  # parity-par W-PAR2: as at construction
             _pack_held(named, key.encode("utf-8"), value, self._VALUE_TYPES.get(key, ""), held, key)
         named.lend(getattr(type(self), "_LENT_PARAMS", ()))  # ABI 11: lent until the next set_params of it
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()

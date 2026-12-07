@@ -1739,8 +1739,12 @@ def check_wave1_param(e, p, t, where, ctx):
     if "bytes" in p and (p["bytes"] is not True
                          or not set(str(p.get("value", "")).split("|")) & {"list", "tuple", "bytes"}):
         problem(where, "bytes takes true, on a param taking a list of byte strings (MOJOLEARN_VALUE_BYTES, A3.3)")
-    if "json_text" in p and (p["json_text"] is not True or t != "ignored"):
-        problem(where, "json_text takes true, on an ignored param (the adapter json-encodes the value once)")
+    # (parity-par W-PAR2, lane parity: also on a "hook" param whose value names str: the Worker's address and
+    # expected_commits, whose hooks read the JSON text)
+    if "json_text" in p and (p["json_text"] is not True or not (
+            t == "ignored" or (t == "hook" and "str" in str(p.get("value", "")).split("|")))):
+        problem(where, "json_text takes true, on an ignored param or a hook param taking str (the adapter json-encodes "
+                       "the value once)")
     # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")

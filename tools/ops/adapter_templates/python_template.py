@@ -1459,6 +1459,10 @@ def class_lines(e):
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
         out.append("    _LENT_PARAMS = frozenset(%r)" % (lent,))
+    json_params = [p["name"] for p in params if p.get("json_text")]
+    if json_params:
+        # parity-par W-PAR2 (lane parity): the parameters the core reads as JSON text, encoded once per construction
+        out.append("    _JSON_TEXT_PARAMS = frozenset(%r)" % (json_params,))
     grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
@@ -1735,7 +1739,9 @@ def ctor_slot_lines(c):
     return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
                                               for p in params), "," if len(params) == 1 else ""),
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
-                                                                p.get("reading") or ("path" if p.get("path") else None))
+                                                                p.get("reading") or ("path" if p.get("path") else (
+                                                                    # parity-par W-PAR2: JSON text, encoded once
+                                                                    "json_text" if p.get("json_text") else None)))
                                               for p in params), "," if len(params) == 1 else "")]
 
 

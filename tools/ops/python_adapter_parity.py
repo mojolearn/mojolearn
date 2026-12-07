@@ -226,17 +226,19 @@ def inventory(spec_text):
     start = next(i for i, l in enumerate(lines) if l.startswith("### 1.4"))
     end = next(i for i, l in enumerate(lines) if l.startswith("### 1.7"))
     rows, seen = [], set()
-    group, group_file, last_file = "MEMBER", None, None
+    # (parity-par W-PAR1, lane parity: a ditto ":<line>" takes the file of the SAME column of the rows before it: spec
+    # 1.6's PAR table holds two triples per row, and the single `last_file` gave a left ditto the RIGHT column's file)
+    group, group_file, last_file, last_files = "MEMBER", None, None, {}
     for line in lines[start:end]:
         if line.startswith("### 1.4"):
-            group, group_file, last_file = "MEMBER", None, None
+            group, group_file, last_file, last_files = "MEMBER", None, None, {}
             continue
         heading = re.match(r"^\*\*([A-Za-z0-9_-]+)\*\*(.*)$", line)
         if heading:
             group = heading.group(1)
             found = re.search(r"([A-Za-z0-9_/]+\.py)", heading.group(2))
             group_file = found.group(1) if found else None
-            last_file = group_file
+            last_file, last_files = group_file, {}
             continue
         if not line.startswith("|"):
             continue
@@ -249,10 +251,11 @@ def inventory(spec_text):
                 found = re.match(r"^([A-Za-z0-9_/]+\.py)?:?(\d+)", definition)
                 path = line_no = None
                 if found:
-                    path = found.group(1) or last_file
+                    path = found.group(1) or last_files.get(i) or last_file
                     line_no = int(found.group(2))
                     if found.group(1):
                         last_file = found.group(1)
+                        last_files[i] = found.group(1)
                 if name not in seen:
                     seen.add(name)
                     rows.append((name, kind, group, path, line_no))
