@@ -105,6 +105,7 @@ from transformer.hf_tokenizer_core import (
 )
 from tokenizer.encoding import string_bytes
 from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+from mamba.nn_block_member import _mint as nn_block_mint
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
@@ -1349,6 +1350,28 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_MODE:
         v.put(_json_field(String("value"), _bytes(member_used_mode_name(MEMBER_ROUTE_MODE))))
+        return
+    if query == LM_M_BLOCKS:
+        # CausalLM.blocks (lane lm3c): the property's tuple item `index` as an NN_BLOCK state (NN3's member: forward,
+        # step, state_dict, digest_ ... of that block), made from the layer's record: its options, weights, parts and
+        # planes as the model holds them, its device handles not shared (a block opens its own sessions). It holds
+        # the model (schema "holds": "self").
+        var count = m[].n_layers
+        var i = v.int(0, "tuple indices must be integers or slices, not str")
+        if i < 0:
+            i += count
+        if i < 0 or i >= count:
+            raise Error("IndexError: tuple index out of range")
+        var blk = m[].layers[i].copy()
+        blk.device_session = 0
+        blk.prefill = 0
+        blk.prefill_caps = -2
+        blk.resident = 0
+        blk.resident_pin = 0
+        blk.held_by = 0
+        var kind = blk.kind
+        call[].out_state = nn_block_mint(blk^)
+        call[].out_state_kind = kind
         return
     if query == LM_M_CHECK:
         raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "

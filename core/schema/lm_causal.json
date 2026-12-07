@@ -116,7 +116,11 @@
         {"name": "check", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 15, "inputs": [],
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64"], "rank": 2}],
          "params": [{"name": "method", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "The method to check."}],
-         "outputs": [{"name": "none", "kind": "none", "doc": "Refused through the C library, naming the alternative: each column is its own library (load the model in the CPU and the GPU library and compare digest_ and outputs)."}]}
+         "outputs": [{"name": "none", "kind": "none", "doc": "Refused through the C library, naming the alternative: each column is its own library (load the model in the CPU and the GPU library and compare digest_ and outputs)."}]},
+        {"name": "blocks", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 16, "inputs": [],
+         "params": [{"name": "index", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: tuple indices must be integers or slices, not float", "TypeError: tuple indices must be integers or slices, not bool", "TypeError: tuple indices must be integers or slices, not str", "TypeError: tuple indices must be integers or slices, not NoneType", "TypeError: tuple indices must be integers or slices, not tuple", "TypeError: tuple indices must be integers or slices, not ndarray", "TypeError: tuple indices must be integers or slices, not dict"], "stage": "call", "value": "int", "doc": "The layer (a negative index counts from the end); n_layers gives the count."}],
+         "outputs": [{"name": "block", "kind": "state", "family": "NN_BLOCK", "kinds": ["Mamba1Block", "Mamba2Block", "TransformerBlock"], "holds": "self", "doc": "The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state, state_dict, digest_ as the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change the model (CausalLM.load_state_dict does)."}],
+         "note": "The property `CausalLM.blocks` (bindings/mojolearn/models/causal_lm.py:185, the door's `causal_lm_blocks` :542-760) item by item: the adapter's `blocks` is the tuple of blocks(i) for i in range(n_layers) (lane lm3c)."}
       ],
       "attributes": [
         {"name": "kind", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "'transformer', 'mamba1' or 'mamba2'."},
