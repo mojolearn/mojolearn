@@ -84,11 +84,10 @@ static void smoke_abi11(void) {
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_BIOMED, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_SIGNAL_SPATIAL, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_COVARIANCE, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
-    /* ABI 13 (lane wire-core; wave 2, lane wire-core2): 62 is NN_SESSION, 63 NN_SEQUENTIAL routed now; 66 (NN_OPTIM)
-       stays reserved until its lane lands */
+    /* ABI 13 (lane wire-core; wave 2, lane wire-core2): 62 is NN_SESSION, 63 NN_SEQUENTIAL routed now; the second wave
+       (lane integ2): 66 (NN_OPTIM) is routed (lane nn2b2) */
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_NN_SEQUENTIAL, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
-    REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_NN_OPTIM, MOJOLEARN_DEVICE_DEFAULT,
-                                         MOJOLEARN_MODE_DEFAULT), "66, the neural surface's reserved number");
+    OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_NN_OPTIM, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
     CHECK(MOJOLEARN_FAMILY_COUNT == 78, "MOJOLEARN_FAMILY_COUNT %d", MOJOLEARN_FAMILY_COUNT);
 
     /* given y: missing vs given-and-empty */
