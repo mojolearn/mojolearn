@@ -106,7 +106,9 @@ STATE_OUTPUT_KEYS = {"family", "kind_name"}
 #: lane wire-gen (p1a W3): an estimator case (capi/tests/function_estimator_cases_<lane>.json), its make, its prefit
 #: and its plain twin; (p1a W4) a case's column ("gpu": replayed by a GPU library only)
 ESTIMATOR_CASE_FILE_KEYS = {"cases", "source", "note", "form", "fixtures"}
-ESTIMATOR_CASE_KEYS = {"function", "fixture", "column", "make", "prefit", "values", "arrays", "same_as", "note"}
+ESTIMATOR_CASE_KEYS = {"function", "fixture", "column", "make", "prefit", "values", "arrays", "same_as", "note",
+                       # genfix (round 4): the twin is another function (check_estimator_case)
+                       "same_as_function"}
 ESTIMATOR_MAKE_KEYS = {"estimator", "construct"}
 ESTIMATOR_CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
 ESTIMATOR_SAME_KEYS = {"method", "arrays", "keywords", "outputs"}
@@ -2314,6 +2316,38 @@ def check_estimator_case(gen, c, w, by_path, named):
         prefit = _resolve_arrays(gen, c["prefit"]["arrays"], w + " prefit", named)
         if prefit is None:
             return None
+    if "same_as_function" in c:
+        # genfix (round 4): the twin is ANOTHER FUNCTION given the second made state (p1b2: the multi-GPU
+        # parallel_model_selection.cross_val_score against model_selection.cross_val_score): {"function": a public
+        # path, "values", "arrays", "outputs" (optional {<this function's output>: <the twin's output>}; default every
+        # visible output against the twin's output of that name)}; capi/tests/function_smoke.c `same_function`
+        sf = c["same_as_function"]
+        if "same_as" in c or not isinstance(sf, dict) or not set(sf) <= {"function", "values", "arrays", "outputs"}:
+            gen.problem(w, "same_as_function is {\"function\", \"values\", \"arrays\", \"outputs\"}, instead of same_as")
+            return None
+        twin = by_path.get(sf.get("function"))
+        if twin is None:
+            gen.problem(w, "same_as_function.function %r is no public path of the function schema" % (
+                sf.get("function"),))
+            return None
+        if not check_case_values(gen, sf.get("values", []), w + " same_as_function values"):
+            return None
+        twin_arrays = _resolve_arrays(gen, sf.get("arrays", []), w + " same_as_function", named)
+        outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        touts = [o.get("name") for o in twin["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        pairs = sf.get("outputs") or {o: o for o in outs}
+        if not isinstance(pairs, dict) or not all(k in outs and v in touts for k, v in pairs.items()):
+            gen.problem(w, "same_as_function.outputs pairs an output of %s with an output of %s" % (
+                f["name"], sf.get("function")))
+            return None
+        if arrays is None or twin_arrays is None:
+            return None
+        return {"function": f["_path"], "source": c["fixture"], "column": column, "estimator_key": est_params[0],
+                "make": {"estimator": make["estimator"], "construct": list(construct)},
+                "prefit": prefit, "values": list(values), "arrays": arrays,
+                "same_as": {"method": "", "arrays": twin_arrays, "keywords": list(sf.get("values", [])),
+                            "outputs": dict(pairs)},
+                "same_function": sf["function"], "compare": "outputs"}
     same = c.get("same_as")
     if not isinstance(same, dict) or not gen._keys(same, ESTIMATOR_SAME_KEYS, w + " same_as"):
         if not isinstance(same, dict):
@@ -2704,6 +2738,8 @@ def estimator_cases_c_lines(gen, cases):
             fields += ["%s_OUT" % p, "%s_METHODS" % p]
         else:
             fields += ["0", "0"]
+        # genfix (round 4): the twin FUNCTION (same_as_function), the struct's last field; 0 (NULL): the twin method
+        fields.append(cs(c["same_function"]) if c.get("same_function") else "0")
         rows.append("    {%s}," % ", ".join(fields))
     out += ["", "static const mojolearn_function_estimator_case MOJOLEARN_FUNCTION_ESTIMATOR_CASES[] = {"]
     out += rows or ["    {0}, /* no case yet: MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT is 0 */"]
@@ -2861,6 +2897,12 @@ def main():
     gen = member_schema()
     try:
         _estimators, functions, _constants, digest = gen.load_all()
+        # genfix (round 4): gen.load_all() loads THIS file as a second module instance (gen_member_schema's
+        # `function_schema_module`), whose _ESTIMATORS it fills; this __main__ instance's stayed empty, so every
+        # estimator case's make was "no served schema estimator". Fill this one from the same estimators.
+        _ESTIMATORS.clear()
+        _ESTIMATORS.update({e["name"]: e for e in _estimators if isinstance(e, dict)
+                            and isinstance(e.get("name"), str)})
         outputs = outputs_of(gen, functions, gen.abi_numbers(), digest)
     except (gen.SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_function_schema: %s" % e)
