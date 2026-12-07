@@ -116,6 +116,8 @@ static void smoke_new_csp_functions(void) {
             const char *keys[1] = {"estimator"};
             int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
             const char *texts[1] = {est_names[k]};
+            /* the header's contract: keys, kinds and numbers hold n values (a TEXT value's number is not read) */
+            double numbers[1] = {0};
             const char *akeys[1] = {"X"};
             const void *arrays[1] = {X};
             int64_t ranks[1] = {3};
@@ -128,7 +130,7 @@ static void smoke_new_csp_functions(void) {
             int64_t dshape[3] = {1, 2, 2};
             const int64_t *dshapes[1] = {dshape};
             int64_t ddtypes[1] = {MOJOLEARN_DTYPE_F32};
-            OK(mojolearn_function_call(id, 1, keys, kinds, NULL, NULL, texts, NULL, NULL, 1, akeys, arrays, ranks,
+            OK(mojolearn_function_call(id, 1, keys, kinds, numbers, NULL, texts, NULL, NULL, 1, akeys, arrays, ranks,
                                        shapes, dtypes, 1, dsts, dranks, dshapes, ddtypes, NULL, 0, NULL));
             CHECK(fabs(out[0] - want_diag[k]) <= 1e-6 && fabs(out[1]) <= 1e-6 && fabs(out[2]) <= 1e-6
                       && fabs(out[3] - want_diag[k]) <= 1e-6,
@@ -153,9 +155,12 @@ static void smoke_new_csp_functions(void) {
         const int64_t *shapes[1] = {shape};
         int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
         int64_t result = 0;
+        /* the visible scalar output `warnings` (signal_cross.json) is answered in `values` (the header: values
+           receives the visible SCALAR outputs; NULL is refused for a function that has one) */
+        double warnings[1] = {-1};
         OK(mojolearn_function_call(csp_fn("signal.coherence_multitaper"), 1, keys, kinds, numbers, NULL, NULL, NULL,
-                                   NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0,
-                                   &result));
+                                   NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, warnings,
+                                   1, &result));
         int64_t rank = 0, fshape[8] = {0};
         OK(mojolearn_result_shape(result, "coherence", &rank, fshape));
         CHECK(rank == 3 && fshape[0] == 16 && fshape[1] == 2 && fshape[2] == 2,
@@ -171,8 +176,8 @@ static void smoke_new_csp_functions(void) {
         OK(mojolearn_result_free(result));
         result = 0;
         OK(mojolearn_function_call(csp_fn("signal.csd_array_multitaper"), 1, keys, kinds, numbers, NULL, NULL, NULL,
-                                   NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0,
-                                   &result));
+                                   NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, warnings,
+                                   1, &result));
         float re[16 * 4], im[16 * 4];
         OK(mojolearn_result_get(result, "csd_real", re, sizeof re, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
         OK(mojolearn_result_get(result, "csd_imag", im, sizeof im, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
@@ -198,13 +203,15 @@ static void smoke_new_csp_functions(void) {
         const int64_t *shapes[2] = {s0, s1};
         int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64};
         float power[3 * 200];
-        void *dsts[1] = {power};
-        int64_t dranks[1] = {4};
+        /* dsts are positional over the VISIBLE outputs (signal_cross.json: complex, phase, power, avg_power, itc,
+           avg_power_itc; one exists per `output`): 'power' is output 2, the two before it NULL (absent here) */
+        void *dsts[3] = {NULL, NULL, power};
+        int64_t dranks[3] = {0, 0, 4};
         int64_t dshape[4] = {1, 1, 3, 200};
-        const int64_t *dshapes[1] = {dshape};
-        int64_t ddtypes[1] = {MOJOLEARN_DTYPE_F32};
+        const int64_t *dshapes[3] = {NULL, NULL, dshape};
+        int64_t ddtypes[3] = {0, 0, MOJOLEARN_DTYPE_F32};
         OK(mojolearn_function_call(csp_fn("signal.tfr_array_multitaper"), 3, keys, kinds, numbers, NULL, texts, NULL,
-                                   NULL, 2, akeys, arrays, ranks, shapes, dtypes, 1, dsts, dranks, dshapes, ddtypes,
+                                   NULL, 2, akeys, arrays, ranks, shapes, dtypes, 3, dsts, dranks, dshapes, ddtypes,
                                    NULL, 0, NULL));
         CHECK(power[200 + 100] > power[100] && power[200 + 100] > power[400 + 100],
               "tfr_array_multitaper of a 10 Hz tone at t = 1 s: power 5 / 10 / 15 Hz = %g / %g / %g", power[100],
@@ -405,8 +412,8 @@ static void smoke_new_csp(void) {
               "Xdawn transform [%g .. | %g ..], want [2 .. | 1 ..] up to sign", proj[0], proj[4]);
         OK(mojolearn_member_free(family, state));
     }
-    /* ---- one refusal, MNE's words (mne/decoding/csp.py CSP.__init__: `if not isinstance(n_components, int):
-     * raise ValueError("n_components must be an integer.")`), at construction as MNE raises it */
+    /* ---- one refusal, MNE 1.13.2's words (CSP._validate_params, `_validate_type(n_components, int)`: the TypeError
+     * core/schema/csp.json carries since 1d28be5271; the old text was MNE 1.8's), at construction */
     {
         int64_t family = -1, state = 0;
         const char *keys[1] = {"n_components"};
@@ -414,9 +421,9 @@ static void smoke_new_csp(void) {
         double numbers[1] = {1.5};
         REFUSED(mojolearn_estimator_new_named("CSP", 1, keys, kinds, numbers, NULL, NULL, NULL, &family, &state),
                 "CSP(n_components=1.5)");
-        EXPECT_TEXT("ValueError: n_components must be an integer.");
+        EXPECT_TEXT("TypeError: n_components must be an instance of int, got <class 'float'> instead.");
     }
-    /* ---- and log=True with transform_into='csp_space' (CSP.__init__'s words) */
+    /* ---- and log=True with transform_into='csp_space' (MNE 1.13.2's words, core/schema/csp.json) */
     {
         int64_t family = -1, state = 0;
         const char *keys[2] = {"transform_into", "log"};
@@ -426,7 +433,8 @@ static void smoke_new_csp(void) {
         const char *texts[2] = {"csp_space", NULL};
         REFUSED(mojolearn_estimator_new_named("CSP", 2, keys, kinds, numbers, integers, texts, NULL, &family, &state),
                 "CSP(transform_into='csp_space', log=True)");
-        EXPECT_TEXT("ValueError: log must be a None if transform_into == \"csp_space\".");
+        EXPECT_TEXT("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> "
+                    "instead.");
     }
 }
 

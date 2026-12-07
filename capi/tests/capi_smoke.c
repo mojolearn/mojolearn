@@ -1238,7 +1238,11 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.x_cols = 1;
     }
 #endif
-    if ((inputs & MOJOLEARN_INPUT_NO_X) && (inputs & MOJOLEARN_INPUT_Y) && !(inputs & MOJOLEARN_INPUT_Y_CODES)) {
+    /* lane SFIX-BIO: a fit with NO X input at all (a forecaster's series): an OPTIONAL X ("X:F32[n,d]?", which sets
+       NO_X beside X: the AFT fitters' covariates) keeps the fixture's X and its rows x 1 y (was turned into a 1 x n
+       series and refused: "durations must be one-dimensional") */
+    if ((inputs & MOJOLEARN_INPUT_NO_X) && !(inputs & MOJOLEARN_INPUT_X) && (inputs & MOJOLEARN_INPUT_Y)
+            && !(inputs & MOJOLEARN_INPUT_Y_CODES)) {
         c.x = NULL;
         c.x_rows = 0;
         c.x_cols = 0;
@@ -1289,6 +1293,13 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
     }
 #endif
     c.x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(f->cols) : 0;
+#ifdef MOJOLEARN_CONFORMANCE_FIT_EPOCHS
+    /* lane SFIX-BIO: an epochs x channels x times fit that takes each epoch's covariance (SPoC) reads the fixture as
+       n epochs of ONE channel x cols samples: the generic n x cols x 1 gives every epoch one sample, whose
+       n / (n - 1) unbiasing MNE divides by zero (the core refused it as B not positive definite) */
+    if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_EPOCHS && (inputs & MOJOLEARN_INPUT_X3))
+        c.x_flags = MOJOLEARN_X_STEPS(1);
+#endif
     return c;
 }
 
@@ -1651,7 +1662,11 @@ static void devices_case(void) {
  * adapter's run) refused every shape read of a restored state ("no fitted-shape reading for the <family> member
  * family"); the walk now carries block MOJOLEARN_BLOCK_FITTED_SHAPE. A family whose class has no save (its member
  * exports by name only) is skipped with the member's words printed. */
-#define RESTORE_MAX_BLOCKS 64
+/* a bound on a SAVE walk's block count (a corrupt count is caught, nothing is sized from it). Lane SFIX-BIO: 1024,
+ * was 64: CauseSpecificCoxFitter's walk is 40 + causes x (2 + its Cox blocks) (survx/survx_member.mojo
+ * SURVX_CS_CAUSE_BASE: fitters_, every cause's whole model), 80 for the fixture's two causes; the walk stopped at 64,
+ * never sent IMPORT_DONE and the restored state answered NotFittedError */
+#define RESTORE_MAX_BLOCKS 1024
 
 static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
     int64_t width = (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64) ? 8

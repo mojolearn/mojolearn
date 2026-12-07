@@ -382,16 +382,28 @@ def _export(slot: _Slot, call: _Call) raises:
     var c = slot[].channels()
     var r = slot[].rank()
     var k = slot[].k()
+    # Xdawn (kind 2): filters_ / patterns_ are its K nfilter = k rows (rank holds nfilter), and it has no mean_ / std_
+    # (both empty: answered as empty blocks, as `_import`'s DONE check expects). Was r x C for every kind and 1 x k for
+    # mean / std: an Xdawn export answered nfilter of its k filter rows (smoke_new_csp.h:85 "filters_ shape 1 x 2, want
+    # 2 x 2") and 1 x k words of an empty list's null address, which the C side copied: signal 11 (Xdawn part)
+    var xdawn = slot[].kind() == CSP_KIND_XDAWN
+    var rows = k if xdawn else r
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, CSP_SCALARS, MEMBER_F64)
     elif block == CSP_BLOCK_FILTERS:
-        call[].dst = MemberMatrix(Int(slot[].filters.unsafe_ptr()), r, c)
+        call[].dst = MemberMatrix(Int(slot[].filters.unsafe_ptr()), rows, c)
     elif block == CSP_BLOCK_PATTERNS:
-        call[].dst = MemberMatrix(Int(slot[].patterns.unsafe_ptr()), r, c)
+        call[].dst = MemberMatrix(Int(slot[].patterns.unsafe_ptr()), rows, c)
     elif block == CSP_BLOCK_MEAN:
-        call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, k)
+        if len(slot[].mean) > 0:
+            call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
+        else:
+            call[].dst = MemberMatrix(0, 0, 0)
     elif block == CSP_BLOCK_STD:
-        call[].dst = MemberMatrix(Int(slot[].std.unsafe_ptr()), 1, k)
+        if len(slot[].std) > 0:
+            call[].dst = MemberMatrix(Int(slot[].std.unsafe_ptr()), 1, len(slot[].std))
+        else:
+            call[].dst = MemberMatrix(0, 0, 0)
     elif block == CSP_BLOCK_EIGENVALUES:
         if len(slot[].eigenvalues) > 0:
             call[].dst = MemberMatrix(Int(slot[].eigenvalues.unsafe_ptr()), 1, len(slot[].eigenvalues))
@@ -523,7 +535,10 @@ def _new(call: _Call) raises:
     if source[CSP_W_NCOMP] < 1.0:
         raise Error("ValueError: n_components must be a positive integer, got " + String(Int(source[CSP_W_NCOMP])))
     if Int(source[CSP_W_TRANSFORM]) == CSP_INTO_SPACE and Int(source[CSP_W_LOG]) != CSP_LOG_NONE:
-        raise Error("ValueError: log must be a None if transform_into == \"csp_space\".")
+        # MNE 1.13.2's words (checks/oracle_fixtures/signal_csp_refusal_texts.json log_with_csp_space; csp.json's
+        # refuse_when carries the same text): was MNE 1.8's, left here when csp.json moved (1d28be5271)
+        raise Error("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'>"
+                    + " instead.")
     var rank = Int(source[CSP_W_RANK])
     if rank == 0 or rank < CSP_RANK_FULL:
         raise Error("ValueError: rank must be None, 'full', 'info' or a positive int, got " + String(rank))

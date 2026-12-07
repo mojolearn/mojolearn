@@ -458,7 +458,9 @@ static void p3mb_gee_case(const char *name, int extras) {
         const char *rk[1] = {"cov_type"};
         int64_t rkinds[1] = {MOJOLEARN_VALUE_TEXT};
         const char *rtexts[1] = {"bias_reduced"};
-        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, NULL, NULL, rtexts), "cov_type='bias_reduced'");
+        /* keys, kinds and numbers hold n values (capi/mojolearn_core.h; a TEXT value's number is not read) */
+        double ctnum[1] = {0.0};
+        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, ctnum, NULL, rtexts), "cov_type='bias_reduced'");
         EXPECT_TEXT("ValueError: GEE: cov_type='bias_reduced' is not available; use 'robust' or 'naive'");
         const char *gk[1] = {"family"};
         const char *gtexts[1] = {"gamma"};
@@ -472,7 +474,8 @@ static void p3mb_gee_case(const char *name, int extras) {
         int64_t lkinds[1] = {MOJOLEARN_VALUE_TEXT};
         const char *ltexts[1] = {"probit"};
         int64_t lf = -1, lspec = 0;
-        OK(mojolearn_estimator_new_named("Gaussian", 1, lk, lkinds, NULL, NULL, ltexts, NULL, &lf, &lspec));
+        double lnum[1] = {0.0};
+        OK(mojolearn_estimator_new_named("Gaussian", 1, lk, lkinds, lnum, NULL, ltexts, NULL, &lf, &lspec));
         int64_t one_kind[1] = {MOJOLEARN_VALUE_ESTIMATOR};
         int64_t one_handle[1] = {lspec};
         OK(p3mb_model("GEE", &c, NULL, 1, gk, one_kind, NULL, one_handle, &f3, &s3));
@@ -589,7 +592,8 @@ static void p3mb_mixed_refusals(void) {
     const char *mk[1] = {"method"};
     int64_t mkinds[1] = {MOJOLEARN_VALUE_TEXT};
     const char *mtexts[1] = {"bfgs"};
-    REFUSED(p3mb_fit(family, state, 1, mk, mkinds, NULL, NULL, mtexts), "MixedLM method='bfgs'");
+    double mtnum[1] = {0.0};
+    REFUSED(p3mb_fit(family, state, 1, mk, mkinds, mtnum, NULL, mtexts), "MixedLM method='bfgs'");
     EXPECT_TEXT("ValueError: MixedLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got bfgs");
     const char *pk[1] = {"fe_pen"};
     int64_t pkinds[1] = {MOJOLEARN_VALUE_FLOAT};
@@ -777,7 +781,8 @@ static void p3mb_mcmc_case(void) {
     int64_t vint[1] = {1};
     static const char coef[] = "coef";
     const char *vtexts[1] = {coef};
-    REFUSED(p3mb_query_t("MCMC", f4, s4, "summary", 1, vk, vkinds, NULL, vint, vtexts, &result),
+    double vnum[1] = {0.0};
+    REFUSED(p3mb_query_t("MCMC", f4, s4, "summary", 1, vk, vkinds, vnum, vint, vtexts, &result),
             "summary(var_names=['coef'])");
     EXPECT_TEXT("ValueError: mojolearn.bayes.summary: var_names names coef, which is not in the data");
     /* the door's refusals: rng_key < 0 (bindings/bayes_mcmc_door.mojo:388-389), num_samples < 1 (:331, `_int`) */

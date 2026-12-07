@@ -286,8 +286,10 @@ def _free_map(st: NlmeSettings, phi: List[Float64], k: Int, c: Int, q: Int, full
     fr.hi = List[Float64](length=p, fill=Float64(0.0))
     fr.log_out = List[Bool](length=p, fill=False)
     fr.hold = phi.copy()
+    fr.given = List[Float64](length=k, fill=Float64(0.0))
     for i in range(k):  # driver-loop: over the structural parameters
         fr.log_out[i] = True
+        fr.given[i] = st.theta[i]
         var what = "THETA " + String(i + 1)
         _bounded(fr, i, st.theta_has_lo[i], st.theta_lo[i], st.theta_has_hi[i], st.theta_hi[i], st.theta[i], True,
                  what)
