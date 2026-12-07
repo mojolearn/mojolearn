@@ -2,7 +2,7 @@ Package: mojolearn
 Type: Package
 Title: R Adapter for the 'Mojolearn' Core (Beta)
 Version: 0.9.1
-Authors@R: person("Andrew", "Hendel", email = "ajhendel@markovsilicon.com",
+Authors@R: person("Andrew", "Hendel", email = "ajhendel@mojolearn.org",
     role = c("aut", "cre", "cph"))
 Description: Beta. Fits, predicts and calls the estimators and functions of
     the 'Mojolearn' core through its flat C API ('libmojolearn_core', header
