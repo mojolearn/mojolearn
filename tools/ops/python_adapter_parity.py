@@ -156,6 +156,15 @@ def _static_all(path, sklearn_layout):
     return names
 
 
+def _is_self_module(value):
+    """True for `sys.modules[__name__]` (any alias of sys): the module binding its own name to itself
+    (bindings/mojolearn/_signal_api.py:1087 `signal = _sys.modules[__name__]`, so `from ._signal_api import signal`
+    is the module). Lane parity29: that assignment counted as the module DEFINING the name `signal`, so the routed
+    file was not taken for the module mojolearn.signal and its row stayed "not in C yet ... all of it (not served)"."""
+    return (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
+            and value.value.attr == "modules" and isinstance(value.slice, ast.Name) and value.slice.id == "__name__")
+
+
 def lazy_module_aliases(lazy):
     """{public name: rel path of the module file it IS} for `_LAZY_NAMES` entries routing a name to a module file that
     does not define that name (`"signal": "._signal_api"`: mojolearn.signal is the module _signal_api.py itself);
@@ -174,7 +183,7 @@ def lazy_module_aliases(lazy):
             continue
         defined = any(isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == name for n in tree.body) or any(
             isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)
-            for n in tree.body) or name in _exports_table(tree) or any(
+            and not _is_self_module(n.value) for n in tree.body) or name in _exports_table(tree) or any(
             isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names) for n in tree.body)
         # (a door answering names in a module `__getattr__` without an _EXPORTS table may define any name: never
         # taken for a module)
