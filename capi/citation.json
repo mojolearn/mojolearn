@@ -1,0 +1,19 @@
+{
+  "about": "THE ONE PLACE the paper's citation lives (Andrew, 2026-12-07). tools/ops/gen_adapters.py --lang citation (adapter_templates/citation_template.py) writes every copy from this file: r/mojolearn/inst/CITATION, julia/Mojolearn.jl/CITATION.bib, and the marked blocks of CITATION.cff, README.md, docs-site/community/citing.md, matlab/README.md and capi/README.md. Edit here, rerun the generator; --check (tools/ops/merge_checks.sh schema) fails on a copy that differs. The title is the title of the record the DOI resolves to.",
+  "title": "Bitwise-Identical Machine Learning Across GPUs and CPUs",
+  "authors": [
+    {
+      "given": "Andrew",
+      "family": "Hendel",
+      "orcid": "0009-0000-9877-3623",
+      "affiliation": "Independent researcher"
+    }
+  ],
+  "year": 2026,
+  "publisher": "Zenodo",
+  "doi": "10.5281/zenodo.23829034",
+  "pdf": "https://mojolearn.org/paper.pdf",
+  "homepage": "https://mojolearn.org",
+  "repository": "https://github.com/mojolearn/mojolearn",
+  "software_doi": "10.5281/zenodo.22068632"
+}
