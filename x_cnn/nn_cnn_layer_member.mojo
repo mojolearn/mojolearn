@@ -796,24 +796,57 @@ def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, 
         n *= dims[k]
     var src = session_tensor_words[E](s, h, n, String("grad_out") if backward else String("x"))
     var entry = _entry(call)
+    var kind = slot[].kind
+    var is_conv = kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D
+    var is_pool = kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D
+    var one = (is_conv and slot[].conv.one) or (is_pool and slot[].pool.one)
     var shape: List[Int]
     var four: List[Int]
     if backward:
         shape = _backward_shape(slot, dims)
         four = dims.copy()
-        if slot[].conv.one:
+        if one:
             if len(dims) != 3:
                 raise Error("ValueError: mojolearn: expected (N, C, L)")
             four = [dims[0], dims[1], 1, dims[2]]
     else:
-        four = slot[].conv.four(dims)
+        # the (N, C, H, W) a convolution or a pool runs on (its class's rank refusal); every other layer its extents
+        four = slot[].conv.four(dims) if is_conv else (slot[].pool.four(dims) if is_pool else dims.copy())
         shape = _forward_shape(slot, dims)
     var made = session_tensor_new[E](s, shape)
     try:
-        if backward:
-            slot[].conv.backward_ext(entry, src, four, made[1])
+        # leftovers3: every layer Python runs on a DeviceTensor (Conv2d / Conv1d, the Max / Avg pools, BatchNorm2d /
+        # 1d, the adaptive pools, BasicBlock), each through its resident ext form
+        if is_conv:
+            if backward:
+                slot[].conv.backward_ext(entry, src, four, made[1])
+            else:
+                slot[].conv.forward_ext(entry, src, four, made[1])
+        elif is_pool:
+            if backward:
+                slot[].pool.backward_ext(entry, src, four, made[1])
+            else:
+                slot[].pool.forward_ext(entry, src, four, made[1])
+        elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+            if backward:
+                slot[].bn.backward_ext(entry, src, n, made[1])
+            else:
+                slot[].bn.forward_ext(entry, src, four, made[1])
+        elif kind == NN_CNN_DROPOUT2D:
+            if backward:
+                slot[].drop.backward_ext(entry, src, n, made[1])
+            else:
+                slot[].drop.forward_ext(entry, src, four, made[1])
+        elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
+            if backward:
+                slot[].adaptive.backward_ext(entry, src, four, made[1])
+            else:
+                slot[].adaptive.forward_ext(entry, src, four, made[1])
         else:
-            slot[].conv.forward_ext(entry, src, four, made[1])
+            if backward:
+                slot[].block.backward_ext(entry, src, four, made[1])
+            else:
+                slot[].block.forward_ext(entry, src, four, made[1])
     except error:
         s[].free(made[0])
         raise error^
@@ -821,11 +854,11 @@ def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, 
 
 
 def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises:
-    """forward_tensor(x, session=) / backward_tensor(grad_out, session=) of Conv2d / Conv1d: the output is a new
-    tensor of the session (output 0)."""
+    """forward_tensor(x, session=) / backward_tensor(grad_out, session=) of a layer Python runs on a DeviceTensor
+    (Conv2d / Conv1d, the pools, BatchNorm, Dropout2d, the adaptive pools, BasicBlock; leftovers3: was Conv only): the
+    output is a new tensor of the session (output 0); Dropout2d's eval forward and its backward without a mask answer
+    the given tensor itself, as Python returns it."""
     var kind = slot[].kind
-    if kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D:
-        _no_method(cls, "backward_tensor" if backward else "forward_tensor")
     var h = _tensor_value(call, 0)
     if h == 0:
         raise Error("TypeError: " + cls + (".backward() missing required argument: 'grad_out'" if backward
@@ -836,6 +869,16 @@ def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises
         if v.kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(v.integer)
     var sess = session_address_of(handle, cls + (".backward" if backward else ".forward") + " of a device tensor")
+    if kind == NN_CNN_DROPOUT2D and ((not backward and not slot[].drop.training)
+                                     or (backward and not slot[].drop.has_mask)):
+        # Python's Dropout2d returns the given tensor itself here (eval forward: the mask dropped; backward without
+        # a mask): the same tensor id, nothing made or run
+        if not backward:
+            slot[].drop.has_mask = False
+            slot[].drop.mask_on_dev = False
+            slot[].drop.mask = List[Float32]()
+        _put_id(call, String("dx") if backward else String("y"), h)
+        return
     var id: Int
     comptime if NN_CNN_DEVICE:
         id = _conv_tensor_on[DeviceExec](slot, call, sess, h, backward)

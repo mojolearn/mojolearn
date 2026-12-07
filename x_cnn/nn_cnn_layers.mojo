@@ -76,7 +76,7 @@ from x_cnn.pool_run import (
     pool_run_adaptive_divides, pool_run_adaptive_kernel, pool_run_adaptive_words, pool_run_max_forward,
     pool_run_max_backward, pool_run_avg_forward, pool_run_avg_backward, pool_run_dropout, pool_run_mul,
     pool_run_adaptive, pool_run_max_forward_m, pool_run_max_backward_m, pool_run_dropout_m, pool_run_mask_m,
-    pool_run_adaptive_m, pool_run_download,
+    pool_run_adaptive_m, pool_run_download, pool_run_avg_forward_m, pool_run_avg_backward_m,
 )
 from x_cnn.bn_run import (
     BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_untracked_running, bn_run_host_dims,
@@ -904,6 +904,61 @@ struct NnCnnPool(Copyable, Movable, Defaultable):
         except error:
             raise nn_cnn_py_error(error)
 
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """leftovers3: the forward of a DEVICE TENSOR x (`xh`: a session tensor's words, extents `xs` as (N, C, H, W))
+        into the device tensor `yh`: Python's pool given a DeviceTensor (the door's `_max_forward_res` /
+        `_avg_forward_res`: x, y and the max pool's winners resident, residency 7; the average pool's 3). Nothing is
+        uploaded or downloaded. CPU column: a session tensor is host words, the host forward runs on them."""
+        comptime if NN_CNN_DEVICE:
+            var prm = self.words(xs)
+            var oshape = self.out_shape(xs)
+            try:
+                if self.maxed:
+                    var h = self.idx_dev.get(entry, xcnn_size(oshape))
+                    pool_run_max_forward_m(entry, 7, xh, yh, h, prm)
+                    self.idx_on_dev = True
+                    self.idx_ready = False
+                    self.idx_shape = oshape.copy()
+                    self.has_idx = True
+                else:
+                    pool_run_avg_forward_m(entry, 3, xh, yh, prm)
+            except error:
+                raise nn_cnn_py_error(error)
+            self.x_shape = xs.copy()
+            self.has_x = True
+        else:
+            self.forward(entry, xh, xs, yh)
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, gs: List[Int], dxh: Int) raises:
+        """leftovers3: the backward of a DEVICE TENSOR gradient (`gh`, extents `gs` as (N, C, H, W)) into the device
+        tensor `dxh` (the saved input's shape): the door's resident branch of `_pool_backward2d` (max against the
+        resident winners, residency 7; host winners after an `indices_` set, 5; average 3). CPU column: the host
+        backward in place."""
+        comptime if NN_CNN_DEVICE:
+            if not self.has_x:
+                raise Error("RuntimeError: pool backward requires forward first")
+            var shape = self.x_shape.copy()
+            try:
+                pool_run_check_saved(shape)
+                var prm = self.words(shape)
+                var expected = pool_run_out_words(prm, shape)
+                pool_run_check_shape(gs, expected)
+                if not self.maxed:
+                    pool_run_avg_backward_m(entry, 3, gh, dxh, prm)
+                    return
+                if not self.has_idx:
+                    raise Error("RuntimeError: max pool backward requires saved indices")
+                pool_run_check_shape(self.idx_shape, expected)
+                if self.idx_on_dev:
+                    pool_run_max_backward_m(entry, 7, gh, self.idx_dev.handle, dxh, prm)
+                else:
+                    pool_run_max_backward_m(entry, 5, gh, nn_addr_i32(self.idx), dxh, prm)
+                    _ = self.idx.unsafe_ptr()
+            except error:
+                raise nn_cnn_py_error(error)
+        else:
+            self.backward(entry, gh, gs, dxh)
+
     def sync(mut self, entry: EntryRef) raises:
         """`indices_`'s read (`_layer_indices`): the resident winners read back once, when a reader needs them."""
         comptime if NN_CNN_DEVICE:
@@ -1137,6 +1192,35 @@ struct NnCnnBn(Copyable, Movable, Defaultable):
         self.stats = batch_stats
         self.x3 = [n, c, hw]
         self.xh = xh
+
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """leftovers3: the forward of a DEVICE TENSOR x (`xh`, a session tensor's words) into the device tensor `yh`:
+        Python's BatchNorm given a DeviceTensor (`_device_io`: `_forward_dev` with input and output resident, the
+        door's `forward_res` with a resident y). x is kept as the resident input of the backward (borrowed until the
+        next backward). CPU column: the host forward on the session's host words, x kept as a view."""
+        comptime if NN_CNN_DEVICE:
+            var dims = self.dims(xs)
+            self.forward_res(entry, xh, yh, dims[0], dims[1], dims[2], True)
+            self.shape = xs.copy()
+            self.has_x = True
+        else:
+            self.forward(entry, xh, xs, yh)
+            self.keep(xh, List[Float32]())
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, g_count: Int, dxh: Int) raises:
+        """leftovers3: the backward of a DEVICE TENSOR gradient (`gh`) into the device tensor `dxh` (`_backward_dev`:
+        `backward_res` with g and dx resident). CPU column: the host backward in place."""
+        comptime if NN_CNN_DEVICE:
+            if not self.has_x:
+                raise Error("RuntimeError: call forward before backward")
+            try:
+                bn_run_dx_shape_check(g_count, xcnn_size(self.x3))
+                bn_run_check_saved(self.x3, self.features)
+            except error:
+                raise nn_cnn_py_error(error)
+            self.backward_res(entry, gh, dxh, True, True)
+        else:
+            self.backward(entry, gh, g_count, dxh)
 
     def forward_block(mut self, entry: EntryRef, xh: Int, yh: Int, shape: List[Int]) raises:
         """`BasicBlock._bn_dev` (:1472-1489, GPU column): the block's resident `xh` into its resident `yh`."""
@@ -1384,6 +1468,49 @@ struct NnCnnDropout(Copyable, Movable, Defaultable):
             raise nn_cnn_py_error(error)
         _ = self.mask.unsafe_ptr()
 
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """leftovers3: a TRAINING forward of a DEVICE TENSOR x into the device tensor `yh` (the door's resident branch:
+        x, y and the mask resident, residency 7; every y and mask word stored). Eval mode answers x itself (the
+        member: no new tensor, as Python returns x reshaped). CPU column: the host forward on the session's words."""
+        comptime if NN_CNN_DEVICE:
+            var count = xcnn_size(xs)
+            var s4 = List[Int]()
+            try:
+                s4 = pool_run_dropout_shape(xs)
+            except error:
+                raise nn_cnn_py_error(error)
+            var prm = pool_run_dropout_words(self.p, self.seed, self.calls, s4[0], s4[1], s4[2] * s4[3])
+            self.calls += 1
+            try:
+                var h = self.mask_dev.get(entry, count)
+                pool_run_dropout_m(entry, 7, xh, yh, h, prm, self.p)
+                self.mask_on_dev = True
+                self.mask_ready = False
+            except error:
+                raise nn_cnn_py_error(error)
+            self.mask_shape = xs.copy()
+            self.has_mask = True
+        else:
+            self.forward(entry, xh, xs, yh)
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, count: Int, dxh: Int) raises:
+        """leftovers3: the backward of a DEVICE TENSOR gradient against the mask (resident: residency 7; a host mask
+        after a `mask_` set: 5) into the device tensor `dxh`. Without a mask the member answers g itself. CPU column:
+        the host backward in place."""
+        comptime if NN_CNN_DEVICE:
+            try:
+                if self.mask_on_dev:
+                    pool_run_check_count(count, xcnn_size(self.mask_shape))
+                    pool_run_mask_m(entry, 7, gh, self.mask_dev.handle, dxh, count)
+                else:
+                    pool_run_check_count(len(self.mask), count)
+                    pool_run_mask_m(entry, 5, gh, nn_addr(self.mask), dxh, count)
+                    _ = self.mask.unsafe_ptr()
+            except error:
+                raise nn_cnn_py_error(error)
+        else:
+            self.backward(entry, gh, count, dxh)
+
     def sync(mut self, entry: EntryRef) raises:
         """`mask_`'s read (`xcnn_dropout_mask`): the resident mask read back once, when a reader needs it."""
         comptime if NN_CNN_DEVICE:
@@ -1555,6 +1682,85 @@ struct NnCnnAdaptive(Copyable, Movable, Defaultable):
         except error:
             raise nn_cnn_py_error(error)
 
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """leftovers3: the forward of a DEVICE TENSOR x into the device tensor `yh` (the door's `xcnn_adaptive_forward`
+        of a DeviceTensor): the dividing route through the kept inner pool's resident forward, else the adaptive entry
+        with x and y resident (residency 3, | 4 the max kind's resident winners). CPU column: the host forward."""
+        comptime if NN_CNN_DEVICE:
+            var oshape = self.out_shape(xs)
+            self.x_shape = xs.copy()
+            self.has_x = True
+            self.has_idx = False
+            self.idx_ready = False
+            self.idx_on_dev = False
+            var o: List[Int] = [self.oh, self.ow]
+            if pool_run_adaptive_divides(xs, o):
+                var k = pool_run_adaptive_kernel(xs, o)
+                if not (self.has_inner and self.inner.settings.kh == k[0] and self.inner.settings.kw == k[1]):
+                    self.inner.release(entry)
+                    var inner = NnCnnPool()
+                    inner.kind = NN_CNN_MAXPOOL2D if self.maxed else NN_CNN_AVGPOOL2D
+                    inner.maxed = self.maxed
+                    inner.settings = PoolSettings(k[0], k[1], k[0], k[1], 0, 0, 1, 1, True, False, 0)
+                    self.inner = inner^
+                self.has_inner = True
+                self.inner.forward_ext(entry, xh, xs, yh)
+                if self.maxed:
+                    self.idx_shape = self.inner.idx_shape.copy()
+                    self.has_idx = True
+                return
+            if self.has_inner:
+                self.inner.release(entry)
+                self.has_inner = False
+            var prm = pool_run_adaptive_words(xs, o, self.maxed, False)
+            try:
+                var h = 0
+                if self.maxed:
+                    h = self.idx_dev.get(entry, xcnn_size(oshape))
+                pool_run_adaptive_m(entry, 7 if self.maxed else 3, xh, yh, h, prm)
+                self.idx_on_dev = self.maxed
+            except error:
+                raise nn_cnn_py_error(error)
+            if self.maxed:
+                self.idx_shape = oshape.copy()
+                self.has_idx = True
+        else:
+            self.forward(entry, xh, xs, yh)
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, gs: List[Int], dxh: Int) raises:
+        """leftovers3: the backward of a DEVICE TENSOR gradient into the device tensor `dxh`: the inner pool's resident
+        backward on the dividing route, else the adaptive entry's backward words with g and dx resident (residency 3,
+        | 4 resident winners: the door's `(3 if tensor else 0) | hbit`). CPU column: the host backward."""
+        comptime if NN_CNN_DEVICE:
+            if not self.has_x:
+                raise Error("RuntimeError: adaptive pool backward requires forward first")
+            if self.has_inner:
+                self.inner.backward_ext(entry, gh, gs, dxh)
+                return
+            var shape = self.x_shape.copy()
+            try:
+                pool_run_check_adaptive_saved(shape)
+                pool_run_check_output(self.oh, self.ow)
+                var expected: List[Int] = [shape[0], shape[1], self.oh, self.ow]
+                pool_run_check_shape(gs, expected)
+                var o: List[Int] = [self.oh, self.ow]
+                var prm = pool_run_adaptive_words(shape, o, self.maxed, True)
+                if self.maxed:
+                    if not self.has_idx:
+                        raise Error("RuntimeError: max pool backward requires saved indices")
+                    pool_run_check_shape(self.idx_shape, expected)
+                    if self.idx_on_dev:
+                        pool_run_adaptive_m(entry, 7, gh, dxh, self.idx_dev.handle, prm)
+                    else:
+                        pool_run_adaptive_m(entry, 3, gh, dxh, nn_addr_i32(self.idx), prm)
+                        _ = self.idx.unsafe_ptr()
+                else:
+                    pool_run_adaptive_m(entry, 3, gh, dxh, 0, prm)
+            except error:
+                raise nn_cnn_py_error(error)
+        else:
+            self.backward(entry, gh, gs, dxh)
+
     def sync(mut self, entry: EntryRef) raises:
         """`indices_`'s read: the dividing route's inner winners (`_layer_indices`), or the adaptive entry's resident
         ones, made the host `idx` once, when a reader needs them (no copy per forward)."""
@@ -1622,6 +1828,7 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
     var x_shape: List[Int]
     var has_fwd: Bool
     var x_owned: List[Float32]   # the member's row-major copy of a column-major input conv1 / the shortcut hold
+    var x_ext: Int               # leftovers3: a DEVICE TENSOR input's words (forward_ext; 0: the resident "x" copy)
     # GPU column: the chain's resident arrays (`_forward_chain` / `_block_backward_chain` slot names)
     var x_dev: NnDev
     var c1_dev: NnDev
@@ -1663,6 +1870,7 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         self.x_shape = List[Int]()
         self.has_fwd = False
         self.x_owned = List[Float32]()
+        self.x_ext = 0
         self.x_dev = NnDev()
         self.c1_dev = NnDev()
         self.b1_dev = NnDev()
@@ -1787,6 +1995,21 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         conv2 into "c2", bn2 into "b2", the shortcut (x, or the 1 x 1 convolution into "d1" and its batch norm into
         "d2"), the residual sum into "s" and its ReLU into the host y (its only crossing out). Every convolution reads
         its pinned weights; every batch norm its resident running statistics and aux blocks (`forward_block`)."""
+        self._forward_chain(entry, x, 0, xs, y, 3)
+
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """leftovers3: the forward of a DEVICE TENSOR x (`xh`, a session tensor's words) into the device tensor `yh`:
+        Python's BasicBlock given a DeviceTensor (`_device_io`): the resident chain reading x where it is (no upload,
+        kept as the backward's input until the next backward) and its final ReLU into `yh` (residency 7: no
+        download). CPU column: the host composition on the session's host words."""
+        comptime if NN_CNN_DEVICE:
+            self._forward_chain(entry, 0, xh, xs, yh, 7)
+        else:
+            self._forward_host(entry, xh, xs, yh)
+
+    def _forward_chain(mut self, entry: EntryRef, x: Int, x_res: Int, xs: List[Int], y: Int, y_dev: Int) raises:
+        """The resident chain (`_forward_dev`'s body): a host x (`x`, uploaded into "x") or a resident one (`x_res`,
+        read in place); the final ReLU into `y` with residency `y_dev` (3 a host y, 7 a resident one)."""
         try:
             conv_run_check_rank(xs)
         except error:
@@ -1797,9 +2020,10 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         var n1 = xcnn_size(s1)
         var n2 = xcnn_size(s2)
         try:
-            var xh = self.x_dev.get(entry, nx)
+            var xh = x_res if x_res != 0 else self.x_dev.get(entry, nx)
+            self.x_ext = x_res
             var c1 = self.c1_dev.get(entry, n1)
-            self.conv1.forward_block(entry, x, nx, xh, xs, c1)
+            self.conv1.forward_block(entry, x if x_res == 0 else 0, nx if x_res == 0 else 0, xh, xs, c1)
             var b1 = self.b1_dev.get(entry, n1)
             self.bn1.forward_block(entry, c1, b1, s1)
             var r1 = self.r1_dev.get(entry, n1)
@@ -1819,7 +2043,7 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
             else:
                 conv_run_check_identity(nx, n2)
             var sh = self.s_dev.get(entry, n2)
-            conv_layer_sum_relu_run(entry, b2, idh, sh, y, 3, n2)
+            conv_layer_sum_relu_run(entry, b2, idh, sh, y, y_dev, n2)
         except error:
             raise nn_cnn_py_error(error)
         self.r1_shape = s1.copy()
@@ -1899,6 +2123,23 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         gradient into "gb1", bn1's into "gc1", conv1's into "gx1", the shortcut's gradient ("gs", or through the
         shortcut's batch norm into "gd" and its convolution into "gdx"), their sum into the host dx (its only
         crossing out). The weight gradients and the batch norms' stay resident until read."""
+        self._backward_chain(entry, g, 0, gs, dx, 3)
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, gs: List[Int], dxh: Int) raises:
+        """leftovers3: the backward of a DEVICE TENSOR gradient (`gh`) into the device tensor `dxh`: the resident
+        chain's backward reading g where it is and summing into `dxh` (residency 7: nothing crosses the bus); the
+        forward's input is the device tensor it kept (`x_ext`). CPU column: the host composition in place."""
+        if not self.has_fwd:
+            raise Error("RuntimeError: ReLU backward requires a prior forward")
+        comptime if NN_CNN_DEVICE:
+            self._backward_chain(entry, 0, gh, gs, dxh, 7)
+        else:
+            self._backward_host(entry, gh, gs, dxh)
+
+    def _backward_chain(mut self, entry: EntryRef, g: Int, g_res: Int, gs: List[Int], dx: Int, dx_dev: Int) raises:
+        """The resident chain's backward (`_backward_dev`'s body): a host g (`g`, uploaded into "g") or a resident one
+        (`g_res`, read in place); the forward's input the resident "x" or the device tensor kept (`x_ext`); the sum into
+        `dx` with residency `dx_dev` (3 a host dx, 7 a resident one)."""
         var s1 = self.r1_shape.copy()
         var s2 = self.r2_shape.copy()
         var xs = self.x_shape.copy()
@@ -1907,9 +2148,10 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
         var n2 = xcnn_size(s2)
         try:
             conv_run_check_block_grad(gs, s2)
-            var gh = self.g_dev.get(entry, n2)
+            var gh = g_res if g_res != 0 else self.g_dev.get(entry, n2)
             var gsh = self.gs_dev.get(entry, n2)
-            conv_layer_block_relu_grad_run(entry, g, n2, self.s_dev.handle, gh, gsh, n2)
+            conv_layer_block_relu_grad_run(entry, g if g_res == 0 else 0, n2, self.s_dev.handle, gh, gsh, n2)
+            var xin = self.x_ext if self.x_ext != 0 else self.x_dev.handle
             var gb2 = self.gb2_dev.get(entry, n2)
             self.bn2.backward_res(entry, gsh, gb2, True, True)
             var gr1 = self.gr1_dev.get(entry, n1)
@@ -1919,15 +2161,15 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
             conv_run_map2_m(entry, self.b1_dev.handle, gr1, gb1, 7, 1, n1)
             self.bn1.backward_res(entry, gb1, gc1, True, True)
             var gx1 = self.gx1_dev.get(entry, nx)
-            self.conv1.backward_block(entry, self.x_dev.handle, xs, gc1, gx1)
+            self.conv1.backward_block(entry, xin, xs, gc1, gx1)
             var gi = gsh
             if self.has_ds:
                 var gd = self.gd_dev.get(entry, n2)
                 self.ds_bn.backward_res(entry, gsh, gd, True, True)
                 var gdx = self.gdx_dev.get(entry, nx)
-                self.ds_conv.backward_block(entry, self.x_dev.handle, xs, gd, gdx)
+                self.ds_conv.backward_block(entry, xin, xs, gd, gdx)
                 gi = gdx
-            conv_run_map2_m(entry, gx1, gi, dx, 3, 2, nx)
+            conv_run_map2_m(entry, gx1, gi, dx, dx_dev, 2, nx)
         except error:
             raise nn_cnn_py_error(error)
 
