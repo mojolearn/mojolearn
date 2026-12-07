@@ -73,7 +73,7 @@ from core.member_abi import MemberPlan, MemberRef
 from core.device_work_lock import device_work_at
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
-    member_family_name,
+    MEMBER_FAMILY_CROSS_VENDOR, member_family_name,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
@@ -165,13 +165,35 @@ from core.member_route_rows_biomed import biomed_route_serves, biomed_route, bio
 from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
 # lane NEW-FINANCE: Covariance (75)
 from core.member_route_rows_new_finance import finance_route_serves, finance_route
+# ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
+# each lane's rows file, one import and its dispatch lines (the lanes' RESULT "WIRING")
+# lane NN1: NnSession (62)
+from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
+# lane NN3: NnBlock (65)
+from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
+# lane NN2b: NnSchedule (67), NnGenerator (68)
+from core.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
+# lane LM1: LmTokenizer (70)
+from core.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
+# lane LM2: LmByte (71)
+from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
+# lane LM3: LmCausal (72)
+from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
+# lane causal: Causal (54)
+from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+# lane misc-a: Explain (56; ImportedTreeModel)
+from core.member_route_rows_explain import explain_route_serves, explain_route
+# lane P1b: Parallel (76)
+from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+# lane P1c: CrossVendor (77)
+from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
 #: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
 #: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75)"
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -235,6 +257,21 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return sigspec_route_refusal(family, device, mode, vendor)
     if biomed_route_serves(family):
         return biomed_route_refusal(family, device, mode, vendor)
+    # wave 1 (lane wire-core): the rows files that state their own request rule
+    if nn2b_route_serves(family):
+        return nn2b_route_refusal(family, device, mode, vendor)
+    if lm1_route_serves(family):
+        return lm1_route_refusal(family, device, mode, vendor)
+    if lm2_route_serves(family):
+        return lm2_route_refusal(family, device, mode, vendor)
+    if lm3_route_serves(family):
+        return lm3_route_refusal(family, device, mode, vendor)
+    if causal_route_serves(family):
+        return causal_route_refusal(family, device, mode, vendor)
+    if parallel_route_serves(family):
+        return parallel_route_refusal(family, device, mode, vendor)
+    if p1c_route_serves(family):
+        return p1c_route_refusal(family, device, mode, vendor)
     return String("")
 
 
@@ -244,7 +281,16 @@ def member_route_serves(family: Int) -> Bool:
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
             or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
             or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
-            or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family))
+            or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family)
+            or _wave1_serves(family))
+
+
+def _wave1_serves(family: Int) -> Bool:
+    """Wave 1 of everything behind the C interface (lane wire-core): one compare each, once per state or question."""
+    return (nn1_route_serves(family) or nn3_route_serves(family) or nn2b_route_serves(family)
+            or lm1_route_serves(family) or lm2_route_serves(family) or lm3_route_serves(family)
+            or causal_route_serves(family) or explain_route_serves(family) or parallel_route_serves(family)
+            or p1c_route_serves(family))
 
 
 def _second_batch_serves(family: Int) -> Bool:
@@ -301,6 +347,12 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     path runs no Python, so no GIL can be changed by a holder."""
     var plan = _member_route_rows(family, kind, device, mode, vendor)
     plan.member.work = device_work_at(plan.route.vendor)
+    if family == MEMBER_FAMILY_CROSS_VENDOR:
+        # lane P1c (W-2): a Coordinator's run waits on the network for its whole length; holding the device-work lock
+        # for it would stop every other GPU call of the process (and deadlock a worker of the same process). Its device
+        # work takes the lock itself (core/parallel_base_entry_device.mojo `parallel_base_device_v1`). One compare,
+        # once per state
+        plan.member.work = 0
     return plan^
 
 
@@ -351,6 +403,27 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(signal_spatial_route(family, device, mode, vendor), kind)
     if finance_route_serves(family):
         return _with_kind(finance_route(family, device, mode, vendor), kind)
+    # wave 1 (lane wire-core; each lane's WIRING lines)
+    if nn1_route_serves(family):
+        return _with_kind(nn1_route(family, device, mode, vendor), kind)
+    if nn3_route_serves(family):
+        return _with_kind(nn3_route(family, device, mode, vendor), kind)
+    if nn2b_route_serves(family):
+        return _with_kind(nn2b_route(family, device, mode, vendor), kind)
+    if lm1_route_serves(family):
+        return _with_kind(lm1_route(family, device, mode, vendor), kind)
+    if lm2_route_serves(family):
+        return _with_kind(lm2_route(family, device, mode, vendor), kind)
+    if lm3_route_serves(family):
+        return _with_kind(lm3_route(family, device, mode, vendor), kind)
+    if causal_route_serves(family):
+        return _with_kind(causal_route(family, device, mode, vendor), kind)
+    if explain_route_serves(family):
+        return _with_kind(explain_route(family, device, mode, vendor), kind)
+    if parallel_route_serves(family):
+        return _with_kind(parallel_route(family, device, mode, vendor), kind)
+    if p1c_route_serves(family):
+        return _with_kind(p1c_route(family, device, mode, vendor), kind)
     return _with_kind(_own_route(family, device, mode, vendor), kind)
 
 
