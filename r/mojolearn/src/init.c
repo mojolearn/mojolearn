@@ -12,14 +12,17 @@ SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_grid(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_notices(SEXP);
 SEXP ml_function_find(SEXP);
-SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_text_protocol(SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_method_outputs(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call_rich(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_attribute(SEXP, SEXP, SEXP);
+SEXP ml_attribute_raw(SEXP, SEXP, SEXP);
+SEXP ml_adopt_state(SEXP, SEXP, SEXP);
 SEXP ml_attribute_states(SEXP, SEXP);
 SEXP ml_name_state(SEXP, SEXP);
 SEXP ml_clone(SEXP);
@@ -48,14 +51,17 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_grid", (DL_FUNC)&ml_grid, 11},
     {"ml_notices", (DL_FUNC)&ml_notices, 1},
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
-    {"ml_function_call", (DL_FUNC)&ml_function_call, 11},
+    {"ml_function_call", (DL_FUNC)&ml_function_call, 12},
     {"ml_text_protocol", (DL_FUNC)&ml_text_protocol, 3},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_method_outputs", (DL_FUNC)&ml_method_outputs, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 9},
     {"ml_call", (DL_FUNC)&ml_call, 7},
     {"ml_call_named", (DL_FUNC)&ml_call_named, 11},
+    {"ml_call_rich", (DL_FUNC)&ml_call_rich, 13},
     {"ml_attribute", (DL_FUNC)&ml_attribute, 3},
+    {"ml_attribute_raw", (DL_FUNC)&ml_attribute_raw, 3},
+    {"ml_adopt_state", (DL_FUNC)&ml_adopt_state, 3},
     {"ml_attribute_states", (DL_FUNC)&ml_attribute_states, 2},
     {"ml_name_state", (DL_FUNC)&ml_name_state, 2},
     {"ml_clone", (DL_FUNC)&ml_clone, 1},
