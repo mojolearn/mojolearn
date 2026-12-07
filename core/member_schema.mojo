@@ -929,6 +929,13 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     """SCHEMA_ENUM (C12, C13): a spelling (after the fold) -> its code; refused spellings; a non-str is a code
     (`int_code`; `min_code`), its str (`text_of_any`) or its truthiness (`truthy_otherwise`). True when refused."""
     if value.kind == SCHEMA_VALUE_NONE:
+        # lane fnfix2: None packs the param's declared None code (its JSON "none": `none_number`), as SCHEMA_NUMBER's
+        # None does. The enum wrote nothing, so the word kept 0: dpss's norm None (none -2**63, the entry's
+        # DPSS_WORD_NONE) read as norm=0 and was refused "norm must be one of (2, 'approximate', 'subsample'), got 0"
+        # on every call without norm (the one enum of the schemas with a nonzero "none" today). A zero code is the
+        # word's own start value, so an enum declaring none 0 (or no none) writes nothing, as before.
+        if p.none_number != 0.0:
+            _put(e, p, sink, p.none_number, _int64_of(p.none_number))
         return False
     if value.kind == SCHEMA_VALUE_DICT and p.pack == SCHEMA_PACK_FIT_OPTION:
         # A DICT class_weight packed as a FIT OPTION (the trees' class_weight={...}; audit-p3-m-trees SN3, lane
