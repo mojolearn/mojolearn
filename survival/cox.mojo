@@ -457,6 +457,87 @@ def cox_resid_body[ENTRY: Bool](r: Int, order: IP32, gop: IP32, xs: WP64, es: WP
         resp[i * p + k] = wmul(ws[r], v)
 
 
+# THE ROW FORM OF THE SCORE RESIDUALS (lane SFIX2, 2026-12-06): lifelines 0.30.3 coxph_fitter.py
+# `_compute_score_within_strata` (its own comment: "doesn't handle ties"), which every robust or clustered CoxPHFitter
+# fit without entry times feeds to its sandwich. The rows are in lifelines' order L, `_preprocess_dataframe`'s
+# sort_values by (strata, duration, event) with the row index breaking ties (a multi-key sort is stable); each row q
+# of L has the risk set "rows q .. end of its stratum in L" (a reverse cumulative sum by row, not by tie group), and
+# its residual sums the event terms of the rows 0 .. q of its stratum in L:
+#   r_q = -phi_q sum_{j <= q, E_j} (w_j / R_j) (x_q - S1_j / R_j) + E_q (x_q - S1_q / R_q),  R_q = sum_{k >= q} w phi,
+# then times w_q. Before, the tie-grouped Breslow form (the bodies above) was used, which lifelines does not compute:
+# with tied durations the sandwich was 0.67 to 0.72 of lifelines' (the CoxPHFitter.oracle cases robust and cluster,
+# standard errors 0.1306 for 0.1562), in the native oracle check and through C alike. Positions are sorted positions
+# r of the fit (CoxData's arrays); `lpos[q]` is the r of L's q-th row. Fits with entry times keep the tie-grouped form
+# above (its at-risk interval (entry, t]); lifelines' CoxPHFitter ignores entry in its residuals (open doubt, RESULT).
+
+
+@always_inline
+def cox_lrow_fill_body(u: Int, n: Int, p: Int, lpos: IP32, st: IP32, xs: WP64, ws: WP64, eta: WP64, a: WP64,
+                       fl: BP8):
+    """Reversed L position u (the row q = n - 1 - u): [w phi, x_k w phi] (lifelines' `weights * phi_s` and
+    `X * (weights * phi_s)`), and whether u starts a stratum in the reversed order (its forward segmented scan is
+    L's reverse cumulative sum)."""
+    var width = 1 + p
+    var q = n - 1 - u
+    var r = Int(lpos[q])
+    var wphi = wmul(ws[r], wexp(eta[r]))
+    a[u * width] = wphi
+    for k in range(p):  # covariates
+        a[u * width + 1 + k] = wmul(xs[r * p + k], wphi)
+    fl[u] = Int8(1) if (u == 0 or st[Int(lpos[q + 1])] != st[r]) else Int8(0)
+
+
+@always_inline
+def cox_lrow_hazard_body(q: Int, n: Int, p: Int, lpos: IP32, st: IP32, es: WP64, ws: WP64, a: WP64, b: WP64,
+                         fl: BP8):
+    """L position q: h = E w / R and h S1_k / R (zero for a censoring), and whether q starts a stratum in L (their
+    forward segmented scan is the sum over j <= q)."""
+    var width = 1 + p
+    var r = Int(lpos[q])
+    var u = n - 1 - q
+    var rsum = a[u * width]
+    var h = W_ZERO
+    if not weq(es[r], W_ZERO):
+        h = wdiv(ws[r], rsum)
+    b[q * width] = h
+    for k in range(p):  # covariates
+        b[q * width + 1 + k] = wmul(h, wdiv(a[u * width + 1 + k], rsum))
+    fl[q] = Int8(1) if (q == 0 or st[Int(lpos[q - 1])] != st[r]) else Int8(0)
+
+
+@always_inline
+def cox_lrow_resid_body(q: Int, n: Int, p: Int, lpos: IP32, order: IP32, xs: WP64, es: WP64, ws: WP64, eta: WP64,
+                        a: WP64, b: WP64, resp: WP64):
+    """L position q: its weighted score residual (the row form above) into the caller's row order."""
+    var width = 1 + p
+    var r = Int(lpos[q])
+    var u = n - 1 - q
+    var phi = wexp(eta[r])
+    var c0 = b[q * width]
+    var rsum = a[u * width]
+    var event = not weq(es[r], W_ZERO)
+    var i = Int(order[r])
+    for k in range(p):  # covariates
+        var x = xs[r * p + k]
+        var v = wneg(wmul(phi, wsub(wmul(x, c0), b[q * width + 1 + k])))
+        if event:
+            v = wadd(v, wsub(x, wdiv(a[u * width + 1 + k], rsum)))
+        resp[i * p + k] = wmul(ws[r], v)
+
+
+@always_inline
+def cox_inverse_order_body(r: Int, order: IP32, inv: WP):
+    """inv[order[r]] = r: the sorted position of every caller row."""
+    inv[Int(order[r])] = r
+
+
+@always_inline
+def cox_event_key_body(r: Int, es: WP64, dst: WP64):
+    """The event flag of sorted position r as a sort key: 1.0 for an event, 0.0 for a censoring (lifelines sorts
+    censorings first at a tied duration)."""
+    dst[r] = W_ONE if not weq(es[r], W_ZERO) else W_ZERO
+
+
 @always_inline
 def cox_cluster_gather_body(q: Int, corder: IP32, cluster: IP32, res: WP64, p: Int, cres: WP64, cflags: BP8):
     """Cluster-order position q: its row's residuals and whether it starts a cluster."""
@@ -1394,15 +1475,126 @@ def cox_risk(d: CoxData, beta: List[Float64]) -> CoxRisk:
     return out^
 
 
+def cox_lifelines_order(d: CoxData) -> List[Int32]:
+    """The sorted positions r of the fit in lifelines' row order L (THE ROW FORM OF THE SCORE RESIDUALS): by
+    (stratum, duration ascending, event flag ascending, caller row index), as three stable sorts from the caller's
+    row order (event flag, then duration, then stratum). The device column builds the same order with its radix
+    sorter (survival/survival_device.mojo `_dev_lifelines_order`); the order is unique (the row index breaks every
+    tie), so both columns hold the same positions. Once per robust fit."""
+    var n = d.n
+    var inv = List[Int](length=n, fill=0)
+    var keys = List[Float64](length=n, fill=0.0)
+    var ivp = WP(unsafe_from_address=Int(inv.unsafe_ptr()))
+    var kw = _wf(keys)
+    var op = _wi(d.order)
+    var es = _wf(d.e)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def scatter(unit: Int) {imm n, imm chunk, imm op, imm ivp, imm es, imm kw}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            cox_inverse_order_body(r, op, ivp)
+            cox_event_key_body(r, es, kw)
+
+    host_parallelize(scatter, units)
+    # inv lists the sorted positions in the caller's row order; each pass sorts by one key, ties in the current order
+    var ids = _stable_by_key(inv, F64P(unsafe_from_address=Int(keys.unsafe_ptr())))
+    ids = _stable_by_key(ids, F64P(unsafe_from_address=Int(d.t.unsafe_ptr())))
+    if d.k > 1:
+        ids = stable_by_code(ids, I32P(unsafe_from_address=Int(d.stratum.unsafe_ptr())), d.k)
+    _ = len(inv)
+    _ = len(keys)
+    return narrow_ids(ids)
+
+
+def _stable_by_key(ids: List[Int], key: F64P) -> List[Int]:
+    """`ids` reordered by key[ids[q]] ascending, ties in their current order (`sort_ids` breaks ties by position)."""
+    var n = len(ids)
+    var kp = List[Float64](length=n, fill=0.0)
+    var kpw = F64P(unsafe_from_address=Int(kp.unsafe_ptr()))
+    var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def take(unit: Int) {imm n, imm chunk, imm kpw, imm idp, imm key}:
+        for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
+            kpw[q] = key[idp[q]]
+
+    host_parallelize(take, units)
+    var perm = sort_ids(kpw, n)
+    var out = List[Int](length=n, fill=0)
+    var outp = WP(unsafe_from_address=Int(out.unsafe_ptr()))
+    var pp = WP(unsafe_from_address=Int(perm.unsafe_ptr()))
+
+    def compose(unit: Int) {imm n, imm chunk, imm outp, imm idp, imm pp}:
+        for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
+            outp[q] = idp[pp[q]]
+
+    host_parallelize(compose, units)
+    _ = len(kp)
+    _ = len(perm)
+    _ = len(ids)
+    return out^
+
+
 def cox_score_residuals(d: CoxData, risk: CoxRisk) -> List[Float64]:
-    """The weighted score residuals w_i r_i (n x p, in the caller's row order; standardized units), Breslow form:
-    r_i = e_i (x_i - a(t_i)) - e^eta_i (x_i C0 - C1), a = R1 / R0, C0 and C1 the sums over the event groups of the
-    row's stratum in its at-risk interval ((entry, t_i] with left truncation, else (-inf, t_i]) of Dw / R0 and
-    Dw R1 / R0^2. lifelines' robust variance uses this Breslow form of the score residuals for Efron fits as well."""
+    """The weighted score residuals w_i r_i (n x p, in the caller's row order; standardized units). Without entry
+    times: lifelines' row form (THE ROW FORM OF THE SCORE RESIDUALS above; lane SFIX2). With entry times, the Breslow
+    form over tie groups: r_i = e_i (x_i - a(t_i)) - e^eta_i (x_i C0 - C1), a = R1 / R0, C0 and C1 the sums over the
+    event groups of the row's stratum in its at-risk interval (entry, t_i] of Dw / R0 and Dw R1 / R0^2."""
     var n = d.n
     var p = d.p
-    var g_count = risk.count
     var width = 1 + p
+    var res = List[Float64](length=n * p, fill=0.0)
+    var resp = _wf(res)
+    if not d.has_entry:
+        var lpos = cox_lifelines_order(d)
+        var la = List[Float64](length=n * width, fill=0.0)
+        var lb = List[Float64](length=n * width, fill=0.0)
+        var fa = List[Int8](length=n, fill=Int8(0))
+        var fb = List[Int8](length=n, fill=Int8(0))
+        var lp = _wi(lpos)
+        var lop = _wi(d.order)
+        var lst = _wi(d.stratum)
+        var lxs = _wf(d.x)
+        var les = _wf(d.e)
+        var lws = _wf(d.w)
+        var leta = _wf(risk.eta)
+        var ap = _wf(la)
+        var bpp = _wf(lb)
+        var fap = _wb(fa)
+        var fbp = _wb(fb)
+        var l_units = tasks_for(n, n * width)
+        var l_chunk = host_predict_chunk(n, l_units)
+
+        def lfill(unit: Int) {imm n, imm p, imm l_chunk, imm lp, imm lst, imm lxs, imm lws, imm leta, imm ap,
+                              imm fap}:
+            for u in range(unit * l_chunk, min((unit + 1) * l_chunk, n)):  # this task's reversed L positions
+                cox_lrow_fill_body(u, n, p, lp, lst, lxs, lws, leta, ap, fap)
+
+        host_parallelize(lfill, l_units)
+        seg_scan_words[False](ap, n, width, 0, width, fap)
+
+        def lhaz(unit: Int) {imm n, imm p, imm l_chunk, imm lp, imm lst, imm les, imm lws, imm ap, imm bpp, imm fbp}:
+            for q in range(unit * l_chunk, min((unit + 1) * l_chunk, n)):  # this task's L positions
+                cox_lrow_hazard_body(q, n, p, lp, lst, les, lws, ap, bpp, fbp)
+
+        host_parallelize(lhaz, l_units)
+        seg_scan_words[False](bpp, n, width, 0, width, fbp)
+
+        def lres(unit: Int) {imm n, imm p, imm l_chunk, imm lp, imm lop, imm lxs, imm les, imm lws, imm leta, imm ap,
+                             imm bpp, imm resp}:
+            for q in range(unit * l_chunk, min((unit + 1) * l_chunk, n)):  # this task's L positions
+                cox_lrow_resid_body(q, n, p, lp, lop, lxs, les, lws, leta, ap, bpp, resp)
+
+        host_parallelize(lres, l_units)
+        _ = len(lpos)
+        _ = len(la)
+        _ = len(lb)
+        _ = len(fa)
+        _ = len(fb)
+        return res^
+    var g_count = risk.count
     var rev = List[Float64](length=g_count * width, fill=0.0)
     var flags = List[Int8](length=g_count, fill=Int8(0))
     var rp = _wf(rev)
@@ -1420,9 +1612,7 @@ def cox_score_residuals(d: CoxData, risk: CoxRisk) -> List[Float64]:
 
     host_parallelize(fill, g_units)
     seg_scan_words[False](rp, g_count, width, 0, width, fp)
-    var res = List[Float64](length=n * p, fill=0.0)
-    var ce = List[Int32](length=n if d.has_entry else 1, fill=Int32(-1))
-    var resp = _wf(res)
+    var ce = List[Int32](length=n, fill=Int32(-1))
     var cep = _wi(ce)
     var op = _wi(d.order)
     var gop = _wi(d.group_of)
@@ -1432,32 +1622,23 @@ def cox_score_residuals(d: CoxData, risk: CoxRisk) -> List[Float64]:
     var etap = _wf(risk.eta)
     var units = tasks_for(n, n * p)
     var chunk = host_predict_chunk(n, units)
-    if d.has_entry:
-        var sp = _wi(d.stratum)
-        var sbp = _wi(d.sb)
-        var gtp = _wf(risk.time)
-        var ens = _wf(d.en)
+    var sp = _wi(d.stratum)
+    var sbp = _wi(d.sb)
+    var gtp = _wf(risk.time)
+    var ens = _wf(d.en)
 
-        def entry_c(unit: Int) {imm n, imm chunk, imm sp, imm sbp, imm gop, imm gtp, imm ens, imm g_count, imm cep}:
-            for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-                cox_entry_c_body(r, sp, sbp, gop, gtp, ens, g_count, cep)
+    def entry_c(unit: Int) {imm n, imm chunk, imm sp, imm sbp, imm gop, imm gtp, imm ens, imm g_count, imm cep}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            cox_entry_c_body(r, sp, sbp, gop, gtp, ens, g_count, cep)
 
-        host_parallelize(entry_c, units)
+    host_parallelize(entry_c, units)
 
-        def resid_e(unit: Int) {imm n, imm p, imm chunk, imm op, imm gop, imm xs, imm es, imm ws, imm etap, imm rp,
-                                imm o0, imm o1, imm cep, imm resp, imm g_count}:
-            for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-                cox_resid_body[True](r, op, gop, xs, es, ws, etap, rp, o0, o1, cep, resp, g_count, p)
+    def resid_e(unit: Int) {imm n, imm p, imm chunk, imm op, imm gop, imm xs, imm es, imm ws, imm etap, imm rp,
+                            imm o0, imm o1, imm cep, imm resp, imm g_count}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            cox_resid_body[True](r, op, gop, xs, es, ws, etap, rp, o0, o1, cep, resp, g_count, p)
 
-        host_parallelize(resid_e, units)
-    else:
-
-        def resid(unit: Int) {imm n, imm p, imm chunk, imm op, imm gop, imm xs, imm es, imm ws, imm etap, imm rp,
-                              imm o0, imm o1, imm cep, imm resp, imm g_count}:
-            for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-                cox_resid_body[False](r, op, gop, xs, es, ws, etap, rp, o0, o1, cep, resp, g_count, p)
-
-        host_parallelize(resid, units)
+    host_parallelize(resid_e, units)
     _ = len(rev)
     _ = len(flags)
     _ = len(ce)
