@@ -113,7 +113,8 @@ from autograd.scvi_schema import (
     SCVI_W_BATCH_NORM, SCVI_W_LAYER_NORM, SCVI_W_MAX_EPOCHS, SCVI_W_BATCH_SIZE, SCVI_W_TRAIN_SIZE,
     SCVI_W_VALIDATION_SIZE, SCVI_W_SHUFFLE, SCVI_W_EARLY, SCVI_W_PATIENCE, SCVI_W_MIN_DELTA, SCVI_W_CHECK_VAL,
     SCVI_W_LR, SCVI_W_WEIGHT_DECAY, SCVI_W_EPS, SCVI_W_KL_EPOCHS, SCVI_W_KL_STEPS, SCVI_W_MAX_KL, SCVI_W_MIN_KL,
-    SCVI_W_WARM, SCVI_W_SEED_LO, SCVI_W_SEED_HI, SCVI_W_SOURCE, scvi_value_int, scvi_value_opt_int,
+    SCVI_W_WARM, SCVI_W_SEED_LO, SCVI_W_SEED_HI, SCVI_W_SOURCE, scvi_member_config, scvi_member_fit_options,
+    scvi_value_int, scvi_value_opt_int,
     scvi_value_float, scvi_value_truthy, scvi_model_path,
 )
 from autograd.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read
@@ -254,44 +255,8 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# the settings words -> the model's descriptors (the door's `_config_words` :172-199 and fit words :580-597)
-
-
-def scvi_member_config(words: List[Float64], genes: Int, batches: Int, labels: Int) -> Tuple[List[Int], List[Float64]]:
-    """The model descriptor (autograd/scvi_model.mojo ScviConfig's ints and floats) of the settings `words` for
-    `genes` genes and the category counts (0: counted by the fit)."""
-    var bn = Int(words[SCVI_W_BATCH_NORM])
-    var ln = Int(words[SCVI_W_LAYER_NORM])
-    var ints: List[Int] = [
-        genes, batches, labels,
-        Int(words[SCVI_W_HIDDEN]), Int(words[SCVI_W_LATENT]), Int(words[SCVI_W_LAYERS]),
-        Int(words[SCVI_W_DISPERSION]), Int(words[SCVI_W_LIKELIHOOD]), Int(words[SCVI_W_LATENT_DIST]),
-        1 if words[SCVI_W_OBSERVED_LIB] != 0.0 else 0,
-        1 if words[SCVI_W_ENCODE_COV] != 0.0 else 0,
-        1 if words[SCVI_W_DEEP_INJECT] != 0.0 else 0,
-        1 if (bn == 1 or bn == 3) else 0, 1 if (bn == 2 or bn == 3) else 0,
-        1 if (ln == 1 or ln == 3) else 0, 1 if (ln == 2 or ln == 3) else 0,
-    ]
-    var floats: List[Float64] = [words[SCVI_W_DROPOUT]]
-    return (ints^, floats^)
-
-
-def scvi_member_fit_options(words: List[Float64], warm: Bool) -> Tuple[List[Int], List[Float64]]:
-    """The train descriptor (ScviFitOptions' ints and floats, their order) of the settings `words`."""
-    var ints: List[Int] = [
-        Int(words[SCVI_W_MAX_EPOCHS]), Int(words[SCVI_W_BATCH_SIZE]),
-        Int(words[SCVI_W_SEED_LO]), Int(words[SCVI_W_SEED_HI]),
-        1 if words[SCVI_W_SHUFFLE] != 0.0 else 0,
-        Int(words[SCVI_W_KL_EPOCHS]), Int(words[SCVI_W_KL_STEPS]),
-        1 if words[SCVI_W_EARLY] != 0.0 else 0,
-        Int(words[SCVI_W_PATIENCE]), Int(words[SCVI_W_CHECK_VAL]),
-        1 if warm else 0,
-    ]
-    var floats: List[Float64] = [
-        words[SCVI_W_LR], words[SCVI_W_WEIGHT_DECAY], words[SCVI_W_EPS], words[SCVI_W_MIN_KL], words[SCVI_W_MAX_KL],
-        words[SCVI_W_MIN_DELTA], words[SCVI_W_TRAIN_SIZE], words[SCVI_W_VALIDATION_SIZE],
-    ]
-    return (ints^, floats^)
+# the fitted counts (the settings -> descriptors are autograd/scvi_schema.mojo `scvi_member_config` /
+# `scvi_member_fit_options`: a light module the native check reads without a model or an executor)
 
 
 def _scalars_of(slot: _SlotP):

@@ -108,6 +108,48 @@ def scvi_choice_text(name: String, choices: List[String]) -> String:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# the settings words -> the model's descriptors (the door's `_config_words` :172-199 and fit words :580-597)
+
+
+def scvi_member_config(words: List[Float64], genes: Int, batches: Int, labels: Int) -> Tuple[List[Int], List[Float64]]:
+    """The model descriptor (autograd/scvi_model.mojo ScviConfig's ints and floats, in its order) of the settings
+    `words` for `genes` genes and the category counts (0: counted by the fit). Batch and layer norm: 'encoder' (1)
+    and 'both' (3) the encoder's, 'decoder' (2) and 'both' the decoder's (the door's :195-196)."""
+    var bn = Int(words[SCVI_W_BATCH_NORM])
+    var ln = Int(words[SCVI_W_LAYER_NORM])
+    var ints: List[Int] = [
+        genes, batches, labels,
+        Int(words[SCVI_W_HIDDEN]), Int(words[SCVI_W_LATENT]), Int(words[SCVI_W_LAYERS]),
+        Int(words[SCVI_W_DISPERSION]), Int(words[SCVI_W_LIKELIHOOD]), Int(words[SCVI_W_LATENT_DIST]),
+        1 if words[SCVI_W_OBSERVED_LIB] != 0.0 else 0,
+        1 if words[SCVI_W_ENCODE_COV] != 0.0 else 0,
+        1 if words[SCVI_W_DEEP_INJECT] != 0.0 else 0,
+        1 if (bn == 1 or bn == 3) else 0, 1 if (bn == 2 or bn == 3) else 0,
+        1 if (ln == 1 or ln == 3) else 0, 1 if (ln == 2 or ln == 3) else 0,
+    ]
+    var floats: List[Float64] = [words[SCVI_W_DROPOUT]]
+    return (ints^, floats^)
+
+
+def scvi_member_fit_options(words: List[Float64], warm: Bool) -> Tuple[List[Int], List[Float64]]:
+    """The train descriptor (ScviFitOptions' ints and floats, in its order) of the settings `words`."""
+    var ints: List[Int] = [
+        Int(words[SCVI_W_MAX_EPOCHS]), Int(words[SCVI_W_BATCH_SIZE]),
+        Int(words[SCVI_W_SEED_LO]), Int(words[SCVI_W_SEED_HI]),
+        1 if words[SCVI_W_SHUFFLE] != 0.0 else 0,
+        Int(words[SCVI_W_KL_EPOCHS]), Int(words[SCVI_W_KL_STEPS]),
+        1 if words[SCVI_W_EARLY] != 0.0 else 0,
+        Int(words[SCVI_W_PATIENCE]), Int(words[SCVI_W_CHECK_VAL]),
+        1 if warm else 0,
+    ]
+    var floats: List[Float64] = [
+        words[SCVI_W_LR], words[SCVI_W_WEIGHT_DECAY], words[SCVI_W_EPS], words[SCVI_W_MIN_KL], words[SCVI_W_MAX_KL],
+        words[SCVI_W_MIN_DELTA], words[SCVI_W_TRAIN_SIZE], words[SCVI_W_VALIDATION_SIZE],
+    ]
+    return (ints^, floats^)
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # the door's checks over core values (a saved file's settings)
 
 
