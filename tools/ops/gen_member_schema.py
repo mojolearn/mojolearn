@@ -436,7 +436,12 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "model_file", "constructor",
                   # genfix (2026-12-07): the Python def's **kwargs refuses every keyword (SCVI.load's `_no_extra`): the
                   # C form takes none beyond the signature (signature_problems checks it against the def; _def_problems)
-                  "kwargs_refused"}
+                  "kwargs_refused",
+                  # genfix: the schema names that make a class whose Python __init__ takes internal values
+                  # (signature_problems)
+                  "made_by",
+                  # genfix: Python's __init__(self, **kw) storing every keyword (ModelPlan; signature_problems)
+                  "kwargs_init"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -2861,7 +2866,7 @@ def resolve_aliases(estimators):
             continue
         # genfix (2026-12-07): `fixed_params: {}` is a PURE alias, the same class under a second public name
         # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
-        # signature whole. `check_python_init` then requires that module-level assignment, so an empty dict is
+        # signature whole. `signature_problems` then requires that module-level assignment, so an empty dict is
         # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
         if not isinstance(fixed, dict):
             problem(where, "an alias has fixed_params {param: value} (C9; {} for `Name = Parent`)")
@@ -6580,13 +6585,36 @@ def names_rule_problems(tree, cls, source, e, m):
     return []
 
 
-def signature_problems(estimators):
+def signature_problems(estimators, function_paths=frozenset()):
     """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
     defaults); one text per difference. C8: `init_from` names the class whose own __init__ is read (a base in the
     same module), `added_at_import` params are appended keyword-only with default None, `python_pending` params are
-    skipped; C9: an alias's class must exist and derive from its parent (its __init__ is the parent's)."""
+    skipped; C9: an alias's class must exist and derive from its parent (its __init__ is the parent's).
+
+    genfix (2026-12-07): "made_by": [...] states a class whose Python __init__ takes the door's internal values (a
+    Program is Program(session, info), made only by Session.capture / load_program / load_training): its C signature is
+    [] with no params, and each name must resolve to what makes it in the schema: "<Estimator>.<method>" with a state
+    output of this class (C55 kind_name), or a named constructor "<Estimator>" that constructs it, or a function path
+    of the function schemas. The class must exist; its __init__ is not compared (no C caller passes those values)."""
     problems = []
     trees = {}
+    by_name = {x.get("name"): x for x in estimators}
+    for e in estimators:
+        if "made_by" in e:
+            mb = e["made_by"]
+            if not isinstance(mb, list) or not mb or e.get("signature") != [] or e.get("params"):
+                problems.append("%s: made_by lists what makes a class whose C signature is [] with no params" % e["name"])
+            for maker in mb if isinstance(mb, list) else []:
+                owner, _, method = str(maker).partition(".")
+                target = by_name.get(maker)
+                makes = target is not None and target.get("constructs") == e["name"]
+                if not makes and method and owner in by_name:
+                    makes = any(isinstance(m, dict) and m.get("name") == method and any(
+                        isinstance(o, dict) and o.get("kind") == "state" and o.get("kind_name") == e["name"]
+                        for o in m.get("outputs") or []) for m in by_name[owner].get("methods", []))
+                if not makes and maker not in function_paths:
+                    problems.append("%s: made_by %r makes no %s (no method with its state output, named constructor "
+                                    "or function)" % (e["name"], maker, e["name"]))
     for e in estimators:
         rel = e["python"]
         if not rel or not rel.endswith(".py"):
@@ -6619,6 +6647,11 @@ def signature_problems(estimators):
             continue
         if "python_operator" in e:
             continue  # audit-p3-m-gp R2-4: Python spells it as an operator (gp_kernels.json Sum / Product)
+        if "made_by" in e:
+            # genfix: made by other calls (checked above); the class must exist, its internal __init__ is not compared
+            if cls is None:
+                problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
+            continue
         if "python_def" in e or isinstance(e.get("constructs"), str):
             # audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level DEF (make_scorer): its arguments
             # (those not taken through **kwargs: "kwarg": true) and defaults against the schema's signature
@@ -6649,6 +6682,14 @@ def signature_problems(estimators):
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
             continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
+        if "kwargs_init" in e:
+            # genfix (2026-12-07): Python's __init__(self, **kw) stores every keyword as a field (ModelPlan,
+            # models/config.py:114 over causal_model_config_door.mojo `model_plan_init_binding`): the def names none, so
+            # the schema's signature (the fields the C form reads) is not compared; the def must be exactly that form
+            if e["kwargs_init"] is not True or positional or args.kwonlyargs or args.vararg is not None \
+                    or args.kwarg is None:
+                problems.append("%s: kwargs_init takes true, on an __init__(self, **kw) and nothing else" % e["name"])
+            continue
         if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e):
             # (lane W1C-GEN: **kwargs is stated by "kwargs_names", the core function mapping them)
             problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
@@ -6868,7 +6909,7 @@ def main():
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1
-    drift = signature_problems(estimators)
+    drift = signature_problems(estimators, frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict)))
     for problem_text in drift:
         print("SIGNATURE %s" % problem_text)
     # pass 3: the constants' values against their Python definitions (C_LIBRARY_PASS3_SPEC.md 5.5)

@@ -284,6 +284,7 @@
       "fixed": {"0": 4.0},
       "admit": "autograd/session_member.mojo session_member_v2",
       "note": "Made by Session.capture / load_program / load_training (a C55 state output holding its session); the C path never constructs one by name.",
+      "made_by": ["Session.capture", "Session.load_program", "Session.load_training"],
       "params": [],
       "methods": [
         {"name": "run", "op": "PREDICT", "query": 2000, "admit": "autograd/session_member.mojo session_member_v2", "arrays": [{"name": "arrays", "variadic": true, "dtypes": ["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], "rank": [0, 8]}], "params": [{"name": "dynamic_shapes", "type": "ignored", "default": false, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}, {"name": "optimize", "type": "ignored", "default": false, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": true}]},
@@ -338,11 +339,18 @@
       "receivers": [],
       "python": "bindings/mojolearn/importers/_graph.py",
       "doc": "The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.",
-      "signature": [],
+      "signature": ["opset", "inputs", "outputs", "nodes", "initializers", "source"],
       "words": 1,
       "fixed": {"0": 3.0},
       "c_pending": "NotImplementedError: mojolearn core C API: GraphIR is made by importers.onnx.read (lane NN2b), whose reader handle holds the graph; its attributes are served with that function",
-      "params": [],
+      "params": [
+        {"name": "opset", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "The ONNX opset."},
+        {"name": "inputs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "tuple", "doc": "The graph inputs as (name, dtype, shape)."},
+        {"name": "outputs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "tuple", "doc": "The graph outputs as (name, dtype, shape)."},
+        {"name": "nodes", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "tuple", "doc": "The nodes in topological order."},
+        {"name": "initializers", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict", "doc": "The initializers by name."},
+        {"name": "source", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The source, for messages."}
+      ],
       "methods": [],
       "attributes": []
     },
