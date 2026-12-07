@@ -553,10 +553,168 @@ static void lm1_corpus(void) {
     OK(mojolearn_member_free(family, corpus));
 }
 
+/* ---- lane lm1b: the token-bytes constructions through MOJOLEARN_VALUE_BYTES (a token may hold the NUL byte) and the
+   real parameters of an adopted state */
+
+/* the light vocabulary: the 256 single bytes (0x00 among them), then 256 'th' and 257 'he': bytes back to back in
+   `bytes`, lengths in `lengths`; the item count */
+static int64_t lm1b_light_tokens(char *bytes, int64_t *lengths) {
+    for (int i = 0; i < 256; i++) {
+        bytes[i] = (char)i;
+        lengths[i] = 1;
+    }
+    memcpy(bytes + 256, "thhe", 4);
+    lengths[256] = 2;
+    lengths[257] = 2;
+    return 258;
+}
+
+/* get_param(key) of a state: its kind, and a TEXT value into buf (cap bytes, NUL-ended) */
+static int64_t lm1b_param(int64_t state, const char *key, int64_t *integer, char *buf, int64_t cap) {
+    int64_t kind = -1, length = 0, handle = 0;
+    double number = 0.0;
+    *integer = 0;
+    buf[0] = 0;
+    OK(mojolearn_estimator_get_param(state, key, &kind, &number, integer, buf, cap, &length, &handle));
+    if (length >= 0 && length < cap) buf[length] = 0;
+    return kind;
+}
+
+static void lm1b_token_bytes(void) {
+    static char bytes[512];
+    static int64_t lengths[300];
+    int64_t n = lm1b_light_tokens(bytes, lengths);
+    /* BpeTokenizer.from_token_bytes(tokens): "the" -> 'th' (256) then 'e' */
+    const char *keys[1] = {"tokens"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_BYTES};
+    double numbers[1] = {0.0};
+    int64_t integers[1] = {n};
+    const char *texts[1] = {bytes};
+    const int64_t *handles[1] = {lengths};
+    int64_t family = -1, tok = 0;
+    OK(mojolearn_estimator_new_with_handles("BpeTokenizer.from_token_bytes", 1, keys, kinds, numbers, integers, texts,
+                                            NULL, handles, &family, &tok));
+    if (tok) {
+        CHECK(lm1_int_attribute("BpeTokenizer", tok, "n_vocab") == 259, "from_token_bytes: n_vocab");
+        int64_t ids[16];
+        int64_t want[2] = {256, 101};
+        int64_t got = lm1_encode(family, tok, "the", 0, ids, 16);
+        CHECK(lm1_same_ids(ids, got, want, 2), "from_token_bytes: encode('the') (%lld ids)", (long long)got);
+        char source[LM1_CAP];
+        lm1_text_attribute("BpeTokenizer", tok, "vocabulary_source", source, LM1_CAP);
+        CHECK(!strcmp(source, "<token bytes>"), "from_token_bytes: vocabulary_source '%s'", source);
+        OK(mojolearn_member_free(family, tok));
+    }
+    /* a str list is refused in the door's `_bytes_append` words */
+    {
+        int64_t tkinds[1] = {MOJOLEARN_VALUE_TEXTS};
+        int64_t tintegers[1] = {2};
+        const char *ttexts[1] = {"a\0b"};
+        int64_t none = 0;
+        REFUSED(mojolearn_estimator_new_with_handles("BpeTokenizer.from_token_bytes", 1, keys, tkinds, numbers,
+                                                     tintegers, ttexts, NULL, NULL, &family, &none),
+                "from_token_bytes(['a', 'b'])");
+        EXPECT_TEXT("TypeError: encode_bytes takes bytes; use encode for str");
+    }
+    /* TrainedBpeVocabulary(tokens, merges, stats) by name: the merges and stats as given */
+    const char *vkeys[3] = {"tokens", "merges", "stats"};
+    int64_t vkinds[3] = {MOJOLEARN_VALUE_BYTES, MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_TEXT};
+    double vnumbers[3] = {0.0, 3.0, 0.0};
+    int64_t vintegers[3] = {n, 6, 0};
+    const char *vtexts[3] = {bytes, NULL, "{\"n_ties_broken\": 3, \"tie_break\": \"given\"}"};
+    static const double merge_words[6] = {116.0, 104.0, 256.0, 104.0, 101.0, 257.0};
+    const double *vtuples[3] = {NULL, merge_words, NULL};
+    const int64_t *vhandles[3] = {lengths, NULL, NULL};
+    int64_t vfam = -1, vocab = 0;
+    OK(mojolearn_estimator_new_with_handles("TrainedBpeVocabulary", 3, vkeys, vkinds, vnumbers, vintegers, vtexts,
+                                            vtuples, vhandles, &vfam, &vocab));
+    if (vocab) {
+        CHECK(lm1_int_attribute("TrainedBpeVocabulary", vocab, "n_tokens") == 258, "TrainedBpeVocabulary.n_tokens");
+        CHECK(lm1_int_attribute("TrainedBpeVocabulary", vocab, "n_ties_broken") == 3,
+              "TrainedBpeVocabulary.n_ties_broken is stats['n_ties_broken']");
+        char text[LM1_CAP];
+        lm1_text_attribute("TrainedBpeVocabulary", vocab, "tie_break", text, LM1_CAP);
+        CHECK(!strcmp(text, "given"), "TrainedBpeVocabulary.tie_break is stats['tie_break']: '%s'", text);
+        int64_t m[8], rows = 0, cols = 0, dtype = -1;
+        OK(mojolearn_estimator_attribute("TrainedBpeVocabulary", vocab, "merges", m, (int64_t)sizeof m,
+                                         MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+        CHECK(rows == 2 && cols == 3 && m[0] == 116 && m[1] == 104 && m[2] == 256 && m[3] == 104 && m[5] == 257,
+              "TrainedBpeVocabulary.merges as given");
+        /* its tokenizer encodes as from_token_bytes does */
+        int64_t result = 0;
+        OK(lm1_call(vfam, vocab, 4, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL, &result));
+        int64_t tfam = -1;
+        int64_t made = result ? lm1_state_output(result, "tokenizer", &tfam) : 0;
+        if (result) mojolearn_result_free(result);
+        if (made) {
+            int64_t ids[16];
+            int64_t want[2] = {256, 101};
+            int64_t got = lm1_encode(tfam, made, "the", 0, ids, 16);
+            CHECK(lm1_same_ids(ids, got, want, 2), "TrainedBpeVocabulary(...).tokenizer(): encode('the')");
+            /* the adopted tokenizer's get_params: its real ranks_file (None: made from token bytes), never a token */
+            int64_t integer = 0;
+            char buf[LM1_CAP];
+            int64_t kind = lm1b_param(made, "ranks_file", &integer, buf, LM1_CAP);
+            CHECK(kind == MOJOLEARN_VALUE_NONE, "an adopted tokenizer's ranks_file is None (kind %lld)", (long long)kind);
+            OK(mojolearn_member_free(tfam, made));
+        }
+        OK(mojolearn_member_free(vfam, vocab));
+    }
+    /* a merge id outside [0, n) (`trained_vocab_settle`) */
+    {
+        static const double bad_words[3] = {116.0, 999.0, 256.0};
+        const double *btuples[3] = {NULL, bad_words, NULL};
+        int64_t bintegers[3] = {n, 3, 0};
+        int64_t bad = 0;
+        REFUSED(mojolearn_estimator_new_with_handles("TrainedBpeVocabulary", 3, vkeys, vkinds, vnumbers, bintegers,
+                                                     vtexts, btuples, vhandles, &vfam, &bad),
+                "TrainedBpeVocabulary(merges=[(116, 999, 256)])");
+        EXPECT_TEXT("ValueError: merge 0 names an id outside [0, 258)");
+    }
+}
+
+/* the real parameters of the states a corpus adopts (get_params never answers a placeholder) */
+static void lm1b_adopted_params(void) {
+    const char *keys[3] = {"corpus", "vocab", "cache_dir"};
+    int64_t kinds[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
+    double numbers[3] = {0.0, 0.0, 0.0};
+    int64_t integers[3] = {0, 0, 0};
+    const char *texts[3] = {LM1_CORPUS, LM1_RANKS, LM1_CACHE};
+    int64_t corpus = 0;
+    OK(lm1_function("lm_corpus.prepare", "corpus", 3, keys, kinds, numbers, integers, texts, &corpus));
+    if (!corpus) return;
+    int64_t integer = 0;
+    char dir[LM1_CAP];
+    int64_t kind = lm1b_param(corpus, "tokens_dir", &integer, dir, LM1_CAP);
+    CHECK(kind == MOJOLEARN_VALUE_TEXT && dir[0] != 0, "TokenizedCorpus get_params tokens_dir: '%s'", dir);
+    const char *bkeys[2] = {"batch", "length"};
+    int64_t bkinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double bnumbers[2] = {1.0, 4.0};
+    int64_t bintegers[2] = {1, 4};
+    int64_t result = 0;
+    OK(lm1_call(70, corpus, 1, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 2, bkeys, bkinds, bnumbers, bintegers, NULL,
+                &result));
+    int64_t bfam = -1;
+    int64_t batches = result ? lm1_state_output(result, "batches", &bfam) : 0;
+    if (result) mojolearn_result_free(result);
+    if (batches) {
+        char text[LM1_CAP];
+        kind = lm1b_param(batches, "length", &integer, text, LM1_CAP);
+        CHECK(kind == MOJOLEARN_VALUE_INT && integer == 4, "TokenBatches get_params length (kind %lld, %lld)",
+              (long long)kind, (long long)integer);
+        kind = lm1b_param(batches, "tokens_dir", &integer, text, LM1_CAP);
+        CHECK(kind == MOJOLEARN_VALUE_TEXT && !strcmp(text, dir), "TokenBatches get_params tokens_dir: '%s'", text);
+        OK(mojolearn_member_free(bfam, batches));
+    }
+    OK(mojolearn_member_free(70, corpus));
+}
+
 static void smoke_p3lm1(void) {
     lm1_tokenizer();
     lm1_trainer();
     lm1_corpus();
+    lm1b_token_bytes();
+    lm1b_adopted_params();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3LM1_H */
