@@ -18,8 +18,8 @@ const _LIST_WORDS = (drop = -1, passthrough = -2,)
 const _VALUE_LENT = Int64(256)
 const _PACKAGE_VERSION = "0.9.1"
 
-"""The public module `astro` of the Mojolearn core: its functions and constants."""
-module astro
+"""The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
+module Astro
 import ..Mojolearn
 
 """The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84)."""
@@ -34,63 +34,63 @@ const R_EARTH = 6378137.0
 """The Earth's rotation rate (rad / s, WGS-84)."""
 const OMEGA_EARTH = 7.292115e-05
 
-end # module astro
-export astro
+end # module Astro
+export Astro
 
-"""The public module `bayes` of the Mojolearn core: its functions and constants."""
-module bayes
+"""The public module `Bayes` of the Mojolearn core (Python's `mojolearn.bayes`): its functions and constants."""
+module Bayes
 import ..Mojolearn
 
-end # module bayes
-export bayes
+end # module Bayes
+export Bayes
 
-"""The public module `ecg` of the Mojolearn core: its functions and constants."""
-module ecg
+"""The public module `Ecg` of the Mojolearn core (Python's `mojolearn.ecg`): its functions and constants."""
+module Ecg
 import ..Mojolearn
 
-end # module ecg
-export ecg
+end # module Ecg
+export Ecg
 
-"""The public module `survival` of the Mojolearn core: its functions and constants."""
-module survival
+"""The public module `Survival` of the Mojolearn core (Python's `mojolearn.survival`): its functions and constants."""
+module Survival
 import ..Mojolearn
 
-end # module survival
-export survival
+end # module Survival
+export Survival
 
-"""The public module `causal` of the Mojolearn core: its functions and constants."""
-module causal
+"""The public module `Causal` of the Mojolearn core (Python's `mojolearn.causal`): its functions and constants."""
+module Causal
 import ..Mojolearn
 
-end # module causal
-export causal
+end # module Causal
+export Causal
 
-"""The public module `chem` of the Mojolearn core: its functions and constants."""
-module chem
+"""The public module `Chem` of the Mojolearn core (Python's `mojolearn.chem`): its functions and constants."""
+module Chem
 import ..Mojolearn
 
 """The columns of molecular_descriptors, in order (RDKit's descriptor names)."""
 const DESCRIPTOR_NAMES = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
 
-end # module chem
-export chem
+end # module Chem
+export Chem
 
-"""The public module `conformal` of the Mojolearn core: its functions and constants."""
-module conformal
+"""The public module `Conformal` of the Mojolearn core (Python's `mojolearn.conformal`): its functions and constants."""
+module Conformal
 import ..Mojolearn
 
-end # module conformal
-export conformal
+end # module Conformal
+export Conformal
 
-"""The public module `covariance` of the Mojolearn core: its functions and constants."""
-module covariance
+"""The public module `Covariance` of the Mojolearn core (Python's `mojolearn.covariance`): its functions and constants."""
+module Covariance
 import ..Mojolearn
 
-end # module covariance
-export covariance
+end # module Covariance
+export Covariance
 
-"""The public module `ensemble` of the Mojolearn core: its functions and constants."""
-module ensemble
+"""The public module `Ensemble` of the Mojolearn core (Python's `mojolearn.ensemble`): its functions and constants."""
+module Ensemble
 import ..Mojolearn
 
 """The loss names the gradient-boosting estimators accept."""
@@ -156,25 +156,25 @@ const NAN_MODES = ["Min", "Max", "Forbidden"]
 """The overfitting detector types."""
 const OD_TYPES = ["None", "IncToDec", "Iter"]
 
-end # module ensemble
-export ensemble
+end # module Ensemble
+export Ensemble
 
-"""The public module `fft` of the Mojolearn core: its functions and constants."""
-module fft
+"""The public module `Fft` of the Mojolearn core (Python's `mojolearn.fft`): its functions and constants."""
+module Fft
 import ..Mojolearn
 
-end # module fft
-export fft
+end # module Fft
+export Fft
 
-"""The public module `image` of the Mojolearn core: its functions and constants."""
-module image
+"""The public module `Image` of the Mojolearn core (Python's `mojolearn.image`): its functions and constants."""
+module Image
 import ..Mojolearn
 
-end # module image
-export image
+end # module Image
+export Image
 
-"""The public module `linalg` of the Mojolearn core: its functions and constants."""
-module linalg
+"""The public module `Linalg` of the Mojolearn core (Python's `mojolearn.linalg`): its functions and constants."""
+module Linalg
 import ..Mojolearn
 
 """The identical GEMM profile family."""
@@ -198,108 +198,108 @@ const PROFILE_INT15 = "mojolearn.identical.gemm.int15i64.v1"
 """The largest contracted extent the fifteen-bit profile accepts."""
 const INT15_MAX_K = 65536
 
-end # module linalg
-export linalg
+end # module Linalg
+export Linalg
 
-"""The public module `linalg_fast` of the Mojolearn core: its functions and constants."""
-module linalg_fast
+"""The public module `LinalgFast` of the Mojolearn core (Python's `mojolearn.linalg_fast`): its functions and constants."""
+module LinalgFast
 import ..Mojolearn
 
 """The fused GEMM epilogues and their codes (None: no epilogue)."""
 const EPILOGUES = [(nothing, 0), ("bias", 1), ("bias_residual", 2), ("bias_silu", 3), ("bias_gelu", 4)]
 
-end # module linalg_fast
-export linalg_fast
+end # module LinalgFast
+export LinalgFast
 
-"""The public module `lowbit` of the Mojolearn core: its functions and constants."""
-module lowbit
+"""The public module `Lowbit` of the Mojolearn core (Python's `mojolearn.lowbit`): its functions and constants."""
+module Lowbit
 import ..Mojolearn
 
 """The weight formats a low-bit weight is stored in."""
 const FORMATS = ["float32", "bfloat16", "int8"]
 
-end # module lowbit
-export lowbit
+end # module Lowbit
+export Lowbit
 
-"""The public module `manifold` of the Mojolearn core: its functions and constants."""
-module manifold
+"""The public module `Manifold` of the Mojolearn core (Python's `mojolearn.manifold`): its functions and constants."""
+module Manifold
 import ..Mojolearn
 
-end # module manifold
-export manifold
+end # module Manifold
+export Manifold
 
-"""The public module `mcrisk` of the Mojolearn core: its functions and constants."""
-module mcrisk
+"""The public module `Mcrisk` of the Mojolearn core (Python's `mojolearn.mcrisk`): its functions and constants."""
+module Mcrisk
 import ..Mojolearn
 
-end # module mcrisk
-export mcrisk
+end # module Mcrisk
+export Mcrisk
 
-"""The public module `medimg` of the Mojolearn core: its functions and constants."""
-module medimg
+"""The public module `Medimg` of the Mojolearn core (Python's `mojolearn.medimg`): its functions and constants."""
+module Medimg
 import ..Mojolearn
 
-end # module medimg
-export medimg
+end # module Medimg
+export Medimg
 
-"""The public module `metrics` of the Mojolearn core: its functions and constants."""
-module metrics
+"""The public module `Metrics` of the Mojolearn core (Python's `mojolearn.metrics`): its functions and constants."""
+module Metrics
 import ..Mojolearn
 
-end # module metrics
-export metrics
+end # module Metrics
+export Metrics
 
-"""The public module `model_selection` of the Mojolearn core: its functions and constants."""
-module model_selection
+"""The public module `ModelSelection` of the Mojolearn core (Python's `mojolearn.model_selection`): its functions and constants."""
+module ModelSelection
 import ..Mojolearn
 
-end # module model_selection
-export model_selection
+end # module ModelSelection
+export ModelSelection
 
-"""The public module `neuralops` of the Mojolearn core: its functions and constants."""
-module neuralops
+"""The public module `Neuralops` of the Mojolearn core (Python's `mojolearn.neuralops`): its functions and constants."""
+module Neuralops
 import ..Mojolearn
 
-end # module neuralops
-export neuralops
+end # module Neuralops
+export Neuralops
 
-"""The public module `optimize` of the Mojolearn core: its functions and constants."""
-module optimize
+"""The public module `Optimize` of the Mojolearn core (Python's `mojolearn.optimize`): its functions and constants."""
+module Optimize
 import ..Mojolearn
 
-end # module optimize
-export optimize
+end # module Optimize
+export Optimize
 
-"""The public module `pde` of the Mojolearn core: its functions and constants."""
-module pde
+"""The public module `Pde` of the Mojolearn core (Python's `mojolearn.pde`): its functions and constants."""
+module Pde
 import ..Mojolearn
 
-end # module pde
-export pde
+end # module Pde
+export Pde
 
-"""The public module `pharmacometrics` of the Mojolearn core: its functions and constants."""
-module pharmacometrics
+"""The public module `Pharmacometrics` of the Mojolearn core (Python's `mojolearn.pharmacometrics`): its functions and constants."""
+module Pharmacometrics
 import ..Mojolearn
 
-end # module pharmacometrics
-export pharmacometrics
+end # module Pharmacometrics
+export Pharmacometrics
 
-"""The public module `pharmadev` of the Mojolearn core: its functions and constants."""
-module pharmadev
+"""The public module `Pharmadev` of the Mojolearn core (Python's `mojolearn.pharmadev`): its functions and constants."""
+module Pharmadev
 import ..Mojolearn
 
-end # module pharmadev
-export pharmadev
+end # module Pharmadev
+export Pharmadev
 
-"""The public module `portfolio` of the Mojolearn core: its functions and constants."""
-module portfolio
+"""The public module `Portfolio` of the Mojolearn core (Python's `mojolearn.portfolio`): its functions and constants."""
+module Portfolio
 import ..Mojolearn
 
-end # module portfolio
-export portfolio
+end # module Portfolio
+export Portfolio
 
-"""The public module `resample` of the Mojolearn core: its functions and constants."""
-module resample
+"""The public module `Resample` of the Mojolearn core (Python's `mojolearn.resample`): its functions and constants."""
+module Resample
 import ..Mojolearn
 
 """Statistic names accepted by bootstrap and permutation_test, with their integer codes."""
@@ -314,18 +314,18 @@ const ALTERNATIVES = Dict("two-sided" => 0, "less" => 1, "greater" => 2)
 """Integrands accepted by monte_carlo_integrate, with their codes."""
 const INTEGRANDS = Dict("const" => 0, "sum" => 1, "product" => 2)
 
-end # module resample
-export resample
+end # module Resample
+export Resample
 
-"""The public module `signal` of the Mojolearn core: its functions and constants."""
-module signal
+"""The public module `Signal` of the Mojolearn core (Python's `mojolearn.signal`): its functions and constants."""
+module Signal
 import ..Mojolearn
 
-end # module signal
-export signal
+end # module Signal
+export Signal
 
-"""The public module `models` of the Mojolearn core: its functions and constants."""
-module models
+"""The public module `Models` of the Mojolearn core (Python's `mojolearn.models`): its functions and constants."""
+module Models
 import ..Mojolearn
 
 """model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."""
@@ -334,11 +334,11 @@ const FAMILIES = Dict("llama" => ["bytelevel-bpe (Llama 3) or sentencepiece (Lla
 """Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."""
 const PATTERNS = Dict("gpt2" => ["'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++\$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"], "llama3" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"], "qwen2" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"])
 
-end # module models
-export models
+end # module Models
+export Models
 
-"""The public module `models_config` of the Mojolearn core: its functions and constants."""
-module models_config
+"""The public module `ModelsConfig` of the Mojolearn core (Python's `mojolearn.models.config`): its functions and constants."""
+module ModelsConfig
 import ..Mojolearn
 
 """The absolute-position ceiling; a longer request is refused."""
@@ -350,11 +350,11 @@ const INTERFACE_DEFAULTS = Dict("n_kv_heads" => nothing, "head_dim" => nothing, 
 """The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value."""
 const FIXED_TODAY = Dict("rope_theta" => 10000.0, "rope_scaling" => nothing, "rope_dim" => nothing, "max_positions" => 8192, "qkv_bias" => false, "o_bias" => false, "norm" => "rmsnorm", "norm_eps" => 1e-06, "norm_bias" => false, "mlp" => "swiglu", "mlp_bias" => false, "qk_norm" => false, "attn_softcap" => nothing)
 
-end # module models_config
-export models_config
+end # module ModelsConfig
+export ModelsConfig
 
-"""The public module `models_safetensors` of the Mojolearn core: its functions and constants."""
-module models_safetensors
+"""The public module `ModelsSafetensors` of the Mojolearn core (Python's `mojolearn.models.safetensors`): its functions and constants."""
+module ModelsSafetensors
 import ..Mojolearn
 
 """safetensors dtype name -> (array typestr, memoryview cast code, itemsize)."""
@@ -366,15 +366,15 @@ const INDEX_NAME = "model.safetensors.index.json"
 """The file name of a single-file checkpoint."""
 const SINGLE_NAME = "model.safetensors"
 
-end # module models_safetensors
-export models_safetensors
+end # module ModelsSafetensors
+export ModelsSafetensors
 
-"""The public module `cross_vendor` of the Mojolearn core: its functions and constants."""
-module cross_vendor
+"""The public module `CrossVendor` of the Mojolearn core (Python's `mojolearn.cross_vendor`): its functions and constants."""
+module CrossVendor
 import ..Mojolearn
 
 """The cross-vendor coordination protocol name and version."""
 const PROTOCOL = "mojolearn.cross-vendor.v1"
 
-end # module cross_vendor
-export cross_vendor
+end # module CrossVendor
+export CrossVendor

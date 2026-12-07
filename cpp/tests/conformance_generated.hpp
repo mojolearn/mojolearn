@@ -3004,6 +3004,11 @@ inline constexpr double function_57_0_e2[] = {0.0, 2.0, 8.0};
 inline constexpr double function_57_0_e3[] = {6.0, 6.0, 8.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0};
 inline constexpr unsigned char function_58_0_a0[] = {67, 67, 79, 0};
 inline constexpr unsigned char function_59_0_a0[] = {67, 67, 79, 0};
+inline constexpr unsigned char function_60_0_a0[] = {67, 67, 40, 61, 79, 41, 79, 99, 49, 99, 99, 99, 99, 99, 49, 67, 40, 61, 79, 41, 79, 0};
+inline constexpr unsigned char function_60_0_a1[] = {72, 101, 97, 118, 121, 65, 116, 111, 109, 67, 111, 117, 110, 116, 0, 78, 117, 109, 72, 68, 111, 110, 111, 114, 115, 0};
+inline constexpr double function_60_0_e0[] = {13.0, 1.0};
+inline constexpr unsigned char function_60_1_a0[] = {67, 67, 79, 0};
+inline constexpr unsigned char function_60_1_a1[] = {76, 111, 103, 80, 50, 0};
 inline constexpr std::uint8_t function_61_0_a0[] = {std::uint8_t(240), std::uint8_t(240), std::uint8_t(15)};
 inline constexpr double function_61_0_e0[] = {1.0, 0.0, 2.0};
 inline constexpr double function_61_0_e1[] = {0.0, 2.0, 3.0};
@@ -3782,6 +3787,21 @@ inline constexpr double function_278_0_e2[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0
 inline constexpr double function_278_0_e3[] = {4.0, 7.0, 10.0};
 inline constexpr std::int64_t function_278_1_a0[] = {0LL, 1LL, 0LL, 1LL, 0LL, 1LL, 0LL, 1LL, 0LL, 1LL};
 inline constexpr std::int64_t function_278_2_a0[] = {0LL, 1LL, 0LL, 1LL};
+inline constexpr double function_280_0_a0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0};
+inline constexpr double function_280_0_e0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0};
+inline constexpr double function_280_0_e1[] = {25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0};
+inline constexpr double function_280_1_a0[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr std::int64_t function_280_1_a1[] = {0LL, 1LL, 0LL, 1LL};
+inline constexpr double function_280_2_a0[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_280_3_a0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
+inline constexpr std::int64_t function_280_3_a1[] = {10LL, 11LL, 12LL, 13LL, 14LL, 15LL};
+inline constexpr double function_280_3_e0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0};
+inline constexpr double function_280_3_e1[] = {8.0, 9.0, 10.0, 11.0};
+inline constexpr double function_280_3_e2[] = {10.0, 11.0, 12.0, 13.0};
+inline constexpr double function_280_3_e3[] = {14.0, 15.0};
+inline constexpr double function_280_5_a0[] = {0.0, 1.0, 2.0};
+inline constexpr double function_280_5_a1[] = {0.0, 1.0};
+inline constexpr double function_280_5_a2[] = {0.0, 1.0, 2.0};
 inline constexpr float function_283_0_a0[] = {1.0f, 1.0f};
 inline constexpr std::int32_t function_283_0_a1[] = {std::int32_t(0), std::int32_t(1)};
 inline constexpr float function_283_0_a2[] = {1.0f};
@@ -3831,6 +3851,36 @@ inline constexpr std::int32_t function_290_0_a2[] = {std::int32_t(0), std::int32
 inline constexpr float function_290_0_a3[] = {1.0f};
 inline constexpr float function_290_0_a4[] = {0.0f, 0.0f};
 inline constexpr float function_290_0_a5[] = {1.0f};
+inline constexpr std::int32_t function_291_0_a0[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_0_a1[] = {std::int32_t(6)};
+inline constexpr std::int32_t function_291_0_a2[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_0_a3[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_0_a4[] = {std::int32_t(4)};
+inline constexpr std::int32_t function_291_0_a5[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_0_a6[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_0_a7[] = {std::int32_t(1)};
+inline constexpr float function_291_0_a8[] = {0.0f};
+inline constexpr std::int32_t function_291_1_a0[] = {std::int32_t(0), std::int32_t(2)};
+inline constexpr std::int32_t function_291_1_a1[] = {std::int32_t(6), std::int32_t(6)};
+inline constexpr std::int32_t function_291_1_a2[] = {std::int32_t(0), std::int32_t(0)};
+inline constexpr std::int32_t function_291_1_a3[] = {std::int32_t(0), std::int32_t(0)};
+inline constexpr std::int32_t function_291_1_a4[] = {std::int32_t(3), std::int32_t(3)};
+inline constexpr std::int32_t function_291_1_a5[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_1_a6[] = {std::int32_t(1)};
+inline constexpr std::int32_t function_291_1_a7[] = {std::int32_t(1)};
+inline constexpr float function_291_1_a8[] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+inline constexpr std::int32_t function_291_2_a0[] = {std::int32_t(0), std::int32_t(2)};
+inline constexpr std::int32_t function_291_2_a1[] = {std::int32_t(6), std::int32_t(6)};
+inline constexpr std::int32_t function_291_2_a2[] = {std::int32_t(0), std::int32_t(0)};
+inline constexpr std::int32_t function_291_2_a3[] = {std::int32_t(0), std::int32_t(0)};
+inline constexpr std::int32_t function_291_2_a4[] = {std::int32_t(3), std::int32_t(3)};
+inline constexpr std::int32_t function_291_2_a5[] = {std::int32_t(0)};
+inline constexpr std::int32_t function_291_2_a6[] = {std::int32_t(1)};
+inline constexpr std::int32_t function_291_2_a7[] = {std::int32_t(1)};
+inline constexpr float function_291_2_a8[] = {0.0f};
+inline constexpr float function_292_0_a0[] = {1.0f};
+inline constexpr std::int32_t function_292_0_a1[] = {std::int32_t(0), std::int32_t(1)};
+inline constexpr float function_292_0_a2[] = {0.0f};
 inline constexpr float function_293_0_a0[] = {1.0f, 3.0f};
 inline constexpr float function_293_0_a1[] = {1.0f, 0.0f};
 inline constexpr double function_293_0_e0[] = {2.0, 2.0};
@@ -3956,6 +4006,22 @@ inline constexpr double function_308_0_a0[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 inline constexpr double function_308_0_e0[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 inline constexpr double function_308_1_a0[] = {0.0, 1.0, 0.0, -1.0};
 inline constexpr double function_308_2_a0[] = {0.0, 1.0, 0.0, -1.0};
+inline constexpr float function_309_0_a0[] = {0.0f, 1.0f};
+inline constexpr float function_309_1_a0[] = {0.0f, 1.0f};
+inline constexpr float function_309_2_a0[] = {0.0f, 1.0f, 2.0f};
+inline constexpr float function_309_2_a1[] = {-0.5f};
+inline constexpr float function_309_2_a2[] = {10.0f};
+inline constexpr double function_309_2_e0[] = {10.0, 6.0653066, 3.6787944};
+inline constexpr double function_309_2_e1[] = {0.0};
+inline constexpr float function_309_3_a0[] = {0.0f, 1.0f, 0.0f, 1.0f};
+inline constexpr std::int64_t function_309_3_a1[] = {1LL, 1LL, 2LL, 2LL};
+inline constexpr float function_309_3_a2[] = {-0.5f};
+inline constexpr float function_309_3_a3[] = {1.0f};
+inline constexpr float function_309_4_a0[] = {0.0f, 1.0f};
+inline constexpr float function_309_4_a1[] = {-0.5f};
+inline constexpr std::int64_t function_309_4_a2[] = {2LL, 1LL, 2LL, 0LL};
+inline constexpr std::int32_t function_309_4_a3[] = {std::int32_t(0), std::int32_t(0)};
+inline constexpr float function_309_4_a4[] = {1.0f, 1.0f};
 inline constexpr float function_310_0_a0[] = {0.0f, 1.0f};
 inline constexpr float function_310_0_a1[] = {1.0f, 2.0f};
 inline constexpr float function_310_0_a2[] = {1.0f, 2.0f, 1.5f, 2.5f};
@@ -4135,6 +4201,13 @@ inline constexpr double function_336_0_a1[] = {4.0, 5.0, 6.0};
 inline constexpr double function_336_0_e0[] = {-3.0};
 inline constexpr double function_337_0_e0[] = {1.0};
 inline constexpr double function_337_0_e1[] = {2.0};
+inline constexpr double function_339_0_a0[] = {1.0, 2.0, 3.0};
+inline constexpr std::int32_t function_339_1_a0[] = {std::int32_t(7)};
+inline constexpr double function_339_1_a1[] = {2.5};
+inline constexpr double function_339_1_e0[] = {7.0};
+inline constexpr double function_339_1_e1[] = {2.5};
+inline constexpr double function_339_2_a0[] = {1.0, 2.0, 3.0};
+inline constexpr double function_339_2_a1[] = {1.0, 2.0};
 inline constexpr double function_340_0_e0[] = {34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0};
 inline constexpr double function_341_0_e0[] = {34.0, 99.0, 112.0, 117.0, 34.0};
 inline constexpr double function_342_0_e0[] = {110.0, 117.0, 108.0, 108.0};
@@ -4598,9 +4671,18 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "id_col", mojolearn::Value("bogus"), "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got 'bogus'",
                                 true, 4,
                                 {}});
-    out.push_back(FunctionEntry{"survival.schoenfeld_residuals", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
-    out.push_back(FunctionEntry{"survival.proportional_hazard_test", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
-    out.push_back(FunctionEntry{"survival.survival_along_path", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"survival.schoenfeld_residuals", nullptr, true, "TypeError: schoenfeld_residuals() got an unexpected keyword argument 'bogus'",
+                                true, "ties", mojolearn::Value(mojolearn::none), "ValueError: ties must be 'efron' or 'breslow', got None",
+                                true, 8,
+                                {}});
+    out.push_back(FunctionEntry{"survival.proportional_hazard_test", nullptr, true, "TypeError: proportional_hazard_test() got an unexpected keyword argument 'bogus'",
+                                true, "ties", mojolearn::Value(mojolearn::none), "ValueError: ties must be 'efron' or 'breslow', got None",
+                                true, 9,
+                                {}});
+    out.push_back(FunctionEntry{"survival.survival_along_path", nullptr, true, "TypeError: survival_along_path() got an unexpected keyword argument 'bogus'",
+                                false, nullptr, mojolearn::Value(), nullptr,
+                                true, 9,
+                                {}});
     out.push_back(FunctionEntry{"survival.concordance_index_time_varying", nullptr, false, "TypeError: concordance_index_time_varying() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
                                 true, 4,
@@ -4657,7 +4739,11 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "max_path", mojolearn::Value(5.0), "TypeError: 'float' object cannot be interpreted as an integer",
                                 true, 1,
                                 {FunctionCase{"bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)", mojolearn::Keywords{{"branched_paths", mojolearn::Value(true)}}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 4LL, function_59_0_a0, {}}}, {}, "ValueError: path_fingerprint: branched_paths=True is not supported; use branched_paths=False (linear paths)"}}});
-    out.push_back(FunctionEntry{"chem.molecular_descriptors", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"chem.molecular_descriptors", nullptr, false, "TypeError: molecular_descriptors() got an unexpected keyword argument 'bogus'",
+                                true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
+                                true, 1,
+                                {FunctionCase{"bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)", mojolearn::Keywords{}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 22LL, function_60_0_a0, {}}, FunctionArray{"names", MOJOLEARN_DTYPE_TEXT, 2LL, 26LL, function_60_0_a1, {}}}, {FunctionExpect{"values", function_60_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"chem/door_run.mojo:83-92 (chem_descriptor_column: an unknown name)", mojolearn::Keywords{}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 4LL, function_60_1_a0, {}}, FunctionArray{"names", MOJOLEARN_DTYPE_TEXT, 1LL, 6LL, function_60_1_a1, {}}}, {}, "ValueError: molecular_descriptors: unknown descriptor 'LogP2'; the names are those of DESCRIPTOR_NAMES"}}});
     out.push_back(FunctionEntry{"chem.butina_clustering", nullptr, false, "TypeError: butina_clustering() got an unexpected keyword argument 'bogus'",
                                 true, "metric", mojolearn::Value(std::int64_t(1LL)), "TypeError: butina_clustering: metric must be a string",
                                 true, 1,
@@ -5594,7 +5680,15 @@ inline std::vector<FunctionEntry> function_entries() {
                                  FunctionCase{"bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)", mojolearn::Keywords{{"cv", mojolearn::Value(double(5.0))}}, {}, {}, "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute"},
                                  FunctionCase{"bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a bool cv is excluded from the int path)", mojolearn::Keywords{{"cv", mojolearn::Value(true)}}, {}, {}, "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute"},
                                  FunctionCase{"bindings/msel_split_door.mojo:1392, :295-297 (audit p3-f8: None is 5 folds, then KFold's exact-bool shuffle check)", mojolearn::Keywords{{"cv", mojolearn::Value(mojolearn::none)}, {"shuffle", mojolearn::Value("yes")}}, {}, {}, "TypeError: shuffle must be True or False"}}});
-    out.push_back(FunctionEntry{"model_selection.train_test_split", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"model_selection.train_test_split", nullptr, false, "TypeError: train_test_split() got an unexpected keyword argument 'bogus'",
+                                true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
+                                true, 1,
+                                {FunctionCase{"checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)", mojolearn::Keywords{{"test_size", mojolearn::Value(double(0.3))}, {"shuffle", mojolearn::Value(false)}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 37LL, 0LL, function_280_0_a0, {}}}, {FunctionExpect{"arrays_train_0", function_280_0_e0, 25, 0.0, nullptr, MOJOLEARN_DTYPE_F64, false, {}}, FunctionExpect{"arrays_test_0", function_280_0_e1, 12, 0.0, nullptr, MOJOLEARN_DTYPE_F64, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False)", mojolearn::Keywords{{"shuffle", mojolearn::Value(false)}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_280_1_a0, {}}, FunctionArray{"stratify", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_280_1_a1, {}}}, {}, "Stratified train/test split is not implemented for shuffle=False"},
+                                 FunctionCase{"core/msel_split_plan_run.mojo:1246-1249 (`msel_shuffle_sizes_run`, the door's body through `msel_sizes_of`, bindings/msel_split_door.mojo:1484; audit p3-f8)", mojolearn::Keywords{{"test_size", mojolearn::Value(double(1.5))}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_280_2_a0, {}}}, {}, "test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range"},
+                                 FunctionCase{"bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)", mojolearn::Keywords{{"test_size", mojolearn::Value(std::int64_t(2LL))}, {"shuffle", mojolearn::Value(false)}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 6LL, 2LL, function_280_3_a0, {}}, FunctionArray{"arrays", MOJOLEARN_DTYPE_I64, 6LL, 0LL, function_280_3_a1, {}}}, {FunctionExpect{"arrays_train_0", function_280_3_e0, 8, 0.0, nullptr, MOJOLEARN_DTYPE_F64, true, {std::int64_t(4LL), std::int64_t(2LL)}}, FunctionExpect{"arrays_test_0", function_280_3_e1, 4, 0.0, nullptr, MOJOLEARN_DTYPE_F64, true, {std::int64_t(2LL), std::int64_t(2LL)}}, FunctionExpect{"arrays_train_1", function_280_3_e2, 4, 0.0, nullptr, MOJOLEARN_DTYPE_I64, true, {std::int64_t(4LL)}}, FunctionExpect{"arrays_test_1", function_280_3_e3, 2, 0.0, nullptr, MOJOLEARN_DTYPE_I64, true, {std::int64_t(2LL)}}}, nullptr},
+                                 FunctionCase{"bindings/msel_split_door.mojo:1464-1465 (no array given; audit-p3-f8 R2-F8e' min_text)", mojolearn::Keywords{{"test_size", mojolearn::Value(double(0.3))}}, {}, {}, "At least one array required as input"},
+                                 FunctionCase{"bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})", mojolearn::Keywords{}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_280_5_a0, {}}, FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_280_5_a1, {}}, FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_280_5_a2, {}}}, {}, "Found input variables with inconsistent numbers of samples: [3, 2, 3]"}}});
     out.push_back(FunctionEntry{"model_selection.get_scorer_names", nullptr, true, "TypeError: get_scorer_names() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
                                 true, 0,
@@ -5636,8 +5730,16 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "eps", mojolearn::Value(mojolearn::none), "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got None",
                                 true, 6,
                                 {FunctionCase{"bindings/neuralops_door.mojo:481-485 `_vector` (bias1 of another length)", mojolearn::Keywords{}, {FunctionArray{"grad_out", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_290_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_290_0_a1, {}}, FunctionArray{"edge_index", MOJOLEARN_DTYPE_I32, 2LL, 1LL, function_290_0_a2, {}}, FunctionArray{"weight1", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_290_0_a3, {}}, FunctionArray{"bias1", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_290_0_a4, {}}, FunctionArray{"weight2", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_290_0_a5, {}}}, {}, "ValueError: mojolearn.neuralops.gin_conv_backward: bias1 must have 1 entries, got (2,)"}}});
-    out.push_back(FunctionEntry{"neuralops.mpnn", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
-    out.push_back(FunctionEntry{"neuralops.mpnn_backward", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"neuralops.mpnn", nullptr, false, "TypeError: mpnn() got an unexpected keyword argument 'bogus'",
+                                true, "aggr", mojolearn::Value("max"), "ValueError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean', got 'max'",
+                                true, 2,
+                                {FunctionCase{"bindings/neuralops_door.mojo:771-773 (a graph record with no molecule), the record as the named list graph.<column>", mojolearn::Keywords{}, {FunctionArray{"graph.atom_ptr", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a0, {}}, FunctionArray{"graph.atomic_num", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a1, {}}, FunctionArray{"graph.formal_charge", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a2, {}}, FunctionArray{"graph.is_aromatic", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a3, {}}, FunctionArray{"graph.num_hs", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a4, {}}, FunctionArray{"graph.bond_begin", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a5, {}}, FunctionArray{"graph.bond_end", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a6, {}}, FunctionArray{"graph.bond_type", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_0_a7, {}}, FunctionArray{"params.lin0.weight", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_291_0_a8, {}}}, {}, "ValueError: mojolearn.neuralops.mpnn: the graph has no molecules"},
+                                 FunctionCase{"bindings/neuralops_door.mojo:808-812 (params without 'lin0.bias'); one molecule of two carbons and one bond, valid: the refusal comes from the name index of the named list (audit P3-F4: the lane's 18 stand-in arrays could not express a missing key)", mojolearn::Keywords{}, {FunctionArray{"graph.atom_ptr", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_1_a0, {}}, FunctionArray{"graph.atomic_num", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_1_a1, {}}, FunctionArray{"graph.formal_charge", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_1_a2, {}}, FunctionArray{"graph.is_aromatic", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_1_a3, {}}, FunctionArray{"graph.num_hs", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_1_a4, {}}, FunctionArray{"graph.bond_begin", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_1_a5, {}}, FunctionArray{"graph.bond_end", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_1_a6, {}}, FunctionArray{"graph.bond_type", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_1_a7, {}}, FunctionArray{"params.lin0.weight", MOJOLEARN_DTYPE_F32, 1LL, 16LL, function_291_1_a8, {}}}, {}, "ValueError: mojolearn.neuralops.mpnn: params has no 'lin0.bias'"},
+                                 FunctionCase{"bindings/neuralops_door.mojo:802-804 (params that is not a dict: here an item under the plain key 'params', a list's form)", mojolearn::Keywords{}, {FunctionArray{"graph.atom_ptr", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_2_a0, {}}, FunctionArray{"graph.atomic_num", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_2_a1, {}}, FunctionArray{"graph.formal_charge", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_2_a2, {}}, FunctionArray{"graph.is_aromatic", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_2_a3, {}}, FunctionArray{"graph.num_hs", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_291_2_a4, {}}, FunctionArray{"graph.bond_begin", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_2_a5, {}}, FunctionArray{"graph.bond_end", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_2_a6, {}}, FunctionArray{"graph.bond_type", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_291_2_a7, {}}, FunctionArray{"params", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_291_2_a8, {}}}, {}, "TypeError: mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its state_dict names: lin0.weight, ...)"}}});
+    out.push_back(FunctionEntry{"neuralops.mpnn_backward", nullptr, false, "TypeError: mpnn_backward() got an unexpected keyword argument 'bogus'",
+                                true, "steps", mojolearn::Value(1.5), "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got 1.5",
+                                true, 3,
+                                {FunctionCase{"bindings/neuralops_door.mojo:734-737 (a graph record without its atomic_num column)", mojolearn::Keywords{}, {FunctionArray{"grad_out", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_292_0_a0, {}}, FunctionArray{"graph.atom_ptr", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_292_0_a1, {}}, FunctionArray{"params.lin0.weight", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_292_0_a2, {}}}, {}, "TypeError: mojolearn.neuralops.mpnn_backward: graph must be a molecular graph record (mojolearn.chem.read_smiles); it has no atomic_num"}}});
     out.push_back(FunctionEntry{"neuralops.spectral_conv1d", nullptr, false, "TypeError: spectral_conv1d() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 2,
@@ -5726,7 +5828,14 @@ inline std::vector<FunctionEntry> function_entries() {
                                 {FunctionCase{"property: u = 0 is a fixed point of the viscous Burgers equation (every term vanishes), exactly in the spectral scheme", mojolearn::Keywords{{"viscosity", mojolearn::Value(double(0.1))}, {"dt", mojolearn::Value(double(0.01))}, {"steps", mojolearn::Value(std::int64_t(3LL))}}, {FunctionArray{"u0", MOJOLEARN_DTYPE_F64, 8LL, 0LL, function_308_0_a0, {std::int64_t(8LL)}}}, {FunctionExpect{"u", function_308_0_e0, 8, 0.0, nullptr, -1, true, {std::int64_t(8LL)}}}, nullptr},
                                  FunctionCase{"pde/pde_run.mojo:71-75 pde_nonnegative (bindings/pde_door.mojo:386); Mojo prints -1.0", mojolearn::Keywords{{"viscosity", mojolearn::Value(double(-1.0))}, {"dt", mojolearn::Value(double(0.01))}, {"steps", mojolearn::Value(std::int64_t(1LL))}}, {FunctionArray{"u0", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_308_1_a0, {std::int64_t(4LL)}}}, {}, "ValueError: mojolearn.pde.spectral_burgers: viscosity must be >= 0, got -1.0"},
                                  FunctionCase{"pde/pde_run.mojo:128-133 pde_check_shape (bindings/pde_door.mojo:382, max_rank 1): a 2-D u0 is refused in Python's words", mojolearn::Keywords{{"viscosity", mojolearn::Value(double(0.1))}, {"dt", mojolearn::Value(double(0.01))}, {"steps", mojolearn::Value(std::int64_t(1LL))}}, {FunctionArray{"u0", MOJOLEARN_DTYPE_F64, 2LL, 2LL, function_308_2_a0, {std::int64_t(2LL), std::int64_t(2LL)}}}, {}, "ValueError: mojolearn.pde.spectral_burgers: u0 must have 1 to 1 axes, got shape (2, 2)"}}});
-    out.push_back(FunctionEntry{"pharmacometrics.simulate", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"pharmacometrics.simulate", nullptr, false, "TypeError: simulate() got an unexpected keyword argument 'bogus'",
+                                true, "model", mojolearn::Value(std::int64_t(1LL)), "TypeError: simulate: model must be a string",
+                                true, 1,
+                                {FunctionCase{"bindings/pkpd_native_door.mojo:416-500 (an unknown model)", mojolearn::Keywords{{"model", mojolearn::Value("four_compartment")}}, {FunctionArray{"time", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_309_0_a0, {}}}, {}, "ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or 'three_compartment_oral'"},
+                                 FunctionCase{"bindings/pkpd_native_door.mojo:436-445 (model='linear' without rate_matrix)", mojolearn::Keywords{}, {FunctionArray{"time", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_309_1_a0, {}}}, {}, "ValueError: simulate: model='linear' requires rate_matrix"},
+                                 FunctionCase{"derived: model='linear', one state, rate_matrix (1, 1) = [[-0.5]] (dx/dt = K x, K[i, j] = d x_i / d x_j: bindings/pkpd_native_door.mojo:623), initial (1,) = [10] (shared, the door's (width,)), no doses: x(t) = 10 exp(-0.5 t) at t = 0, 1, 2: 10, 6.0653066, 3.6787944; amounts (3, 1), one subject", mojolearn::Keywords{}, {FunctionArray{"time", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_309_2_a0, {}}, FunctionArray{"rate_matrix", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_309_2_a1, {std::int64_t(1LL), std::int64_t(1LL)}}, FunctionArray{"initial", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_309_2_a2, {std::int64_t(1LL)}}}, {FunctionExpect{"amounts", function_309_2_e0, 3, 0.0001, nullptr, -1, true, {std::int64_t(3LL), std::int64_t(1LL)}}, FunctionExpect{"subject_starts", function_309_2_e1, 1, 0.0, nullptr, -1, true, {std::int64_t(1LL)}}}, nullptr},
+                                 FunctionCase{"bindings/pkpd_native_door.mojo:328-336 (_per_subject by RANK: two subjects and bioavailability (1, 1) is 2-D and not (2, 1): Python refuses; the lane read a one-row matrix as the shared (width,) row)", mojolearn::Keywords{}, {FunctionArray{"time", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_309_3_a0, {}}, FunctionArray{"id", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_309_3_a1, {}}, FunctionArray{"rate_matrix", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_309_3_a2, {std::int64_t(1LL), std::int64_t(1LL)}}, FunctionArray{"bioavailability", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_309_3_a3, {std::int64_t(1LL), std::int64_t(1LL)}}}, {}, "ValueError: simulate: bioavailability must have shape (1,) or (2, 1)"},
+                                 FunctionCase{"bindings/pkpd_native_door.mojo:611-614 (a term's index count, from the caller's stated term shape: michaelis_menten takes 1 index, 2 given)", mojolearn::Keywords{{"terms", mojolearn::Value::texts({std::string("michaelis_menten")})}}, {FunctionArray{"time", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_309_4_a0, {}}, FunctionArray{"rate_matrix", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_309_4_a1, {std::int64_t(1LL), std::int64_t(1LL)}}, FunctionArray{"term_shapes", MOJOLEARN_DTYPE_I64, 1LL, 4LL, function_309_4_a2, {}}, FunctionArray{"term_indices", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_309_4_a3, {}}, FunctionArray{"term_values", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_309_4_a4, {}}}, {}, "ValueError: simulate: a michaelis_menten term takes 1 indices"}}});
     out.push_back(FunctionEntry{"pharmacometrics.vpc", nullptr, false, "TypeError: vpc() got an unexpected keyword argument 'bogus'",
                                 true, "bin_mid", mojolearn::Value(std::int64_t(1LL)), "TypeError: mojolearn vpc: bin_mid must be a str, got int",
                                 true, 3,
@@ -5868,7 +5977,12 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "n", mojolearn::Value(10.0), "TypeError: mojolearn resample: n must be an int, got float",
                                 true, 0,
                                 {FunctionCase{"bindings/linalg_ops_resample_door.mojo:147-152 rs_int (where 'resample', bindings/linalg_ops_resample_door.mojo:524)", mojolearn::Keywords{{"n", mojolearn::Value(double(10.0))}}, {}, {}, "TypeError: mojolearn resample: n must be an int, got float"}}});
-    out.push_back(FunctionEntry{"resample.resample", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"resample.resample", nullptr, false, "TypeError: resample() got an unexpected keyword argument 'bogus'",
+                                true, "random_state", mojolearn::Value(1.5), "TypeError: mojolearn resample: random_state must be an int",
+                                true, 0,
+                                {FunctionCase{"bindings/resample_rows_operation_pyapi_pack.mojo:28-30 (stratify refused by name)", mojolearn::Keywords{{"stratify", mojolearn::Value::numbers({0.0, 1.0, 0.0})}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_339_0_a0, {}}}, {}, "mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream"},
+                                 FunctionCase{"audit p3-f6a (the array list, N6'): bindings/resample_rows_operation_pyapi_pack.mojo:58-77 with n = 1, replace=False, n_samples None: the one row drawn is row 0 of every array, its bytes as given in its own dtype (an int32 array comes back int32, a float64 one float64; the lane cast every array to float64)", mojolearn::Keywords{{"replace", mojolearn::Value(false)}}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_339_1_a0, {}}, FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_339_1_a1, {}}}, {FunctionExpect{"arrays_resampled_0", function_339_1_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"arrays_resampled_1", function_339_1_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/resample_rows_operation_pyapi_pack.mojo:51-53 (every array's rows compared, Python's list of lengths printed)", mojolearn::Keywords{}, {FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_339_2_a0, {}}, FunctionArray{"arrays", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_339_2_a1, {}}}, {}, "mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]"}}});
     out.push_back(FunctionEntry{"numeric_mode", nullptr, false, "TypeError: numeric_mode() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
                                 true, 0,

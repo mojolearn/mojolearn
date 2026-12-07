@@ -3533,7 +3533,7 @@ _F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'}, dtypes={'a'
 _FD_F_linalg_matmul = (False, False, None, True, None)
 
 
-def matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
+def linalg__matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
     """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
     the identical build is required.
 
@@ -3558,10 +3558,13 @@ def matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg
     """
     return _function_call(_F_linalg_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_matmul[0]), ('transpose_b', transpose_b, _FD_F_linalg_matmul[1]), ('identical', identical, _FD_F_linalg_matmul[3]), ('device', device, _FD_F_linalg_matmul[4])), (('product', out),))
 
+
+linalg__matmul.__name__ = linalg__matmul.__qualname__ = 'matmul'
+
 _F_linalg_numeric_mode = _Function('linalg.numeric_mode', {})
 
 
-def numeric_mode():
+def linalg__numeric_mode():
     """The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
 
     Parameters
@@ -3572,6 +3575,9 @@ def numeric_mode():
     its output
     """
     return _function_call(_F_linalg_numeric_mode, (), ())
+
+
+linalg__numeric_mode.__name__ = linalg__numeric_mode.__qualname__ = 'numeric_mode'
 
 _F_linalg_profile = _Function('linalg.profile', {}, result_object=True)
 
@@ -3608,7 +3614,7 @@ _F_linalg_to_bf16 = _Function('linalg.to_bf16', {}, dtypes={'x': ('F32',)})
 _FD_F_linalg_to_bf16 = (None,)
 
 
-def to_bf16(x, *, device=_FD_F_linalg_to_bf16[0]):
+def linalg__to_bf16(x, *, device=_FD_F_linalg_to_bf16[0]):
     """Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
 
     Parameters
@@ -3623,11 +3629,14 @@ def to_bf16(x, *, device=_FD_F_linalg_to_bf16[0]):
     """
     return _function_call(_F_linalg_to_bf16, (('x', x),), (('device', device, _FD_F_linalg_to_bf16[0]),))
 
+
+linalg__to_bf16.__name__ = linalg__to_bf16.__qualname__ = 'to_bf16'
+
 _F_linalg_from_bf16 = _Function('linalg.from_bf16', {}, dtypes={'bits': ('BF16',)})
 _FD_F_linalg_from_bf16 = (None,)
 
 
-def from_bf16(bits, *, device=_FD_F_linalg_from_bf16[0]):
+def linalg__from_bf16(bits, *, device=_FD_F_linalg_from_bf16[0]):
     """Bfloat16 bits to float32, exactly.
 
     Parameters
@@ -3641,6 +3650,9 @@ def from_bf16(bits, *, device=_FD_F_linalg_from_bf16[0]):
     its output
     """
     return _function_call(_F_linalg_from_bf16, (('bits', bits),), (('device', device, _FD_F_linalg_from_bf16[0]),))
+
+
+linalg__from_bf16.__name__ = linalg__from_bf16.__qualname__ = 'from_bf16'
 
 _F_linalg_quantize_int8 = _Function('linalg.quantize_int8', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_quantize_int8 = (None,)
@@ -3686,7 +3698,7 @@ _F_linalg_matmul_bf16 = _Function('linalg.matmul_bf16', {'out': 'array|None'}, d
 _FD_F_linalg_matmul_bf16 = (False, False, None, None)
 
 
-def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transpose_b=_FD_F_linalg_matmul_bf16[1], out=_FD_F_linalg_matmul_bf16[2], device=_FD_F_linalg_matmul_bf16[3]):
+def linalg__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transpose_b=_FD_F_linalg_matmul_bf16[1], out=_FD_F_linalg_matmul_bf16[2], device=_FD_F_linalg_matmul_bf16[3]):
     """Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile
     mojolearn.identical.gemm.bf16f32.v1.
 
@@ -3708,6 +3720,9 @@ def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transpose_b=_F
     its output
     """
     return _function_call(_F_linalg_matmul_bf16, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_matmul_bf16[0]), ('transpose_b', transpose_b, _FD_F_linalg_matmul_bf16[1]), ('device', device, _FD_F_linalg_matmul_bf16[3])), (('product', out),))
+
+
+linalg__matmul_bf16.__name__ = linalg__matmul_bf16.__qualname__ = 'matmul_bf16'
 
 _F_linalg_matmul_int8 = _Function('linalg.matmul_int8', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'a_exponents': ('I32',), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b_exponents': ('I32',)})
 _FD_F_linalg_matmul_int8 = (None, None)
@@ -3889,7 +3904,7 @@ _F_linalg_expm = _Function('linalg.expm', {}, dtypes={'A': ('F32',)})
 _FD_F_linalg_expm = (None, None)
 
 
-def expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
+def linalg__expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
     """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
     matrices up to 17 x 17.
 
@@ -3907,11 +3922,14 @@ def expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
     """
     return _function_call(_F_linalg_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_linalg_expm[0]), ('device', device, _FD_F_linalg_expm[1])))
 
+
+linalg__expm.__name__ = linalg__expm.__qualname__ = 'expm'
+
 _F_linalg_expm_multiply = _Function('linalg.expm_multiply', {'t': 'float|array|None'}, dtypes={'A': ('F32',), 'B': ('F32',), 'u': ('F32',)})
 _FD_F_linalg_expm_multiply = (None, None, None, None, None, None, None, None)
 
 
-def expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_expm_multiply[1], num=_FD_F_linalg_expm_multiply[2], endpoint=_FD_F_linalg_expm_multiply[3], traceA=_FD_F_linalg_expm_multiply[4], *, t=_FD_F_linalg_expm_multiply[5], u=None, numeric_mode=_FD_F_linalg_expm_multiply[6], device=_FD_F_linalg_expm_multiply[7]):
+def linalg__expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_expm_multiply[1], num=_FD_F_linalg_expm_multiply[2], endpoint=_FD_F_linalg_expm_multiply[3], traceA=_FD_F_linalg_expm_multiply[4], *, t=_FD_F_linalg_expm_multiply[5], u=None, numeric_mode=_FD_F_linalg_expm_multiply[6], device=_FD_F_linalg_expm_multiply[7]):
     """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
     time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 
@@ -3942,6 +3960,9 @@ def expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_e
     its output
     """
     return _function_call(_F_linalg_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_linalg_expm_multiply[0]), ('stop', stop, _FD_F_linalg_expm_multiply[1]), ('num', num, _FD_F_linalg_expm_multiply[2]), ('endpoint', endpoint, _FD_F_linalg_expm_multiply[3]), ('traceA', traceA, _FD_F_linalg_expm_multiply[4]), ('t', t, _FD_F_linalg_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_linalg_expm_multiply[6]), ('device', device, _FD_F_linalg_expm_multiply[7])))
+
+
+linalg__expm_multiply.__name__ = linalg__expm_multiply.__qualname__ = 'expm_multiply'
 
 _F_linalg_fast_matmul_fused = _Function('linalg_fast.matmul_fused', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'bias': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'residual': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_fast_matmul_fused = (None, False, False, None, None)
@@ -4007,7 +4028,7 @@ def has_bf16():
 _F_linalg_fast_to_bf16 = _Function('linalg_fast.to_bf16', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 
 
-def to_bf16(x):
+def linalg_fast__to_bf16(x):
     """Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
 
     Parameters
@@ -4020,10 +4041,13 @@ def to_bf16(x):
     """
     return _function_call(_F_linalg_fast_to_bf16, (('x', x),), ())
 
+
+linalg_fast__to_bf16.__name__ = linalg_fast__to_bf16.__qualname__ = 'to_bf16'
+
 _F_linalg_fast_from_bf16 = _Function('linalg_fast.from_bf16', {}, dtypes={'bits': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 
 
-def from_bf16(bits):
+def linalg_fast__from_bf16(bits):
     """Bfloat16 bits to float32 on the Apple fast GPU kernel.
 
     Parameters
@@ -4036,11 +4060,14 @@ def from_bf16(bits):
     """
     return _function_call(_F_linalg_fast_from_bf16, (('bits', bits),), ())
 
+
+linalg_fast__from_bf16.__name__ = linalg_fast__from_bf16.__qualname__ = 'from_bf16'
+
 _F_linalg_fast_matmul_bf16 = _Function('linalg_fast.matmul_bf16', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_fast_matmul_bf16 = (False, False, None)
 
 
-def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[0], transpose_b=_FD_F_linalg_fast_matmul_bf16[1], out=_FD_F_linalg_fast_matmul_bf16[2]):
+def linalg_fast__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[0], transpose_b=_FD_F_linalg_fast_matmul_bf16[1], out=_FD_F_linalg_fast_matmul_bf16[2]):
     """Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32
     output, no identity claim.
 
@@ -4061,11 +4088,14 @@ def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[0], transpose
     """
     return _function_call(_F_linalg_fast_matmul_bf16, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_fast_matmul_bf16[0]), ('transpose_b', transpose_b, _FD_F_linalg_fast_matmul_bf16[1])), (('product', out),))
 
+
+linalg_fast__matmul_bf16.__name__ = linalg_fast__matmul_bf16.__qualname__ = 'matmul_bf16'
+
 _F_matmul = _Function('matmul', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_matmul = (False, False, None, True, None)
 
 
-def matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[1], out=_FD_F_matmul[2], identical=_FD_F_matmul[3], device=_FD_F_matmul[4]):
+def _top__matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[1], out=_FD_F_matmul[2], identical=_FD_F_matmul[3], device=_FD_F_matmul[4]):
     """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
     the identical build is required.
 
@@ -4089,6 +4119,9 @@ def matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[1], ou
     its output
     """
     return _function_call(_F_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_matmul[0]), ('transpose_b', transpose_b, _FD_F_matmul[1]), ('identical', identical, _FD_F_matmul[3]), ('device', device, _FD_F_matmul[4])), (('product', out),))
+
+
+_top__matmul.__name__ = _top__matmul.__qualname__ = 'matmul'
 
 _F_lowbit_unpack = _Function('lowbit.unpack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
 _FD_F_lowbit_unpack = ('weights', None)
@@ -8333,7 +8366,7 @@ _F_pharmacometrics_expm = _Function('pharmacometrics.expm', {}, dtypes={'A': ('F
 _FD_F_pharmacometrics_expm = (None, None)
 
 
-def expm(A, *, numeric_mode=_FD_F_pharmacometrics_expm[0], device=_FD_F_pharmacometrics_expm[1]):
+def pharmacometrics__expm(A, *, numeric_mode=_FD_F_pharmacometrics_expm[0], device=_FD_F_pharmacometrics_expm[1]):
     """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
     matrices up to 17 x 17.
 
@@ -8351,11 +8384,14 @@ def expm(A, *, numeric_mode=_FD_F_pharmacometrics_expm[0], device=_FD_F_pharmaco
     """
     return _function_call(_F_pharmacometrics_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm[0]), ('device', device, _FD_F_pharmacometrics_expm[1])))
 
+
+pharmacometrics__expm.__name__ = pharmacometrics__expm.__qualname__ = 'expm'
+
 _F_pharmacometrics_expm_multiply = _Function('pharmacometrics.expm_multiply', {'t': 'float|array|None'}, dtypes={'A': ('F32',), 'B': ('F32',), 'u': ('F32',)})
 _FD_F_pharmacometrics_expm_multiply = (None, None, None, None, None, None, None, None)
 
 
-def expm_multiply(A, B, start=_FD_F_pharmacometrics_expm_multiply[0], stop=_FD_F_pharmacometrics_expm_multiply[1], num=_FD_F_pharmacometrics_expm_multiply[2], endpoint=_FD_F_pharmacometrics_expm_multiply[3], traceA=_FD_F_pharmacometrics_expm_multiply[4], *, t=_FD_F_pharmacometrics_expm_multiply[5], u=None, numeric_mode=_FD_F_pharmacometrics_expm_multiply[6], device=_FD_F_pharmacometrics_expm_multiply[7]):
+def pharmacometrics__expm_multiply(A, B, start=_FD_F_pharmacometrics_expm_multiply[0], stop=_FD_F_pharmacometrics_expm_multiply[1], num=_FD_F_pharmacometrics_expm_multiply[2], endpoint=_FD_F_pharmacometrics_expm_multiply[3], traceA=_FD_F_pharmacometrics_expm_multiply[4], *, t=_FD_F_pharmacometrics_expm_multiply[5], u=None, numeric_mode=_FD_F_pharmacometrics_expm_multiply[6], device=_FD_F_pharmacometrics_expm_multiply[7]):
     """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
     time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 
@@ -8386,6 +8422,9 @@ def expm_multiply(A, B, start=_FD_F_pharmacometrics_expm_multiply[0], stop=_FD_F
     its output
     """
     return _function_call(_F_pharmacometrics_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_pharmacometrics_expm_multiply[0]), ('stop', stop, _FD_F_pharmacometrics_expm_multiply[1]), ('num', num, _FD_F_pharmacometrics_expm_multiply[2]), ('endpoint', endpoint, _FD_F_pharmacometrics_expm_multiply[3]), ('traceA', traceA, _FD_F_pharmacometrics_expm_multiply[4]), ('t', t, _FD_F_pharmacometrics_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm_multiply[6]), ('device', device, _FD_F_pharmacometrics_expm_multiply[7])))
+
+
+pharmacometrics__expm_multiply.__name__ = pharmacometrics__expm_multiply.__qualname__ = 'expm_multiply'
 
 _F_pharmacometrics_read_nmtran = _Function('pharmacometrics.read_nmtran', {}, json_outputs=('value',))
 
@@ -9234,7 +9273,7 @@ def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resamp
 _F_numeric_mode = _Function('numeric_mode', {}, json_outputs=('value',))
 
 
-def numeric_mode():
+def _top__numeric_mode():
     """The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one
     mode, so this is also the mode every estimator of it runs in.
 
@@ -9246,6 +9285,9 @@ def numeric_mode():
     its output
     """
     return _function_call(_F_numeric_mode, (), ())
+
+
+_top__numeric_mode.__name__ = _top__numeric_mode.__qualname__ = 'numeric_mode'
 
 _F_vendor = _Function('vendor', {}, json_outputs=('value',))
 
@@ -11464,7 +11506,7 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -11476,8 +11518,8 @@ FUNCTIONS = {
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
     'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
     'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
-    'linalg': {'matmul': matmul, 'numeric_mode': numeric_mode, 'profile': profile, 'require_identical': require_identical, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': expm, 'expm_multiply': expm_multiply},
-    'linalg_fast': {'matmul_fused': matmul_fused, 'has_fused': has_fused, 'has_bf16': has_bf16, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'matmul_bf16': matmul_bf16},
+    'linalg': {'matmul': linalg__matmul, 'numeric_mode': linalg__numeric_mode, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'expm_multiply': linalg__expm_multiply},
+    'linalg_fast': {'matmul_fused': matmul_fused, 'has_fused': has_fused, 'has_bf16': has_bf16, 'to_bf16': linalg_fast__to_bf16, 'from_bf16': linalg_fast__from_bf16, 'matmul_bf16': linalg_fast__matmul_bf16},
     'lowbit': {'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
     'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
@@ -11487,7 +11529,7 @@ FUNCTIONS = {
     'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
     'optimize': {'solve_qp': solve_qp, 'linprog': linprog},
     'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
-    'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'expm': expm, 'expm_multiply': expm_multiply, 'read_nmtran': read_nmtran},
+    'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'expm': pharmacometrics__expm, 'expm_multiply': pharmacometrics__expm_multiply, 'read_nmtran': read_nmtran},
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
     'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier},
     'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample},

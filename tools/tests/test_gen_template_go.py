@@ -97,7 +97,7 @@ def test_every_class_has_its_wrapper_and_the_package_version():
 def test_construct_input_data_fits_in_the_constructor():
     text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
     assert "func NewT(data Array, opts ...Option) (*T, error)" in text
-    assert "m.fit(tConstructFitMethod, data, nil, nil)" in text
+    assert "m_.fit(tConstructFitMethod, data, nil, nil)" in text
     assert "func (e *T) Fit(" not in text
 
 
@@ -175,8 +175,8 @@ def test_array_lists_and_any_rank():
     f = function(arrays=arrays, outputs=[{"name": "y", "kind": "array", "dtype": "as_item", "list": True}])
     text = render(manifest(functions=[f]))[FUNCTIONS]
     assert "func MF(xs []Array, named []NamedArray, opts ...Option) (Outputs, error)" in text
-    assert 'arrays = appendList(arrays, "xs", xs, rankAsGiven)' in text
-    assert 'arrays = appendNamed(arrays, "named", named, rankAsGiven)' in text
+    assert 'arrays_ = appendList(arrays_, "xs", xs, rankAsGiven)' in text
+    assert 'arrays_ = appendNamed(arrays_, "named", named, rankAsGiven)' in text
     assert 'lists: true' in text
 
 
