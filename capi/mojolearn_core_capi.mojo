@@ -1756,7 +1756,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
                 if size < 0:
                     return _Named.refused(what + ": " + named[i] + " is BYTES with a negative length at item "
                         + String(k))
-                items.append(String(StringSlice(unsafe_from_utf8=Span(ptr=MutPointer[UInt8, MutUntrackedOrigin](
+                items.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=MutPointer[UInt8, MutUntrackedOrigin](
                     unsafe_from_address=b_at + offset), length=size))))
                 sizes.append(Int64(size))
                 offset += size

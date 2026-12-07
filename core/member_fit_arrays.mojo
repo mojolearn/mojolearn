@@ -92,7 +92,7 @@ def _text_values(view: MemberMatrix) raises -> List[String]:
         var stop = at
         while src[stop] != 0:  # small-loop(the bytes of one id)
             stop += 1
-        values.append(String(from_utf8=Span(ptr=src + at, length=stop - at)))
+        values.append(String(from_utf8=Span(unsafe_ptr=src + at, length=stop - at)))
         at = stop + 1
     return values^
 

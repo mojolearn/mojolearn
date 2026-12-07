@@ -1690,7 +1690,7 @@ def tok_real_params(address: Int, mut keys: List[String], mut values: List[Schem
         var sizes = List[Int64](capacity=n)
         var base = Int(v.arena.unsafe_ptr())
         for id in range(n):  # driver-loop: over vocabulary entries, once per adopted vocabulary
-            items.append(String(StringSlice(unsafe_from_utf8=Span(ptr=_U8P(unsafe_from_address=base + v.offset[id]),
+            items.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=_U8P(unsafe_from_address=base + v.offset[id]),
                                                                   length=v.length[id]))))
             sizes.append(Int64(v.length[id]))
         var tokens = SchemaValue(SCHEMA_VALUE_BYTES, Float64(n), Int64(n), String(""))
