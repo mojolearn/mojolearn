@@ -18,26 +18,40 @@ The C library's construction by name reaches `host_forest_new_named` through cor
 imports the archive load tail); no state of its own. Cost: once per construction, one copy of each array into its
 block (the import copies it once more, as a loaded file's blocks are); nothing per row."""
 from core.member_host_door import MemberNamed
-from core.member_families import MEMBER_FAMILY_EXTRA_TREES
+from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT
 from core.member_schema import schema_check_on
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_STAGE_CONSTRUCT,
 )
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.member_schema_text import schema_repr_text
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I32
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_load_state, archive_value_text,
-    ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
+    archive_value_int, archive_value_float, archive_value_none, archive_members_of, archive_saved_text,
+    archive_c_refusal, archive_block_of, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
+)
+from core.archive_member_trees import archive_load_forest
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_reader import (
+    NativeArchivePlan, native_archive_forest_plan, native_archive_forest_device, native_archive_text_check,
+    native_archive_gbdt_plan, native_archive_gbdt_text_plan, archive_utf8_text, archive_i64, archive_f64,
+    ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_META, ARCHIVE_GBDT_BIAS, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES,
+    ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
 )
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def host_forest_serves(e: SchemaEstimator) -> Bool:
-    """The construction this file makes: HostForest (core/schema/trees_extra.json: ExtraTrees family 15, kind 2).
-    Lane audit-wire: two integer compares per construction by name; the name is compared only for that family and kind
-    (was a string compare at EVERY construction by name)."""
-    return e.family == MEMBER_FAMILY_EXTRA_TREES and e.kind == 2 and e.name == "HostForest"
+    """The constructions this file makes: HostForest (core/schema/trees_extra.json: ExtraTrees family 15, kind 2) and
+    the two saved-model files' named constructors (lane parity-classic2): "HostForest.from_file" (family 15, kind 2)
+    and "HostGBDT.from_file" (core/schema/gbdt.json: Gbdt family 16, kind 6). Lane audit-wire: two integer compares
+    per construction by name; a name is compared only for those families and kinds (no new compare for any other
+    construction: the GBDT pair is tested only after the ExtraTrees pair fails)."""
+    if e.family == MEMBER_FAMILY_EXTRA_TREES and e.kind == 2:
+        return e.name == "HostForest" or e.name == "HostForest.from_file"
+    return e.family == MEMBER_FAMILY_GBDT and e.kind == 6 and e.name == "HostGBDT.from_file"
 
 
 def _value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
@@ -83,7 +97,11 @@ def _positive_int(v: SchemaValue) -> Int:
 def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
                           values: List[SchemaValue]) raises -> MemberNamed:
     """HostForest by name (module note): the door's checks in its order and words, then the load tail. Once per
-    construction."""
+    construction. The two named constructors over a saved file (`host_forest_serves`) go to their loaders."""
+    if e.name == "HostForest.from_file":
+        return host_forest_from_file(e, keys, values)
+    if e.name == "HostGBDT.from_file":
+        return host_gbdt_from_file(e, keys, values)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var estimator = _value(e, keys, values, "estimator")
     var engine = _value(e, keys, values, "inference_engine")
@@ -166,3 +184,141 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
     # HostForest predicts on the CPU (its class doc: "a saved random forest or extra-trees model that predicts on the
     # CPU"); its `device` is the device the file recorded, kept as given and not a route (the door stores it)
     return archive_load_state(load^, ARCHIVE_DEVICE_CPU)
+
+
+# ---- the saved-model files' named constructors (lane parity-classic2, 2026-12-07) ----
+#
+# `HostForest.from_file(path)` and `HostGBDT.from_file(path)` (bindings/mojolearn/_forest_host.py:150,
+# bindings/mojolearn/_gbdt_host.py:114; the door's bindings/host_archive_native_door.mojo `host_archive_forest` :2029
+# and `host_archive_gbdt` :2145) as the schema's named constructors "HostForest.from_file" / "HostGBDT.from_file"
+# (C56: every adapter offers them from the manifest; nothing in a runtime). The core reads the file at `path` (as
+# BpeTokenizer.from_files reads its two), then the OLD HostForest / HostGBDT loader's checks in their order and words
+# (the readers core/native_archive_reader.mojo `native_archive_forest_plan` / `native_archive_gbdt_plan` /
+# `native_archive_gbdt_text_plan`, the path's place in a refusal taken by "mojolearn: the model bytes"), then THE ONE
+# LOAD TAIL (core/archive_member_common.mojo `archive_load_state`). Decision (k): a HostForest's C state is the saved
+# RandomForest* / ExtraTrees* state; a HostGBDT's is a HostGBDT state (GBDT kind 6) made by name from the file's
+# fields, so every HostGBDT read (n_trees, model_, model_sha256, approx_dim_, n_classes_) answers it as it answers a
+# HostGBDT made from its text, and the file's feature importances are set on it after (ArchiveLoad.after; the member
+# keeps its model: gbdt/gbdt_member.mojo `_import`). Cost: once per load: one read of the file, one decode of its
+# members, the loader's checks; a HostGBDT's text is parsed twice (the loader's cross-checks, then the construction's
+# hook, which the old door did once: a load-time cost only, nothing per call or per row).
+
+
+def _path_of(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> String:
+    """The construction's `path` (its kind refused by the construct stage in Python's `open` words)."""
+    schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+    var path = _value(e, keys, values, "path")
+    if path.kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: expected str, bytes or os.PathLike object, not NoneType")
+    return path.text.copy()
+
+
+def _file_bytes(path: String) raises -> List[UInt8]:
+    """The whole file at `path` (Python's `open(path, 'rb').read()` of the old loader's reader)."""
+    var data = List[UInt8]()
+    try:
+        with open(path, "r") as f:
+            data = f.read_bytes()
+    except error:
+        raise Error("OSError: mojolearn: cannot read the model file " + schema_repr_text(path) + ": " + String(error))
+    return data^
+
+
+def host_forest_from_file(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
+    """HostForest.from_file(path): the saving class looked up first (the door's `_ESTIMATORS[estimator]`: a class it
+    does not read raises Python's KeyError), the old HostForest reader's checks (`native_archive_forest_plan`: the
+    groves file's identical mode, meta, the five arrays' agreement, the classes; then the device member's refusal),
+    then the forest file's load (`archive_load_forest`: the state of the saving class on the CPU, as
+    `host_forest_new_named` makes it). Once per load."""
+    var path = _path_of(e, keys, values)
+    var bytes = _file_bytes(path)
+    var members = archive_members_of(Int(bytes.unsafe_ptr()), len(bytes))
+    var saved = archive_saved_text(members, String("estimator"))
+    var classifier = saved == "RandomForestClassifier" or saved == "ExtraTreesClassifier"
+    if not (classifier or saved == "RandomForestRegressor" or saved == "ExtraTreesRegressor"):
+        raise Error("KeyError: " + schema_repr_text(saved))
+    var tag = archive_saved_text(members, String("format"))
+    var family_tag = String("mojolearn-extratrees-1") if saved.startswith("ExtraTrees") else String(
+        "mojolearn-randomforest-1")
+    var groves = tag == family_tag + "-parallel-groves-1"
+    if tag != family_tag and not groves:
+        raise Error("ValueError: mojolearn: the model bytes were saved by " + saved + ", which " + tag
+            + " does not hold")
+    try:
+        var plan = native_archive_forest_plan(members, False, 0, groves, classifier)
+        native_archive_forest_device(members, plan, False, 0)
+    except error:
+        raise Error(archive_c_refusal(String(error), members, List[List[String]]()))
+    var load = archive_load_forest(members, tag)
+    var made = archive_load_state(load^, ARCHIVE_DEVICE_CPU)
+    _ = members  # the import blocks borrow the decoded members' words: kept alive past the load
+    _ = len(bytes)  # the decoded members view the file's bytes: kept alive past the load
+    return made^
+
+
+def host_gbdt_from_file(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
+    """HostGBDT.from_file(path): the loss's refusals, the saving class looked up (the door's
+    `GBDT_ESTIMATORS[estimator]`: KeyError for a class it does not read; OrderedRMSE and ExperimentalTwoLevelFeatureFreq
+    save RMSE only), the old HostGBDT reader (`native_archive_gbdt_plan`, then `native_archive_gbdt_text_plan`: the
+    parse and its meta / bias agreements, the saved numeric_mode, the category map and importances), then a HostGBDT
+    made by name from the file's fields (estimator, loss, text, n_features_in, approx_dim, n_classes, numeric_mode,
+    bias, category_map: the door's PACK), its importances set after. Once per load."""
+    var path = _path_of(e, keys, values)
+    var bytes = _file_bytes(path)
+    var members = archive_members_of(Int(bytes.unsafe_ptr()), len(bytes))
+    var tables = List[List[String]]()
+    try:
+        native_archive_text_check(members, String("loss"), False, 0)
+    except error:
+        raise Error(archive_c_refusal(String(error), members, tables))
+    var saved = archive_saved_text(members, String("estimator"))
+    var any_loss = saved == "GradientBoosting"
+    if not (any_loss or saved == "OrderedRMSE" or saved == "ExperimentalTwoLevelFeatureFreq"):
+        raise Error("KeyError: " + schema_repr_text(saved))
+    var losses = List[String]()
+    if not any_loss:
+        losses.append(String("RMSE"))
+    var plan = NativeArchivePlan()
+    var text = String("")
+    try:
+        plan = native_archive_gbdt_plan(members, False, 0, saved, losses, any_loss)
+        text = archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]])
+        _ = native_archive_gbdt_text_plan(members, plan, False, 0, String(""), True, String(""))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, tables))
+    ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
+    var load = ArchiveLoad(String("HostGBDT"))
+    load.put(String("estimator"), archive_value_text(saved))
+    load.put(String("loss"), archive_value_text(plan.texts[0]))
+    load.put(String("text"), archive_value_text(text))
+    load.put(String("n_features_in"), archive_value_int(archive_i64(meta, 0)))
+    load.put(String("approx_dim"), archive_value_int(archive_i64(meta, 1)))
+    var classes = plan.ints[0]
+    load.put(String("n_classes"), archive_value_none() if classes < 0 else archive_value_int(classes))
+    # the file's numeric_mode as the door keeps it (its text, or None); a HostGBDT predicts on the CPU engine either
+    # way, so the load is made in the library's own mode (mode 1: no fast-file refusal, as the door refused none)
+    if (plan.flags & ARCHIVE_MODE_FAST) != 0:
+        load.put(String("numeric_mode"), archive_value_text(String("fast")))
+    elif (plan.flags & ARCHIVE_MODE_IDENTICAL) != 0:
+        load.put(String("numeric_mode"), archive_value_text(String("identical")))
+    load.mode = 1
+    load.put(String("bias"), archive_value_float(archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0)))
+    var category = plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]
+    if category >= 0:
+        # the map's exact int64 words (an INTEGERS value: core/gbdt_schema.mojo `_category_map_words` reads `exact`)
+        ref words = members[category]
+        var value = SchemaValue(SCHEMA_VALUE_ARRAY, 0.0, String(""))
+        for k in range(words.layout.count):  # small-loop(the category map's words, once per load)
+            var word = archive_i64(words, k)
+            value.exact.append(Int64(word))
+            value.numbers.append(Float64(word))
+        load.put(String("category_map"), value^)
+    var importances = plan.blocks[ARCHIVE_GBDT_IMPORTANCES]
+    if importances >= 0:
+        ref imp = members[importances]
+        load.after.append(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, imp, 1, imp.layout.count))
+    # HostGBDT takes no device (CPU inference only: its schema's devices); the library's own route
+    var made = archive_load_state(load^, ARCHIVE_DEVICE_DEFAULT)
+    _ = members  # the importances block borrows the decoded member's words: kept alive past the load
+    _ = len(bytes)
+    return made^

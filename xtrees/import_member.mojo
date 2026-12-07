@@ -23,6 +23,11 @@ Views: X dense row-major host float32 (NaN a missing value). PREDICT writes, by 
 n x (1 or k)), the leaf ids (int32, n x trees in range) or the contributions (float32, n x k (d + 1), or with
 pred_interactions n x k (d + 1)^2: the C form flattens XGBoost's rank-3 / rank-4 layouts row-major per row).
 EXPORT MEMBER_BLOCK_SCALARS: float64 [n_features_in_, n_outputs_, n_trees_, n_iterations_, n_classes_].
+EXPORT by name only (lane parity-classic2: the door's `_construct` :140-186 fields, kept at NEW from the glue's
+XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NUL-ended UTF-8 value, MEMBER_U8),
+IMPORT_BLOCK_FORMAT `format_` ('xgboost' / 'lightgbm', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
+stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
+(int64 0 .. n_classes_ - 1; a regressor objective refuses it as Python's missing attribute).
 
 The state is owned here, in a process-wide store of fixed chunks (core/covariance_member.mojo's form); the model in
 the glue entry's registry under its handle, released at FREE. Serial by nature: bookkeeping; the kernels split the
@@ -30,21 +35,22 @@ rows across the column's cores or the device.
 """
 from std.sys.info import size_of
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
-    MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
-    MEMBER_GIL_DOOR, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, member_call_from_spans, member_unsupported,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from xtrees.tree_import import (
-    IMP_FORMAT_AUTO, IMP_FORMAT_LIGHTGBM, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
+    IMP_FORMAT_AUTO, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
 from xtrees.glue_calls import (
-    xt_import_load_utf8, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
+    xt_import_load_utf8, xt_import_texts, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
     xt_handle_release,
 )
 from xtrees.glue_abi import XT_IMPORT_RELEASE
@@ -53,6 +59,11 @@ comptime IMPORT_KIND = 3
 comptime IMPORT_HEAD = 4
 comptime IMPORT_SCALARS = 5
 comptime _NAME = "ImportedTreeModel"
+#: the by-name text and label blocks (module note; lane parity-classic2)
+comptime IMPORT_BLOCK_OBJECTIVE = MEMBER_BLOCK_FAMILY + 1
+comptime IMPORT_BLOCK_FORMAT = MEMBER_BLOCK_FAMILY + 2
+comptime IMPORT_BLOCK_FEATURE_NAMES = MEMBER_BLOCK_FAMILY + 3
+comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -85,6 +96,14 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var handle: Int
     var meta: List[Int32]
     var scalars: List[Float64]
+    #: (lane parity-classic2) made once at NEW: the objective's and the format's names, each one NUL-ended UTF-8 value;
+    #: the stored feature names, each NUL-ended (`names_count` of them; -1: the file stores none); the class labels
+    #: 0 .. n_classes_ - 1 (empty: a regressor objective)
+    var objective: List[UInt8]
+    var format_name: List[UInt8]
+    var names: List[UInt8]
+    var names_count: Int
+    var classes: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -93,6 +112,11 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.handle = 0
         self.meta = List[Int32]()
         self.scalars = List[Float64](length=IMPORT_SCALARS, fill=0.0)
+        self.objective = List[UInt8]()
+        self.format_name = List[UInt8]()
+        self.names = List[UInt8]()
+        self.names_count = -1
+        self.classes = List[Int64]()
 
     def features(self) -> Int:
         return Int(self.meta[IMP_META_FEATURES])
@@ -354,6 +378,30 @@ def _outputs(call: _Call) raises:
 
 
 def _export(slot: _Slot, call: _Call) raises:
+    var by_name = (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+    if by_name and (call[].block == IMPORT_BLOCK_OBJECTIVE or call[].block == IMPORT_BLOCK_FORMAT):
+        # objective_ / format_ (lane parity-classic2): one NUL-ended value each, kept at NEW
+        var held = Int(slot[].objective.unsafe_ptr()) if call[].block == IMPORT_BLOCK_OBJECTIVE else Int(
+            slot[].format_name.unsafe_ptr())
+        var nbytes = len(slot[].objective) if call[].block == IMPORT_BLOCK_OBJECTIVE else len(slot[].format_name)
+        call[].dst = MemberMatrix(held, 1, nbytes, MEMBER_U8)
+        call[].out_cols = 1
+        return
+    if by_name and call[].block == IMPORT_BLOCK_FEATURE_NAMES:
+        # feature_names (lane parity-classic2): the stored names, each NUL-ended; 0 x 0 when the file stores none
+        # (Python's None)
+        var nbytes = len(slot[].names) if slot[].names_count >= 0 else 0
+        call[].dst = MemberMatrix(Int(slot[].names.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+        call[].out_cols = 1
+        return
+    if by_name and call[].block == IMPORT_BLOCK_CLASSES:
+        # classes_ (lane parity-classic2): the labels 0 .. n_classes_ - 1 of a classifier objective; a regressor
+        # objective has no such attribute (the door pops it), refused in Python's words
+        if len(slot[].classes) == 0:
+            raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
+        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
+        call[].out_cols = 1
+        return
     if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
         raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
     call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, IMPORT_SCALARS, MEMBER_F64)
@@ -393,6 +441,47 @@ def _new(call: _Call) raises:
     scalars[2] = Float64(Int(meta[IMP_META_TREES]))
     scalars[3] = Float64(Int(meta[IMP_META_TREES]) // per_iter)
     scalars[4] = Float64(Int(meta[IMP_META_CLASSES]))
+    var n_classes = Int(meta[IMP_META_CLASSES])
+    var resolved = Int(meta[IMP_META_FORMAT])
+    # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes
+    # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
+    var sizes = List[Int](length=3, fill=0)
+    var objective = List[UInt8]()
+    var names = List[UInt8]()
+    var names_count = -1
+    try:
+        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0)
+        var obj_bytes = List[UInt8](length=max(sizes[0], 1), fill=0)
+        var name_bytes = List[UInt8](length=max(sizes[2], 1), fill=0)
+        var name_lens = List[Int](length=max(sizes[1], 1), fill=0)
+        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), Int(obj_bytes.unsafe_ptr()), sizes[0],
+                        Int(name_bytes.unsafe_ptr()), Int(name_lens.unsafe_ptr()), sizes[2], sizes[1])
+        objective = List[UInt8](capacity=sizes[0] + 1)
+        for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
+            objective.append(obj_bytes[b])
+        objective.append(UInt8(0))
+        if sizes[1] > 0:
+            names_count = sizes[1]
+            names = List[UInt8](capacity=sizes[2] + sizes[1])
+            var at = 0
+            for i in range(sizes[1]):  # small-loop(the stored feature names, once per load)
+                for b in range(name_lens[i]):  # small-loop(one name's bytes)
+                    names.append(name_bytes[at + b])
+                names.append(UInt8(0))
+                at += name_lens[i]
+    except error:
+        xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
+        raise error^
+    var format_text = String("xgboost") if resolved == IMP_FORMAT_XGBOOST else String("lightgbm")
+    var format_bytes = format_text.as_bytes()
+    var format_name = List[UInt8](capacity=len(format_bytes) + 1)
+    for b in range(len(format_bytes)):  # small-loop(the format's name, once per load)
+        format_name.append(format_bytes[b])
+    format_name.append(UInt8(0))
+    _ = format_text.byte_length()  # the bytes above are a view of it: kept alive past the copy
+    var classes = List[Int64](capacity=max(n_classes, 0))
+    for c in range(n_classes):  # small-loop(the class labels 0 .. n - 1, once per load)
+        classes.append(Int64(c))
     try:
         call[].state = _mint(glue, handle, meta^)
     except error:
@@ -400,6 +489,11 @@ def _new(call: _Call) raises:
         raise error^
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     slot[].scalars = scalars^
+    slot[].objective = objective^
+    slot[].format_name = format_name^
+    slot[].names = names^
+    slot[].names_count = names_count
+    slot[].classes = classes^
 
 
 def _import_member(operation: Int, address: Int) raises -> Int:
@@ -417,6 +511,11 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         var handle = slot[].handle
         slot[].handle = 0
         slot[].meta = List[Int32]()
+        slot[].objective = List[UInt8]()
+        slot[].format_name = List[UInt8]()
+        slot[].names = List[UInt8]()
+        slot[].names_count = -1
+        slot[].classes = List[Int64]()
         call[].state = 0
         if handle > 0:
             xt_handle_release(slot[].glue, XT_IMPORT_RELEASE, handle)

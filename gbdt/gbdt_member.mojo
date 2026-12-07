@@ -2899,6 +2899,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # `feature_importances_` (lane mf-imp6): float32 1 x features; no
         # rows for an imported model saved without them.
         var n = len(slot[].imp)
+        if n == 0 and slot[].kind == _KIND_HOST and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # HostGBDT.feature_importances_ (lane parity-classic2), by name: a model with none (made from its text, or a
+            # file saved without them) refuses in the old door's words (bindings/host_tree_native_door.mojo:415-418);
+            # the index walk (a copy) still answers 0 rows
+            raise Error("AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them "
+                        + "(built from model text, not by GradientBoosting.save after a fit)")
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), Float64(slot[].classes), slot[].bias,
@@ -2984,6 +2990,25 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if block != MEMBER_BLOCK_FAMILY:
             raise Error("member ABI: a Gbdt member lends only its model text block")
         _lend_text(slot, call[].x)
+        return
+    if (slot[].fitted and block == MEMBER_BLOCK_FEATURE_IMPORTANCES and slot[].kind == _KIND_HOST
+            and (call[].flags & MEMBER_IMPORT_DONE) == 0):
+        # HostGBDT.from_file (lane parity-classic2, core/host_forest_admit.mojo `host_gbdt_from_file`): a HostGBDT is
+        # fitted at NEW (THE SAVED MODEL of its words), so the file's feature importances arrive AFTER completion
+        # (ArchiveLoad.after): they are set on the fitted model, never clearing it. Only this block, only a HostGBDT,
+        # only without MEMBER_IMPORT_DONE (every other import walk is unchanged: its first block clears)
+        var n_after = call[].x.rows * call[].x.cols
+        if n_after != slot[].features:
+            raise Error("member ABI: a HostGBDT's feature importances hold one value per input feature")
+        slot[].imp = List[Float32](length=n_after, fill=Float32(0.0))
+        if n_after > 0:
+            if call[].x.dense_host(MEMBER_F64):
+                var wide = _F64P(unsafe_from_address=call[].x.data)
+                for c in range(n_after):  # small-loop(one word per input column: the import narrowing, once per load)
+                    slot[].imp[c] = Float32(wide[c])
+            else:
+                _dense(call[].x, MEMBER_F32, "a fitted block")
+                unsafe_memcpy(dest=slot[].imp.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=n_after)
         return
     if slot[].fitted:
         _clear[I](slot)

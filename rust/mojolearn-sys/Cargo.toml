@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
 # nothing is published until Andrew says otherwise
 publish = false
 # one crate links the core library; its build script passes the directories on as DEP_MOJOLEARN_CORE_LIB_DIR /

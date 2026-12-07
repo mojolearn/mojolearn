@@ -2,7 +2,7 @@ Package: mojolearn
 Type: Package
 Title: R Adapter for the 'Mojolearn' Core (Beta)
 Version: 0.9.1
-Authors@R: person("Andrew", "Hendel", email = "ajhendel@markovsilicon.com",
+Authors@R: person("Andrew", "Hendel", email = "ajhendel@mojolearn.org",
     role = c("aut", "cre", "cph"))
 Description: Beta. Fits, predicts and calls the estimators and functions of
     the 'Mojolearn' core through its flat C API ('libmojolearn_core', header
@@ -14,6 +14,8 @@ Description: Beta. Fits, predicts and calls the estimators and functions of
     'SingleCellExperiment' or 'SummarizedExperiment' (installed separately;
     nothing is downloaded by default).
 License: Apache License (== 2.0)
+URL: https://mojolearn.org, https://github.com/mojolearn/mojolearn
+BugReports: https://github.com/mojolearn/mojolearn/issues
 Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
     source repository) applies; see inst/NOTICE in a built tarball and
     r/README.md.

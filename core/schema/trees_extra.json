@@ -320,7 +320,7 @@
       "predict_only": true,
       "python": "bindings/mojolearn/_forest_host.py",
       "doc": "A saved random forest or extra-trees model that predicts on the CPU.",
-      "note": "lane misc-a (2026-12-07): SERVED. Made by name through core/host_forest_admit.mojo `host_forest_new_named` (the door's checks in its words, then the one load tail of core/archive_member_common.mojo `archive_load_state` with the five arrays and the scalars as blocks): decision (k), the C state is the RandomForest* / ExtraTrees* state the arrays describe, on the CPU route (predict, predict_proba and n_features_in_ answered by the forest member; the dispatch line: RESULT WIRING W-HOST-1). HostForest.from_file(path) is mojolearn_model_load over the file's bytes. model_sha256, n_trees, inference_engine, estimator and device as attributes of the state: not yet (lacks, each its owed work in the RESULT). lane M-TREES: the forest member holds the state (kinds 2 / 3 predict-only for Python's door; the C state is the public class's kind 0 / 1, imported).",
+      "note": "lane misc-a (2026-12-07): SERVED. Made by name through core/host_forest_admit.mojo `host_forest_new_named` (the door's checks in its words, then the one load tail of core/archive_member_common.mojo `archive_load_state` with the five arrays and the scalars as blocks): decision (k), the C state is the RandomForest* / ExtraTrees* state the arrays describe, on the CPU route (predict, predict_proba and n_features_in_ answered by the forest member; the dispatch line: RESULT WIRING W-HOST-1). HostForest.from_file(path) is mojolearn_model_load over the file's bytes. model_sha256, n_trees, inference_engine, estimator and device: served since (lanes parity-classic and parity-classic2, each its attribute's note); predict_proba: the forest member's (lane parity-classic2). lane M-TREES: the forest member holds the state (kinds 2 / 3 predict-only for Python's door; the C state is the public class's kind 0 / 1, imported).",
       "signature": ["*", "estimator", "offsets", "colid", "quesval", "left_child", "leaves", "n_features", "n_trees", "num_outputs", "classes", "device", "inference_engine"],
       "words": 1,
       "fixed": {"0": 2.0},
@@ -339,16 +339,38 @@
         {"name": "inference_engine", "type": "ignored", "default": "sequential", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'sequential' or 'parallel_groves'."}
       ],
       "methods": [
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "doc": "Class probabilities, for classifier models only; a regressor model raises AttributeError.", "note": "lane parity-classic2: decision (k): the C state is the saved RandomForestClassifier / ExtraTreesClassifier state, whose member answers PREDICT_PROBA over the imported arrays (core/forest_member_run.mojo `_predict`, float32 rows x classes, as RandomForestClassifier's and ExtraTreesClassifier's own predict_proba in the C library); a regressor state refuses it as AttributeError (member_unsupported: 'a RandomForestRegressor member has no predict_proba'; the old door's words were 'this forest regressor has no predict_proba', bindings/member_forest_host_public_door.mojo:109). Python's float64 widening of an ExtraTrees file's probabilities is the dtype form of its PACK, as ExtraTreesClassifier.predict_proba here answers float32."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model expects."},
+        {"name": "n_trees", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees in the model.", "note": "lane parity-classic2: the forest scalars' word 1 (core/forest_member_run.mojo `_scalars` / the import's scalars block, host_forest_new_named's `trees`), the old door's `host_tree_count` (bindings/host_tree_native_door.mojo:407)"},
+        {"name": "model_sha256", "block": "FAMILY+22", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.", "note": "lane parity-classic2: Python's zero-argument method model_sha256() (bindings/mojolearn/_forest_host.py:195; the door's bindings/host_tree_native_door.mojo:422 `host_tree_hash`, its forest branch) as a python_method attribute: core/forest_member_run.mojo FM_BLOCK_MODEL_SHA, by name, built at the ask (one SHA-256 pass over offsets, colid, quesval, left_child, leaves)"},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (classifiers only).", "note": "lane parity-classic: decision (k): the C state is the saved RandomForest* / ExtraTrees* state, whose labels host_forest_new_named restored (`load.labels_i64` / `labels_f64`); a regressor's state has none and refuses the read as Python's missing attribute"},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes (classifiers only).", "note": "lane parity-classic: the state's class count (`load.classes`)"},
         {"name": "estimator", "param": true, "doc": "Name of the estimator class that saved the model.", "note": "lane parity-classic: the construction's value (bindings/mojolearn/_forest_host.py: the door stores it)"},
         {"name": "device", "param": true, "doc": "The device recorded in the file.", "note": "lane parity-classic: the construction's value, kept as given, not a route (host_forest_new_named)"},
         {"name": "inference_engine", "param": true, "doc": "The inference engine the file named: 'sequential' or 'parallel_groves'.", "note": "lane parity-classic: the construction's value (also put on the state by host_forest_new_named)"}
       ]
+    },
+    {
+      "name": "HostForest.from_file",
+      "constructs": "HostForest",
+      "kind": 2,
+      "role": "regressor",
+      "predict_only": true,
+      "python": "bindings/mojolearn/_forest_host.py",
+      "doc": "Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.",
+      "note": "lane parity-classic2: Python's classmethod HostForest.from_file(path) (bindings/mojolearn/_forest_host.py:150; the door's bindings/host_archive_native_door.mojo `host_archive_forest` :2029) as a named constructor (C56): core/host_forest_admit.mojo `host_forest_from_file`, reached through `host_forest_serves` (core/member_host_params.mojo `member_host_named_state`, the W-HOST-1 line): the file read at `path`, the saving class looked up (Python's KeyError for another), the old HostForest loader's checks in their order and words (core/native_archive_reader.mojo `native_archive_forest_plan`, the device member), then the forest file's load (core/archive_member_trees.mojo `archive_load_forest`) through the one load tail on the CPU: decision (k), the state is the saved RandomForest* / ExtraTrees* state, as HostForest's own construction makes it.",
+      "conformance_verify": {"none": "A named constructor of HostForest that reads a model file; HostForest's lane covers the state it makes (the same forest state, made from its arrays)."},
+      "signature": ["path"],
+      "words": 1,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The saved model file."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ],
   "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. HostForest, ImportedTreeModel: c_pending."

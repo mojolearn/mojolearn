@@ -17,6 +17,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(mojolearn_cpp
         VERSION 0.9.1
+        HOMEPAGE_URL "https://mojolearn.org"
         DESCRIPTION "Mojolearn for C++ (beta): a header-only C++17 adapter over the Mojolearn core library"
         LANGUAGES CXX)
 
