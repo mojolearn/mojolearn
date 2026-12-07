@@ -1307,3 +1307,28 @@ def seq_py_items(v: SchemaValue) raises -> List[Float64]:
     float() of each, as Python's)."""
     var items = _items(v)
     return items.values^
+
+
+def sequential_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                          validate: Bool) raises:
+    """Sequential's `input_shape` (the door's `_shape(input_shape, "input_shape", infer=False)`,
+    bindings/sequential_description_pack.mojo:41, read by `_sequential_construct`): None, or 1 to 6 positive
+    integers. Packs NEW word 1 = the dimension count (0 for None) and the dimensions after NEW word 1 (words 2 ..).
+    Once per construction."""
+    try:
+        ref v = finals[at]
+        if v.kind == SCHEMA_VALUE_NONE:
+            schema_word_put(words, 1, 0.0)
+            return
+        var items = _items(v)
+        if len(items.values) < 1 or len(items.values) > 6:
+            raise Error("ValueError: input_shape must list 1 to 6 dimensions")
+        for k in range(len(items.values)):  # small-loop(at most six dimensions)
+            if not items.ints[k] or Int(items.values[k]) < 1:
+                raise Error("ValueError: input_shape must hold positive integers")
+        schema_word_put(words, 1, Float64(len(items.values)))
+        for k in range(len(items.values)):  # small-loop(at most six dimensions)
+            schema_word_put(words, 2 + k, items.values[k])
+    except error:
+        if validate:
+            raise error^
