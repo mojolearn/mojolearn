@@ -133,6 +133,7 @@ comptime Q_SET_LR = 12            # opt.lr = value
 comptime Q_SET_SCHEDULE = 13      # opt.lr_schedule = schedule | None (and `del`)
 comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step word)
 comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
+comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -1785,6 +1786,13 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         else:
             slot[].words[0] = Int64(t)
         return
+    if query == Q_SET_FLAGS:
+        # `opt.flags = value` (LAMB; Python's `flags = _word(8)` property: int(value) into state word 8, read by the
+        # next step: bindings/sequence_optimizer_native_door.mojo seq_word_set)
+        if slot[].kind != OPTIM_LAMB:
+            raise Error("AttributeError: '" + optim_kind_name(slot[].kind) + "' object has no attribute 'flags'")
+        slot[].words[8] = Int64(v.integer(0, "flags"))
+        return
     raise Error("member ABI: NN_OPTIM has no setter " + String(query))
 
 
@@ -1922,7 +1930,7 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     if query == Q_ZERO_GRAD:
         _zero_grad(slot, call)
         return
-    if query == Q_SET_LR or query == Q_SET_SCHEDULE or query == Q_SET_T:
+    if query == Q_SET_LR or query == Q_SET_SCHEDULE or query == Q_SET_T or query == Q_SET_FLAGS:
         _set(slot, call, query)
         return
     if query == Q_SET_STATE:
