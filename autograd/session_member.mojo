@@ -119,9 +119,18 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_LOAD_TRAINING, _SOP_ZERO_GRAD, _SOP_OPTIMIZER, _SOP_STEP, _SOP_SCHEDULER_STEP, _SOP_LEARNING_RATE,
     _SOP_OPTIMIZER_STATE, _SOP_LOAD_OPTIMIZER_STATE, _SOP_PG_LEARNING_RATES, _SOP_MAMBA_BLOCK, _SOP_ATTENTION_BLOCK,
     _SOP_MAMBA_STEP, _SOP_ATTENTION_STEP, _SOP_LSTM, _SOP_GRU, _SOP_RNN, _SOP_LM_ROWS, _SOP_LM_PICK, _SOP_LM_ALIVE,
-    _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK,
+    _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK, _SOP_PG_OPTIMIZER, _SOP_PG_STATE_DICT,
+    _SOP_PG_LOAD_STATE_DICT,
 )
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
+# lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
+from autograd.nn_pg import pg_admit_key
+from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
+from training.optim_member import ParamGroupSpec, param_group_read
+from core.member_schema_types import (
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR_LIST,
+)
 
 #: The family number (core/member_families.mojo MEMBER_FAMILY_NN_SESSION, written by the wiring lane; the same value).
 comptime SESSION_FAMILY = 62
@@ -462,6 +471,316 @@ def _optimizer_request(a: SessionArgs) raises -> Tuple[OpsOptimizerRequest, OpsO
     return (request, extras)
 
 
+# ---------------------------------------------------------------- the parameter-group operations (lane nn2b2)
+# bindings/nn_pg_pyapi_door.mojo `pg_session_call_py` in core: param_groups is a list of nn.ParamGroup spec values
+# (family 66 kind 10: the dict of one group, its keys and values the state's record, training/optim_member.mojo
+# `param_group_read`), read ONCE at construction; the state dict is torch's layout flattened into dotted RESULT fields
+# (the manifest's "python_result": "flat_dict" rebuilds the dict), and its load takes the same leaves as a DICT of
+# numbers (every leaf of that dict is a number: tensor ids, steps, powers, options). Once per call: no loop over
+# elements, every loop over groups or a group's parameters.
+
+
+comptime _VP_SESSION = MutPointer[SchemaValue, MutUntrackedOrigin]
+
+
+def _pg_put_i64(mut sink: SessionSink, name: String, v: Int) raises:
+    var words: List[Int64] = [Int64(v)]
+    sink.put_int64s(name, words, 0)
+
+
+def _pg_put_bool(mut sink: SessionSink, name: String, v: Bool) raises:
+    var data = List[UInt8](length=1, fill=UInt8(1) if v else UInt8(0))
+    sink.put_field(ResultArray(name.copy(), 4, 0, 1, 0, data^))  # MEMBER_U8
+
+
+def _pg_put_f64s(mut sink: SessionSink, name: String, values: List[Float64]) raises:
+    var data = List[UInt8](length=8 * len(values), fill=0)
+    var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(len(values)):  # small-loop(a pair)
+        dst[k] = values[k]
+    sink.put_field(ResultArray(name.copy(), 1, 1, len(values), 0, data^))  # MEMBER_F64
+
+
+def _pg_number(v: SchemaValue, name: String) raises -> Float32:
+    """The door's `_pg_float`: a real scalar (a bool is refused as Python's `program_numeric_scalar` refuses it)."""
+    if v.kind != SCHEMA_VALUE_INT and v.kind != SCHEMA_VALUE_FLOAT:
+        raise Error("TypeError: " + name + " must be a native real scalar without conversion hooks")
+    return Float32(v.number)
+
+
+def _pg_flag(v: SchemaValue, name: String) raises -> Bool:
+    """The door's `_pg_bool`: a bool or an int."""
+    if v.kind != SCHEMA_VALUE_BOOL and v.kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: " + name + " must be a bool")
+    return v.number != 0.0
+
+
+def _pg_apply_spec(kind: Int, spec: ParamGroupSpec, gi: Int, mut req: OpsOptimizerRequest,
+                   mut ext: OpsOptimizerExtras) raises:
+    """The door's `_pg_apply` over a ParamGroup's given keys, in their order."""
+    var where = "param_groups[" + String(gi) + "]"
+    for k in range(len(spec.keys)):  # driver-loop: over one group's keys (construction, once)
+        var key = spec.keys[k].copy()
+        pg_admit_key(kind, key, gi)
+        ref v = spec.values[k]
+        var name = where + "['" + key + "']"
+        if key == "params":
+            continue
+        elif key == "lr":
+            req.lr = _pg_number(v, name)
+        elif key == "weight_decay":
+            req.weight_decay = _pg_number(v, name)
+        elif key == "momentum":
+            req.momentum = _pg_number(v, name)
+        elif key == "nesterov":
+            req.nesterov = _pg_flag(v, name)
+        elif key == "dampening":
+            req.dampening = _pg_number(v, name)
+        elif key == "betas":
+            if v.kind != SCHEMA_VALUE_NUMBERS or len(v.numbers) != 2:
+                raise Error("ValueError: " + name + " must be a pair (beta1, beta2)")
+            req.beta1 = Float32(v.numbers[0])
+            req.beta2 = Float32(v.numbers[1])
+        elif key == "beta1":
+            req.beta1 = _pg_number(v, name)
+        elif key == "beta2":
+            req.beta2 = _pg_number(v, name)
+        elif key == "eps":
+            req.eps = _pg_number(v, name)
+        elif key == "alpha":
+            ext.alpha = _pg_number(v, name)
+        elif key == "centered":
+            ext.centered = _pg_flag(v, name)
+        elif key == "lr_decay":
+            ext.lr_decay = _pg_number(v, name)
+        elif key == "initial_accumulator_value":
+            ext.initial_accumulator_value = _pg_number(v, name)
+
+
+def _pg_dict_keys(a: SessionArgs, k: Int, prefix: String) -> List[String]:
+    """The keys of DICT value k under `prefix`, the prefix taken off, in the dict's order."""
+    var out = List[String]()
+    if a.kind(k) != SCHEMA_VALUE_DICT:
+        return out^
+    ref v = _VP_SESSION(unsafe_from_address=a.at)[k]
+    for j in range(len(v.keys)):  # driver-loop: over the state dict's leaves (once per load)
+        if v.keys[j].startswith(prefix):
+            out.append(String(v.keys[j][byte=prefix.byte_length():]))
+    return out^
+
+
+def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], query: Int, a: SessionArgs, mut sink: SessionSink,
+) raises:
+    if query == _SOP_PG_OPTIMIZER:
+        # finals: [0] param_groups, then Session.optimizer's seventeen arguments (the door's args[0 .. 16])
+        var rest = SessionArgs(a.at + size_of[SchemaValue](), a.n - 1)
+        var base = _optimizer_request(rest)
+        if a.kind(0) != SCHEMA_VALUE_ESTIMATOR_LIST and a.kind(0) != SCHEMA_VALUE_ESTIMATOR:
+            raise Error("TypeError: param_groups must be a list of dicts")
+        ref listed = _VP_SESSION(unsafe_from_address=a.at)[0]
+        var requests = List[OpsOptimizerRequest]()
+        var extras = List[OpsOptimizerExtras]()
+        var groups = List[List[Int]]()
+        for gi in range(len(listed.handles)):  # driver-loop: over parameter groups (construction, once)
+            var spec = param_group_read(Int(listed.handles[gi]))
+            var where = "param_groups[" + String(gi) + "]"
+            if not spec.has_params:
+                raise Error("ValueError: " + where + " has no 'params'")
+            var req = base[0]
+            var ext = base[1]
+            _pg_apply_spec(base[0].kind, spec, gi, req, ext)
+            requests.append(req)
+            extras.append(ext)
+            if len(spec.ids) == 0 and len(spec.names) > 0:
+                raise Error("TypeError: " + where + "['params'] must be a tensor handle or a list of tensor handles")
+            for k in range(len(spec.ids)):  # driver-loop: over one group's handles (construction, once)
+                if spec.ids[k] < 1:
+                    raise Error("ValueError: " + where + "['params'] must be >= 1")
+            groups.append(spec.ids.copy())
+        sink.put_int(0, "optimizer", s[].param_group_optimizer(base[0], base[1], requests, extras, groups))
+        return
+    var o = a.integer(0, "optimizer", 1)
+    if query == _SOP_PG_STATE_DICT:
+        # torch's layout: state.<index>.<name>, param_groups.<g>.params (int64 [n]) and options, epoch
+        var index = 0
+        for gi in range(s[].pg_groups(o)):  # driver-loop: over parameter groups
+            var hs = s[].pg_group_params(o, gi)
+            var indices = List[Int](capacity=len(hs))
+            for k in range(len(hs)):  # driver-loop: over one group's parameters (state snapshots)
+                indices.append(index)
+                var snap = s[].optimizer_state_value(o, hs[k])
+                var p = "state." + String(index) + "."
+                _pg_put_i64(sink,p + "step", snap.step)
+                if snap.kind == 3 or snap.kind == 4:
+                    if snap.first != 0:
+                        _pg_put_i64(sink,p + "momentum_buffer", snap.first)
+                    if snap.second != 0:
+                        _pg_put_i64(sink,p + ("square_avg" if snap.kind == 3 else "sum"), snap.second)
+                    if snap.third != 0:
+                        _pg_put_i64(sink,p + "grad_avg", snap.third)
+                elif snap.kind != 0:
+                    sink.put_f64(p + "beta1_power", Float64(snap.beta1_power))
+                    sink.put_f64(p + "beta2_power", Float64(snap.beta2_power))
+                    if snap.kind == 9:
+                        sink.put_f64(p + "mu_product", Float64(snap.mu_product))
+                    if snap.first != 0:
+                        _pg_put_i64(sink,p + "exp_avg", snap.first)
+                    if snap.second != 0:
+                        _pg_put_i64(sink,p + ("exp_inf" if snap.kind == 8 else "exp_avg_sq"), snap.second)
+                elif snap.first != 0:
+                    _pg_put_i64(sink,p + "momentum_buffer", snap.first)
+                index += 1
+            var cfg = s[].pg_group_config(o, gi)
+            var g = "param_groups." + String(gi) + "."
+            sink.put_ids(g + "params", indices)
+            sink.put_f64(g + "lr", Float64(cfg.lr))
+            sink.put_f64(g + "weight_decay", Float64(cfg.weight_decay))
+            if cfg.kind == OPT_SGD:
+                sink.put_f64(g + "momentum", Float64(cfg.momentum))
+                _pg_put_bool(sink,g + "nesterov", cfg.nesterov)
+                sink.put_f64(g + "dampening", Float64(cfg.dampening))
+            elif cfg.kind == OPT_RMSPROP:
+                sink.put_f64(g + "alpha", Float64(cfg.alpha))
+                sink.put_f64(g + "eps", Float64(cfg.eps))
+                sink.put_f64(g + "momentum", Float64(cfg.momentum))
+                _pg_put_bool(sink,g + "centered", cfg.centered)
+            elif cfg.kind == OPT_ADAGRAD:
+                sink.put_f64(g + "eps", Float64(cfg.eps))
+                sink.put_f64(g + "lr_decay", Float64(cfg.lr_decay))
+                sink.put_f64(g + "initial_accumulator_value", Float64(cfg.init_acc))
+            else:
+                var betas: List[Float64] = [Float64(cfg.beta1), Float64(cfg.beta2)]
+                _pg_put_f64s(sink, g + "betas", betas)
+                if cfg.kind != OPT_LION:
+                    sink.put_f64(g + "eps", Float64(cfg.eps))
+        _pg_put_i64(sink,"epoch", s[].pg_epoch(o))
+        return
+    # _SOP_PG_LOAD_STATE_DICT: finals [0] optimizer, [1] the state dict's numeric leaves (a DICT, dotted keys)
+    if a.kind(1) != SCHEMA_VALUE_DICT:
+        raise Error("ValueError: load_optimizer_state_dict takes the dict optimizer_state_dict returned "
+                    + "(keys 'state' and 'param_groups')")
+    var n = s[].pg_groups(o)
+    var saved_groups = 0
+    while len(_pg_dict_keys(a, 1, "param_groups." + String(saved_groups) + ".")) > 0:  # driver-loop: over saved groups
+        saved_groups += 1
+    if saved_groups == 0:
+        raise Error("ValueError: load_optimizer_state_dict takes the dict optimizer_state_dict returned "
+                    + "(keys 'state' and 'param_groups')")
+    if saved_groups != n:
+        raise Error("ValueError: the state has " + String(saved_groups) + " parameter groups and this "
+                    + "optimizer has " + String(n))
+    var requests = List[OpsOptimizerRequest]()
+    var extras = List[OpsOptimizerExtras]()
+    var params = List[List[Int]]()
+    var saved_index = List[List[Int]]()
+    for gi in range(n):  # driver-loop: over parameter groups (every check before any change)
+        var where = "param_groups[" + String(gi) + "]"
+        var keys = _pg_dict_keys(a, 1, "param_groups." + String(gi) + ".")
+        var indices = List[Int]()
+        var found = False
+        while True:  # driver-loop: over the group's saved parameter indices
+            var x = a.dict_number(1, "param_groups." + String(gi) + ".params." + String(len(indices)), found)
+            if not found:
+                break
+            indices.append(Int(x))
+        if len(indices) == 0:
+            raise Error("ValueError: the state's " + where + " has no 'params'")
+        var hs = s[].pg_group_params(o, gi)
+        if len(indices) != len(hs):
+            raise Error("ValueError: the state's " + where + " has " + String(len(indices)) + " parameters "
+                        + "and this optimizer's has " + String(len(hs)))
+        var now = s[].pg_group_request(o, gi)
+        var req = now[0]
+        var ext = now[1]
+        # the group's saved options (every key but params), as `_pg_apply` reads them
+        var spec = ParamGroupSpec()
+        for j in range(len(keys)):  # driver-loop: over the group's saved keys
+            var key = keys[j].copy()
+            if key.startswith("params."):
+                continue
+            if key == "betas.1":
+                continue
+            var value = a.dict_number(1, "param_groups." + String(gi) + "." + key, found)
+            if key == "betas.0":
+                var second = a.dict_number(1, "param_groups." + String(gi) + ".betas.1", found)
+                var pair = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+                pair.numbers.append(value)
+                pair.numbers.append(second)
+                spec.keys.append(String("betas"))
+                spec.values.append(pair^)
+                continue
+            spec.keys.append(key.copy())
+            var is_flag = key == "nesterov" or key == "centered"
+            spec.values.append(SchemaValue(SCHEMA_VALUE_BOOL if is_flag else SCHEMA_VALUE_FLOAT, value, String("")))
+        _pg_apply_spec(req.kind, spec, gi, req, ext)
+        s[].pg_load_group(o, gi, req, ext, False)
+        requests.append(req)
+        extras.append(ext)
+        params.append(hs^)
+        saved_index.append(indices^)
+    var found_epoch = False
+    var epoch_value = a.dict_number(1, "epoch", found_epoch)
+    var epoch = -1
+    if found_epoch:
+        if epoch_value != epoch_value or epoch_value != Float64(Int(epoch_value)):
+            raise Error("TypeError: epoch must be an integer")
+        epoch = Int(epoch_value)
+        if epoch < 0:
+            raise Error("ValueError: epoch must be >= 0")
+    for gi in range(n):  # driver-loop: over parameter groups (the settings, then each parameter's state)
+        s[].pg_load_group(o, gi, requests[gi], extras[gi], True)
+        for k in range(len(params[gi])):  # driver-loop: over one group's parameters (state restores)
+            var p = "state." + String(saved_index[gi][k]) + "."
+            var found = False
+            var step = a.dict_number(1, p + "step", found)
+            if not found:
+                continue
+            var kind = requests[gi].kind
+            var first = 0
+            var second = 0
+            var third = 0
+            var beta1 = Float32(1)
+            var beta2 = Float32(1)
+            var mu = Float32(1)
+            if kind == 0:
+                var v = a.dict_number(1, p + "momentum_buffer", found)
+                first = Int(v) if found else 0
+            elif kind == 3 or kind == 4:
+                var v = a.dict_number(1, p + "momentum_buffer", found)
+                first = Int(v) if found else 0
+                v = a.dict_number(1, p + ("square_avg" if kind == 3 else "sum"), found)
+                second = Int(v) if found else 0
+                v = a.dict_number(1, p + "grad_avg", found)
+                third = Int(v) if found else 0
+            else:
+                var v = a.dict_number(1, p + "exp_avg", found)
+                first = Int(v) if found else 0
+                v = a.dict_number(1, p + ("exp_inf" if kind == 8 else "exp_avg_sq"), found)
+                second = Int(v) if found else 0
+                v = a.dict_number(1, p + "beta1_power", found)
+                if not found:
+                    raise Error("KeyError: 'beta1_power'")
+                beta1 = Float32(v)
+                v = a.dict_number(1, p + "beta2_power", found)
+                if not found:
+                    raise Error("KeyError: 'beta2_power'")
+                beta2 = Float32(v)
+                if kind == 9:
+                    v = a.dict_number(1, p + "mu_product", found)
+                    if not found:
+                        raise Error("KeyError: 'mu_product'")
+                    mu = Float32(v)
+            if step != step or step != Float64(Int(step)):
+                raise Error("TypeError: step must be an integer")
+            if Int(step) < 0:
+                raise Error("ValueError: step must be >= 0")
+            s[].load_optimizer_state(o, params[gi][k],
+                                     OpsOptimizerRestoreRequest(Int(step), first, second, third, beta1, beta2, mu))
+    if epoch >= 0:
+        s[].pg_set_epoch(o, epoch)
+
+
 def _open_session(record: Bool) raises -> Int:
     """A new session on this library's column (the executor pair of the module note), its id."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -762,6 +1081,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_OPTIMIZER:
         var unpacked = _optimizer_request(a)
         sink.put_int(0, "optimizer", s[].optimizer_with(unpacked[0], unpacked[1]))
+        return
+    if query == _SOP_PG_OPTIMIZER or query == _SOP_PG_STATE_DICT or query == _SOP_PG_LOAD_STATE_DICT:
+        _pg_session[E, KIND](s, query, a, sink)
         return
     if (query == _SOP_STEP or query == _SOP_SCHEDULER_STEP or query == _SOP_LEARNING_RATE
             or query == _SOP_OPTIMIZER_STATE or query == _SOP_LOAD_OPTIMIZER_STATE or query == _SOP_PG_LEARNING_RATES):
