@@ -4140,23 +4140,36 @@ def _bag_target_check(slot: _SlotPtr, y: Int, n: Int, whole: Bool, draw_at: List
     that reads every row (`whole`: its kind takes sample_weight and fits the whole y with its draw's counts, scikit-
     learn 1.9.1 _bagging.py:164-178) checks the whole y, the same check for every member: once. A member fitted on
     its gathered draw checks its drawn targets, gathered once per member (the forest door's member y). Before any
-    member fit; nothing per row here but the gathers and the parallel extremes."""
+    member fit; nothing per row here but the gathers and the parallel extremes.
+    Lane care-members: ONE gather buffer for every member (sized once to the largest draw; was a new list per member)
+    and the whole y checked at most once (a member with no draw of its own reads the whole y: was re-scanned per such
+    member). Same checks, same order, same refusal; serial over the members because the first member refused is the
+    one reported (each step is parallel over the rows inside)."""
     var config = _forest_config_of(slot[].base_plans[0], slot[].bag_targets[0], slot[].bag_targets[1],
                                    slot[].bag_targets[2], slot[].bag_targets[3])
     var need = forest_target_need(config)
     if need == FOREST_TARGET_ANY:
         return
     var units = 1 if whole else len(draw_at)
-    var drawn = List[Float32]()
+    var widest = 1
+    if not whole:
+        for u in range(units):  # small-loop(the members' draw sizes, once per fit)
+            if draw_at[u] != 0 and draw_n[u] > widest:
+                widest = draw_n[u]
+    var drawn = List[Float32](length=widest if not whole else 1, fill=0.0)
     var one = List[Int32](length=1, fill=Int32(0))
+    var whole_checked = False
     for u in range(units):  # driver-loop: over the members whose targets differ (one when every member reads all rows)
         var at = y
         var rows = n
         if not whole and draw_at[u] != 0:
             rows = draw_n[u]
-            drawn = List[Float32](length=max(rows, 1), fill=0.0)
             _ = xt_gather_f32(slot[].glue, y, draw_at[u], Int(one.unsafe_ptr()), Int(drawn.unsafe_ptr()), n, 1, rows, 1)
             at = Int(drawn.unsafe_ptr())
+        elif whole_checked:
+            continue  # the whole y passed its check already: the same check, the same answer
+        else:
+            whole_checked = True
         var finite = host_all_finite_f32(_F32P(unsafe_from_address=at), rows)
         var lowest = 0.0
         var highest = 1.0
