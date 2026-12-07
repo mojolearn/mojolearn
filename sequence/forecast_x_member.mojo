@@ -1615,10 +1615,15 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].n = n
         slot[].fitted = True
         return
-    var series = slot[].series.copy()  # the fit replaces the slot's series with its own copy of what it reads
+    # the fit replaces the slot's series with its own copy of what it reads (every kind's fit copies `call.y` into
+    # `kept`), so the imported words are LENT to it by a swap, not copied first (lane audit-lack: was `.copy()`, a
+    # second copy of the whole series per import); a refused fit gets them back below
+    var series = List[Float32]()
+    swap(series, slot[].series)
     var rows = n if kind == FX_KIND_VAR else batch
     var cols = batch if kind == FX_KIND_VAR else n
     if rows < 1 or cols < 1 or len(series) != rows * cols:
+        swap(series, slot[].series)
         raise Error("member ABI: the " + _class(kind) + " series block does not match its scalars block")
     var fit = MemberCall(call[].route, call[].state)
     fit.y = MemberMatrix(Int(series.unsafe_ptr()), rows, cols, MEMBER_F32)
@@ -1630,7 +1635,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
         fit.param_count = len(options)
     elif kind != FX_KIND_GARCH:
         fit.flags = MEMBER_SEEDS_LENT  # endog as the core lends it at a fit
-    _fit(slot, _CallP(unsafe_from_address=Int(MutPointer(to=fit))))
+    try:
+        _fit(slot, _CallP(unsafe_from_address=Int(MutPointer(to=fit))))
+    except error:
+        if len(slot[].series) == 0:
+            swap(series, slot[].series)  # a refused fit commits nothing: the imported series stays the state's
+        raise error^
     _ = fit.state  # the call the fit read through its address
     _ = len(series)  # read by the fit through `fit.y`
     _ = len(options)
