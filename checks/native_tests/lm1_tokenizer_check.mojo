@@ -13,7 +13,11 @@ reproduces:
   * `bpe_identity_json`: the identity record's keys and numbers (n_ranks 262 -> n_vocab 263, endoftext_id 262);
   * tokenizer/tokenizer_member.mojo `tok_step_base`: int(step * batch * length) (step 3, batch 2, length 5 -> 30);
   * `tok_expected_vocabulary`: a checkpoint state's nested data_schedule is read first, a record without a vocabulary
-    identity answers -1 (bindings/lm_corpus_public_native_door.mojo `_expected_vocabulary` :493-523).
+    identity answers -1 (bindings/lm_corpus_public_native_door.mojo `_expected_vocabulary` :493-523);
+  * lane lm1b, the BYTES constructions: `tok_tokenizer_from_words` (BpeTokenizer.from_token_bytes: "the" -> [256, 101]
+    over the 256 single bytes, 'th', 'he'), `tok_trained_from_words` (TrainedBpeVocabulary(tokens, merges, stats):
+    merges and stats kept as given), transformer/hf_tokenizer_core.mojo `hf_tok_merge_pairs` (models.Tokenizer's
+    flattened merge pairs).
 
 The fault arms tokenizer/sabotage/lm1_*.patch each change one step these tests read (tools/identity_lanes/
 native_faults.checks). Host code only: no device, no file.
@@ -24,7 +28,14 @@ from tokenizer.tokenizer_text import (
     UTF8_STRICT, UTF8_REPLACE, UTF8_IGNORE, UTF8_BACKSLASHREPLACE, bpe_identity_json, utf8_decode_into,
 )
 from core.py_str_repr import py_str_repr
-from tokenizer.tokenizer_member import tok_step_base, tok_expected_vocabulary
+from tokenizer.tokenizer_member import (
+    tok_step_base, tok_expected_vocabulary, tok_tokenizer_from_words, tok_trained_from_words, tok_member_pending,
+    tok_member_slot, tok_member_drop, TokSlotPtr,
+)
+from std.memory import unsafe_memcpy
+from core.cluster_member_words import member_words_byte_slots
+from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle, bpe_encode_into
+from transformer.hf_tokenizer_core import hf_tok_merge_pairs
 
 
 def _decode(raw: List[UInt8], policy: Int) raises -> List[UInt8]:
@@ -128,6 +139,110 @@ def test_expected_vocabulary() raises:
     assert_equal(tok_expected_vocabulary(none, empty), -1)
     # the nested record is the one read: its n_vocab is there, the outer one has none
     assert_equal(json_string(doc, json_member(doc, node, "sha256")), "inner")
+
+
+# ---- lane lm1b: the token-bytes constructions (the BYTES value), their NEW words as the hooks pack them
+
+
+def _light_tokens(mut arena: List[UInt8], mut lengths: List[Int]):
+    """The light vocabulary: the 256 single bytes at their own ranks, then 256 'th' and 257 'he'."""
+    for b in range(256):
+        arena.append(UInt8(b))
+        lengths.append(1)
+    var extra: List[UInt8] = [0x74, 0x68, 0x68, 0x65]
+    for i in range(4):
+        arena.append(extra[i])
+    lengths.append(2)
+    lengths.append(2)
+
+
+def _append_bytes(mut words: List[Float64], bytes: List[UInt8]):
+    var start = len(words)
+    words.resize(start + member_words_byte_slots(len(bytes)), 0.0)
+    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start),
+                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                  count=len(bytes))
+    _ = len(bytes)
+
+
+def test_token_bytes_tokenizer() raises:
+    """BpeTokenizer.from_token_bytes from its NEW words (tokenizer/tokenizer_bytes_schema.mojo's layout: kind 0, form
+    1, the count, the byte count, the lengths, the bytes eight a word): "the" is t h e -> 'th' (rank 256) first ->
+    [256, 101]. Fault arm tokenizer/sabotage/lm1b_token_lengths.patch reads the lengths backwards (the table then
+    lacks single bytes and is refused)."""
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    _light_tokens(arena, lengths)
+    var words: List[Float64] = [0.0, 1.0, Float64(len(lengths)), Float64(len(arena))]
+    for k in range(len(lengths)):
+        words.append(Float64(lengths[k]))
+    _append_bytes(words, arena)
+    var handle = tok_member_pending(tok_tokenizer_from_words(Int(words.unsafe_ptr()), len(words)))
+    _ = len(words)
+    try:
+        var slot = TokSlotPtr(unsafe_from_address=tok_member_slot(handle))
+        assert_equal(slot[].n_ranks, 258)
+        var text = _bytes("the")
+        var ids = List[Int32](length=8, fill=Int32(0))
+        var bpe = MutPointer[BpeHandle, MutUntrackedOrigin](unsafe_from_address=slot[].bpe)
+        var n = bpe_encode_into(bpe[], Int(text.unsafe_ptr()), len(text), Int(ids.unsafe_ptr()), 8, False)
+        _ = len(text)
+        assert_equal(n, 2)
+        assert_equal(Int(ids[0]), 256)
+        assert_equal(Int(ids[1]), 101)
+    finally:
+        tok_member_drop(handle)
+
+
+def test_trained_by_name() raises:
+    """TrainedBpeVocabulary(tokens, merges, stats) from its NEW words (kind 2: n, the byte count, m, the stats' byte
+    count; the lengths, the bytes, m x (left, right, new), the stats' JSON): the merges and the stats kept as given.
+    Fault arm tokenizer/sabotage/lm1b_trained_merge_left.patch reads each merge's left id from its right word."""
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    _light_tokens(arena, lengths)
+    var stats = _bytes("{\"n_ties_broken\": 3, \"tie_break\": \"given\"}")
+    var words: List[Float64] = [2.0, Float64(len(lengths)), Float64(len(arena)), 2.0, Float64(len(stats))]
+    for k in range(len(lengths)):
+        words.append(Float64(lengths[k]))
+    _append_bytes(words, arena)
+    var merges: List[Float64] = [116.0, 104.0, 256.0, 104.0, 101.0, 257.0]
+    for k in range(6):
+        words.append(merges[k])
+    _append_bytes(words, stats)
+    var slot = tok_trained_from_words(Int(words.unsafe_ptr()), len(words))
+    _ = len(words)
+    assert_equal(slot.trained.n_tokens(), 258)
+    assert_equal(slot.trained.merge_left[0], 116)
+    assert_equal(slot.trained.merge_right[0], 104)
+    assert_equal(slot.trained.merge_left[1], 104)
+    assert_equal(Int(slot.merge_new[1]), 257)
+    assert_true(slot.stats_given)
+    assert_equal(_text(slot.stats), "{\"n_ties_broken\": 3, \"tie_break\": \"given\"}")
+
+
+def test_vocab_merge_pairs() raises:
+    """models.Tokenizer's merge list across the C ABI (transformer/hf_tokenizer_core.mojo `hf_tok_merge_pairs`): the
+    flattened pairs split left, right in order; an odd count refused in the door's words. Fault arm
+    transformer/sabotage/lm1b_vocab_merge_pairs.patch swaps the two sides."""
+    var items: List[String] = ["t", "h", "h", "e"]
+    var sizes: List[Int64] = [1, 1, 1, 1]
+    var lefts = List[List[UInt8]]()
+    var rights = List[List[UInt8]]()
+    hf_tok_merge_pairs(items, sizes, lefts, rights)
+    assert_equal(len(lefts), 2)
+    assert_equal(Int(lefts[0][0]), 0x74)
+    assert_equal(Int(rights[0][0]), 0x68)
+    assert_equal(Int(lefts[1][0]), 0x68)
+    assert_equal(Int(rights[1][0]), 0x65)
+    var odd: List[String] = ["t", "h", "e"]
+    var odd_sizes: List[Int64] = [1, 1, 1]
+    var said = String("")
+    try:
+        hf_tok_merge_pairs(odd, odd_sizes, lefts, rights)
+    except error:
+        said = String(error)
+    assert_equal(said, "ValueError: tokenizer every merge must be a pair of bytes")
 
 
 def main() raises:

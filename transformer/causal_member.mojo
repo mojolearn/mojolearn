@@ -99,7 +99,7 @@ from transformer.causal_lm_core import (
 )
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
-    hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens,
+    hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
 )
 from tokenizer.encoding import string_bytes
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
@@ -757,19 +757,9 @@ def _tokenizer_from_tokens(v: LmCall) raises -> HfTokenizer:
     var merges = v.at(1)
     if merges.kind != SCHEMA_VALUE_BYTES or len(merges.exact) != len(merges.texts):
         raise Error("TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call")
-    if len(merges.texts) % 2 != 0:
-        raise Error("ValueError: tokenizer every merge must be a pair of bytes")
-    var lefts = List[List[UInt8]](capacity=len(merges.texts) // 2)
-    var rights = List[List[UInt8]](capacity=len(merges.texts) // 2)
-    for k in range(len(merges.texts)):  # driver-loop: over the merge pairs' items (the model definition, read once)
-        var item = List[UInt8](capacity=Int(merges.exact[k]))
-        var view = merges.texts[k].as_bytes()
-        for i in range(Int(merges.exact[k])):  # small-loop(the bytes of one merge part)
-            item.append(view[i])
-        if k % 2 == 0:
-            lefts.append(item^)
-        else:
-            rights.append(item^)
+    var lefts = List[List[UInt8]]()
+    var rights = List[List[UInt8]]()
+    hf_tok_merge_pairs(merges.texts, merges.exact, lefts, rights)
     return hf_tok_from_tokens(arena, lengths, lefts, rights, s)
 
 

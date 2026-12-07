@@ -217,6 +217,27 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
     return t^
 
 
+def hf_tok_merge_pairs(items: List[String], sizes: List[Int64], mut lefts: List[List[UInt8]],
+                       mut rights: List[List[UInt8]]) raises:
+    """`Tokenizer(tokens, merges)`'s merge list across the C ABI (lane lm1b): a BYTES value of 2m items, each pair's
+    left then right (Python's list of (bytes, bytes) pairs flattened), split into the pairs' parts in order; an odd
+    count is a pair that is not one (the door's `_vocab_init` :1497-1499 words). Once per construction."""
+    if len(items) % 2 != 0 or len(sizes) != len(items):
+        raise Error("ValueError: tokenizer every merge must be a pair of bytes")
+    lefts.reserve(len(items) // 2)
+    rights.reserve(len(items) // 2)
+    for k in range(len(items)):  # driver-loop: over the merge pairs' items (the model definition, read once)
+        var size = Int(sizes[k])
+        var item = List[UInt8](capacity=max(size, 1))
+        var view = items[k].as_bytes()
+        for i in range(size):  # small-loop(the bytes of one merge part)
+            item.append(view[i])
+        if k % 2 == 0:
+            lefts.append(item^)
+        else:
+            rights.append(item^)
+
+
 def hf_tok_from_tokens(arena: List[UInt8], lengths: List[Int], lefts: List[List[UInt8]], rights: List[List[UInt8]],
                        s: HfTokSettings) raises -> HfTokenizer:
     """`Tokenizer(tokens, merges, *, pattern, ...)` (`_vocab_init` :1486-1507): the rank-ordered token bytes, the

@@ -661,13 +661,27 @@ checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shi
 # BpeTokenizer.decode / decode_batch. Caught by test_utf8_replace. C smoke: capi/tests/smoke_p3lm1.h decode([255],
 # 'replace') catches it.
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_utf8_replace.patch
-# faults-lm1-step-base: tokenizer/tokenizer_member.mojo:1265 tok_step_base one id late (every column); TokenBatches.ids /
+# faults-lm1-step-base: tokenizer/tokenizer_member.mojo:1380 tok_step_base one id late (every column); TokenBatches.ids /
 # prefetch. Caught by test_step_base. C smoke: smoke_p3lm1.h ids(1) / prefetch(0, 2) catch it.
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_step_base.patch
-# faults-lm1-expected-vocabulary: tokenizer/tokenizer_member.mojo:1220 a checkpoint state's nested data_schedule is not
+# faults-lm1-expected-vocabulary: tokenizer/tokenizer_member.mojo:1341 a checkpoint state's nested data_schedule is not
 # read; lm_corpus.require_vocabulary / tokenizer_for (the function family). Caught by test_expected_vocabulary. C smoke:
 # none (the smoke's records are data schedules, read the same either way).
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_expected_vocabulary.patch
+# ---- lm1b (lane lm1b, 2026-12-07: the token-bytes constructions through the BYTES value)
+# faults-lm1b-token-lengths: tokenizer/tokenizer_member.mojo:1647 `_token_tails` reads the token lengths backwards
+# (every column); BpeTokenizer.from_token_bytes, TrainedBpeVocabulary(tokens, merges, stats). Caught by
+# test_token_bytes_tokenizer (the table is refused: single bytes missing). C smoke: smoke_p3lm1.h lm1b_token_bytes
+# (from_token_bytes encode) catches it; the core verify lane estimator:BpeTokenizer is refused.
+checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1b_token_lengths.patch
+# faults-lm1b-trained-merge-left: tokenizer/tokenizer_member.mojo:1622 a merge's left id read from its right word
+# (every column); TrainedBpeVocabulary by name. Caught by test_trained_by_name. C smoke: smoke_p3lm1.h lm1b_token_bytes
+# (the merges attribute) catches it; the core verify lane estimator:TrainedBpeVocabulary (render_tokenizer_json) moves.
+checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1b_trained_merge_left.patch
+# faults-lm1b-vocab-merge-pairs: transformer/hf_tokenizer_core.mojo:235 `hf_tok_merge_pairs` swaps a pair's sides
+# (every column); models.Tokenizer(tokens, merges, ...). Caught by test_vocab_merge_pairs; the core verify lane
+# estimator:Tokenizer is refused (the swapped merges name no token).
+checks/native_tests/lm1_tokenizer_check.mojo	transformer/sabotage/lm1b_vocab_merge_pairs.patch
 # ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
 # misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
 # (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
