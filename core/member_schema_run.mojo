@@ -417,7 +417,15 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                 + " of a block of " + String(view.rows) + " x " + String(view.cols))
         var row = a.index // view.cols
         var col = a.index % view.cols
-        return _converted(a, SchemaAttributeRead(1, 1, view.dtype, first + (row * view.stride + col) * element, 1))
+        var word_at = first + (row * view.stride + col) * element
+        if a.none_negative and view.dtype == MEMBER_F64 and MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=word_at)[] < 0.0:
+            # (lane lack-a3) Python's int-or-None: a negative word is None (a loaded GradientBoosting's best_iteration_
+            # saved as -1); one Bool for every other read
+            var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            none_read.none = True
+            return none_read^
+        return _converted(a, SchemaAttributeRead(1, 1, view.dtype, word_at, 1))
     if a.source == SCHEMA_ATTR_BLOCK_LEAD:
         # one element per fitted output from element `index` of one row (Ridge's intercept_: the targets'
         # intercepts lead the SCALARS row; lane CORE-ADMIT: "at 0" read the first target's only)
