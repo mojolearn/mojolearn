@@ -15,7 +15,7 @@
       "params": [
         {"name": "regex", "type": "ignored", "required": true,
          "kind_texts": ["", "", "", "", "", "", "", ""],
-         "stage": "construct", "value": "object",
+         "stage": "construct", "value": "None|array|list|float|int|str|bool|dict|tuple",
          "doc": "A regex spelling, as tokenizer.json writes it. Any value that is not one of the spellings in PATTERNS (including a value that is not a str) answers None.",
          "note": "Total, never a refusal (the door's 'vocab_pattern': a value that is not an exact str is None). Lent to the entry as its UTF-8 bytes when it is a TEXT value; any other kind lends no text (address 0), which the entry answers null."}
       ],

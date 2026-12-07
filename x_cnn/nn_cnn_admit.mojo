@@ -383,11 +383,11 @@ def nn_cnn_conv_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> L
 
 def nn_cnn_pool_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> List[Float64]:
     """`xcnn_pool_init` (pool door :457-493). The finals in each class's Python order:
-      MaxPool2d (kernel_size, stride, padding, dilation, ceil_mode, input_shape)
+      MaxPool2d (kernel_size, stride, padding, dilation, ceil_mode, count_include_pad, input_shape) (_Pool2d's)
       AvgPool2d (kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override, input_shape)
       MaxPool1d (kernel_size, stride, padding, dilation, ceil_mode, input_shape)
       AvgPool1d (kernel_size, stride, padding, ceil_mode, count_include_pad, input_shape)
-    The classes' constant arguments (dilation 1 of the average pools, count_include_pad True of the max pools,
+    The classes' constant arguments (dilation 1 of the average pools, count_include_pad True of MaxPool1d,
     divisor None but AvgPool2d's) are the constructors' own (_cnn_layers.py :214, :302, :333, :350)."""
     var one = kind == NN_CNN_MAXPOOL1D or kind == NN_CNN_AVGPOOL1D
     var maxed = kind == NN_CNN_MAXPOOL2D or kind == NN_CNN_MAXPOOL1D
@@ -408,6 +408,12 @@ def nn_cnn_pool_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> L
     var include_pad = True
     var divisor = 0
     var shape_at = ceil_at + 1
+    if kind == NN_CNN_MAXPOOL2D:
+        # genfix (2026-12-07): MaxPool2d has no __init__ of its own: _Pool2d's (_cnn_layers.py :212) takes
+        # count_include_pad after ceil_mode and the door admits and keeps it (`_pool_bool`, xcnn_pool_native_door.mojo
+        # :466 / :483); MaxPool1d's own __init__ passes True (:333)
+        include_pad = _pool_bool(finals[ceil_at + 1])
+        shape_at = ceil_at + 2
     if not maxed:
         include_pad = _pool_bool(finals[ceil_at + 1])
         shape_at = ceil_at + 2

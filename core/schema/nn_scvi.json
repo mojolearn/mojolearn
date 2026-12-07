@@ -47,7 +47,7 @@
         {"name": "min_kl_weight", "type": "number", "default": 0.0, "pack": {"word": 28}, "kind_texts": ["", "", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number"], "stage": "fit", "value": "float", "doc": "The KL weight at the start of the warm-up."},
         {"name": "warm_start", "type": "truthy", "default": false, "pack": {"word": 29}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Continue from the fitted parameters on the next fit."},
         {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 30}, "kind_texts": ["", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: random_state must be >= 0"}, "stage": "fit", "value": "int", "doc": "Seed of the initialization, the split, the dropout masks and the samples."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "", ""], "enum_text": "ValueError: device must be None, 'gpu' or 'cpu'", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
@@ -176,7 +176,7 @@
            {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Absent when the model has none (Python's None)."}
          ],
          "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
-        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "output": "self", "admit": "autograd/scvi_member.mojo scvi_member_v2",
+        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "outputs": [{"name": "self", "kind": "self"}], "admit": "autograd/scvi_member.mojo scvi_member_v2",
          "arrays": [
            {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1]},
            {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1]},
@@ -213,7 +213,7 @@
     {
       "name": "SCVI.load",
       "constructs": "SCVI",
-      "python_def": "SCVI.load",
+      "kwargs_refused": true,
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_scvi.py",
@@ -226,7 +226,7 @@
         {"name": "dir_path", "type": "ignored", "required": true, "default": null, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The directory save wrote."},
         {"name": "adata", "type": "ignored", "default": null, "kind_texts": ["ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None"], "stage": "construct", "value": "None", "doc": "Must be None."},
         {"name": "prefix", "type": "hook", "hook": "autograd/scvi_schema.mojo scvi_load_path_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The prefix given to save."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "", ""], "enum_text": "ValueError: device must be None, 'gpu' or 'cpu'", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
       ],
       "methods": [],
       "attributes": []

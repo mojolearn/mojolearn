@@ -66,7 +66,7 @@
          "stage": "construct", "value": "bool", "doc": "Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies)."}
       ],
       "methods": [
-        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "inputs": ["X:given[n,d]?"],
+        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "inputs": [],
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "doc": "Sequences per training step."},
            {"name": "length", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tokens per sequence."},
@@ -80,7 +80,7 @@
            {"name": "chunked_lm_head_v2", "kind": "data", "dtype": "I64", "block": "FAMILY+39", "doc": "1 with the chunked head, else 0 (Python's bool)."}
          ],
          "note": "The fields as a dict, suitable for ByteLanguageModelConfig(**d) (bindings/byte_lm_metadata_pyapi_door.mojo config_dict). X is not read."},
-        {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "inputs": ["X:given[n,d]?"],
+        {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "inputs": [],
          "outputs": [
            {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
            {"name": "offsets", "kind": "data", "dtype": "I64", "block": "FAMILY+23", "doc": "Each tensor's start in the flat parameter vector."},
@@ -197,11 +197,11 @@
            "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"],
            "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."}],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row (the greedy pick, ties to the lowest id)."}]},
-        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "inputs": ["X:given[n,d]?"],
+        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "inputs": [],
          "params": [{"name": "named", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."}],
          "outputs": [{"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The pre-update gradient of the last completed step."}],
          "note": "X is not read."},
-        {"name": "export_state", "op": "TRANSFORM", "query": 7, "inputs": ["X:given[n,d]?"],
+        {"name": "export_state", "op": "TRANSFORM", "query": 7, "inputs": [],
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape)."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -210,7 +210,7 @@
            {"name": "flags", "kind": "data", "dtype": "I32", "block": "FAMILY+13", "doc": "Per-tensor flags."}
          ],
          "note": "Python's dict as its metadata text and its four arrays (load_state_dict takes the same). X is not read."},
-        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "inputs": ["X:given[n,d]?"],
+        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "inputs": [],
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -219,13 +219,13 @@
            {"name": "flags", "kind": "data", "dtype": "I32", "block": "FAMILY+13", "doc": "Per-tensor flags."}
          ],
          "note": "The same as export_state."},
-        {"name": "close", "op": "TRANSFORM", "query": 8, "inputs": ["X:given[n,d]?"], "outputs": [],
+        {"name": "close", "op": "TRANSFORM", "query": 8, "inputs": [], "output": "self",
          "note": "Copy the device state to the host and release the device (the door's `_suspend`). X is not read."},
-        {"name": "attention_stage_report", "op": "TRANSFORM", "query": 9, "inputs": ["X:given[n,d]?"],
+        {"name": "attention_stage_report", "op": "TRANSFORM", "query": 9, "inputs": [],
          "outputs": [{"name": "report", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+14", "doc": "The open session's attention stage memory as canonical JSON; empty when no session is open (Python's None)."}]},
-        {"name": "run_metadata", "op": "TRANSFORM", "query": 10, "inputs": ["X:given[n,d]?"],
+        {"name": "run_metadata", "op": "TRANSFORM", "query": 10, "inputs": [],
          "outputs": [{"name": "metadata", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+15", "doc": "Profile, configuration, schedule and the library's build arms as canonical JSON."}]},
-        {"name": "parameter_registry", "op": "TRANSFORM", "inputs": ["X:given[n,d]?"],
+        {"name": "parameter_registry", "op": "TRANSFORM", "inputs": [],
          "outputs": [
            {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
            {"name": "offsets", "kind": "data", "dtype": "I64", "block": "FAMILY+23", "doc": "Each tensor's start in the flat parameter vector."},
@@ -415,13 +415,13 @@
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row."}]},
-        {"name": "parameters_sha256", "op": "TRANSFORM", "query": 24, "inputs": ["X:given[n,d]?"],
+        {"name": "parameters_sha256", "op": "TRANSFORM", "query": 24, "inputs": [],
          "outputs": [{"name": "sha256", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+18", "doc": "SHA-256 of the parameters' little-endian float32 bytes."}]}
       ],
       "attributes": [
         {"name": "profile", "block": "FAMILY+19", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The name of the arithmetic profile the CPU binding computes."},
         {"name": "weight_format", "block": "FAMILY+20", "shape": "scalar", "dtype": "text", "text_codes": ["float32", "bfloat16", "int8"], "doc": "\"float32\" (the C form takes float parameters; the packed formats have no C value yet)."},
-        {"name": "shape", "block": "FAMILY+27", "state": true, "shape": "scalar", "dtype": "F64", "doc": "The model dimensions, a ByteLanguageModelConfig (a new state the caller owns)."}
+        {"name": "shape", "block": "FAMILY+27", "state": true, "shape": "scalar", "dtype": "I64", "doc": "The model dimensions, a ByteLanguageModelConfig (a new state the caller owns)."}
       ]
     },
     {

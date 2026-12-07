@@ -140,7 +140,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
-                    "U32": 512, "I8": 1024, "C64": 2048, "C128": 4096}
+                    "U32": 512, "I8": 1024, "C64": 2048, "C128": 4096,
+                    # genfix (2026-12-07): core/function_call.mojo FUNCTION_DTYPE_F16 = 8192 (`_mask_of` answers it for
+                    # code 6, whose 1 << 6 is labels): ops.gradcheck's inputs take a float16 array as given
+                    "F16": 8192}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
@@ -1646,7 +1649,8 @@ from core.function_call import (
 ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "I32": "FUNCTION_DTYPE_I32",
                      "I64": "FUNCTION_DTYPE_I64", "labels": "FUNCTION_DTYPE_LABELS", "U8": "FUNCTION_DTYPE_U8",
                      "text": "FUNCTION_DTYPE_TEXT", "BF16": "FUNCTION_DTYPE_BF16", "U32": "FUNCTION_DTYPE_U32",
-                     "I8": "FUNCTION_DTYPE_I8", "C64": "FUNCTION_DTYPE_C64", "C128": "FUNCTION_DTYPE_C128"}
+                     "I8": "FUNCTION_DTYPE_I8", "C64": "FUNCTION_DTYPE_C64", "C128": "FUNCTION_DTYPE_C128",
+                     "F16": "FUNCTION_DTYPE_F16"}  # (genfix: core/function_call.mojo declares it, 8192)
 
 
 def function_imports(functions):

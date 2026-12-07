@@ -6,7 +6,7 @@
     {
       "name": "fit_boosting", "python": "bindings/mojolearn/parallel_ensemble.py fit_boosting",
       "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
-      "signature": ["estimator", "X", "y", "*", "devices", "sample_weight", "eval_set"],
+      "signature": ["estimator", "X", "y", "*", "devices", "sample_weight", "eval_X", "eval_y", "eval_group_id"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 0, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,

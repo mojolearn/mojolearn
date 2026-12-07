@@ -433,7 +433,15 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # lane wire-gen2 (nn2a2 W5): the model file format tag the class saves / loads (its manifest
                   # model_file / model_format when the formats table does not name it); a named constructor's
                   # method name, given explicitly (it must equal the name's suffix: one spelling)
-                  "model_file", "constructor"}
+                  "model_file", "constructor",
+                  # genfix (2026-12-07): the Python def's **kwargs refuses every keyword (SCVI.load's `_no_extra`): the
+                  # C form takes none beyond the signature (signature_problems checks it against the def; _def_problems)
+                  "kwargs_refused",
+                  # genfix: the schema names that make a class whose Python __init__ takes internal values
+                  # (signature_problems)
+                  "made_by",
+                  # genfix: Python's __init__(self, **kw) storing every keyword (ModelPlan; signature_problems)
+                  "kwargs_init"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -1422,8 +1430,11 @@ def check_param(e, p, j, where, ctx):
     texts5 = kind_texts(p) if ("kind_texts" in p or t in ("mode", "device")) else [""] * 8
     str_text = texts5[3]
     wanted = next((k for k, text in TEXT_READ_TEXTS.items() if text == str_text), None)
-    if wanted and p.get("text_read") != wanted and "str_as_sequence" not in p:
+    if wanted and p.get("text_read") != wanted and "str_as_sequence" not in p and t != "hook":
         # (a str_as_sequence param iterates a str: its characters are parsed by its element, C3)
+        # (genfix 2026-12-07: a "hook" param is handed its TEXT value as given and parses it itself, refusing with
+        # this same str kind text: the reader leaves a hook's str kind text to the hook, randstreams/stream_schema.mojo
+        # rs_seed_hook, whose decimal reaches 2**64 where the reader's int() text_read stops at 2**63: Generator(seed))
         problem(where, "its str kind text is Python's %s() failure: \"text_read\": \"%s\" is required (C2)" % (
             wanted, wanted))
     if "text_read" in p:
@@ -1762,10 +1773,16 @@ def check_wave1_refs(estimators):
             target = by_name.get(e["constructs"])
             if target is None or target.get("_family") != e.get("_family") or target.get("kind") != e.get("kind"):
                 problem(where, "constructs names a schema estimator of the same family and kind (C56)")
-            elif not e["name"].startswith(e["constructs"] + ".") and e.get("python_def") is None:
-                problem(where, "a named constructor is \"<Class>.<method>\" (a classmethod) or a module def "
-                               "(\"python_def\") (C56)")
-            elif "constructor" in e and e["constructor"] != e["name"][len(e["constructs"]) + 1:]:
+            elif (not e["name"].startswith(e["constructs"] + ".") and e.get("python_def") is None
+                  and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(e["name"]))):
+                # genfix (2026-12-07): an undotted name is the module-level def OF THAT NAME that makes the class
+                # (`def UNet(...)` returns a Sequential: _x_sequence_unet.py:13); the Python template already emits
+                # it as "a module-level maker of another class" (python_template.py), and signature_problems reads
+                # that def against the signature, so it is checked, not waved through
+                problem(where, "a named constructor is \"<Class>.<method>\" (a classmethod), a module def of its own "
+                               "name, or a module def (\"python_def\") (C56)")
+            elif "constructor" in e and (not e["name"].startswith(e["constructs"] + ".")
+                                         or e["constructor"] != e["name"][len(e["constructs"]) + 1:]):
                 # (lane wire-gen2: one spelling: an explicit "constructor" is the name's suffix)
                 problem(where, "constructor %r is not the name's method %r" % (
                     e["constructor"], e["name"][len(e["constructs"]) + 1:]))
@@ -2217,7 +2234,11 @@ ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
 ARRAY_DTYPE_BITS = {"F32": 1 << 0, "F64": 1 << 1, "I32": 1 << 2, "I64": 1 << 3, "U8": 1 << 4, "BOOL": 1 << 4,
-                    "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16}
+                    "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16,
+                    # genfix (2026-12-07): TEXT (MOJOLEARN_DTYPE_TEXT 5) for an array of labels the core codes itself: a
+                    # recurrent classifier's validation_data y_val (core/member_host_door.mojo `_sequence_yval_codes`,
+                    # "any numeric or TEXT dtype", wire-core3 W-SEQ-YVAL; sequence.json)
+                    "TEXT": 1 << 5}
 #: C60 (lane sparse W.1): a method's / an estimator's "sparse" rule and its codes (core/member_schema_types.mojo
 #: SCHEMA_SPARSE_*); "output" "csr" is WIRE_WAVE1_CONTRACT.md A3.6's (a sparse RESULT: SCHEMA_SPARSE_OUTPUT_CSR 2)
 SPARSE_KEYS = {"rule", "form", "when", "sorted", "output", "note"}
@@ -2296,9 +2317,13 @@ def check_arrays(e, m, w):
                 isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
             problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
         shape = a.get("shape")
+        # genfix (2026-12-07): "rows_of:X" may also name the method's own X INPUT (SCVI.fit(X, batch=, labels=): the
+        # codes have X's rows; nn_scvi.json), table shape_of -2 (SchemaArray: the call's X); "like:" stays an array's
+        x_input = any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))
         if shape is not None and not (isinstance(shape, str) and re.match(r"^(rows_of|like):", shape)
-                                      and shape.split(":", 1)[1] in names):
-            problem(wa, "shape is \"rows_of:<array>\" / \"like:<array>\"")
+                                      and (shape.split(":", 1)[1] in names
+                                           or (shape == "rows_of:X" and x_input and "X" not in names))):
+            problem(wa, "shape is \"rows_of:<array>\" / \"like:<array>\" (\"rows_of:X\": the method's X input)")
     if variadic > 1:
         problem(w, "at most one variadic array list per method")
     if "named" in m and not isinstance(m["named"], bool):
@@ -2483,9 +2508,14 @@ def check_method_outputs(e, m, w, params):
     if "data" not in kinds and len(outs) == 2 and reads_y and not m.get("second_in_weights"):
         problem(w, "a method reading y has one dst output (lane R1 D8: its second output is the call's y), unless "
                    "\"second_in_weights\": true lends it as call.weights (audit-p3-m-xdec S2)")
+    # genfix (2026-12-07): also on a FIT with fit_output TRANSFORM (PLS fit_transform's (x_scores, y_scores), lane
+    # lack-b2 W4): core/member_host_door.mojo `_fit_second_pair` already reads SchemaMethod.second_in_weights of the
+    # fit method whose fit_output the call names and lends its second dst as call.weights under MEMBER_PAIRED
+    fit_pair = m.get("op") == "FIT" and m.get("fit_output") == "TRANSFORM"
     if "second_in_weights" in m and (m["second_in_weights"] is not True or not reads_y or len(outs) != 2
-                                     or "data" in kinds or m.get("op") == "FIT"):
-        problem(w, "second_in_weights takes true, on a non-fit method reading y with two dst outputs")
+                                     or "data" in kinds or (m.get("op") == "FIT" and not fit_pair)):
+        problem(w, "second_in_weights takes true, on a non-fit method (or a fit_output TRANSFORM fit) reading y with "
+                   "two dst outputs")
     names = []
     for k, o in enumerate(outs):
         wo = "%s outputs[%d]" % (w, k)
@@ -2834,8 +2864,12 @@ def resolve_aliases(estimators):
         if parent is None:
             problem(where, "alias_of %r is not an estimator of any file" % (e["alias_of"],))
             continue
-        if not isinstance(fixed, dict) or not fixed:
-            problem(where, "an alias has fixed_params {param: value} (C9)")
+        # genfix (2026-12-07): `fixed_params: {}` is a PURE alias, the same class under a second public name
+        # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
+        # signature whole. `signature_problems` then requires that module-level assignment, so an empty dict is
+        # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
+        if not isinstance(fixed, dict):
+            problem(where, "an alias has fixed_params {param: value} (C9; {} for `Name = Parent`)")
             continue
         alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
             "_family", "_family_name", "_devices", "_modes")})
@@ -4356,7 +4390,8 @@ def wave1_method_lines(e, m, k, texts):
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
-            out.append("    m%d.arrays[%d].shape_of = %d" % (k, j, names.index(other)))
+            # (genfix: -2 is the call's X input, "rows_of:X" on a method whose X is an input, not an array)
+            out.append("    m%d.arrays[%d].shape_of = %d" % (k, j, names.index(other) if other in names else -2))
     if m.get("named"):
         out.append("    m%d.arrays_named = True" % k)
     if "unknown_text" in m:
@@ -6550,13 +6585,36 @@ def names_rule_problems(tree, cls, source, e, m):
     return []
 
 
-def signature_problems(estimators):
+def signature_problems(estimators, function_paths=frozenset()):
     """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
     defaults); one text per difference. C8: `init_from` names the class whose own __init__ is read (a base in the
     same module), `added_at_import` params are appended keyword-only with default None, `python_pending` params are
-    skipped; C9: an alias's class must exist and derive from its parent (its __init__ is the parent's)."""
+    skipped; C9: an alias's class must exist and derive from its parent (its __init__ is the parent's).
+
+    genfix (2026-12-07): "made_by": [...] states a class whose Python __init__ takes the door's internal values (a
+    Program is Program(session, info), made only by Session.capture / load_program / load_training): its C signature is
+    [] with no params, and each name must resolve to what makes it in the schema: "<Estimator>.<method>" with a state
+    output of this class (C55 kind_name), or a named constructor "<Estimator>" that constructs it, or a function path
+    of the function schemas. The class must exist; its __init__ is not compared (no C caller passes those values)."""
     problems = []
     trees = {}
+    by_name = {x.get("name"): x for x in estimators}
+    for e in estimators:
+        if "made_by" in e:
+            mb = e["made_by"]
+            if not isinstance(mb, list) or not mb or e.get("signature") != [] or e.get("params"):
+                problems.append("%s: made_by lists what makes a class whose C signature is [] with no params" % e["name"])
+            for maker in mb if isinstance(mb, list) else []:
+                owner, _, method = str(maker).partition(".")
+                target = by_name.get(maker)
+                makes = target is not None and target.get("constructs") == e["name"]
+                if not makes and method and owner in by_name:
+                    makes = any(isinstance(m, dict) and m.get("name") == method and any(
+                        isinstance(o, dict) and o.get("kind") == "state" and o.get("kind_name") == e["name"]
+                        for o in m.get("outputs") or []) for m in by_name[owner].get("methods", []))
+                if not makes and maker not in function_paths:
+                    problems.append("%s: made_by %r makes no %s (no method with its state output, named constructor "
+                                    "or function)" % (e["name"], maker, e["name"]))
     for e in estimators:
         rel = e["python"]
         if not rel or not rel.endswith(".py"):
@@ -6574,7 +6632,14 @@ def signature_problems(estimators):
         consts = _module_constants(tree)
         cls = _class(tree, e["name"])
         if "_alias" in e:
-            if cls is None:
+            if not e["_alias"]["fixed"]:
+                # genfix: a pure alias (fixed_params {}) is the module-level `Name = Parent` (resolve_aliases)
+                if not any(isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                           and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
+                           and s.value.id == e["_alias"]["of"] for s in tree.body):
+                    problems.append("%s: a pure alias (fixed_params {}) is `%s = %s` at module level of %s" % (
+                        e["name"], e["name"], e["_alias"]["of"], rel))
+            elif cls is None:
                 problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
             elif not any(isinstance(b, ast.Name) and b.id == e["_alias"]["of"] or
                          isinstance(b, ast.Attribute) and b.attr == e["_alias"]["of"] for b in cls.bases):
@@ -6582,9 +6647,15 @@ def signature_problems(estimators):
             continue
         if "python_operator" in e:
             continue  # audit-p3-m-gp R2-4: Python spells it as an operator (gp_kernels.json Sum / Product)
-        if "python_def" in e:
+        if "made_by" in e:
+            # genfix: made by other calls (checked above); the class must exist, its internal __init__ is not compared
+            if cls is None:
+                problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
+            continue
+        if "python_def" in e or isinstance(e.get("constructs"), str):
             # audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level DEF (make_scorer): its arguments
             # (those not taken through **kwargs: "kwarg": true) and defaults against the schema's signature
+            # (genfix: a C56 classmethod constructor "<Class>.<method>" the same way, from the class's method)
             problems.extend(_def_problems(tree, e, consts))
             continue
         source = _class(tree, e.get("init_from", e["name"]))
@@ -6611,6 +6682,14 @@ def signature_problems(estimators):
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
             continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
+        if "kwargs_init" in e:
+            # genfix (2026-12-07): Python's __init__(self, **kw) stores every keyword as a field (ModelPlan,
+            # models/config.py:114 over causal_model_config_door.mojo `model_plan_init_binding`): the def names none, so
+            # the schema's signature (the fields the C form reads) is not compared; the def must be exactly that form
+            if e["kwargs_init"] is not True or positional or args.kwonlyargs or args.vararg is not None \
+                    or args.kwarg is None:
+                problems.append("%s: kwargs_init takes true, on an __init__(self, **kw) and nothing else" % e["name"])
+            continue
         if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e):
             # (lane W1C-GEN: **kwargs is stated by "kwargs_names", the core function mapping them)
             problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
@@ -6754,23 +6833,47 @@ def _def_problems(tree, e, consts):
     """audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level def (`python_def`, make_scorer): the def's
     arguments (positional, then "*" and the keyword-only ones) equal the schema's signature less the params taken
     through **kwargs ("kwarg": true); the def takes **kwargs exactly when a param has "kwarg"; each default as a
-    class's."""
-    fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == e["python_def"]), None)
-    if fn is None:
-        return ["%s: no module-level def %s in %s" % (e["name"], e["python_def"], e["python"])]
+    class's.
+
+    genfix (2026-12-07): a C56 named constructor "<Class>.<method>" (no python_def) is read the same way from the
+    classmethod `method` of class `Class` in the module, less its `cls` (before, signature_problems looked for a CLASS
+    named "Class.method" and refused every classmethod constructor: DistributedIVFIndex.from_index,
+    NonlinearMixedEffects.from_nmtran, SCVI.load). A **kwargs that Python refuses whole (no keyword is offered through
+    it: SCVI.load's `_no_extra`) is stated by "kwargs_refused": true, since the C form then takes no further keyword."""
+    if "python_def" in e or not str(e["name"]).startswith(str(e.get("constructs")) + "."):
+        # (a python_def, or an undotted C56 named constructor: the module def of its own name, UNet)
+        label = e.get("python_def", e["name"])
+        fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == label), None)
+        if fn is None:
+            return ["%s: no module-level def %s in %s" % (e["name"], label, e["python"])]
+        skip = 0
+    else:
+        label = e["name"]
+        owner = _class(tree, e["constructs"])
+        method = e["name"][len(e["constructs"]) + 1:]
+        fn = next((n for n in (owner.body if owner is not None else [])
+                   if isinstance(n, ast.FunctionDef) and n.name == method), None)
+        if fn is None:
+            return ["%s: no method %s of class %s in %s" % (e["name"], method, e["constructs"], e["python"])]
+        skip = 1  # the classmethod's cls (a staticmethod takes none)
+        if any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in fn.decorator_list):
+            skip = 0
     by_name = {p["name"]: p for p in e["params"]}
     args = fn.args
-    names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
+    names = [a.arg for a in args.args[skip:]] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
     expected = [n for n in e["signature"] if n == "*" or not by_name[n].get("kwarg")]
     if expected and expected[-1] == "*" and "*" not in names:
         expected = expected[:-1]
     out = []
     if names != expected:
-        out.append("%s: Python def %s%s, schema %s (\"kwarg\" params taken out)" % (e["name"], e["python_def"], names,
+        out.append("%s: Python def %s%s, schema %s (\"kwarg\" params taken out)" % (e["name"], label, names,
                                                                                   expected))
         return out
-    if (args.kwarg is not None) != any(p.get("kwarg") for p in e["params"]):
-        out.append("%s: the def %s **kwargs exactly when a param has \"kwarg\"" % (
+    has_kwarg = any(p.get("kwarg") for p in e["params"])
+    if e.get("kwargs_refused") is True and (args.kwarg is None or has_kwarg):
+        out.append("%s: kwargs_refused takes true on a def whose **kwargs takes no param (\"kwarg\")" % e["name"])
+    elif (args.kwarg is not None) != (has_kwarg or e.get("kwargs_refused") is True):
+        out.append("%s: the def %s **kwargs exactly when a param has \"kwarg\" (or \"kwargs_refused\")" % (
             e["name"], "takes" if args.kwarg is not None else "takes no"))
     defaults = {}
     first = len(args.args) - len(args.defaults)
@@ -6806,7 +6909,7 @@ def main():
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1
-    drift = signature_problems(estimators)
+    drift = signature_problems(estimators, frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict)))
     for problem_text in drift:
         print("SIGNATURE %s" % problem_text)
     # pass 3: the constants' values against their Python definitions (C_LIBRARY_PASS3_SPEC.md 5.5)
