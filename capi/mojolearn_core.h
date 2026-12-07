@@ -250,7 +250,27 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 12
+#define MOJOLEARN_CORE_ABI_VERSION 13
+/* 13 (2026-12-07, lane wire-core: WAVE 1 OF "EVERYTHING BEHIND THE C INTERFACE", ONE BUMP for the sixteen wave-1 lanes;
+ * docs/plans/WIRE_WAVE1_CONTRACT.md). Every signature is unchanged; meanings widen:
+ * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63 (reserved), NN_LAYER 64 (reserved), NN_BLOCK 65, NN_OPTIM 66 (reserved),
+ *   NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69 (reserved), LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
+ *   CROSS_VENDOR 77; MOJOLEARN_FAMILY_COUNT 78. A reserved family is refused in the route's words until its lane lands.
+ * - mojolearn_member_call_named's ARRAY BLOCK (n_arrays .. array_dtypes) is read: (a) by a method whose manifest entry
+ *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
+ *   an unknown one refused in words); an array the method declares float32 only is cast once by the core when given in
+ *   another numeric dtype or column-major; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
+ *   whose dtypes include sparse takes a mojolearn_sparse descriptor (MOJOLEARN_LAYOUT_SPARSE); (b) by op FIT: the
+ *   fit's keyword arrays by name (GradientBoosting's eval_set, one entry per tuple item, its key repeated; group_id,
+ *   pairs, pairs_weight), refused as Python refuses an unexpected keyword for any other class. Any other array block is
+ *   refused in words.
+ * - an ADMIT method (manifest "admit") takes up to its declared outputs in the dst block, each of rank 0 .. 8 (rank and
+ *   shape as given); every other method's output 0 may be rank 3 ([n, t, f]: n rows of t * f, row-major).
+ * - MOJOLEARN_VALUE_TENSORS 10 is read (a session's tensor ids); MOJOLEARN_VALUE_BYTES 15 is new.
+ * - A "state" output (manifest output kind "state"): the method or function made a new state of THIS library; its dst
+ *   (two int64: the family and the new handle) or, without a dst, the RESULT field of its name (int64 [2]). The caller
+ *   frees it (mojolearn_member_free). A state that holds another (a Program its session, a decode session its block and
+ *   state) keeps it alive: the held state's free waits for its last holder. */
 /* 12 (2026-12-06, lane CORE-VERIFY: THE VERIFY INSIDE THE CORE, docs/plans/C_LIBRARY_PASS3_SPEC.md section 7 M-DIGEST /
  * V1): NEW mojolearn_verify_count / _name / _find / _run / _coverage ("THE CORE VERIFY" below: one lane per served
  * estimator and per public function with a conformance case, the core's digest compared with the lane's one recorded
@@ -439,8 +459,8 @@ extern "C" {
  * rows / cols the descriptor's; arrays[i] of an array block or a function call with array_dtypes[i]
  * MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2). Every field is 8 bytes, so it is also MOJOLEARN_SPARSE_WORDS int64 words for a
  * language whose FFI prefers words. The LOGICAL matrix is rows x cols, samples x features. Taken today by UMAP's fit
- * with metric='precomputed' (the k-NN distances, CSR only until the core's sparse admission lands); refused in words
- * elsewhere. The core passes the descriptor through its input cast untouched (core/member_host_door.mojo
+ * with metric='precomputed' (the k-NN distances) and, since ABI 13, by every method whose sparse rule the manifest
+ * gives (CSR, CSC and COO: the core's one sparse admission converts); refused in words elsewhere. The core passes the descriptor through its input cast untouched (core/member_host_door.mojo
  * `member_host_cast`): the header's words and that passthrough land together. */
 typedef struct mojolearn_sparse {
     int64_t layout;          /* MOJOLEARN_SPARSE_CSR 1, _CSC 2, _COO 3 */
@@ -643,13 +663,29 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FAMILY_GRAPH 59
 #define MOJOLEARN_FAMILY_SIGNAL 60
 #define MOJOLEARN_FAMILY_FFT 61
-/* 62 .. 72: the neural / language-model surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8), reserved. ABI 11: the
+/* 62 .. 72: the neural / language-model surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8), defined below (ABI 13). ABI 11: the
  * second batch's families named by its lanes (the time-varying Cox model, the ECG detectors and ComBat; CSP / SPoC /
  * Xdawn; the covariance estimators); COUNT is the highest number + 1 (a number is never reused). */
 #define MOJOLEARN_FAMILY_BIOMED 73
 #define MOJOLEARN_FAMILY_SIGNAL_SPATIAL 74
 #define MOJOLEARN_FAMILY_COVARIANCE 75
-#define MOJOLEARN_FAMILY_COUNT 76
+/* ABI 13 (lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the neural / language-model surface's numbers by
+ * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 (63, 64, 66, 69 reserved for their wave-2 lanes) and the parallel
+ * lanes' 76, 77. */
+#define MOJOLEARN_FAMILY_NN_SESSION 62
+#define MOJOLEARN_FAMILY_NN_SEQUENTIAL 63
+#define MOJOLEARN_FAMILY_NN_LAYER 64
+#define MOJOLEARN_FAMILY_NN_BLOCK 65
+#define MOJOLEARN_FAMILY_NN_OPTIM 66
+#define MOJOLEARN_FAMILY_NN_SCHEDULE 67
+#define MOJOLEARN_FAMILY_NN_GENERATOR 68
+#define MOJOLEARN_FAMILY_NN_SCVI 69
+#define MOJOLEARN_FAMILY_LM_TOKENIZER 70
+#define MOJOLEARN_FAMILY_LM_BYTE 71
+#define MOJOLEARN_FAMILY_LM_CAUSAL 72
+#define MOJOLEARN_FAMILY_PARALLEL 76
+#define MOJOLEARN_FAMILY_CROSS_VENDOR 77
+#define MOJOLEARN_FAMILY_COUNT 78
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -684,8 +720,12 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_VALUE_ESTIMATOR 8
 #define MOJOLEARN_VALUE_ESTIMATOR_LIST 9
 /* ABI 9: n tensor ids of a neural session (integers[i] the count, handles[i] the ids): the neural surface's value
- * kind, read from wave 2 on; refused in words before. */
+ * kind; read since ABI 13 (a tensor parameter's list; a single id is an INT value). */
 #define MOJOLEARN_VALUE_TENSORS 10
+/* ABI 13: BYTES, a list of byte strings that may hold NUL bytes (a tokenizer's token bytes): integers[i] the item
+ * count n, texts[i] the items' bytes back to back, handles[i] the address of n int64 byte lengths. Borrowed for the
+ * call. Read only by a parameter that takes bytes; refused in that parameter's text words elsewhere. */
+#define MOJOLEARN_VALUE_BYTES 15
 /* ABI 10 (decision (c)): INTEGERS, an EXACT int64 array (naive Bayes classes above 2^53, a GBDT's index lists, an int
  * list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
  * points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a

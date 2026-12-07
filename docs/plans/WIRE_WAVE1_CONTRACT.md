@@ -174,7 +174,7 @@ SchemaEstimator:
 
 ## A7. Header (capi/mojolearn_core.h)
 
-`MOJOLEARN_ABI_VERSION 13`; the family defines of A1 and `MOJOLEARN_FAMILY_COUNT 78`; `MOJOLEARN_VALUE_BYTES 15`;
+`MOJOLEARN_CORE_ABI_VERSION 13`; the family defines of A1 and `MOJOLEARN_FAMILY_COUNT 78`; `MOJOLEARN_VALUE_BYTES 15`;
 the version note "13 (2026-12-07, wave 1 wiring)" listing A2-A6. Items for `tools/ops/check_capi_header.py`
 (wire-gen): ABI 13, FAMILY_COUNT 78, the thirteen family defines of A1 (62-72 incl. the reserved ones, 76, 77),
 VALUE_BYTES 15. (A sparse array entry uses the existing MOJOLEARN_LAYOUT_SPARSE 1024: no new flag.) In a C54

@@ -3,7 +3,21 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 12
+comptime CAPI_ABI_VERSION = 13
+#: 13 (2026-12-07, lane wire-core: wave 1 of "everything behind the C interface", ONE bump for every addition of the
+#:   sixteen wave-1 lanes; docs/plans/WIRE_WAVE1_CONTRACT.md): the families NN_SESSION 62 .. LM_CAUSAL 72 (63, 64, 66,
+#:   69 reserved), PARALLEL 76, CROSS_VENDOR 77 (COUNT 78); mojolearn_member_call_named takes the ARRAY BLOCK (C54
+#:   arrays of a method, a fit's keyword arrays, sparse keyword arrays), an admit method's dst block of up to its
+#:   declared outputs at rank 0-8, output 0 at rank 3, the TENSORS value kind and the new BYTES value kind 15, and
+#:   answers STATE outputs (two int64 words: family, handle; the new state holds what it names and is freed after its
+#:   holders); a function's state outputs the same. Every signature is unchanged.
+#: The BYTES value kind (a list of byte strings that may hold NUL bytes: integers[i] the count, texts[i] the bytes back
+#: to back, handles[i] the address of the int64 lengths).
+comptime CAPI_VALUE_BYTES = 15
+#: The rank an ADMIT method's array or output takes (the neural surface's tensors), and output 0 of any other method
+#: (rank 3: n x t x f written as n rows of t * f).
+comptime CAPI_ADMIT_RANK_MAX = 8
+comptime CAPI_MEMBER_RANK_OUT0 = 3
 #: 12 (2026-12-06, lane CORE-VERIFY: the verify inside the core, docs/plans/C_LIBRARY_PASS3_SPEC.md section 7 M-DIGEST /
 #:   V1): new entries mojolearn_verify_count / _name / _find / _run / _coverage (core/core_verify.mojo; the report and
 #:   the coverage listing are RESULT handles) and mojolearn_result_digest (the digest of a RESULT, core/member_digest.mojo
