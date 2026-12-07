@@ -86,7 +86,8 @@ from core.causal_owner import causal_positions_admit, CausalModelWords
 from core.causal_lm_entry_table import (
     CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD, CAUSAL_PRIM_LINEAR_FORWARD, CAUSAL_MAMBA1_FORWARD,
     CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD, CAUSAL_BLOCK_HOST_FORWARD_INT15, CAUSAL_LIN_QUANTIZE_INT15,
-    CAUSAL_LIN_GEMM_INT15,
+    CAUSAL_LIN_GEMM_INT15, CAUSAL_LIN_QUANTIZE_INT8, CAUSAL_LIN_DEQUANTIZE_INT8, CAUSAL_LIN_TO_BF16,
+    CAUSAL_LIN_FROM_BF16,
 )
 from core.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
@@ -602,6 +603,51 @@ def causal_tensor_from_read(var t: StTensor, name: String) raises -> CausalTenso
 # ---------------------------------------------------------------- building a model
 
 
+def _is_projection(kind: Int, key: String) -> Bool:
+    """The block keys a packed weight format packs (models/causal_lm.py `_PROJECTIONS`)."""
+    if kind == NNB_TRANSFORMER:
+        return (key == "q_proj.weight" or key == "k_proj.weight" or key == "v_proj.weight" or key == "o_proj.weight"
+                or key == "gate_proj.weight" or key == "up_proj.weight" or key == "down_proj.weight")
+    if kind == NNB_MAMBA1:
+        return key == "in_proj.weight" or key == "x_proj.weight" or key == "dt_proj.weight" or key == "out_proj.weight"
+    return key == "in_proj.weight" or key == "out_proj.weight"
+
+
+def _pack_roundtrip(format: String, shape: List[Int], mut values: List[Float32]) raises:
+    """weight_format 'bfloat16' / 'int8' (the door's `_model_pack` at the read, `_model_unpack` at the block's
+    construction, bindings/causal_lm_construct_door.mojo :150-210): the projection packed by the column's linalg
+    entry (bf16 bits, or int8 codes and row exponents) and unpacked to the float32 words the block computes with,
+    once per build. (A BF16 checkpoint tensor read widened and packed again gives the bits the door reads directly.)"""
+    if len(shape) != 2:
+        raise Error("CausalLM: packed projection weights require two dimensions")
+    var rows = shape[0]
+    var cols = shape[1]
+    var n = rows * cols
+    var out = List[Float32](length=max(n, 1), fill=Float32(0))
+    var lin = _lin_entry()
+    var no_floats = List[Float64]()
+    if format == "bfloat16":
+        var bits = List[UInt16](length=max(n, 1), fill=UInt16(0))
+        var pa: List[Int] = [Int(bits.unsafe_ptr()), Int(values.unsafe_ptr())]
+        var pw: List[Int] = [n]
+        _ = entry_ref_call(lin, CAUSAL_LIN_TO_BF16, pa, pw, no_floats)
+        var ua: List[Int] = [Int(out.unsafe_ptr()), Int(bits.unsafe_ptr())]
+        _ = entry_ref_call(lin, CAUSAL_LIN_FROM_BF16, ua, pw, no_floats)
+        _ = len(bits)
+    else:
+        var codes = List[Int8](length=max(n, 1), fill=Int8(0))
+        var exponents = List[Int32](length=max(rows, 1), fill=Int32(0))
+        var qa: List[Int] = [Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr()), Int(values.unsafe_ptr())]
+        var qw: List[Int] = [rows, cols]
+        _ = entry_ref_call(lin, CAUSAL_LIN_QUANTIZE_INT8, qa, qw, no_floats)
+        var da: List[Int] = [Int(out.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr())]
+        _ = entry_ref_call(lin, CAUSAL_LIN_DEQUANTIZE_INT8, da, qw, no_floats)
+        _ = len(codes)
+        _ = len(exponents)
+    out.resize(n, Float32(0))
+    swap(values, out)
+
+
 def _profile_code(kind_name: String, requested: String, given: Bool) raises -> String:
     """The canonical profile (module note; the door's `_model_profile` :236-284): a transformer model's None is the
     inference default 'fixed15_v1' (its layers through NN3's fixed15 entries, its head through the int15 GEMM);
@@ -625,9 +671,6 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     if weight_format != "float32" and weight_format != "bfloat16" and weight_format != "int8":
         raise Error("CausalLM: weight_format must be one of float32, bfloat16 or int8; unsupported weight_format "
                     + weight_format)
-    if weight_format != "float32":
-        raise Error("NotImplementedError: mojolearn core C API: CausalLM weight_format='" + weight_format
-                    + "' (packed projections) is not served by the C library yet; pass weight_format='float32'")
     var dev = device
     if dev == "" or dev == "auto":
         dev = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
@@ -777,6 +820,8 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
                 swap(values, t.data)
                 slot_rows.append(-1)
                 slot_rows.append(-1)
+            if weight_format != "float32" and _is_projection(m.kind, names[k]):
+                _pack_roundtrip(weight_format, tensor_shape, values)
             var rows_v = tensor_shape[0] if len(tensor_shape) > 0 else 1
             var cols_v = _count(tensor_shape) // rows_v if rows_v > 0 else 0
             if len(tensor_shape) == 1:
