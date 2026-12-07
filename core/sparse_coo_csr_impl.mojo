@@ -197,6 +197,12 @@ def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_add
 # every host, so the same bits wherever it runs.
 
 
+def sparse_expand_major(n_major: Int, nnz: Int, ptr_addr: Int, out_addr: Int):
+    """`_expand_major` by addresses (lane sparse: core/sparse_admit.mojo turns a CSC into the (row, col) entries the
+    summed grouping takes)."""
+    _expand_major(n_major, nnz, _I32P(unsafe_from_address=ptr_addr), _I32P(unsafe_from_address=out_addr))
+
+
 def _expand_major(n_major: Int, nnz: Int, ptr: _I32P, out_major: _I32P):
     """`out_major[k] = c` for every k in `[ptr[c], ptr[c + 1])`, column blocks
     across the cores."""
