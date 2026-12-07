@@ -734,12 +734,39 @@ def _save_checkpoint(
             + " nothing here is how a leg reports 'the checkpoint was"
             + " written' about a file that does not exist."
         )
+    var body = List[UInt8]()
+    var hashes = checkpoint_body(ck, body)
+    var sha = String("")
+    if want_sha:
+        sha = sha256_hex(body)
+    if in_place:
+        with open(path, "w") as fh:
+            fh.write_bytes(Span(body))
+    else:
+        var failure = ByteCheckpointWriteFailure()
+        try:
+            byte_file_write(path, Int(body.unsafe_ptr()), len(body), failure, 438)
+        except error:
+            if failure.number == 0:
+                raise error
+            raise Error("OSError: checkpoint: could not write " + path + " (" + failure.operation + " of "
+                        + failure.path + " failed, errno " + String(failure.number)
+                        + "); the file that was there before, if any, is unchanged")
+    # `[[mojo-buffer-freed-at-last-use]]`: hold the byte list past the write.
+    _ = body
+    return (hashes, sha^)
+
+
+def checkpoint_body(ck: Checkpoint, mut body: List[UInt8]) raises -> CheckpointHashes:
+    """The whole MLCKPT01 file of `ck` built into `body` (cleared first) and its hashes: the one writer of
+    `_save_checkpoint` (a file) and of the C library's `mojolearn_model_save` (bytes; lane NN2a2, 2026-12-07). Built
+    once, in one list, never copied."""
     ck.validate()
 
     var j = ck.j_count()
     var n = ck.n_total()
     var layout_b = checkpoint_layout_bytes(ck.names)
-    var body = List[UInt8]()
+    body.clear()
 
     # ---- header, 64 bytes ------------------------------------------------
     _put_u8(body, CKPT_MAGIC0)
@@ -853,26 +880,7 @@ def _save_checkpoint(
             + ". This is a defect in checkpoint.mojo, caught before the file"
             + " reached disk."
         )
-
-    var sha = String("")
-    if want_sha:
-        sha = sha256_hex(body)
-    if in_place:
-        with open(path, "w") as fh:
-            fh.write_bytes(Span(body))
-    else:
-        var failure = ByteCheckpointWriteFailure()
-        try:
-            byte_file_write(path, Int(body.unsafe_ptr()), len(body), failure, 438)
-        except error:
-            if failure.number == 0:
-                raise error
-            raise Error("OSError: checkpoint: could not write " + path + " (" + failure.operation + " of "
-                        + failure.path + " failed, errno " + String(failure.number)
-                        + "); the file that was there before, if any, is unchanged")
-    # `[[mojo-buffer-freed-at-last-use]]`: hold the byte list past the write.
-    _ = body
-    return (CheckpointHashes(h_all, h_file, want), sha^)
+    return CheckpointHashes(h_all, h_file, want)
 
 
 # ===========================================================================
@@ -911,7 +919,13 @@ def read_checkpoint_unchecked(path: String) raises -> Checkpoint:
     **THIS IS NOT A "LOAD ANYWAY" ESCAPE HATCH AND MUST NOT BE USED TO GET
     PAST A `CKPT_REFUSE_SHAPE`.** Use `load_checkpoint`.
     """
-    var raw = _read_all_bytes(path)
+    return read_checkpoint_bytes(_read_all_bytes(path), path)
+
+
+def read_checkpoint_bytes(var raw: List[UInt8], path: String) raises -> Checkpoint:
+    """`read_checkpoint_unchecked` over bytes already in memory (lane NN2a2, 2026-12-07: the C library's
+    `mojolearn_model_load` hands the caller's bytes, no file). `path` names the source in the refusals ("mojolearn:
+    the model bytes" for bytes). Every refusal of the file reader holds here, in its order: ONE reader."""
     var size = len(raw)
 
     # ---- 1. LENGTH FIRST. Nothing below may index into `raw` until the

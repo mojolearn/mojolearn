@@ -10,8 +10,9 @@ X_test are given (written beside `path` as an .npz: core/archive_member_common.m
 format), "outputs": {"digest", "score"[, "parameters"][, "predict": {"method", "on"}]}}, checked as Python's
 `check_recipe` checks it, written to `path` when given (JSON, keys in Python's sorted order at the top two levels),
 and returned as the answer (one JSON text, U8 "json"). A parameter value a recipe cannot carry (an estimator, a
-callable, a dict of arrays) is refused in Python's words. The Sequential form (a layer table) is the NN family's model
-and is not a state of this table: refused in words (misc-b-RESULT.md).
+callable, a dict of arrays) is refused in Python's words. The Sequential form (a layer table)
+is written as Python writes it (lane NN2a2: {"sequential": {"description", "input_shape", "numeric_mode",
+"options"}}, sequence/sequential_member.mojo `sequential_recipe_into`; its seed is fit_params' seed).
 
 dict-valued arguments (data, fit_params) and parameters (true, false or a list of names) travel as JSON TEXT: the
 adapter encodes its language's value once (WIRING of misc-b-RESULT.md: the param's "json_text" mark).
@@ -41,6 +42,7 @@ from core.member_schema_types import (
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.archive_member_common import archive_zip_bytes
 from core.sha256 import sha256_hex
+from sequence.sequential_member import sequential_recipe_into
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, JSON_FALSE, json_parse, json_add_null, json_add_bool,
     json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push, json_put, json_member,
@@ -57,6 +59,8 @@ comptime RECIPE_OPERATIONS_TEXT = "0 recipe -"
 #: _verify_recipe.py FORMAT, NOT_PARAMS, SEED_PARAM
 comptime RECIPE_FORMAT = "mojolearn.recipe.v1"
 comptime RECIPE_SEED_PARAM = "random_state"
+#: the C state table's family of Sequential (core/member_families.mojo NN_SEQUENTIAL; WIRE_WAVE1_CONTRACT.md A1)
+comptime RECIPE_FAMILY_NN_SEQUENTIAL = 63
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -163,36 +167,56 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: recipe: the model was made by another Mojolearn library in this process")
     ref record = entry[].record
-    if record.index < 0:
+    # lane NN2a2: a Sequential (family 63, its named constructors included) is written as Python's
+    # {"sequential": {"numeric_mode", "input_shape", "description", "options"}} (_verify_recipe.py `_sequential_spec`);
+    # its seed is fit_params' seed (moved out of fit below)
+    var sequential = entry[].family == RECIPE_FAMILY_NN_SEQUENTIAL
+    if record.index < 0 and not sequential:
         raise Error("ValueError: Refused: the model has no get_params, so its parameters cannot be written down")
     var name = record.name.copy()
     var doc = JsonDoc()
     var root = json_add_object(doc)
-    # ---- the model: get_params(deep=False) without NOT_PARAMS; random_state is the recipe's seed
-    ref e = schema_estimator_ref(record.index)[]
-    var names = List[String]()
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
-        if e.params[j].name != "device":
-            names.append(e.params[j].name.copy())
-    for i in range(1, len(names)):  # small-loop(sorted, as json.dump(sort_keys=True) writes them)
-        var k = i
-        while k > 0 and names[k] < names[k - 1]:
-            var held = names[k].copy()
-            names[k] = names[k - 1].copy()
-            names[k - 1] = held^
-            k -= 1
-    var params = json_add_object(doc)
     var seed = json_add_null(doc)
-    var what = "the parameters of " + name
-    for j in range(len(names)):  # small-loop(the parameters, once per call)
-        var node = _value_node(doc, member_host_param_value(record, names[j]), what)
-        if names[j] == RECIPE_SEED_PARAM:
-            seed = node
-        else:
-            json_put(doc, params, names[j], node)
     var model = json_add_object(doc)
-    json_put(doc, model, "estimator", json_add_string(doc, name))
-    json_put(doc, model, "params", params)
+    if sequential:
+        var spec = json_add_object(doc)
+        sequential_recipe_into(entry[].state, doc, spec)
+        var mode = json_add_null(doc)
+        for i in range(len(record.keys)):  # small-loop(the state's named values)
+            if record.keys[i] == "numeric_mode" and record.values[i].kind == SCHEMA_VALUE_TEXT:
+                mode = json_add_string(doc, record.values[i].text)
+        json_put(doc, spec, "numeric_mode", mode)
+        # the members in sorted order (description, input_shape, numeric_mode, options)
+        var ordered = json_add_object(doc)
+        var keys: List[String] = [String("description"), String("input_shape"), String("numeric_mode"),
+                                  String("options")]
+        for i in range(len(keys)):  # small-loop(4 members)
+            json_put(doc, ordered, keys[i], json_member(doc, spec, keys[i]))
+        json_put(doc, model, "sequential", ordered)
+    else:
+        # ---- the model: get_params(deep=False) without NOT_PARAMS; random_state is the recipe's seed
+        ref e = schema_estimator_ref(record.index)[]
+        var names = List[String]()
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
+            if e.params[j].name != "device":
+                names.append(e.params[j].name.copy())
+        for i in range(1, len(names)):  # small-loop(sorted, as json.dump(sort_keys=True) writes them)
+            var k = i
+            while k > 0 and names[k] < names[k - 1]:
+                var held = names[k].copy()
+                names[k] = names[k - 1].copy()
+                names[k - 1] = held^
+                k -= 1
+        var params = json_add_object(doc)
+        var what = "the parameters of " + name
+        for j in range(len(names)):  # small-loop(the parameters, once per call)
+            var node = _value_node(doc, member_host_param_value(record, names[j]), what)
+            if names[j] == RECIPE_SEED_PARAM:
+                seed = node
+            else:
+                json_put(doc, params, names[j], node)
+        json_put(doc, model, "estimator", json_add_string(doc, name))
+        json_put(doc, model, "params", params)
     # ---- the data: a generator's object, or the arrays written beside the recipe
     var x_given = a[1] != 0
     var data_given = a[4] != 0
@@ -236,6 +260,18 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         fit = _parse_text(doc, a[5], q[15], "fit_params")
         if json_kind(doc, fit) != JSON_OBJECT:
             raise Error("TypeError: recipe: fit_params must be a dict of plain values")
+        if sequential:
+            # Python: `seed = fit.pop("seed")` for a Sequential
+            var kept_names = List[String]()
+            var kept_kids = List[Int]()
+            for i in range(len(doc.names[fit])):  # small-loop(fit_params' members)
+                if doc.names[fit][i] == "seed":
+                    seed = doc.kids[fit][i]
+                else:
+                    kept_names.append(doc.names[fit][i].copy())
+                    kept_kids.append(doc.kids[fit][i])
+            doc.names[fit] = kept_names^
+            doc.kids[fit] = kept_kids^
     # ---- the outputs
     var outputs = json_add_object(doc)
     json_put(doc, outputs, "digest", json_add_bool(doc, q[21] != 0))

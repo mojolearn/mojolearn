@@ -533,6 +533,16 @@ checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# 
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
 
+# ---- nn2a (lane NN2a, 2026-12-07): Sequential's description built in core (C library family 63 / 64)
+# faults-nn2a-seq-triple-shift: autograd/sequential_admit.mojo:320 _triple packs the height one bit high (both columns: the description words); Sequential.conv3d / max_pool3d / avg_pool3d / adaptive_avg_pool3d / conv_transpose3d, Conv3d / ConvTranspose3d
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_spec_case reads the conv3d record's a0 only, so it does not catch it
+checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_shift.patch
+# faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
+checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
+# faults-nn2a2-checkpoint-moments: autograd/model_checkpoint.mojo:614 model_load_checkpoint_of fills the first moments from the second (both columns; the one reader of the path and the bytes forms); Sequential.from_checkpoint / load, mojolearn_model_load of an MLCKPT01 file, fit(resume=True) after them
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_checkpoint_case compares predictions (params only), so it does not catch it; the native check's save, load and resume bits do
+checks/native_tests/nn_optim.mojo	autograd/sabotage/seq_checkpoint_moments.patch
 # ---- misc-b (lane misc-b, 2026-12-07: digest served through C, check and recipe in core)
 # faults-misc-b-digest-rank: core/runtime_fn_entry.mojo:209 runtime_digest_array hashes a (n,) array as (n, 1) (both columns); digest
 # C smoke: function_conformance_misc_b.json digest cases succeed either way (no stored digest); the native check catches it

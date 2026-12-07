@@ -1,0 +1,3087 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SEQUENTIAL AS A MEMBER OF THE C LIBRARY (family 63 NN_SEQUENTIAL, kind 0; lanes NN2a and NN2a2, 2026-12-07;
+docs/plans/C_LIBRARY_NN_SURFACE.md 1, 4.2, 5, 8, 10, 12). `mojolearn.Sequential` made by name
+(core/schema/nn_sequential.json), built by its layer methods and containers, compiled, fitted, stepped, saved, loaded
+and predicted through the generic member calls, with no Python object and no table a Python image publishes.
+
+ONE BODY. Every training and inference call is the model entry's own request (autograd/model_descriptor.mojo
+`model_request_execute`, reached through the entry `model_native_v1` of the library's column:
+sequence/model_host_dispatch.mojo on the CPU column, sequence/model_device_dispatch.mojo on a GPU column), built from
+the words the Python door builds (bindings/sequential_execution_pack.mojo `sequential_fit` :125-370,
+`sequential_fit_source` :461-695, `sequential_forward` :808-883; bindings/sequential_step_pack.mojo `sequential_step`
+:248-565, `sequential_forward_train` :568-638; bindings/sequential_language_model_unpack.mojo `sequential_next_tokens`
+:444-501; bindings/sequential_sliding_window_pack.mojo :91-249). Checkpoints are the core's one MLCKPT01 builder and
+reader (autograd/model_checkpoint.mojo `model_checkpoint_build`, `model_checkpoint_read_bytes`; the door
+bindings/sequential_checkpoint_door.mojo :117-366), the weight transfers the entry's MODEL_IMPORT_PARAMS /
+MODEL_EXPORT_PARAMS (the door bindings/sequential_weights_pack.mojo). So a C fit and a Python fit of the same model on
+the same column give the same bits, and a file written by either loads in the other.
+
+ROUTE SLOTS (core/member_route_rows_nn2a.mojo): `entry` the model entry of the column; its `word` 0 (a private call
+workspace per descriptor call, as the CNN member's route).
+
+NEW WORDS (core/schema/nn_sequential.json packs them): [0] the form: 0 Sequential(...) ([1] the input_shape's
+dimension count (0: None), [2 ..] its dimensions: autograd/sequential_admit.mojo `sequential_shape_hook`), 1 UNet
+(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.from_checkpoint / Sequential.load ([1]
+the path's byte count, [2 ..] its UTF-8 bytes eight a word: `sequential_checkpoint_hook`).
+
+METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
+  queries 0 .. 106 the layer methods, 108 compile, 109 add (option words: autograd/sequential_admit.mojo FORMS);
+    107 layers (export block FAMILY+7).
+  ADMIT METHODS (grammar C59: `MEMBER_VALUES_GIVEN`; values = the reader's finals in the method's order, the array
+    block, the RESULT sink; sequence/sequential_member_args.mojo reads them):
+    29 residual_block(body, shortcut), 30 parallel(*branches), 83 gated(gate, up), 88 transformer_encoder(
+      encoder_layer, num_layers, norm), 89 transformer_decoder(decoder_layer, num_layers, memory, norm): the nested
+      Sequential states' layers, read from their handles through the C state table (core/member_state_table.mojo
+      `member_state_find`) and copied at the call, as the door copies them (`_emit`): BORROWED, nothing is held
+      after the call (C53 "borrow"; the hold rule of C_LIBRARY_NN_SURFACE.md 3.3 is not needed: Python keeps no
+      reference either).
+    110 apply_gradients(arrays: grads), 111 forward(arrays: X, lengths), 112 evaluate(arrays: X, y, lengths,
+      target_lengths), 113 next_tokens(arrays: X, lengths), 114 state_dict(), 115 load_state_dict(state, source,
+      names, prefix, strict; arrays: the mapping's tensors, named), 116 parameters(), 117 named_parameters(),
+      118 to(device, dtype), 119 save_checkpoint(path), 120 export(path), 121 sliding_window_inference(arrays: X,
+      roi_weight_map; values: roi_size .. buffer_dim), 122 train_step / 123 train_steps / 124 loss_and_grads
+      (values: seed; arrays: X, y, lengths, target_lengths).
+  FIT (MEMBER_FIT_OPTIONS words, core/schema/nn_sequential.json fit): [0] epochs; [1] batch_size given; [2]
+    batch_size; [3] shuffle given; [4] shuffle; [5] [6] seed (split32); [7] resume; [8] restore_best_weights; [9 ..
+    13] source (pack state_words: given, member word, C handle); [14] steps given; [15] steps. The fit's array block
+    (C54): [0] lengths, [1] target_lengths, [2] graph (the edge index), [3] graph_weight, [4 ..] validation_data
+    (its items: X, y and, with lengths, the validation lengths).
+  PREDICT / PREDICT_PROBA (MEMBER_FIT_OPTIONS words: [0] 1: dtype='float16'); arrays [0] lengths, [1] graph, [2]
+    graph_weight.
+  IMPORT block _BLOCK_CHECKPOINT: a model file's bytes (core/archive_member_entry.mojo `archive_model_load`:
+    mojolearn_model_load of an MLCKPT01 file).
+
+EXPORT BLOCKS: `MEMBER_BLOCK_SCALARS` float64 [n_iter_, n_features_in_, n_outputs_, classes, epochs_run_,
+best_epoch_]; FAMILY params_; FAMILY+1 loss_curve_; FAMILY+2 optimizer_m_; FAMILY+3 optimizer_v_; FAMILY+4
+classes_; FAMILY+5 optimizer_w_; FAMILY+6 fit_loop_; FAMILY+7 the description's records (`layers`); FAMILY+8
+validation_loss_curve_.
+
+THE TRAINING SESSION (the door's, bindings/sequential_step_pack.mojo module note; sequence/
+model_train_session_device.mojo): on a GPU column a step leaves the parameters and the optimizer buffers on the
+device between steps (the entry answers 1); while it does, the slot's arrays are stale, and every other operation of
+the state settles first (`_settle`: one download of the four buffers), as the door's `sequential_session_settle` does.
+The owner word is the slot's address (a Python model's is its identity key: never the same word). FREE drops it.
+
+CARE (C_LIBRARY_NN_SURFACE.md 12, row C6): the program, its layer scalars, the fit's float words and the parameter
+counts are kept on the slot (`_program`: rebuilt only when the layers, the compile words or the input shape change;
+the door caches its description the same way); a step fills the slot's kept lists (descriptor words, option words,
+addresses, input records, loss words, the class-index and lengths casts) in place, so a step allocates nothing in
+this member after its first call: per step it pays what the Python step pays less the door's Python objects, its
+record lookup and its description pass. The core's request parse (NativeModelRequest) is paid by both alike.
+
+THE STORE: a process slot by name, `MojolearnSequentialMemberStoreV1` (fixed chunks; a slot never moves; the lock
+covers mint, free and lookup only). SECOND BINARY: compiled into the C library only; it publishes nothing to a Python
+image and reads no slot a Python image writes except the resident and session stores of the column's model entry
+(keyed by this slot's address, a word no Python model shares) and NN1's BatchSource store (read through its member,
+autograd/session_member.mojo, by a C handle). SERIAL BY NATURE: the store's bookkeeping and the description's driver
+loops; the training and the forward are the entry's own parallel kernels.
+"""
+from std.sys.info import size_of
+from std.memory import unsafe_memcpy, bitcast
+from std.math import isfinite
+from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_STEPS, MEMBER_CAN_MULTI_OUTPUT, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_VALUES_GIVEN, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported, member_dtype_bytes,
+)
+from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
+from core.member_state_table import member_state_find
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
+)
+from transformer.safetensors_core import (
+    StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close,
+)
+from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.cluster_member_words import member_words_take_text
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.result_store import ResultArray
+from core.native_json_value import (
+    JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
+    json_put,
+)
+from autograd.model import (
+    FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
+    STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
+)
+from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
+from autograd.model_descriptor import (
+    MODEL_FIT, MODEL_FIT_LABELS, MODEL_PREDICT, MODEL_PREDICT_LABELS, FIT_STATE3_MARK, FIT_STEP_MARK,
+    FIT_SESSION_MARK, FIT_SOURCE_MARK, MODEL_RESIDENT_MARK, MODEL_RESIDENT_F32_MARK, MODEL_GRAPH_MARK,
+    model_descriptor_words_into,
+)
+from autograd.model_checkpoint import (
+    model_checkpoint_build, model_checkpoint_read_bytes, model_checkpoint_info_of, model_load_checkpoint_of,
+)
+from autograd.model_verify import (
+    verify_digest, verify_fill, verify_model_info, model_input_id_range, model_reads_graph, verify_ring_edges,
+    verify_ring_graph, VERIFY_GRAPH_RING,
+)
+from autograd.nn_optim import NN_SCHED_ARGS, NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_opt_keeps_third
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
+from autograd.model_blocks import block_param_names, is_block
+from autograd.batch_source import batch_source_fit_words, BatchSourcePtr
+from autograd.session_member import session_batch_source_open, session_batch_source_moved
+from autograd.sliding_window import (
+    SWI_MARK, SWI_PRECISION_F32, SWI_PRECISION_F16, SWI_OPT_N, SWI_OPT_BATCH, SWI_OPT_RANK, SWI_OPT_SIZE,
+    SWI_OPT_STEP, SWI_OPT_BLEND, SWI_OPT_DEN, SWI_OPT_PAD, SWI_OPT_CVAL, SWI_OPT_MIRROR, SWI_OPT_PRECISION,
+    SWI_OPT_WEIGHTS, SWI_OPT_WORDS,
+)
+from autograd.sliding_window_ops import SWI_BLEND_CONSTANT, SWI_BLEND_GAUSSIAN
+from training.checkpoint import Checkpoint, checkpoint_body, save_checkpoint_sha256
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
+from checks.vendor import COMPILED_VENDOR
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
+from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
+from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
+from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
+from sequence.sequential_checkpoint_run import _quote
+from sequence.sequential_member_args import (
+    SeqArray, seq_array, seq_array_key, seq_cast_kind, seq_array_cast_in, seq_array_dims_into, seq_array_f32_into,
+    seq_array_i32_into, seq_value_kind, seq_value_none, seq_value_int, seq_value_float, seq_value_truthy,
+    seq_value_text, seq_value_at, seq_value_handles, seq_result_append, seq_result_shaped, SEQ_DTYPE_F16,
+    SEQ_DTYPE_BF16,
+)
+from autograd.sequential_describe import (
+    SeqDesc, SeqLayer, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    SEQ_UNET_OUTPUT_MARK,
+)
+from autograd.sequential_admit import (
+    SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
+    SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
+    SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code,
+)
+from autograd.sequential_compile_admit import (
+    SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
+    SEQ_C_NO_CHANGE, SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR,
+    SEQ_C_SCHED_ARGS, SEQ_C_TRAIN, SEQ_C_LOSS_WORDS, SEQ_LOSS_CROSS_ENTROPY, SEQ_LOSS_NLL, SEQ_LOSS_BCE_WITH_LOGITS,
+    SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
+    SEQ_LM_DIMS, SEQ_LM_WORDS,
+)
+
+comptime _NAME = "Sequential"
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _NEW_FIXED = 2
+#: the C state table's family numbers this member reads handles of (core/member_families.mojo: NN_SESSION 62,
+#: NN_SEQUENTIAL 63; WIRE_WAVE1_CONTRACT.md A1)
+comptime _FAMILY_NN_SESSION = 62
+comptime _FAMILY_NN_SEQUENTIAL = 63
+# ---- the fit's option words (module note)
+comptime _FW_EPOCHS = 0
+comptime _FW_BATCH_GIVEN = 1
+comptime _FW_BATCH = 2
+comptime _FW_SHUFFLE_GIVEN = 3
+comptime _FW_SHUFFLE = 4
+comptime _FW_SEED = 5
+comptime _FW_RESUME = 7
+comptime _FW_RESTORE_BEST = 8
+comptime _FW_SOURCE = 9
+comptime _FW_STEPS_GIVEN = 14
+comptime _FW_STEPS = 15
+comptime _FIT_WORDS = 16
+# ---- the fit's array block (module note)
+comptime _FA_LENGTHS = 0
+comptime _FA_TARGET_LENGTHS = 1
+comptime _FA_GRAPH = 2
+comptime _FA_GRAPH_WEIGHT = 3
+comptime _FA_VALIDATION = 4
+# ---- the export blocks (module note)
+comptime _BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
+comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 1
+comptime _BLOCK_M = MEMBER_BLOCK_FAMILY + 2
+comptime _BLOCK_V = MEMBER_BLOCK_FAMILY + 3
+comptime _BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
+comptime _BLOCK_W = MEMBER_BLOCK_FAMILY + 5
+comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 7
+comptime _BLOCK_VAL_CURVE = MEMBER_BLOCK_FAMILY + 8
+comptime _BLOCKS = 10
+#: the IMPORT block of a model file's bytes (mojolearn_model_load)
+comptime SEQ_BLOCK_CHECKPOINT = MEMBER_BLOCK_FAMILY + 32
+# ---- the admit methods' queries (module note)
+comptime _Q_RESIDUAL_BLOCK = 29
+comptime _Q_PARALLEL = 30
+comptime _Q_GATED = 83
+comptime _Q_ENCODER = 88
+comptime _Q_DECODER = 89
+comptime _Q_APPLY = 110
+comptime _Q_FORWARD = 111
+comptime _Q_EVALUATE = 112
+comptime _Q_NEXT_TOKENS = 113
+comptime _Q_STATE_DICT = 114
+comptime _Q_LOAD_STATE_DICT = 115
+comptime _Q_PARAMETERS = 116
+comptime _Q_NAMED_PARAMETERS = 117
+comptime _Q_TO = 118
+comptime _Q_SAVE_CHECKPOINT = 119
+comptime _Q_EXPORT = 120
+comptime _Q_SLIDING_WINDOW = 121
+comptime _Q_TRAIN_STEP = 122
+comptime _Q_TRAIN_STEPS = 123
+comptime _Q_LOSS_AND_GRADS = 124
+# the NumPy dtype numbers of the checkpoint's classes_ descriptor (core/cast_in.mojo cast_in_kind's table)
+comptime _NPY_INT8 = 1
+comptime _NPY_UINT8 = 2
+comptime _NPY_INT32 = 5
+comptime _NPY_UINT32 = 6
+comptime _NPY_INT64 = 7
+comptime _NPY_FLOAT32 = 11
+comptime _NPY_FLOAT64 = 12
+comptime _NPY_HALF = 23
+#: the model weights' dtype numbers of the import records (autograd/weight_import.mojo [5]: NumPy's, or BF16)
+comptime _WI_BF16 = 4096
+#: the shape words of state_dict's first export call (bindings/sequential_weights_pack.mojo, four tensors a layer)
+comptime _EXPORT_SHAPE_WORDS = 12
+#: the verify sidecar's probe rows (bindings/sequential_checkpoint_door.mojo `_sidecar`)
+comptime _PROBE_ROWS = 16
+#: the graph's edge cap (bindings/sequential_graph_unpack.mojo)
+comptime _MAX_EDGES = 1 << 29
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+struct SeqMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var fitted: Bool
+    # the model: its description and its compile words (empty: not compiled)
+    var desc: SeqDesc
+    var compiled: List[Float64]
+    # the parameter groups' per-tensor words a loaded checkpoint carries (empty: none; a C compile takes none)
+    var groups: List[Float64]
+    # the fitted state (the door's fields of the same names)
+    var has_params: Bool
+    var params: List[Float32]
+    var moment: List[Float32]
+    var variance: List[Float32]
+    var third: List[Float32]
+    var fit_state: List[Int64]
+    var curve: List[Float32]
+    var n_iter: Int
+    var epochs_run: Int
+    var best_epoch: Int
+    var val_curve: List[Float32]
+    var n_features: Int
+    var n_outputs: Int
+    var sample: List[Int]
+    var ranked: Bool
+    var fit_loss: Int
+    var target: Int
+    var batch: Int
+    var shuffle: Bool
+    var y_1d: Bool
+    var imported: Bool
+    # classes_: the labels' bytes in their dtype (`class_dtype` a MEMBER code), `class_count` of them
+    var classes: List[UInt8]
+    var class_dtype: Int
+    var class_count: Int
+    var loop: List[Int64]
+    var loop_ms: List[Float64]
+    var scalars: List[Float64]
+    var layer_words: List[Float64]
+    # the resident weight block (module note): `token` names the current params; `named` a predict named it
+    var token: Int
+    var named: Bool
+    # the training session (module note): its token (0: none) and parameter count
+    var session_token: Int
+    var session_count: Int
+    # THE PROGRAM CACHE (module note, Care): valid while `prog_ok`, for (width, ranked, sample)
+    var prog_ok: Bool
+    var prog_width: Int
+    var prog_ranked: Bool
+    var prog_sample: List[Int]
+    var prog: List[Int]
+    var prog_scal: List[Float64]
+    var fit_scal: List[Float64]
+    var prog_params: Int
+    var prog_outputs: Int
+    # THE STEP'S KEPT LISTS (module note, Care): filled in place each call
+    var s_words: List[Int]
+    var s_ip: List[Int]
+    var s_addr: List[Int]
+    var s_src: List[CastIn]
+    var s_loss: List[Float32]
+    var s_y: List[Float32]
+    var s_len: List[Float32]
+    var s_tlen: List[Float32]
+    var s_grads: List[Float32]
+    var s_dims: List[Int]
+    var s_sample: List[Int]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.fitted = False
+        self.desc = SeqDesc()
+        self.compiled = List[Float64]()
+        self.groups = List[Float64]()
+        self.has_params = False
+        self.params = List[Float32]()
+        self.moment = List[Float32]()
+        self.variance = List[Float32]()
+        self.third = List[Float32]()
+        self.fit_state = List[Int64]()
+        self.curve = List[Float32]()
+        self.n_iter = 0
+        self.epochs_run = 0
+        self.best_epoch = -1
+        self.val_curve = List[Float32]()
+        self.n_features = 0
+        self.n_outputs = 0
+        self.sample = List[Int]()
+        self.ranked = False
+        self.fit_loss = -1
+        self.target = 0
+        self.batch = 32
+        self.shuffle = True
+        self.y_1d = False
+        self.imported = False
+        self.classes = List[UInt8]()
+        self.class_dtype = MEMBER_I64
+        self.class_count = 0
+        self.loop = List[Int64]()
+        self.loop_ms = List[Float64]()
+        self.scalars = List[Float64]()
+        self.layer_words = List[Float64]()
+        self.token = 0
+        self.named = False
+        self.session_token = 0
+        self.session_count = 0
+        self.prog_ok = False
+        self.prog_width = 0
+        self.prog_ranked = False
+        self.prog_sample = List[Int]()
+        self.prog = List[Int]()
+        self.prog_scal = List[Float64]()
+        self.fit_scal = List[Float64]()
+        self.prog_params = 0
+        self.prog_outputs = 0
+        self.s_words = List[Int]()
+        self.s_ip = List[Int]()
+        self.s_addr = List[Int]()
+        self.s_src = List[CastIn]()
+        self.s_loss = List[Float32]()
+        self.s_y = List[Float32]()
+        self.s_len = List[Float32]()
+        self.s_tlen = List[Float32]()
+        self.s_grads = List[Float32]()
+        self.s_dims = List[Int]()
+        self.s_sample = List[Int]()
+
+
+struct SeqMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[SeqMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[SeqMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV1", 1]
+comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
+comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SeqMemberSlot]()
+
+
+def _mint(var desc: SeqDesc) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live Sequential member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[SeqMemberSlot](length=_CHUNK, fill=SeqMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotP(unsafe_from_address=_slot_address(index))
+        var generation = slot[].generation + 1
+        slot[] = SeqMemberSlot()  # every field of a reused slot starts as a new model's (the program cache included)
+        slot[].generation = generation
+        slot[].live = True
+        slot[].desc = desc^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released, foreign or made-up handle is refused, never read stale."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotP(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            var named = slot[].named
+            var generation = slot[].generation
+            slot[] = SeqMemberSlot()  # the description, the fitted buffers and the kept lists go
+            slot[].generation = generation
+            if named:
+                seq_resident_owner_died(address)
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _entry(call: _CallP) -> XseqNeuralEntry:
+    return XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
+
+
+def _entry_of(route: DeviceRoute) -> XseqNeuralEntry:
+    return XseqNeuralEntry(route.entry.call, route.entry.word)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the inputs (the door's x snapshot / sequential_descriptor: a CastIn of the caller's array as it is)
+
+
+def _cast_in(view: MemberMatrix, what: String) raises -> CastIn:
+    """The caller's row-major host view as a CastIn (no copy: the model entry reads it in place)."""
+    if view.home != MEMBER_HOME_HOST:
+        raise Error("TypeError: a Sequential member reads " + what + " as a host array")
+    var kind_size = seq_cast_kind(view.dtype & 255)
+    var item = kind_size[1]
+    var first = view.data + view.offset * view.stride * item
+    return CastIn(first, kind_size[0], item, view.rows, view.cols, view.stride * item, item)
+
+
+def _dims_into(view: MemberMatrix, mut dims: List[Int]):
+    """X's shape (n first) into a kept list: a rank-3 X (x.steps > 1) is n x steps x (cols / steps)."""
+    dims.clear()
+    dims.append(view.rows)
+    if view.steps > 1:
+        dims.append(view.steps)
+        dims.append(view.cols // view.steps)
+    else:
+        dims.append(view.cols)
+
+
+def _classifying(loss: Int) -> Bool:
+    """The door's classification losses (labels in, classes_ out)."""
+    return (loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_BCE_WITH_LOGITS or loss == SEQ_LOSS_NLL
+            or loss == SEQ_LOSS_MULTI_MARGIN)
+
+
+def _seg(slot: _SlotP) -> Bool:
+    """The door's `_segmentation_admitted`: compiled with dice / dice_ce, or (not compiled) a UNet builder's final
+    convolution mark."""
+    if len(slot[].compiled) == 0:
+        var n = len(slot[].desc.layers)
+        return n > 0 and slot[].desc.layers[n - 1].f == SEQ_UNET_OUTPUT_MARK
+    var loss = Int(slot[].compiled[SEQ_C_LOSS])
+    return loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE
+
+
+def _options(call: _CallP) -> Tuple[Int, Int]:
+    """The call's option words (address, count): MEMBER_FIT_OPTIONS's, or none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0:
+        return (call[].params, call[].param_count)
+    return (0, 0)
+
+
+def _npy_num(dtype: Int) -> Int:
+    """The NumPy dtype number of a MEMBER dtype (the checkpoint's classes_ descriptor)."""
+    if dtype == MEMBER_F32:
+        return _NPY_FLOAT32
+    if dtype == MEMBER_F64:
+        return _NPY_FLOAT64
+    if dtype == MEMBER_I32:
+        return _NPY_INT32
+    if dtype == MEMBER_U8:
+        return _NPY_UINT8
+    if dtype == MEMBER_U32:
+        return _NPY_UINT32
+    if dtype == MEMBER_I8:
+        return _NPY_INT8
+    if dtype == SEQ_DTYPE_F16:
+        return _NPY_HALF
+    return _NPY_INT64
+
+
+def _member_of_cast(kind: Int, size: Int) -> Int:
+    """The MEMBER dtype of a checkpoint's class (CAST_KIND_*, item size): the door's `class_dtypes` table."""
+    if kind == CAST_KIND_FLOAT:
+        return MEMBER_F64 if size == 8 else (MEMBER_F32 if size == 4 else SEQ_DTYPE_F16)
+    if kind == CAST_KIND_SIGNED:
+        return MEMBER_I64 if size == 8 else (MEMBER_I32 if size == 4 else MEMBER_I8)
+    if kind == CAST_KIND_UNSIGNED:
+        return MEMBER_U32 if size == 4 else MEMBER_U8
+    return MEMBER_U8  # bool
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE PROGRAM CACHE (module note, Care)
+
+
+def _changed(slot: _SlotP):
+    """The layers or the compile words changed: the kept program, its counts and the fit's words are rebuilt at
+    their next use."""
+    slot[].prog_ok = False
+    slot[].layer_words = List[Float64]()
+
+
+def _fit_scalars_into(slot: _SlotP):
+    """The fit's float words (the door's `_sequential_fit_scalars`, :402-458) into the slot's kept list: the nine
+    option floats, one per layer, the schedule's words, the training and loss words behind their marks when compile
+    stored them, then a loaded checkpoint's parameter-group words. Once per program rebuild."""
+    ref c = slot[].compiled
+    slot[].fit_scal.clear()
+    if len(c) < SEQ_COMPILE_WORDS:
+        return
+    var head: List[Int] = [SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA,
+                           SEQ_C_SCALAR]
+    for k in range(len(head)):  # small-loop(9: the option floats)
+        slot[].fit_scal.append(c[head[k]])
+    for k in range(len(slot[].prog_scal)):  # driver-loop: over the layers' scalars (model structure)
+        slot[].fit_scal.append(slot[].prog_scal[k])
+    for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+        slot[].fit_scal.append(c[SEQ_C_SCHED_ARGS + k])
+    if c[SEQ_C_TRAIN] != 0.0:
+        slot[].fit_scal.append(Float64(NN_TRAIN_MARK))
+        for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
+            slot[].fit_scal.append(c[SEQ_C_TRAIN + 1 + k])
+    if c[SEQ_C_LOSS_WORDS] != 0.0:
+        slot[].fit_scal.append(Float64(NN_LOSS_MARK))
+        for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
+            slot[].fit_scal.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
+        slot[].fit_scal.append(slot[].groups[k])
+
+
+def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
+    """The kept program for (width, ranked, sample): rebuilt (program, layer scalars, counts, the fit's float words)
+    only when it is not the kept one. Per call: one compare of a few words when it is."""
+    if (slot[].prog_ok and slot[].prog_width == width and slot[].prog_ranked == ranked
+            and slot[].prog_sample == sample):
+        return
+    seq_program(slot[].desc, width, sample, ranked, _seg(slot), slot[].prog, slot[].prog_scal)
+    var counts = model_counts_native(slot[].prog, slot[].prog_scal)
+    slot[].prog_params = counts[0]
+    slot[].prog_outputs = counts[1]
+    _fit_scalars_into(slot)
+    slot[].prog_width = width
+    slot[].prog_ranked = ranked
+    slot[].prog_sample = sample.copy()
+    slot[].prog_ok = True
+
+
+def _fitted_program(slot: _SlotP) raises:
+    """The kept program of the fitted model (its features and sample shape)."""
+    _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE TRAINING SESSION (module note; the door's `_session_end`, `sequential_session_settle`)
+
+
+def _session_end(slot: _SlotP, entry: XseqNeuralEntry, write: Bool) raises:
+    """End the slot's training session: with `write`, its parameters and optimizer buffers go into the slot's arrays
+    first (STEP_PART_SETTLE: one download of the four buffers), else they are dropped (STEP_PART_DROP)."""
+    var token = slot[].session_token
+    var count = slot[].session_count
+    slot[].session_token = 0
+    slot[].session_count = 0
+    var settle = (write and len(slot[].params) == count and len(slot[].moment) == count
+                  and len(slot[].variance) == count)
+    var addresses: List[Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    if settle:
+        addresses[2] = Int(slot[].params.unsafe_ptr())
+        addresses[4] = Int(slot[].moment.unsafe_ptr())
+        addresses[5] = Int(slot[].variance.unsafe_ptr())
+    var options: List[Int] = [Int(slot), token, count, 1 if settle else 0, FIT_SESSION_MARK,
+                              STEP_PART_SETTLE if settle else STEP_PART_DROP, FIT_STEP_MARK]
+    if settle and len(slot[].third) == count:
+        addresses.append(Int(slot[].third.unsafe_ptr()))
+        options.append(FIT_STATE3_MARK)
+    var sources: List[CastIn] = [CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1)]
+    var words = List[Int]()
+    model_descriptor_words_into(words, List[Int](), options, sources)
+    _ = xseq_neural_run_call(entry, MODEL_FIT, addresses, words, List[Float64]())
+    _ = slot[].params.unsafe_ptr()
+    _ = slot[].third.unsafe_ptr()
+    if settle:
+        slot[].token = seq_resident_token()  # params_ was written: the predict's kept blocks are never read again
+
+
+@always_inline
+def _settle(slot: _SlotP, entry: XseqNeuralEntry) raises:
+    """Every operation but the steps settles first (module note): one compare when no session is held."""
+    if slot[].session_token != 0:
+        _session_end(slot, entry, True)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the graph of fit(graph=) / predict(graph=) (bindings/sequential_graph_unpack.mojo `sequential_graph`)
+
+
+struct _Graph(Movable):
+    var given: Bool
+    var edges: List[Int32]
+    var weights: List[Float32]
+    var has_weights: Bool
+    var nodes: Int
+    var count: Int
+
+    def __init__(out self):
+        self.given = False
+        self.edges = List[Int32](length=2, fill=Int32(0))
+        self.weights = List[Float32]()
+        self.has_weights = False
+        self.nodes = 0
+        self.count = 0
+
+    def append_to(self, mut addresses: List[Int], mut options: List[Int]):
+        """The request's graph words, after every other mark (MODEL_GRAPH_MARK); nothing without a graph."""
+        if not self.given:
+            return
+        addresses.append(Int(self.edges.unsafe_ptr()))
+        addresses.append(Int(self.weights.unsafe_ptr()) if self.has_weights else 0)
+        options.append(self.nodes)
+        options.append(self.count)
+        options.append(MODEL_GRAPH_MARK)
+
+
+def _graph(edges: SeqArray, weights: SeqArray, sample: List[Int], ranked: Bool) raises -> _Graph:
+    """Admit `graph=` (the door's, in its order and words) against the model's sample shape ((nodes, channels))."""
+    var g = _Graph()
+    if not edges.given():
+        if weights.given():
+            raise Error("ValueError: graph must be edge_index or (edge_index, edge_weight)")
+        return g^
+    if not ranked or len(sample) != 2:
+        raise Error("ValueError: graph= needs samples of shape (nodes, channels): give X as (1, nodes, channels)")
+    var nodes = sample[0]
+    if edges.rank != 2:
+        raise Error("ValueError: graph: edge_index must have 2 axes, got rank " + String(edges.rank))
+    if edges.dim(0) != 2:
+        raise Error("ValueError: graph: edge_index must have shape (2, E), got (" + String(edges.dim(0)) + ", "
+            + String(edges.dim(1)) + ")")
+    var e = edges.dim(1)
+    if e > _MAX_EDGES:
+        raise Error("ValueError: graph: edge_index has more than 2**29 edges")
+    seq_array_i32_into(edges, g.edges, "edge_index")
+    for k in range(2 * e):  # admission: every index checked once (as the door checks them)
+        var v = Int(g.edges[k])
+        if v < 0 or v >= nodes:
+            raise Error("ValueError: graph: edge " + String(k % e) + " names node " + String(v) + "; the samples have "
+                + String(nodes) + " nodes")
+    if e == 0:
+        g.edges = List[Int32](length=2, fill=Int32(0))  # a one-word pad, never read
+    if weights.given():
+        if weights.rank != 1:
+            raise Error("ValueError: graph: edge_weight must have 1 axes, got rank " + String(weights.rank))
+        if weights.dim(0) != e:
+            raise Error("ValueError: graph: edge_weight has " + String(weights.dim(0)) + " entries; edge_index has "
+                + String(e) + " edges")
+        seq_array_f32_into(weights, g.weights, "edge_weight")
+        g.has_weights = True
+    g.nodes = nodes
+    g.count = e
+    g.given = True
+    return g^
+
+
+def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) raises -> Int:
+    """The door's `_sequential_lengths`: None (0), else one C-ordered float32 vector of n values (the one admission
+    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check)."""
+    if not a.given():
+        return 0
+    if a.rank != 1 or a.dim(0) != n:
+        raise Error("ValueError: " + name + " must be a vector of one length per sample (" + String(n) + ")")
+    seq_array_f32_into(a, dst, name)
+    return Int(dst.unsafe_ptr())
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the methods
+
+
+def _transform(slot: _SlotP, call: _CallP) raises:
+    """A layer method, compile, add or layers (module note); an admit method goes to `_admit`."""
+    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported(_NAME, MEMBER_OP_TRANSFORM)
+    if (call[].flags & MEMBER_VALUES_GIVEN) != 0:
+        _admit(slot, call)
+        return
+    var query = call[].block
+    var o = _options(call)
+    var words = List[Float64](capacity=o[1])
+    if o[1] > 0:
+        var src = _F64P(unsafe_from_address=o[0])
+        for k in range(o[1]):  # small-loop(the method's option words)
+            words.append(src[k])
+    if (query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD:
+        if len(words) == 0:
+            var code = seq_query_bare_code(query)
+            if code < 0:
+                raise Error("RuntimeError: mojolearn core: Sequential layer method " + String(query)
+                    + " packed no words")
+            _ = seq_append(slot[].desc, code, 0, 0, 0.0, List[Int](length=6, fill=0))
+        else:
+            seq_add_form(slot[].desc, words)
+        _changed(slot)
+        return
+    if query == SEQ_QUERY_LAYERS:
+        # `layers`: its RESULT is the export block _BLOCK_LAYERS, read right after this call
+        _layers_words(slot)
+        return
+    if query == SEQ_QUERY_COMPILE:
+        if len(words) < SEQ_COMPILE_WORDS:
+            raise Error("RuntimeError: mojolearn core: Sequential.compile packed " + String(len(words))
+                + " words, not " + String(SEQ_COMPILE_WORDS))
+        slot[].compiled = words^
+        slot[].groups = List[Float64]()  # a C compile names no parameter groups
+        _changed(slot)
+        return
+    raise Error("member ABI: Sequential has no method query " + String(query))
+
+
+# ---------------------------------------------------------------- fit
+
+
+def _fit(slot: _SlotP, call: _CallP) raises:
+    """The door's `sequential_fit` (array form) and `sequential_fit_source` (source=), in their order and words."""
+    var o = _options(call)
+    if o[1] < _FIT_WORDS:
+        raise Error("RuntimeError: mojolearn core: Sequential.fit packed " + String(o[1]) + " option words, not "
+            + String(_FIT_WORDS))
+    var w = _F64P(unsafe_from_address=o[0])
+    var lengths_a = seq_array(call, _FA_LENGTHS)
+    var tlen_a = seq_array(call, _FA_TARGET_LENGTHS)
+    var graph_a = seq_array(call, _FA_GRAPH)
+    var graph_w = seq_array(call, _FA_GRAPH_WEIGHT)
+    var vcount = call[].array_count - _FA_VALIDATION if call[].array_count > _FA_VALIDATION else 0
+    if w[_FW_SOURCE] != 0.0:
+        if graph_a.given():
+            raise Error("TypeError: Sequential.fit(source=) takes no graph")
+        _fit_source(slot, call, w, lengths_a, tlen_a, vcount)
+        return
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before fit")
+    if len(slot[].compiled) == 0:
+        raise Error("ValueError: call compile before fit")
+    if vcount != 0:
+        if vcount == 3 and not lengths_a.given():
+            raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
+        if vcount == 2 and lengths_a.given():
+            raise Error("ValueError: with lengths, validation_data takes (X, y, lengths)")
+    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    if restore_best and vcount == 0:
+        raise Error("ValueError: restore_best_weights requires validation_data")
+    var resume = w[_FW_RESUME] != 0.0
+    if resume and len(slot[].fit_state) == 0:
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
+    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
+    var epochs = Int(w[_FW_EPOCHS])
+    if epochs < 1 or batch < 1:
+        raise Error("ValueError: epochs and batch_size must be >= 1")
+    var seed_lo = Int(w[_FW_SEED])
+    var seed_hi = Int(w[_FW_SEED + 1])
+    ref x = call[].x
+    if x.data == 0:
+        raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    var xd = _cast_in(x, "X")
+    var n = x.rows
+    var d = x.cols
+    if resume and d != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the fitted model")
+    _dims_into(x, slot[].s_dims)
+    var sample = List[Int]()
+    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, sample)
+    if resume and (ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: resume=True takes inputs of the shape the model was fitted on")
+    var warm = not resume and slot[].imported
+    if warm and (d != slot[].n_features or ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: X has a different feature count or sample shape from the imported weights")
+    _program(slot, 0 if ranked else d, sample, ranked)
+    var n_params = slot[].prog_params
+    var n_out = slot[].prog_outputs
+    ref c = slot[].compiled
+    var loss = Int(c[SEQ_C_LOSS])
+    # the targets (the door's `sequential_targets`, :84-122)
+    ref y = call[].y
+    if not y.given():
+        raise Error("TypeError: Sequential.fit() missing 1 required positional argument: 'y'")
+    var classification = _classifying(loss)
+    var yd = _cast_in(y, "y")
+    if y.rows != n or (classification and y.cols != 1):
+        raise Error("ValueError: y must hold one target row per input sample")
+    var target = 0
+    var classes = List[UInt8]()
+    var class_dtype = y.dtype & 255
+    var y_1d = False
+    var ctc_y = List[Float32]()
+    if loss == SEQ_LOSS_CTC:
+        # ctc's label sequences: one C-ordered float32 copy (the door's one admission cast)
+        ctc_y.resize(y.rows * y.cols, Float32(0))
+        for r in range(y.rows):  # admission: the door's one cast copy of the label sequences
+            for j in range(y.cols):  # admission: the door's one cast copy of the label sequences
+                ctc_y[r * y.cols + j] = _cast_read(yd, r, j)
+        yd = CastIn.f32_c(Int(ctc_y.unsafe_ptr()), y.rows, y.cols)
+    elif loss != SEQ_LOSS_TOKEN_CROSS_ENTROPY:
+        if classification:
+            target = 2 if loss == SEQ_LOSS_BCE_WITH_LOGITS else 1
+            classes = List[UInt8](length=n * yd.itemsize, fill=0)
+        else:
+            y_1d = y.cols == 1  # DOUBT (RESULT): a C y does not say (n,) from (n, 1); a one-column target is (n,)
+            if y.cols != n_out:
+                raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
+    # the fit's buffers (the door's `_sequential_fit_buffers`, :373-399)
+    var keeps = nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]))
+    var params = List[Float32]()
+    var moment = List[Float32]()
+    var variance = List[Float32]()
+    var fit_state = List[Int64]()
+    var third = List[Float32]()
+    var curve: List[Float32]
+    var previous = 0
+    var swapped = False
+    if resume:
+        # the fitted buffers are continued in place, as the door's resume reads and writes params_ and the optimizer
+        # state of the model: taken out of the slot (no copy) and put back on a refusal
+        swap(params, slot[].params)
+        swap(moment, slot[].moment)
+        swap(variance, slot[].variance)
+        swap(fit_state, slot[].fit_state)
+        swapped = True
+        if keeps:
+            swap(third, slot[].third)
+            if len(third) != n_params:
+                third = List[Float32](length=n_params, fill=0.0)
+        curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
+        if len(slot[].curve) > 0:
+            previous = Int(slot[].curve.unsafe_ptr())
+    else:
+        if warm:
+            swap(params, slot[].params)  # load_state_dict's weights: the fit starts from them, in place
+            swapped = True
+        else:
+            params = List[Float32](length=n_params, fill=0.0)
+        moment = List[Float32](length=n_params, fill=0.0)
+        variance = List[Float32](length=n_params, fill=0.0)
+        fit_state = List[Int64](length=FIT_STATE_WORDS, fill=0)
+        if keeps:
+            third = List[Float32](length=n_params, fill=0.0)
+        curve = List[Float32](length=epochs, fill=0.0)
+    var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
+                         Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), batch, epochs, 1 if shuffle else 0, seed_lo,
+                         seed_hi, Int(c[SEQ_C_NO_CHANGE]), 0 if resume or warm else 1, 1 if resume else 0]
+    var addresses: List[Int] = [0, 0, Int(params.unsafe_ptr()), Int(curve.unsafe_ptr()), Int(moment.unsafe_ptr()),
+                                Int(variance.unsafe_ptr()), Int(fit_state.unsafe_ptr()), previous]
+    var sources: List[CastIn] = [xd, yd]
+    # lengths, target lengths (the ninth and tenth addresses; with validation data the lengths follow the
+    # validation addresses, the 14th and 15th)
+    var lengths = List[Float32]()
+    var lengths_at = _lengths_into(lengths_a, n, lengths, "lengths")
+    if tlen_a.given() and vcount != 0:
+        raise Error("ValueError: validation_data with target_lengths is not supported")
+    var tlen = List[Float32]()
+    var tlen_at = _lengths_into(tlen_a, n, tlen, "target_lengths")
+    if lengths_at != 0 and vcount == 0:
+        addresses.append(lengths_at)
+    if tlen_at != 0:
+        if lengths_at == 0:
+            addresses.append(0)
+        addresses.append(tlen_at)
+    # validation_data (the door :248-283)
+    var val_curve = List[Float32]()
+    var val_info = List[Int64]()
+    var val_lengths = List[Float32]()
+    if vcount != 0:
+        if vcount != 2 and vcount != 3:
+            raise Error("ValueError: validation_data must be (X, y), or (X, y, lengths) with lengths")
+        var va = seq_array(call, _FA_VALIDATION)
+        var vb = seq_array(call, _FA_VALIDATION + 1)
+        if va.rank < 2 or va.rank > 8:
+            raise Error("ValueError: validation X must have shape (n_samples, ...) with 2 to 8 dimensions")
+        var vxd = seq_array_cast_in(va, "validation X")
+        var vdims = List[Int]()
+        seq_array_dims_into(va, vdims)
+        var vsample = List[Int]()
+        var vranked = seq_sample_shape(slot[].desc, vdims, vsample)
+        if vranked != ranked or vsample != sample or vxd.cols != d:
+            raise Error("ValueError: validation inputs must have the training sample shape")
+        var vrows = vxd.rows
+        var vyd: CastIn
+        if vb.rank < 1 or vb.rank > 2 or vb.dim(0) != vrows:
+            if vb.rank > 2 and (loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE) and vb.dim(0) == vrows:
+                vyd = seq_array_cast_in(vb, "validation y")  # the dice masks as their (n, values) rows
+            else:
+                raise Error("ValueError: validation targets must match the validation rows")
+        else:
+            vyd = seq_array_cast_in(vb, "validation y")
+        if target != 0 and vb.rank != 1:
+            raise Error("ValueError: validation classification targets must be a vector")
+        val_curve = List[Float32](length=epochs, fill=0.0)
+        val_info = List[Int64](length=2, fill=0)
+        sources.append(vxd)
+        sources.append(vyd)
+        if target != 0:
+            # the classes buffer as allocated (n slots); the fit entry cuts the descriptor to the classes it found
+            var item = yd.itemsize
+            sources.append(CastIn(Int(classes.unsafe_ptr()), yd.kind, item, n, 1, item, item))
+        else:
+            sources.append(CastIn.f32_c(0, 1, 1))
+        addresses.append(0)
+        addresses.append(0)
+        addresses.append(0)
+        addresses.append(Int(val_curve.unsafe_ptr()))
+        addresses.append(Int(val_info.unsafe_ptr()))
+        if lengths_at != 0:
+            var vl = seq_array(call, _FA_VALIDATION + 2)
+            addresses.append(lengths_at)
+            addresses.append(_lengths_into(vl, vrows, val_lengths, "validation lengths"))
+        ip.append(1 if restore_best else 0)
+    var graph = _graph(graph_a, graph_w, sample, ranked)
+    var loop = fit_loop_words()
+    if keeps:
+        addresses.append(Int(third.unsafe_ptr()))
+        ip.append(FIT_STATE3_MARK)
+    addresses.append(Int(loop.unsafe_ptr()))
+    ip.append(FIT_LOOP_MARK)
+    graph.append_to(addresses, ip)
+    var entry = _entry(call)
+    var n_iter = 0
+    var class_count = List[Int](length=1, fill=0)
+    var words = List[Int]()
+    try:
+        if target != 0:
+            model_descriptor_words_into(words, slot[].prog, ip, sources, Int(classes.unsafe_ptr()), n_out, target,
+                                        Int(class_count.unsafe_ptr()))
+            n_iter = xseq_neural_run_call(entry, MODEL_FIT_LABELS, addresses, words, slot[].fit_scal)
+        else:
+            model_descriptor_words_into(words, slot[].prog, ip, sources)
+            n_iter = xseq_neural_run_call(entry, MODEL_FIT, addresses, words, slot[].fit_scal)
+    except error:
+        if swapped:
+            # the continued (or imported) buffers go back to the state (the door's model keeps its arrays)
+            swap(params, slot[].params)
+            if resume:
+                swap(moment, slot[].moment)
+                swap(variance, slot[].variance)
+                swap(fit_state, slot[].fit_state)
+                if keeps:
+                    swap(third, slot[].third)
+        raise error^
+    # every buffer the entry read or wrote is named after the call (AGENTS.md part 6: a local is freed at its last
+    # named use)
+    _ = previous
+    _ = third.unsafe_ptr()
+    _ = loop.unsafe_ptr()
+    _ = classes.unsafe_ptr()
+    _ = class_count.unsafe_ptr()
+    _ = curve.unsafe_ptr()
+    _ = params.unsafe_ptr()
+    _ = moment.unsafe_ptr()
+    _ = variance.unsafe_ptr()
+    _ = fit_state.unsafe_ptr()
+    _ = lengths.unsafe_ptr()
+    _ = tlen.unsafe_ptr()
+    _ = ctc_y.unsafe_ptr()
+    _ = val_curve.unsafe_ptr()
+    _ = val_info.unsafe_ptr()
+    _ = val_lengths.unsafe_ptr()
+    _ = graph.edges.unsafe_ptr()
+    _ = graph.weights.unsafe_ptr()
+    # the fitted fields (the door :342-370)
+    if target != 0:
+        var count = class_count[0]
+        classes.resize(count * yd.itemsize, 0)
+        slot[].class_count = count
+        slot[].class_dtype = class_dtype
+    else:
+        slot[].class_count = 0
+    if vcount != 0:
+        slot[].epochs_run = Int(val_info[0])
+        slot[].best_epoch = Int(val_info[1])
+        val_curve.resize(slot[].epochs_run, Float32(0))
+        slot[].val_curve = val_curve^
+    else:
+        slot[].epochs_run = n_iter
+        slot[].best_epoch = -1
+        slot[].val_curve = List[Float32]()
+    _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, n_iter, d, n_out, sample^, ranked, loss,
+            target, batch, shuffle, y_1d)
+    slot[].classes = classes^
+    slot[].loop = loop^
+    slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
+                      Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+
+
+def _cast_read(c: CastIn, r: Int, j: Int) -> Float32:
+    """Element (r, j) of a host CastIn as float32 (an admission cast; its kind and item size)."""
+    var at = c.addr + r * c.s0 + j * c.s1
+    if c.kind == CAST_KIND_FLOAT:
+        if c.itemsize == 4:
+            return _F32P(unsafe_from_address=at)[0]
+        if c.itemsize == 8:
+            return Float32(_F64P(unsafe_from_address=at)[0])
+        return Float32(bitcast[DType.float16](MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[0]))
+    if c.kind == CAST_KIND_SIGNED:
+        if c.itemsize == 8:
+            return Float32(_I64P(unsafe_from_address=at)[0])
+        if c.itemsize == 4:
+            return Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+        if c.itemsize == 2:
+            return Float32(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[0])
+        return Float32(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[0])
+    if c.itemsize == 4:
+        return Float32(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+    if c.itemsize == 8:
+        return Float32(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[0])
+    if c.itemsize == 2:
+        return Float32(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[0])
+    return Float32(_U8P(unsafe_from_address=at)[0])
+
+
+def _fitted(slot: _SlotP, var params: List[Float32], var moment: List[Float32], var variance: List[Float32],
+            var third: List[Float32], var fit_state: List[Int64], var curve: List[Float32], n_iter: Int, d: Int,
+            n_out: Int, var sample: List[Int], ranked: Bool, loss: Int, target: Int, batch: Int, shuffle: Bool,
+            y_1d: Bool) raises:
+    """The fitted fields a fit writes (the door's PACK, :342-370)."""
+    slot[].params = params^
+    slot[].moment = moment^
+    slot[].variance = variance^
+    slot[].third = third^
+    slot[].fit_state = fit_state^
+    slot[].curve = curve^
+    slot[].has_params = True
+    slot[].n_iter = n_iter
+    slot[].sample = sample^
+    slot[].ranked = ranked
+    slot[].n_features = d
+    slot[].n_outputs = n_out
+    slot[].fit_loss = loss
+    slot[].target = target
+    slot[].batch = batch
+    slot[].shuffle = shuffle
+    slot[].y_1d = y_1d
+    slot[].imported = False
+    # the resident block of the old weights is never read again: a new token names the new ones (the door's
+    # sequential_resident_drop)
+    slot[].token = seq_resident_token()
+    slot[].fitted = True
+
+
+def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_a: SeqArray, vcount: Int) raises:
+    """Sequential.fit(source=) (the door's `sequential_fit_source`, :461-695): one MODEL_FIT call carrying the
+    address of the source NN1's BatchSource member keeps (FIT_SOURCE_MARK), validation at the end of every pass."""
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before fit")
+    if len(slot[].compiled) == 0:
+        raise Error("ValueError: call compile before fit")
+    if call[].x.data != 0 or call[].y.given():
+        raise Error("TypeError: Sequential.fit(source=) takes no X or y: the source holds the records and their "
+            + "targets")
+    if w[_FW_BATCH_GIVEN] != 0.0 or w[_FW_SHUFFLE_GIVEN] != 0.0:
+        raise Error("TypeError: Sequential.fit(source=) takes no batch_size or shuffle: they are the source's "
+            + "(BatchSource(path, batch_size, shuffle=...))")
+    if lengths_a.given() or tlen_a.given():
+        raise Error("TypeError: Sequential.fit(source=) takes no lengths or target_lengths: the lengths are the "
+            + "source's record lengths")
+    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    if restore_best and vcount == 0:
+        raise Error("ValueError: restore_best_weights requires validation_data")
+    var resume = w[_FW_RESUME] != 0.0
+    if resume and len(slot[].fit_state) == 0:
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+    var epochs = Int(w[_FW_EPOCHS])
+    if epochs < 1:
+        raise Error("ValueError: epochs must be >= 1")
+    var max_steps = 0
+    if w[_FW_STEPS_GIVEN] != 0.0:
+        max_steps = Int(w[_FW_STEPS])
+        if max_steps < 1:
+            raise Error("ValueError: Sequential.fit steps must be a positive integer or None")
+    var handle = Int(w[_FW_SOURCE + 3]) | (Int(w[_FW_SOURCE + 4]) << 32)
+    var held = session_batch_source_open(handle, "Sequential.fit(source=)")
+    var src = BatchSourcePtr(unsafe_from_address=held[1])
+    # the door's spec check: inputs=('steps',), target='targets' (autograd/batch_source.mojo BS_FIELD_*)
+    if len(src[].spec.inputs) != 1 or src[].spec.target == 0:
+        raise Error("ValueError: Sequential.fit(source=) reads a BatchSource opened with inputs=('steps',) and "
+            + "target='targets'")
+    var n = src[].n
+    var width = src[].width
+    var longest = src[].max_len
+    var dims: List[Int] = [n]
+    if longest > 1:
+        dims.append(longest)
+    dims.append(width)
+    var d = longest * width
+    if resume and d != slot[].n_features:
+        raise Error("ValueError: the source's records have a different feature count from the fitted model")
+    var sample = List[Int]()
+    var ranked = seq_sample_shape(slot[].desc, dims, sample)
+    if resume and (ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: resume=True takes records of the shape the model was fitted on")
+    var warm = not resume and slot[].imported
+    if warm and (d != slot[].n_features or ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: the source's record shape differs from the imported weights' sample shape")
+    _program(slot, 0 if ranked else d, sample, ranked)
+    var n_params = slot[].prog_params
+    var n_out = slot[].prog_outputs
+    ref c = slot[].compiled
+    var loss = Int(c[SEQ_C_LOSS])
+    var target = 0
+    var n_classes = 0
+    if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL or loss == SEQ_LOSS_MULTI_MARGIN:
+        target = 1
+        n_classes = n_out
+    elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+        target = 2
+        n_classes = 2
+    var keeps = nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]))
+    var params = List[Float32]()
+    var moment = List[Float32]()
+    var variance = List[Float32]()
+    var fit_state = List[Int64]()
+    var third = List[Float32]()
+    var curve: List[Float32]
+    var previous = 0
+    var swapped = False
+    if resume:
+        swap(params, slot[].params)
+        swap(moment, slot[].moment)
+        swap(variance, slot[].variance)
+        swap(fit_state, slot[].fit_state)
+        swapped = True
+        if keeps:
+            swap(third, slot[].third)
+            if len(third) != n_params:
+                third = List[Float32](length=n_params, fill=0.0)
+        curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
+        if len(slot[].curve) > 0:
+            previous = Int(slot[].curve.unsafe_ptr())
+    else:
+        if warm:
+            swap(params, slot[].params)
+            swapped = True
+        else:
+            params = List[Float32](length=n_params, fill=0.0)
+        moment = List[Float32](length=n_params, fill=0.0)
+        variance = List[Float32](length=n_params, fill=0.0)
+        fit_state = List[Int64](length=FIT_STATE_WORDS, fill=0)
+        if keeps:
+            third = List[Float32](length=n_params, fill=0.0)
+        curve = List[Float32](length=epochs, fill=0.0)
+    var seed_lo = Int(w[_FW_SEED])
+    var seed_hi = Int(w[_FW_SEED + 1])
+    var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
+                         Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), src[].spec.batch, epochs,
+                         1 if src[].spec.shuffle else 0, seed_lo, seed_hi, Int(c[SEQ_C_NO_CHANGE]),
+                         0 if resume or warm else 1, 1 if resume else 0]
+    var addresses: List[Int] = [0, 0, Int(params.unsafe_ptr()), Int(curve.unsafe_ptr()), Int(moment.unsafe_ptr()),
+                                Int(variance.unsafe_ptr()), Int(fit_state.unsafe_ptr()), previous]
+    var sources: List[CastIn] = [CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1)]
+    var val_curve = List[Float32]()
+    var val_info = List[Int64]()
+    var val_lengths = List[Float32]()
+    var val_classes = List[Int64]()
+    if vcount != 0:
+        if vcount != 2 and vcount != 3:
+            raise Error("ValueError: validation_data must be (X, y), or (X, y, lengths) for a model with recurrent "
+                + "layers")
+        var va = seq_array(call, _FA_VALIDATION)
+        var vb = seq_array(call, _FA_VALIDATION + 1)
+        if va.rank < 2 or va.rank > 8:
+            raise Error("ValueError: validation X must have shape (n_samples, ...) with 2 to 8 dimensions")
+        var vxd = seq_array_cast_in(va, "validation X")
+        var vdims = List[Int]()
+        seq_array_dims_into(va, vdims)
+        var vsample = List[Int]()
+        var vranked = seq_sample_shape(slot[].desc, vdims, vsample)
+        if vranked != ranked or vsample != sample or vxd.cols != d:
+            raise Error("ValueError: validation inputs must have the training sample shape (records padded to the "
+                + "source's max_length)")
+        var vrows = vxd.rows
+        if (vb.rank < 1 or vb.rank > 2 or vb.dim(0) != vrows) and not (
+                vb.rank > 2 and (loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE) and vb.dim(0) == vrows):
+            raise Error("ValueError: validation targets must match the validation rows")
+        if target != 0 and vb.rank != 1:
+            raise Error("ValueError: validation classification targets must be a vector")
+        val_curve = List[Float32](length=epochs, fill=0.0)
+        val_info = List[Int64](length=2, fill=0)
+        sources.append(vxd)
+        sources.append(seq_array_cast_in(vb, "validation y"))
+        if target != 0:
+            val_classes = List[Int64](length=n_classes, fill=0)
+            for k in range(n_classes):  # small-loop(classes: the class labels)
+                val_classes[k] = Int64(k)
+            sources.append(CastIn(Int(val_classes.unsafe_ptr()), CAST_KIND_SIGNED, 8, n_classes, 1, 8, 8))
+        else:
+            sources.append(CastIn.f32_c(0, 1, 1))
+        addresses.append(0)
+        addresses.append(0)
+        addresses.append(0)
+        addresses.append(Int(val_curve.unsafe_ptr()))
+        addresses.append(Int(val_info.unsafe_ptr()))
+        if vcount == 3:
+            var vl = seq_array(call, _FA_VALIDATION + 2)
+            addresses.append(0)
+            addresses.append(_lengths_into(vl, vrows, val_lengths, "validation lengths"))
+        ip.append(1 if restore_best else 0)
+    if keeps:
+        addresses.append(Int(third.unsafe_ptr()))
+        ip.append(FIT_STATE3_MARK)
+    var source_words = batch_source_fit_words(src, max_steps)
+    for k in range(len(source_words)):  # small-loop(the source words)
+        ip.append(source_words[k])
+    ip.append(FIT_SOURCE_MARK)
+    var position = List[Int64](length=2, fill=Int64(0))
+    addresses.append(Int(position.unsafe_ptr()))
+    var loop = fit_loop_words()
+    addresses.append(Int(loop.unsafe_ptr()))
+    ip.append(FIT_LOOP_MARK)
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, ip, sources)
+    var n_iter = 0
+    try:
+        n_iter = xseq_neural_run_call(_entry(call), MODEL_FIT, addresses, words, slot[].fit_scal)
+    except error:
+        if swapped:
+            swap(params, slot[].params)
+            if resume:
+                swap(moment, slot[].moment)
+                swap(variance, slot[].variance)
+                swap(fit_state, slot[].fit_state)
+                if keeps:
+                    swap(third, slot[].third)
+        raise error^
+    _ = previous
+    _ = third.unsafe_ptr()
+    _ = loop.unsafe_ptr()
+    _ = curve.unsafe_ptr()
+    _ = params.unsafe_ptr()
+    _ = moment.unsafe_ptr()
+    _ = variance.unsafe_ptr()
+    _ = fit_state.unsafe_ptr()
+    _ = val_curve.unsafe_ptr()
+    _ = val_lengths.unsafe_ptr()
+    _ = val_classes.unsafe_ptr()
+    session_batch_source_moved(held[0], Int(position[0]), Int(position[1]))
+    if vcount != 0:
+        slot[].epochs_run = Int(val_info[0])
+        slot[].best_epoch = Int(val_info[1])
+        val_curve.resize(slot[].epochs_run, Float32(0))
+        slot[].val_curve = val_curve^
+    else:
+        slot[].epochs_run = n_iter
+        slot[].best_epoch = -1
+        slot[].val_curve = List[Float32]()
+    _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, n_iter, d, n_out, sample^, ranked, loss,
+            target, src[].spec.batch, src[].spec.shuffle, target == 0 and n_out == 1)
+    if n_classes > 0:
+        # the source's class indices are the labels: classes_ = arange(classes)
+        var labels = List[UInt8](length=8 * n_classes, fill=0)
+        var lp = _I64P(unsafe_from_address=Int(labels.unsafe_ptr()))
+        for k in range(n_classes):  # small-loop(classes: the class labels, PACK)
+            lp[k] = Int64(k)
+        slot[].classes = labels^
+        slot[].class_dtype = MEMBER_I64
+        slot[].class_count = n_classes
+    else:
+        slot[].class_count = 0
+    slot[].loop = loop^
+    slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
+                      Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+
+
+# ---------------------------------------------------------------- predict
+
+
+def _resident_words(slot: _SlotP, mut options: List[Int], half: Bool):
+    """The predict's resident weight block of the current parameters (module note): [owner, token, count, mark]."""
+    if slot[].token == 0:
+        try:
+            slot[].token = seq_resident_token()
+        except:
+            return
+    options.append(Int(slot))
+    options.append(slot[].token)
+    options.append(len(slot[].params))
+    options.append(MODEL_RESIDENT_MARK if half else MODEL_RESIDENT_F32_MARK)
+    slot[].named = True
+
+
+def _sample_check(slot: _SlotP, dims: List[Int]) raises:
+    """The door's forward checks of X's sample against the fitted model."""
+    if not slot[].ranked and len(dims) != 2:
+        raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
+    if slot[].ranked and len(dims) > 2:
+        var same = len(dims) - 1 == len(slot[].sample)
+        if same:
+            for k in range(1, len(dims)):  # small-loop(the sample's rank)
+                if dims[k] != slot[].sample[k - 1]:
+                    same = False
+        if not same:
+            raise Error("ValueError: X samples have a different shape from the fitted model")
+
+
+def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
+    """The door's `sequential_predict` / `sequential_forward` (:808-926; module note), its refusals in its order: the
+    loss's (a model never fitted has none), then the fitted check, then X's."""
+    var half = False
+    var o = _options(call)
+    if o[1] > 0:
+        half = _F64P(unsafe_from_address=o[0])[0] != 0.0
+    var loss = slot[].fit_loss if slot[].has_params else -1
+    var classifier = _classifying(loss)
+    var transform = 0
+    var width = slot[].n_outputs
+    var labels = False
+    if proba:
+        if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL:
+            transform = 1
+        elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+            transform = 3
+            width = 2
+        else:
+            raise Error("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
+    elif classifier:
+        transform = 5 if loss == SEQ_LOSS_BCE_WITH_LOGITS else 4
+        width = 1
+        labels = True
+    if not slot[].has_params:
+        raise Error("ValueError: call fit before predict")
+    ref x = call[].x
+    _dims_into(x, slot[].s_dims)
+    _sample_check(slot, slot[].s_dims)
+    if x.cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the fitted model")
+    var n = x.rows
+    ref dst = call[].dst
+    if dst.rows != n or (dst.cols != width and not (labels and dst.cols == 1)):
+        raise Error("ValueError: the Sequential output buffer holds " + String(width) + " values per row of X")
+    _fitted_program(slot)
+    var lengths = List[Float32]()
+    var lengths_at = _lengths_into(seq_array(call, 0), n, lengths, "lengths")
+    var graph = _graph(seq_array(call, 1), seq_array(call, 2), slot[].sample, slot[].ranked)
+    var sources: List[CastIn] = [_cast_in(x, "X")]
+    var flag = OUT_AUTOCAST_F16 if half else 0
+    var options: List[Int] = [n, 4096, transform + flag]
+    var addresses: List[Int]
+    if labels:
+        if (dst.dtype & 255) != slot[].class_dtype:
+            raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
+                + String(slot[].class_dtype) + ")")
+        addresses = [0, Int(slot[].params.unsafe_ptr()), Int(slot[].classes.unsafe_ptr()), dst.data]
+        options.append(slot[].class_count)
+        options.append(member_dtype_bytes(slot[].class_dtype))
+    else:
+        if (dst.dtype & 255) != MEMBER_F32:
+            raise Error("TypeError: a Sequential member writes float32 outputs")
+        addresses = [0, Int(slot[].params.unsafe_ptr()), dst.data]
+    if lengths_at != 0:
+        addresses.append(lengths_at)
+    _resident_words(slot, options, half)
+    graph.append_to(addresses, options)
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT_LABELS if labels else MODEL_PREDICT, addresses, words,
+                             slot[].prog_scal)
+    _ = slot[].params.unsafe_ptr()
+    _ = lengths.unsafe_ptr()
+    _ = graph.edges.unsafe_ptr()
+    _ = graph.weights.unsafe_ptr()
+
+
+# ---------------------------------------------------------------- the steps (bindings/sequential_step_pack.mojo)
+
+
+def _step_name(part: Int, stacked: Bool) -> String:
+    if stacked:
+        return "train_steps"
+    if part == STEP_PART_GRADS:
+        return "loss_and_grads"
+    if part == STEP_PART_APPLY:
+        return "apply_gradients"
+    if part == STEP_PART_EVAL:
+        return "evaluate"
+    return "train_step"
+
+
+def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
+    """`train_step(X, y, seed, lengths, target_lengths)` -> the batch loss; `train_steps` -> the losses;
+    `loss_and_grads` -> (loss, gradient); `apply_gradients(grads)` -> the model; `evaluate(X, y, lengths,
+    target_lengths)` -> the loss. One entry call each (the door's `sequential_step`, :248-565, in its order and
+    words). Every list it fills is the slot's kept one (module note, Care)."""
+    var who = _step_name(part, stacked)
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before " + who)
+    if len(slot[].compiled) == 0:
+        raise Error("ValueError: call compile before " + who)
+    var apply = part == STEP_PART_APPLY
+    var evaluate = part == STEP_PART_EVAL
+    var has_params = slot[].has_params
+    if apply and not has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before apply_gradients")
+    if evaluate and not has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before evaluate")
+    ref c = slot[].compiled
+    var opt = Int(c[SEQ_C_OPT])
+    var flags = Int(c[SEQ_C_FLAGS])
+    var entry = _entry(call)
+    # the batch: X's rows (train_steps: steps * batch_size rows stacked on a leading axis)
+    var steps = 1
+    var batch = 0
+    var n = 1
+    var d: Int
+    ref src = slot[].s_src
+    src.clear()
+    src.append(CastIn.f32_c(0, 1, 1))
+    src.append(CastIn.f32_c(0, 1, 1))
+    var xa = seq_array(call, 0)
+    var ya = seq_array(call, 1)
+    var la = seq_array(call, 2)
+    var ta = seq_array(call, 3)
+    var ranked = slot[].ranked
+    if apply:
+        d = slot[].n_features
+        slot[].s_sample.clear()
+        for k in range(len(slot[].sample)):  # small-loop(the sample's rank)
+            slot[].s_sample.append(slot[].sample[k])
+    else:
+        if not xa.given():
+            raise Error("TypeError: Sequential." + who + "() missing 1 required positional argument: 'X'")
+        if stacked:
+            if xa.rank < 3:
+                raise Error("ValueError: Sequential.train_steps: X must have shape (steps, batch_size, n_features) or "
+                    + "(steps, batch_size, ...)")
+            if xa.column_major:
+                raise Error("ValueError: X of 3 or more dimensions must be C-contiguous")
+            steps = xa.dim(0)
+            batch = xa.dim(1)
+            if steps < 1 or batch < 1:
+                raise Error("ValueError: Sequential.train_steps: X must hold at least one batch of at least one row")
+            var kind_size = seq_cast_kind(xa.dtype)
+            n = steps * batch
+            var cols = xa.count() // n if n > 0 else 0
+            src[0] = CastIn(xa.data, kind_size[0], kind_size[1], n, cols, cols * kind_size[1], kind_size[1])
+            slot[].s_dims.clear()
+            slot[].s_dims.append(n)
+            for k in range(2, xa.rank):  # small-loop(the input's sample rank)
+                slot[].s_dims.append(xa.dim(k))
+            for arr_index in range(1, 4):  # small-loop(the three stacked companions: y, lengths, target_lengths)
+                var other = seq_array(call, arr_index)
+                if other.given() and (other.rank < 2 or other.dim(0) != steps or other.dim(1) != batch):
+                    var names: List[String] = [String("y"), String("lengths"), String("target_lengths")]
+                    raise Error("ValueError: Sequential.train_steps: " + names[arr_index - 1] + " must have shape "
+                        + "(steps, batch_size, ...) with X's steps (" + String(steps) + ") and batch_size ("
+                        + String(batch) + ")")
+        else:
+            if xa.rank < 2 or xa.rank > 8:
+                raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+            src[0] = seq_array_cast_in(xa, "X")
+            n = src[0].rows
+            seq_array_dims_into(xa, slot[].s_dims)
+        d = src[0].cols
+        ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
+        if has_params and (d != slot[].n_features or ranked != slot[].ranked or slot[].s_sample != slot[].sample):
+            raise Error("ValueError: X has a different feature count or sample shape from the model's parameters")
+    _program(slot, 0 if ranked else d, slot[].s_sample, ranked)
+    var n_params = slot[].prog_params
+    var n_out = slot[].prog_outputs
+    if batch == 0:
+        batch = n  # one batch of every row (train_steps set it from X's second axis)
+    # the training session (module note): continued when it stands for this parameter count, else settled first
+    var continuing = False
+    var token = 0
+    if slot[].session_token != 0:
+        if slot[].session_count == n_params:
+            continuing = True
+            token = slot[].session_token
+        else:
+            _session_end(slot, entry, True)
+    # the held training state: continued when it is this model's and this optimizer's
+    var resume = False
+    if has_params and len(slot[].fit_state) == FIT_STATE_WORDS:
+        ref held = slot[].fit_state
+        resume = held[FS_VALID] == 1 and Int(held[FS_OPT]) == opt and Int(held[FS_NPARAMS]) == n_params
+    if evaluate:
+        resume = False  # the scratch state below; the held one is not passed
+    var warm = has_params and not resume
+    if has_params and len(slot[].params) != n_params and not continuing:
+        raise Error("ValueError: params_ does not hold this model's " + String(n_params) + " parameters")
+    var keeps = nn_opt_keeps_third(opt, flags)
+    # the buffers: the slot's own when the state continues (written in place), new ones otherwise
+    var params = List[Float32]()
+    var moment = List[Float32]()
+    var variance = List[Float32]()
+    var fit_state = List[Int64]()
+    var third = List[Float32]()
+    var own = resume  # the call writes the slot's buffers in place
+    if not resume:
+        if not has_params:
+            params = List[Float32](length=n_params, fill=0.0)
+        moment = List[Float32](length=n_params, fill=0.0)
+        variance = List[Float32](length=n_params, fill=0.0)
+        fit_state = List[Int64](length=FIT_STATE_WORDS, fill=0)
+        if keeps:
+            third = List[Float32](length=n_params, fill=0.0)
+    elif keeps and len(slot[].third) != n_params:
+        slot[].third = List[Float32](length=n_params, fill=0.0)
+    var params_at = Int(slot[].params.unsafe_ptr()) if (own or (warm and not evaluate)) else Int(params.unsafe_ptr())
+    if evaluate and has_params:
+        params_at = Int(slot[].params.unsafe_ptr())  # read in place: its words are written back unchanged
+    var moment_at = Int(slot[].moment.unsafe_ptr()) if own else Int(moment.unsafe_ptr())
+    var variance_at = Int(slot[].variance.unsafe_ptr()) if own else Int(variance.unsafe_ptr())
+    var state_at = Int(slot[].fit_state.unsafe_ptr()) if own else Int(fit_state.unsafe_ptr())
+    var third_at = 0
+    if keeps:
+        third_at = Int(slot[].third.unsafe_ptr()) if own else Int(third.unsafe_ptr())
+    # the seed (an exact int in [0, 2**64))
+    var seed = 0
+    if not apply:
+        if seq_value_kind(call, 0) != SCHEMA_VALUE_NONE:
+            seed = seq_value_int(call, 0, "seed", 0)
+    # the targets: a classification loss's class indices as one float32 copy (checked by the entry,
+    # autograd/model.mojo model_step_class_targets), every other loss's as fit admits them
+    var loss = Int(c[SEQ_C_LOSS])
+    var target = 0
+    if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL or loss == SEQ_LOSS_MULTI_MARGIN:
+        target = 1
+    elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+        target = 2
+    var lengths_at = 0
+    var tlen_at = 0
+    if not apply:
+        if not ya.given():
+            raise Error("TypeError: Sequential." + who + "() missing 1 required positional argument: 'y'")
+        if target != 0:
+            var rank_ok = (ya.rank == 2) if stacked else (ya.rank == 1)
+            if not rank_ok or ya.count() != n:
+                raise Error("ValueError: y must hold one class index per input sample")
+            seq_array_f32_into(ya, slot[].s_y, "y")
+            src[1] = CastIn.f32_c(Int(slot[].s_y.unsafe_ptr()), n, 1)
+        elif loss == SEQ_LOSS_CTC:
+            seq_array_f32_into(ya, slot[].s_y, "y")
+            var cols = ya.count() // n if n > 0 else 0
+            src[1] = CastIn.f32_c(Int(slot[].s_y.unsafe_ptr()), n, cols)
+        else:
+            var rows = n
+            var cols = ya.count() // n if n > 0 else 0
+            var yrank = ya.rank - 1 if stacked else ya.rank
+            if loss != SEQ_LOSS_TOKEN_CROSS_ENTROPY:
+                if yrank < 1 or (yrank > 2 and not (loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE)):
+                    raise Error("ValueError: y must hold one target row per input sample")
+                if cols != n_out:
+                    raise Error("ValueError: y has " + String(cols) + " outputs but the model has " + String(n_out))
+            var kind_size = seq_cast_kind(ya.dtype)
+            if ya.column_major and ya.rank == 2 and not stacked:
+                src[1] = seq_array_cast_in(ya, "y")
+            else:
+                src[1] = CastIn(ya.data, kind_size[0], kind_size[1], rows, cols, cols * kind_size[1], kind_size[1])
+        if la.given():
+            if la.count() != n:
+                raise Error("ValueError: lengths must be a vector of one length per sample (" + String(n) + ")")
+            seq_array_f32_into(la, slot[].s_len, "lengths")
+            lengths_at = Int(slot[].s_len.unsafe_ptr())
+        if ta.given():
+            if ta.count() != n:
+                raise Error("ValueError: target_lengths must be a vector of one length per sample (" + String(n)
+                    + ")")
+            seq_array_f32_into(ta, slot[].s_tlen, "target_lengths")
+            tlen_at = Int(slot[].s_tlen.unsafe_ptr())
+    # the gradient: loss_and_grads' output, or apply_gradients' input (one value a parameter, params_ order)
+    var grads_at = 0
+    # loss_and_grads writes its gradient straight into the RESULT field's bytes (no second copy)
+    var grads_out = List[UInt8]()
+    if part == STEP_PART_GRADS:
+        grads_out = List[UInt8](length=4 * n_params, fill=0)
+        grads_at = Int(grads_out.unsafe_ptr())
+    elif apply:
+        var ga = seq_array(call, 0)
+        if not ga.given() or ga.rank != 1 or ga.dim(0) != n_params:
+            raise Error("ValueError: apply_gradients takes a vector of " + String(n_params)
+                + " gradient values, one a parameter in params_ order")
+        if ga.dtype == MEMBER_F32:
+            grads_at = ga.data  # read in place
+        else:
+            seq_array_f32_into(ga, slot[].s_grads, "grads")
+            grads_at = Int(slot[].s_grads.unsafe_ptr())
+    # one loss word a batch
+    slot[].s_loss.resize(steps, Float32(0))
+    var loss_at = Int(slot[].s_loss.unsafe_ptr())
+    # the fit's 15 integer words with batch `batch`, one epoch, no shuffle
+    ref ip = slot[].s_ip
+    ip.clear()
+    ip.append(n)
+    ip.append(loss + 256 * Int(c[SEQ_C_REDUCTION]))
+    ip.append(target)
+    ip.append(opt)
+    ip.append(flags)
+    ip.append(Int(c[SEQ_C_SCHED]))
+    ip.append(Int(c[SEQ_C_STEP_SIZE]))
+    ip.append(batch)
+    ip.append(1)
+    ip.append(0)
+    ip.append(seed & 0xFFFFFFFF)
+    ip.append((seed >> 32) & 0xFFFFFFFF)
+    ip.append(Int(c[SEQ_C_NO_CHANGE]))
+    ip.append(0 if resume or warm else 1)
+    ip.append(1 if resume else 0)
+    ref addresses = slot[].s_addr
+    addresses.clear()
+    addresses.append(0)
+    addresses.append(0)
+    addresses.append(params_at)
+    addresses.append(loss_at)
+    addresses.append(moment_at)
+    addresses.append(variance_at)
+    addresses.append(state_at)
+    addresses.append(loss_at)
+    if lengths_at != 0 or tlen_at != 0:
+        addresses.append(lengths_at)
+    if tlen_at != 0:
+        addresses.append(tlen_at)
+    addresses.append(0 if apply else loss_at)
+    addresses.append(grads_at if (part == STEP_PART_GRADS or apply) else 0)
+    # the session words: every step names the slot's session, opening one (a new token) unless it continues the
+    # held one; evaluate names only a held one
+    if not continuing and not evaluate:
+        token = seq_resident_token()
+    if token > 0:
+        ip.append(Int(slot))
+        ip.append(token)
+        ip.append(n_params)
+        ip.append(1 if continuing else 0)
+        ip.append(FIT_SESSION_MARK)
+    ip.append(part)
+    ip.append(FIT_STEP_MARK)
+    if keeps:
+        addresses.append(third_at)
+        ip.append(FIT_STATE3_MARK)
+    model_descriptor_words_into(slot[].s_words, slot[].prog, ip, src)
+    var answer = xseq_neural_run_call(entry, MODEL_FIT, addresses, slot[].s_words, slot[].fit_scal)
+    var opened = token > 0 and not continuing and not evaluate and answer == 1
+    # every buffer the entry read or wrote is named after the call
+    _ = params.unsafe_ptr()
+    _ = moment.unsafe_ptr()
+    _ = variance.unsafe_ptr()
+    _ = fit_state.unsafe_ptr()
+    _ = third.unsafe_ptr()
+    _ = grads_out.unsafe_ptr()
+    if evaluate:
+        call[].value = Float64(slot[].s_loss[0])
+        return
+    if not continuing:
+        # PACK: the fields fit writes (a step on a held session writes none)
+        if not resume:
+            if not has_params:
+                slot[].params = params^
+            # (warm: params_ was trained in place)
+            slot[].moment = moment^
+            slot[].variance = variance^
+            slot[].fit_state = fit_state^
+            slot[].third = third^
+            # a new training state: its curve and epoch count start empty (a step ends no epoch)
+            slot[].n_iter = 0
+            slot[].curve = List[Float32]()
+        slot[].has_params = True
+        slot[].token = seq_resident_token()  # params_ was written: the predict's resident blocks go
+        slot[].n_features = d
+        slot[].sample = slot[].s_sample.copy()
+        slot[].ranked = ranked
+        slot[].n_outputs = n_out
+        slot[].fit_loss = loss
+        slot[].target = target
+        slot[].imported = False
+        slot[].fitted = True
+        if not resume:
+            slot[].batch = batch
+            slot[].shuffle = False
+        if target != 0:
+            # the class indices are positions in classes_: kept when it has the model's class count, else 0 .. C - 1
+            var count = n_out if target == 1 else 2
+            if slot[].class_count != count:
+                var labels = List[UInt8](length=8 * count, fill=0)
+                var lp = _I64P(unsafe_from_address=Int(labels.unsafe_ptr()))
+                for k in range(count):  # small-loop(classes: the class labels, PACK)
+                    lp[k] = Int64(k)
+                slot[].classes = labels^
+                slot[].class_dtype = MEMBER_I64
+                slot[].class_count = count
+            slot[].y_1d = False
+        slot[].scalars = [Float64(slot[].n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
+                          Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+        if opened:
+            slot[].session_token = token
+            slot[].session_count = n_params
+    if apply:
+        return
+    if stacked:
+        var bytes = List[UInt8](length=4 * steps, fill=0)
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                      src=_U8P(unsafe_from_address=loss_at), count=4 * steps)
+        seq_result_append(call, ResultArray(String("losses"), MEMBER_F32, 1, steps, 0, bytes^))
+        return
+    call[].value = Float64(slot[].s_loss[0])
+    if part == STEP_PART_GRADS:
+        seq_result_append(call, ResultArray(String("grads"), MEMBER_F32, 1, n_params, 0, grads_out^))
+
+
+# ---------------------------------------------------------------- forward (training mode), next_tokens
+
+
+def _forward_train(slot: _SlotP, call: _CallP) raises:
+    """`forward(X, lengths)`: the training-mode output on X's rows as one batch (the door's `sequential_forward_train`,
+    :568-638); the RESULT field `output` (n_samples, n_outputs) float32, written by the entry in place."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before forward")
+    var xa = seq_array(call, 0)
+    if xa.rank < 2 or xa.rank > 8:
+        raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    var x = seq_array_cast_in(xa, "X")
+    seq_array_dims_into(xa, slot[].s_dims)
+    if not slot[].ranked and xa.rank != 2:
+        raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
+    if slot[].ranked and xa.rank > 2:
+        var same = xa.rank - 1 == len(slot[].sample)
+        if same:
+            for k in range(1, xa.rank):  # small-loop(the sample's rank)
+                if xa.dim(k) != slot[].sample[k - 1]:
+                    same = False
+        if not same:
+            raise Error("ValueError: X samples have a different shape from the model")
+    if x.cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the model")
+    var rows = x.rows
+    _fitted_program(slot)
+    var n_out = slot[].prog_outputs
+    # dropout's key: the held training state's seed and step counter
+    var seed_lo = 0
+    var seed_hi = 0
+    var step = 0
+    if len(slot[].fit_state) == FIT_STATE_WORDS and slot[].fit_state[FS_VALID] == 1:
+        seed_lo = Int(slot[].fit_state[FS_SEED_LO])
+        seed_hi = Int(slot[].fit_state[FS_SEED_HI])
+        step = Int(slot[].fit_state[FS_STEP])
+    var lengths = List[Float32]()
+    var lengths_at = _lengths_into(seq_array(call, 1), rows, lengths, "lengths")
+    var out = List[UInt8](length=4 * rows * n_out, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    if lengths_at != 0:
+        addresses.append(lengths_at)
+    var options: List[Int] = [rows, seed_lo, seed_hi, step, MODEL_TRAIN_FORWARD_MARK]
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = lengths.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    var shape: List[Int] = [rows, n_out]
+    seq_result_append(call, seq_result_shaped(String("output"), MEMBER_F32, shape, out^))
+
+
+def _next_tokens(slot: _SlotP, call: _CallP) raises:
+    """`next_tokens(X, lengths)`: the (n_samples,) int32 greedy next token of each row of a model ending in lm_head
+    (the door's `sequential_next_tokens`, :444-501): only the ids leave the executor. RESULT field `tokens`."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before next_tokens")
+    var refusal = String("ValueError: next_tokens needs a language model: input_shape (length,) token ids and a "
+        + "final lm_head")
+    var count = len(slot[].desc.layers)
+    if not slot[].ranked or len(slot[].sample) != 1 or count < 1:
+        raise Error(refusal)
+    if slot[].desc.layers[count - 1].code != SEQ_LM_HEAD:
+        raise Error(refusal)
+    var length = slot[].sample[0]
+    var xa = seq_array(call, 0)
+    if xa.rank != 2:
+        raise Error("ValueError: X must be (n_samples, " + String(length) + ") token ids")
+    var x = seq_array_cast_in(xa, "X")
+    if x.cols != length:
+        raise Error("ValueError: X must be (n_samples, " + String(length) + ") token ids")
+    var rows = x.rows
+    var positions = List[Float32]()
+    var positions_at = _lengths_into(seq_array(call, 1), rows, positions, "lengths")
+    if positions_at != 0:
+        for r in range(rows):  # admission: the caller's row lengths (host, before any launch), as the door
+            var v = positions[r]
+            if not (v >= Float32(1)) or v > Float32(length) or Float32(Int(v)) != v:
+                raise Error("ValueError: lengths must be whole numbers from 1 to " + String(length))
+    _fitted_program(slot)
+    var out = List[UInt8](length=4 * rows, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    if positions_at != 0:
+        addresses.append(positions_at)
+    var options: List[Int] = [rows, 4096, OUT_NEXT_TOKEN]
+    _resident_words(slot, options, False)
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = positions.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    seq_result_append(call, ResultArray(String("tokens"), MEMBER_I32, 1, rows, 0, out^))
+
+
+# ---------------------------------------------------------------- weights (bindings/sequential_weights_pack.mojo)
+
+
+struct _Request(Copyable, Movable):
+    """One tensor load_state_dict reads: the layer, its slot and its name."""
+    var layer: Int
+    var slot: Int
+    var name: String
+
+    def __init__(out self, layer: Int, slot: Int, var name: String):
+        self.layer = layer
+        self.slot = slot
+        self.name = name^
+
+
+def _layer_tensor_names(layer: SeqLayer) -> List[String]:
+    """The tensor suffixes of one layer (the door's `sequential_parameter_layers`): a linear / layer_norm / conv
+    layer's ".weight" and, with a bias, ".bias"; a block layer's own names; none for a layer without parameters."""
+    var out = List[String]()
+    var code = layer.code
+    if code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_CONV2D or code == SEQ_CONV1D:
+        out.append(String(".weight"))
+        var bias = code == SEQ_LAYER_NORM or (layer.a1 == 1 if code == SEQ_LINEAR else layer.args[4] == 1)
+        if bias:
+            out.append(String(".bias"))
+    elif is_block(code):
+        out = block_param_names(code, layer.args, 0)
+    return out^
+
+
+def _state_dict(slot: _SlotP, call: _CallP) raises:
+    """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
+    transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
+    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order."""
+    if not slot[].has_params:
+        raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
+    _fitted_program(slot)
+    var n_params = len(slot[].params)
+    var exported = List[Float32](length=n_params, fill=0.0)
+    var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
+    var count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+    if count < 0:
+        shapes = List[Int](length=-count, fill=0)
+        count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+        if count < 0:
+            raise Error("RuntimeError: Sequential state_dict shape result is still too small")
+    var base = 0
+    for t in range(count):  # driver-loop: over the model's parameter tensors
+        var layer_at = shapes[base]
+        var which = shapes[base + 1]
+        var off = shapes[base + 2]
+        var rank = shapes[base + 3]
+        var size = 1
+        var dims = List[Int](capacity=rank)
+        for k in range(rank):  # small-loop(rank: the tensor's rank)
+            size *= shapes[base + 4 + k]
+            dims.append(shapes[base + 4 + k])
+        base += 4 + rank
+        ref layer = slot[].desc.layers[layer_at]
+        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
+        if is_block(layer.code):
+            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        var bytes = List[UInt8](length=4 * size, fill=0)
+        if size > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
+        seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
+    _ = exported.unsafe_ptr()
+
+
+def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) raises -> Int:
+    var ints: List[Int] = [len(slot[].prog), len(shapes)]
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        ints.append(slot[].prog[k])
+    var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), dst, Int(shapes.unsafe_ptr())]
+    var count = xseq_neural_run_call(_entry(call), MODEL_EXPORT_PARAMS, addresses, ints, slot[].prog_scal)
+    _ = len(shapes)
+    _ = slot[].params.unsafe_ptr()
+    return count
+
+
+def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
+    """(the import record's dtype number, item size) of a weight's MEMBER dtype (float16, bfloat16, float32,
+    float64; autograd/weight_import.mojo [5])."""
+    if dtype == MEMBER_F32:
+        return (_NPY_FLOAT32, 4)
+    if dtype == MEMBER_F64:
+        return (_NPY_FLOAT64, 8)
+    if dtype == SEQ_DTYPE_F16:
+        return (_NPY_HALF, 2)
+    if dtype == SEQ_DTYPE_BF16:
+        return (_WI_BF16, 2)
+    raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
+
+
+def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy: Int, item: Int, dims: List[Int]):
+    """One import record (autograd/weight_import.mojo: target, slot, layout TORCH, address, offset 0, dtype, item
+    size, rank, dims, stride unit C, strides)."""
+    records.append(layer)
+    records.append(which)
+    records.append(0)
+    records.append(addr)
+    records.append(0)
+    records.append(npy)
+    records.append(item)
+    records.append(len(dims))
+    for k in range(len(dims)):  # small-loop(the weight's rank)
+        records.append(dims[k])
+    records.append(0)
+    for _ in range(len(dims)):  # small-loop(the weight's rank)
+        records.append(0)
+
+
+def _load_state_dict(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
+    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
+    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
+    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before load_state_dict")
+    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
+    var kind = String("safetensors") if path_given else String("torch")
+    if not seq_value_none(call, 1):
+        kind = seq_value_text(call, 1, "source")
+    if kind != "torch" and kind != "safetensors":
+        raise Error("ValueError: source must be 'torch' or 'safetensors'")
+    if (kind == "safetensors") != path_given:
+        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
+    var prefix = String("")
+    if not seq_value_none(call, 3):
+        prefix = seq_value_text(call, 3, "prefix")
+    # names: {name: layer index} (a C dict maps texts to numbers)
+    var renamed = Dict[Int, String]()
+    if not seq_value_none(call, 2):
+        if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
+            raise Error("TypeError: names must be a dict of layer index to name")
+        var v = seq_value_at(call, 2)
+        for j in range(len(v[].keys)):  # small-loop(the renamed layers)
+            renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
+    var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
+    # the tensors the model reads, in layer order
+    var requests = List[_Request]()
+    for i in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+        var suffixes = _layer_tensor_names(slot[].desc.layers[i])
+        if len(suffixes) == 0:
+            continue
+        var stem = prefix + (renamed[i] if i in renamed else String(i))
+        for j in range(len(suffixes)):  # small-loop(at most four tensors of a layer)
+            requests.append(_Request(i, j, stem + suffixes[j]))
+    if len(requests) == 0:
+        raise Error("ValueError: the model has no layers with parameters")
+    # the source's tensors by name
+    var held_names = List[String]()
+    var by_name = Dict[String, Int]()
+    var tensors = List[StTensor]()
+    if path_given:
+        var ck = st_checkpoint_open(seq_value_text(call, 0, "state"))
+        st_checkpoint_index(ck)
+        for k in range(len(ck.names)):  # driver-loop: over the file's tensor names (once per load)
+            held_names.append(ck.names[k].copy())
+            by_name[ck.names[k]] = k
+        _check_names(requests, held_names, by_name, strict)
+        for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
+            tensors.append(st_checkpoint_read(ck, requests[k].name, String("widen")))
+        st_checkpoint_close(ck)
+    else:
+        for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
+            var name = seq_array_key(call, k)
+            held_names.append(name.copy())
+            by_name[name] = k
+        _check_names(requests, held_names, by_name, strict)
+    var records = List[Int]()
+    var names = List[String]()
+    for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
+        var dims = List[Int]()
+        if path_given:
+            ref t = tensors[k]
+            for j in range(len(t.shape)):  # small-loop(the weight's rank)
+                dims.append(t.shape[j])
+            _record_into(records, requests[k].layer, requests[k].slot, Int(t.data.unsafe_ptr()), _NPY_FLOAT32, 4,
+                         dims)
+        else:
+            var a = seq_array(call, by_name[requests[k].name])
+            if a.column_major:
+                raise Error("TypeError: a weight must be C-contiguous: " + requests[k].name)
+            seq_array_dims_into(a, dims)
+            var npy = _npy_of(a.dtype)
+            _record_into(records, requests[k].layer, requests[k].slot, a.data, npy[0], npy[1], dims)
+        names.append(requests[k].name.copy())
+    # the sample shape and width the weights are sized for (the door :154-174)
+    var sample = List[Int]()
+    var ranked = False
+    var width = 0
+    if slot[].has_params and slot[].n_features > 0:
+        sample = slot[].sample.copy()
+        ranked = slot[].ranked
+        width = slot[].n_features
+    else:
+        var uses_shape = slot[].desc.has_shape
+        for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+            uses_shape = uses_shape or slot[].desc.layers[k].code >= 9
+        if uses_shape:
+            if not slot[].desc.has_shape:
+                raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
+                    + "convolution, pooling, branch or concat layers")
+            sample = slot[].desc.shape.copy()
+            ranked = True
+        else:
+            var first = requests[0].layer
+            var linear = slot[].desc.layers[first].code == SEQ_LINEAR
+            var rank = records[7]
+            if rank != (2 if linear else 1):
+                raise Error("ValueError: load_state_dict: '" + requests[0].name + "' has the wrong shape for layer "
+                    + String(first) + (" (linear): expected (out_features, in_features)" if linear
+                    else " (layer_norm): expected (width,)"))
+            width = records[9] if linear else records[8]
+    _program(slot, 0 if ranked else width, sample, ranked)
+    _settle(slot, _entry(call))
+    var params = List[Float32](length=slot[].prog_params, fill=0.0)
+    var text = List[UInt8]()
+    var ints: List[Int] = [len(slot[].prog), len(records), len(names)]
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        ints.append(slot[].prog[k])
+    for k in range(len(records)):  # driver-loop: over the import records (metadata words)
+        ints.append(records[k])
+    for k in range(len(names)):  # driver-loop: over the tensor names
+        var bytes = names[k].as_bytes()
+        for i in range(len(bytes)):  # small-loop(the bytes of one tensor name)
+            text.append(bytes[i])
+        ints.append(len(bytes))
+    if len(text) == 0:
+        text.append(0)
+    var counts = List[Int](length=3, fill=0)
+    var addresses: List[Int] = [Int(params.unsafe_ptr()), Int(text.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    _ = xseq_neural_run_call(_entry(call), MODEL_IMPORT_PARAMS, addresses, ints, slot[].prog_scal)
+    _ = tensors^  # the read tensors' bytes are read by the transfer above
+    _ = len(text)
+    slot[].params = params^
+    slot[].has_params = True
+    slot[].n_features = counts[2]
+    slot[].n_outputs = counts[1]
+    slot[].sample = sample^
+    slot[].ranked = ranked
+    slot[].n_iter = 0
+    slot[].curve = List[Float32]()
+    slot[].fit_state = List[Int64]()
+    slot[].imported = True
+    slot[].fitted = True
+    slot[].token = seq_resident_token()
+    slot[].scalars = [0.0, Float64(slot[].n_features), Float64(slot[].n_outputs), Float64(slot[].class_count), 0.0,
+                      -1.0]
+
+
+def _check_names(requests: List[_Request], held: List[String], by_name: Dict[String, Int], strict: Bool) raises:
+    """The door's missing and unused tensor refusals, in its words."""
+    var missing = List[String]()
+    for k in range(len(requests)):  # driver-loop: over the required tensor names
+        if not (requests[k].name in by_name):
+            missing.append(requests[k].name.copy())
+    if len(missing) > 0:
+        var message = "ValueError: load_state_dict: the source has no tensor '" + missing[0] + "'"
+        if len(missing) > 1:
+            message += " (" + String(len(missing)) + " missing)"
+        message += "; it holds " + _repr_names(held)
+        raise Error(message)
+    if strict:
+        var wanted = Dict[String, Int]()
+        for k in range(len(requests)):  # driver-loop: over the required tensor names
+            wanted[requests[k].name] = k
+        var unused = List[String]()
+        for k in range(len(held)):  # driver-loop: over the source names (strict admission)
+            if not (held[k] in wanted):
+                unused.append(held[k].copy())
+        if len(unused) > 0:
+            raise Error("ValueError: load_state_dict: the model does not use " + _repr_names(unused)
+                + "; pass strict=False to skip them")
+
+
+def _repr_names(names: List[String]) -> String:
+    """Python's repr of the first six names of a list, then " ..." past six (the door's words)."""
+    var text = String("[")
+    var shown = len(names) if len(names) < 6 else 6
+    for k in range(shown):  # small-loop(at most six names)
+        if k > 0:
+            text += ", "
+        text += "'" + names[k] + "'"
+    text += "]"
+    if len(names) > 6:
+        text += " ..."
+    return text^
+
+
+# ---------------------------------------------------------------- the containers (the door :1261-1424, :1812-1862)
+
+
+def _nested(handle: Int, what: String) raises -> List[SeqLayer]:
+    """The layers of the Sequential a C handle names, copied (the door's `_model_layers`; a container reads them at
+    the call and keeps nothing)."""
+    if handle == 0:
+        raise Error("TypeError: " + what + " must be a Sequential")
+    var entry = member_state_find(handle)
+    if entry[].family != _FAMILY_NN_SEQUENTIAL:
+        raise Error("TypeError: " + what + " must be a Sequential")
+    var other = _SlotP(unsafe_from_address=_lookup(entry[].state, False))
+    return other[].desc.layers.copy()
+
+
+def _remap(r: Int, base: Int, entry: Int) -> Int:
+    if r == -1:
+        return entry
+    return r + base
+
+
+def _emit(mut d: SeqDesc, sub: List[SeqLayer], entry: Int) -> Int:
+    """Copy the sub-model layers onto the model reading `entry` (-1 the model input) as their input (the door's
+    `_emit`); the last copied layer's index, `entry` when `sub` is empty."""
+    var base = len(d.layers)
+    var count = len(sub)
+    for k in range(count):  # driver-loop: over a container's sub-model layers (description only)
+        var layer = sub[k].copy()
+        var code = layer.code
+        if code == SEQ_RESIDUAL or code == SEQ_BRANCH or code == SEQ_MULTIPLY:
+            var r = _remap(layer.a0, base, entry)
+            layer.a0 = r
+            layer.args[0] = r
+        elif code == SEQ_CONCAT:
+            for j in range(6):  # small-loop(the six concat source slots)
+                if layer.args[j] != -2:
+                    layer.args[j] = _remap(layer.args[j], base, entry)
+            layer.a0 = layer.args[0]
+            layer.a1 = layer.args[1]
+        elif code == SEQ_MHA:
+            if layer.args[2] >= -1:
+                layer.args[2] = _remap(layer.args[2], base, entry)
+        elif code == SEQ_LM_HEAD and layer.args[2] == 1:
+            var tied = _remap(layer.args[1], base, entry)
+            layer.args[1] = tied
+            layer.a1 = tied
+        d.layers.append(layer^)
+    return entry if count == 0 else base + count - 1
+
+
+def _code(mut d: SeqDesc, code: Int, a: Int) -> Int:
+    """Append (code, a, 0, 0.0, (a, 0, 0, 0, 0, 0)) (the door's `_append_code`)."""
+    var args: List[Int] = [a, 0, 0, 0, 0, 0]
+    return seq_append(d, code, a, 0, 0.0, args)
+
+
+def _first_handle(call: _CallP, k: Int) -> Int:
+    var handles = seq_value_handles(call, k)
+    return handles[0] if len(handles) > 0 else 0
+
+
+def _container(slot: _SlotP, call: _CallP, query: Int) raises:
+    """residual_block, parallel, gated, transformer_encoder, transformer_decoder (module note), in the door's order
+    and words. The nested states are BORROWED (read during the call only)."""
+    if query == _Q_RESIDUAL_BLOCK:
+        var body = _nested(_first_handle(call, 0), "body")
+        if len(body) == 0:
+            raise Error("ValueError: body must hold at least one layer")
+        var shortcut = List[SeqLayer]()
+        var has_shortcut = not seq_value_none(call, 1)
+        if has_shortcut:
+            shortcut = _nested(_first_handle(call, 1), "shortcut")
+        var entry = len(slot[].desc.layers) - 1
+        var body_end = _emit(slot[].desc, body, entry)
+        if not has_shortcut:
+            _ = _code(slot[].desc, SEQ_RESIDUAL, entry)
+        else:
+            _ = _code(slot[].desc, SEQ_BRANCH, entry)
+            _ = _emit(slot[].desc, shortcut, entry)
+            _ = _code(slot[].desc, SEQ_RESIDUAL, body_end)
+    elif query == _Q_PARALLEL:
+        var handles = seq_value_handles(call, 0)
+        if len(handles) < 1 or len(handles) > 6:
+            raise Error("ValueError: parallel takes 1 to 6 branches")
+        var parts = List[List[SeqLayer]]()
+        for k in range(len(handles)):  # small-loop(at most six branches: admission before any copy)
+            parts.append(_nested(handles[k], "each branch"))
+        var entry = len(slot[].desc.layers) - 1
+        var ends = List[Int]()
+        for k in range(len(parts)):  # small-loop(at most six branches)
+            if len(parts[k]) == 0:
+                ends.append(entry)
+                continue
+            if k > 0:
+                _ = _code(slot[].desc, SEQ_BRANCH, entry)
+            ends.append(_emit(slot[].desc, parts[k], entry))
+        while len(ends) < 6:  # small-loop(the unused concat source slots)
+            ends.append(-2)
+        _ = seq_append(slot[].desc, SEQ_CONCAT, ends[0], ends[1], 0.0, ends)
+    elif query == _Q_GATED:
+        var gate = _nested(_first_handle(call, 0), "gate")
+        var up = _nested(_first_handle(call, 1), "up")
+        if len(gate) == 0:
+            raise Error("ValueError: gate must hold at least one layer")
+        var entry = len(slot[].desc.layers) - 1
+        var gate_end = _emit(slot[].desc, gate, entry)
+        _ = _code(slot[].desc, SEQ_BRANCH, entry)
+        _ = _emit(slot[].desc, up, entry)
+        _ = _code(slot[].desc, SEQ_MULTIPLY, gate_end)
+    else:
+        var decoder = query == _Q_DECODER
+        var template = _nested(_first_handle(call, 0), "decoder_layer" if decoder else "encoder_layer")
+        if len(template) == 0:
+            raise Error("ValueError: the layer must hold at least one layer")
+        var n = seq_value_int(call, 1, "num_layers", 1)
+        var memory = 0
+        var norm_at = 2
+        if decoder:
+            norm_at = 3
+            if seq_value_none(call, 2):
+                memory = -1
+            else:
+                memory = seq_value_int(call, 2, "memory", -1)
+            var unset = 0
+            for k in range(len(template)):  # driver-loop: over the decoder layer's description (admission)
+                if template[k].code == SEQ_MHA:
+                    var src = template[k].args[2]
+                    if src == SEQ_MHA_MEMORY_UNSET:
+                        unset += 1
+                    elif src != SEQ_MHA_SELF:
+                        raise Error("ValueError: decoder_layer must be built without memory (transformer_decoder "
+                            + "sets it)")
+            if unset == 0:
+                raise Error("ValueError: decoder_layer must hold a transformer_decoder_layer")
+        var norm = List[SeqLayer]()
+        var has_norm = not seq_value_none(call, norm_at)
+        if has_norm:
+            norm = _nested(_first_handle(call, norm_at), "norm")
+        var entry = len(slot[].desc.layers) - 1
+        for _ in range(n):  # driver-loop: over num_layers copies of the layer (description only)
+            var base = len(slot[].desc.layers)
+            entry = _emit(slot[].desc, template, entry)
+            if decoder:
+                for k in range(base, len(slot[].desc.layers)):  # driver-loop: over the copy's layers
+                    if slot[].desc.layers[k].code == SEQ_MHA and slot[].desc.layers[k].args[2] == SEQ_MHA_MEMORY_UNSET:
+                        slot[].desc.layers[k].args[2] = memory
+        if has_norm:
+            _ = _emit(slot[].desc, norm, entry)
+    _changed(slot)
+
+
+# ---------------------------------------------------------------- checkpoints (bindings/sequential_checkpoint_door.mojo)
+
+
+def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
+    """The MLCKPT01 Sequential checkpoint of the state (the door's `sequential_save` words, :117-221), built by the
+    core's one builder. `export`: the inference form (no optimizer state)."""
+    if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
+        raise Error("ValueError: call fit before saving the model")
+    if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
+        raise Error("ValueError: this model holds no training state (it was loaded from an export); use export")
+    _fitted_program(slot)
+    ref c = slot[].compiled
+    var ip: List[Int] = [1 if export else 0, Int(c[SEQ_C_LOSS]) + 256 * Int(c[SEQ_C_REDUCTION]), slot[].target,
+                         Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]), Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]),
+                         Int(c[SEQ_C_NO_CHANGE]), slot[].batch, 1 if slot[].shuffle else 0, slot[].n_features,
+                         slot[].n_outputs, 1 if slot[].y_1d else 0, 0 if export else slot[].n_iter,
+                         slot[].class_count]
+    var fp: List[Float64] = [c[SEQ_C_LR], c[SEQ_C_F1], c[SEQ_C_F2], c[SEQ_C_EPS], c[SEQ_C_WD], c[SEQ_C_F7],
+                             c[SEQ_C_TOL], c[SEQ_C_GAMMA], c[SEQ_C_SCALAR]]
+    for k in range(len(slot[].prog_scal)):  # driver-loop: over the layers' scalars (model structure)
+        fp.append(slot[].prog_scal[k])
+    for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+        fp.append(c[SEQ_C_SCHED_ARGS + k])
+    if c[SEQ_C_TRAIN] != 0.0:
+        fp.append(Float64(NN_TRAIN_MARK))
+        for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
+            fp.append(c[SEQ_C_TRAIN + 1 + k])
+    if c[SEQ_C_LOSS_WORDS] != 0.0:
+        fp.append(Float64(NN_LOSS_MARK))
+        for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
+            fp.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
+        fp.append(slot[].groups[k])
+    var addrs: List[Int] = [Int(slot[].params.unsafe_ptr()), 0, 0, 0, 0]
+    if not export:
+        addrs[1] = Int(slot[].moment.unsafe_ptr())
+        addrs[2] = Int(slot[].variance.unsafe_ptr())
+        addrs[3] = Int(slot[].fit_state.unsafe_ptr())
+        addrs[4] = Int(slot[].curve.unsafe_ptr())
+        if nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS])):
+            if len(slot[].third) != len(slot[].params):
+                raise Error("ValueError: this model's centered RMSprop state has no optimizer_w_; fit it again "
+                    + "before saving")
+            addrs.append(Int(slot[].third.unsafe_ptr()))
+    var classes = List[Int]()
+    if slot[].class_count > 0:
+        var item = member_dtype_bytes(slot[].class_dtype)
+        classes = [Int(slot[].classes.unsafe_ptr()), _npy_num(slot[].class_dtype), item, slot[].class_count, 1, item,
+                   item]
+    var ck = model_checkpoint_build(slot[].prog, addrs, ip, fp, classes)
+    _ = slot[].params.unsafe_ptr()
+    return ck^
+
+
+def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]:
+    """mojolearn_model_save of a Sequential state (core/archive_member_entry.mojo): the MLCKPT01 file's bytes, the
+    full checkpoint when the state holds a training state, else the export (a model loaded from an export). The
+    file the Python package's save_checkpoint / export writes for the same model, byte for byte."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    _settle(slot, _entry_of(route))
+    var ck = _checkpoint(slot, len(slot[].fit_state) != FIT_STATE_WORDS)
+    var bytes = List[UInt8]()
+    _ = checkpoint_body(ck, bytes)
+    return bytes^
+
+
+def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
+    """save_checkpoint(path) / export(path): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
+    beside it `<path>.verify.json`, this install's report (the door's `_sidecar`, :53-114): the seeded probe's
+    input and output digests."""
+    var path = seq_value_text(call, 0, "path")
+    var ck = _checkpoint(slot, export)
+    var sha = save_checkpoint_sha256(path, ck)
+    # the probe: 16 seeded rows (ids in the first layer's range), or one sample on the seeded ring graph
+    var table = model_float_words(slot[].prog_scal)
+    var spec = parse_model(slot[].prog, table)
+    var id_range = model_input_id_range(spec)
+    var graph_nodes = 0
+    if model_reads_graph(spec):
+        if not slot[].ranked or len(slot[].sample) != 2:
+            raise Error("ValueError: a model with graph layers has samples of shape (nodes, channels)")
+        graph_nodes = slot[].sample[0]
+    var rows = 1 if graph_nodes > 0 else _PROBE_ROWS
+    var x = List[Float32](length=rows * slot[].n_features, fill=0.0)
+    _ = verify_fill(Int(x.unsafe_ptr()), len(x), 0, 0, id_range)
+    var g = _Graph()
+    var graph_json = String("")
+    if graph_nodes > 0:
+        var edges = verify_ring_edges(graph_nodes)
+        g.edges = List[Int32](length=2 * edges if edges > 0 else 2, fill=Int32(0))
+        _ = verify_ring_graph(Int(g.edges.unsafe_ptr()), graph_nodes)
+        g.nodes = graph_nodes
+        g.count = edges
+        g.given = True
+        graph_json = (",\"graph\":{\"kind\":" + _quote(String(VERIFY_GRAPH_RING)) + ",\"nodes\":" + String(graph_nodes)
+                      + ",\"edges\":" + String(edges) + "}")
+    var n_out = slot[].n_outputs
+    var out = List[Float32](length=rows * n_out, fill=0.0)
+    var options: List[Int] = [rows, 4096, 0]
+    _resident_words(slot, options, False)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    g.append_to(addresses, options)
+    var sources: List[CastIn] = [CastIn.f32_c(Int(x.unsafe_ptr()), rows, slot[].n_features)]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = g.edges.unsafe_ptr()
+    var input_json = ("{\"name\":\"X\",\"shape\":[" + String(rows) + "," + String(slot[].n_features)
+                      + "],\"dtype\":\"float32\"")
+    if id_range > 0:
+        input_json += ",\"id_range\":" + String(id_range)
+    input_json += ",\"digest\":" + _quote(verify_digest(Int(x.unsafe_ptr()), 4 * len(x))) + "}"
+    var output_json = ("{\"name\":\"output\",\"shape\":[" + String(rows) + "," + String(n_out) + "],\"digest\":"
+                       + _quote(verify_digest(Int(out.unsafe_ptr()), 4 * len(out))) + "}")
+    _ = x.unsafe_ptr()
+    _ = out.unsafe_ptr()
+    var info = verify_model_info(path)
+    var parts = path.split("/")
+    var vendor = String("cpu") if TARGET_COLUMN == COLUMN_CPU else String(COMPILED_VENDOR)
+    var mode = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"
+    var report = "{\"format\":\"mojolearn-model-verify/1\",\"install\":{\"mojolearn_version\":"
+    report += _quote(String(SCHEMA_PACKAGE_VERSION)) + ",\"numeric_mode\":" + _quote(mode)
+    report += ",\"vendor\":" + _quote(vendor) + ",\"device\":" + _quote(vendor + " native executor")
+    # the platform word: the C library's provenance (as NN1's program save writes it); the bytes and the replay are
+    # the same
+    report += ",\"platform\":" + _quote(String("mojolearn-core C library")) + "},\"model\":{\"file\":"
+    report += _quote(String(parts[len(parts) - 1])) + ",\"kind\":" + _quote(info[0])
+    report += ",\"sha256\":" + _quote(sha[1]) + ",\"bytes\":" + String(sha[0].bytes)
+    report += ",\"description_hash\":" + _quote(info[1]) + "},\"input_source\":\"seeded\",\"seed\":0" + graph_json
+    report += ",\"inputs\":[" + input_json + "],\"outputs\":[" + output_json + "]}\n"
+    with open(path + ".verify.json", "w") as stream:
+        stream.write(report)
+
+
+def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
+    """A read checkpoint into the slot (the door's `sequential_load_checkpoint`, :234-366): the layers, the compile
+    words, the parameters, the optimizer state, the curve and the fitted fields. The model is a Sequential with no
+    input_shape and the file's sample shape, as the door's."""
+    var info = model_checkpoint_info_of(ck, name)
+    ref ip = info.ints
+    ref fp = info.floats
+    if len(ip) < 17 or len(fp) < 9:
+        raise Error("RuntimeError: Sequential checkpoint description is incomplete")
+    var desc = SeqDesc()
+    var count = len(info.layer_floats)
+    var n_args = len(info.layer_args) // max(1, count)
+    for k in range(count):  # driver-loop: over the checkpoint's layer records (model structure)
+        var args = List[Int](length=6, fill=0)
+        for j in range(min(n_args, 6)):  # small-loop(six layer argument words)
+            args[j] = info.layer_args[n_args * k + j]
+        _ = seq_append(desc, info.layer_ints[3 * k], info.layer_ints[3 * k + 1], info.layer_ints[3 * k + 2],
+                       info.layer_floats[k], args)
+    var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
+    c[SEQ_C_LOSS] = Float64(ip[0] % 256)
+    c[SEQ_C_REDUCTION] = Float64(ip[0] // 256)
+    c[SEQ_C_OPT] = Float64(ip[2])
+    c[SEQ_C_FLAGS] = Float64(ip[3])
+    c[SEQ_C_SCHED] = Float64(ip[4])
+    c[SEQ_C_STEP_SIZE] = Float64(ip[5])
+    c[SEQ_C_NO_CHANGE] = Float64(ip[6])
+    c[SEQ_C_LR] = fp[0]
+    c[SEQ_C_F1] = fp[1]
+    c[SEQ_C_F2] = fp[2]
+    c[SEQ_C_EPS] = fp[3]
+    c[SEQ_C_WD] = fp[4]
+    c[SEQ_C_F7] = fp[5]
+    c[SEQ_C_TOL] = fp[6]
+    c[SEQ_C_GAMMA] = fp[7]
+    c[SEQ_C_SCALAR] = fp[8]
+    var at = 9
+    if len(fp) >= 9 + NN_SCHED_ARGS:
+        for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+            c[SEQ_C_SCHED_ARGS + k] = fp[9 + k]
+        at = 9 + NN_SCHED_ARGS
+    if len(fp) >= at + NN_TRAIN_WORDS and fp[at] == Float64(NN_TRAIN_MARK):
+        c[SEQ_C_TRAIN] = 1.0
+        for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
+            c[SEQ_C_TRAIN + 1 + k] = fp[at + 1 + k]
+        at += NN_TRAIN_WORDS
+    if len(fp) >= at + NN_LOSS_WORDS and fp[at] == Float64(NN_LOSS_MARK):
+        c[SEQ_C_LOSS_WORDS] = 1.0
+        for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
+            c[SEQ_C_LOSS_WORDS + 1 + k] = fp[at + 1 + k]
+        at += NN_LOSS_WORDS
+    var groups = List[Float64]()
+    for k in range(at, len(fp)):  # driver-loop: over the saved group words (once per load)
+        groups.append(fp[k])
+    var export = info.is_export
+    var n_params = ip[16]
+    var params = List[Float32](length=n_params, fill=0.0)
+    var moment = List[Float32]()
+    var variance = List[Float32]()
+    var fit_state = List[Int64]()
+    var curve = List[Float32]()
+    var third = List[Float32]()
+    var class_count = ip[13]
+    var class_dtype = _member_of_cast(ip[14], ip[15])
+    var classes = List[UInt8](length=class_count * max(ip[15], 1), fill=0)
+    var addrs: List[Int] = [Int(params.unsafe_ptr()), 0, 0, 0, 0, Int(classes.unsafe_ptr()) if class_count > 0 else 0]
+    if not export:
+        moment = List[Float32](length=n_params, fill=0.0)
+        variance = List[Float32](length=n_params, fill=0.0)
+        fit_state = List[Int64](length=FIT_STATE_WORDS, fill=0)
+        curve = List[Float32](length=ip[12], fill=0.0)
+        addrs[1] = Int(moment.unsafe_ptr())
+        addrs[2] = Int(variance.unsafe_ptr())
+        addrs[3] = Int(fit_state.unsafe_ptr())
+        addrs[4] = Int(curve.unsafe_ptr())
+        if nn_opt_keeps_third(ip[2], ip[3]):
+            third = List[Float32](length=n_params, fill=0.0)
+            addrs.append(Int(third.unsafe_ptr()))
+    _ = model_load_checkpoint_of(ck, name, addrs)
+    _ = params.unsafe_ptr()
+    _ = classes.unsafe_ptr()
+    slot[].desc = desc^
+    slot[].compiled = c^
+    slot[].groups = groups^
+    _changed(slot)
+    var sample = info.sample.copy()
+    var ranked = len(sample) > 0
+    _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, 0 if export else ip[12], ip[9], ip[10],
+            sample^, ranked, ip[0] % 256, ip[1], ip[7], ip[8] != 0, ip[11] != 0)
+    slot[].classes = classes^
+    slot[].class_count = class_count
+    slot[].class_dtype = class_dtype
+    slot[].epochs_run = slot[].n_iter
+    slot[].best_epoch = -1
+    slot[].scalars = [Float64(slot[].n_iter), Float64(ip[9]), Float64(ip[10]), Float64(class_count),
+                      Float64(slot[].n_iter), -1.0]
+
+
+def _read_bytes(path: String) raises -> List[UInt8]:
+    """The file's bytes (training/checkpoint.mojo's binary read idiom), once per load."""
+    var raw = List[UInt8]()
+    with open(path, "r") as fh:
+        var body = fh.read_bytes()
+        for i in range(len(body)):  # admission: the file read on the host, once per load
+            raw.append(body[i])
+    return raw^
+
+
+# ---------------------------------------------------------------- sliding_window_inference
+
+
+def _per_axis(call: _CallP, k: Int, r: Int, name: String) raises -> List[Float64]:
+    """A float or one float per spatial axis (MONAI's overlap and sigma_scale)."""
+    var out = List[Float64]()
+    if seq_value_kind(call, k) == SCHEMA_VALUE_NUMBERS:
+        var v = seq_value_at(call, k)
+        var n = len(v[].exact) if len(v[].exact) > 0 else len(v[].numbers)
+        if n != r:
+            raise Error("ValueError: " + name + " must be a number or one number per spatial axis (" + String(r) + ")")
+        for j in range(r):  # small-loop(r: at most 3 axes)
+            out.append(Float64(Int(v[].exact[j])) if len(v[].exact) > 0 else v[].numbers[j])
+    else:
+        var x = seq_value_float(call, k, name)
+        for _ in range(r):  # small-loop(r: at most 3 axes)
+            out.append(x)
+    for j in range(r):  # small-loop(r: at most 3 axes)
+        if not isfinite(out[j]):
+            raise Error("ValueError: " + name + " must be finite")
+    return out^
+
+
+def _word_of(call: _CallP, k: Int, names: List[String], name: String) raises -> Int:
+    if seq_value_kind(call, k) != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: " + name + " must be a string")
+    var given = seq_value_text(call, k, name).lower()
+    for j in range(len(names)):  # small-loop(at most 4 names)
+        if given == names[j]:
+            return j
+    var listed = String("")
+    for j in range(len(names)):  # small-loop(at most 4 names)
+        listed += ("'" if j == 0 else ", '") + names[j] + "'"
+    raise Error("ValueError: " + name + " must be one of " + listed)
+
+
+def _f32_bits(v: Float64) -> Int:
+    return Int(bitcast[DType.int32](Float32(v)))
+
+
+def _int_items(call: _CallP, k: Int) -> List[Int]:
+    """An INTEGERS value's elements, or an int as one element (empty for any other kind)."""
+    var out = List[Int]()
+    var kind = seq_value_kind(call, k)
+    var v = seq_value_at(call, k)
+    if kind == SCHEMA_VALUE_INT:
+        out.append(Int(v[].integer))
+    elif kind == SCHEMA_VALUE_NUMBERS:
+        for j in range(len(v[].exact)):  # small-loop(at most 3 axes)
+            out.append(Int(v[].exact[j]))
+    return out^
+
+
+def _sliding_window(slot: _SlotP, call: _CallP) raises:
+    """sliding_window_inference(X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval,
+    roi_weight_map, mirror_axes, dtype, *, progress, process_fn, buffer_steps, with_coord, sw_device, device,
+    buffer_dim) (the door's `sequential_sliding_window`, its order and words). VALUES in that order without X and
+    roi_weight_map (arrays [0] X, [1] roi_weight_map): [0] roi_size .. [15] buffer_dim. RESULT `output`."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit before sliding_window_inference")
+    if not slot[].ranked or len(slot[].sample) < 2 or len(slot[].sample) > 4:
+        raise Error("ValueError: sliding_window_inference needs a model built with input_shape (channels, *window), "
+            + "1 to 3 spatial axes")
+    var r = len(slot[].sample) - 1
+    var channels = slot[].sample[0]
+    var window = List[Int]()
+    for k in range(r):  # small-loop(r: at most 3 axes)
+        window.append(slot[].sample[k + 1])
+    if seq_value_truthy(call, 9):
+        raise Error("ValueError: progress=True is not supported: the windows run in one native call")
+    if not seq_value_none(call, 10):
+        raise Error("TypeError: process_fn is not supported: no Python runs inside the native call")
+    if not seq_value_none(call, 11):
+        raise Error("ValueError: buffer_steps is not supported: the windows are blended on the model's device")
+    if seq_value_kind(call, 15) != SCHEMA_VALUE_INT:
+        raise Error("TypeError: buffer_dim must be an integer")
+    if seq_value_truthy(call, 12):
+        raise Error("ValueError: with_coord=True is not supported: the model takes the window only")
+    if not seq_value_none(call, 13) or not seq_value_none(call, 14):
+        raise Error("ValueError: sw_device and device are not supported: the model runs on its own device "
+            + "(Sequential(device=...) or model.to(...))")
+    var given = List[Int]()
+    if not seq_value_none(call, 0):
+        var items = _int_items(call, 0)
+        if seq_value_kind(call, 0) == SCHEMA_VALUE_INT:  # an int: every axis
+            for _ in range(r):  # small-loop(r: at most 3 axes)
+                given.append(items[0] if items[0] > 0 else -1)
+        else:
+            if len(items) != r:
+                raise Error("ValueError: roi_size must give one size per spatial axis (" + String(r) + ")")
+            for k in range(r):  # small-loop(r: at most 3 axes)
+                given.append(items[k] if items[k] > 0 else -1)
+    var batch = seq_value_int(call, 1, "sw_batch_size", 1)
+    var overlap = _per_axis(call, 2, r, "overlap")
+    var sigma = _per_axis(call, 4, r, "sigma_scale")
+    var blend_names: List[String] = [String("constant"), String("gaussian")]
+    var blend = _word_of(call, 3, blend_names, "mode")
+    var pad_names: List[String] = [String("constant"), String("reflect"), String("replicate"), String("circular")]
+    var pad = _word_of(call, 5, pad_names, "padding_mode")
+    var cval = seq_value_float(call, 6, "cval")
+    if not isfinite(Float32(cval)):
+        raise Error("ValueError: cval must be a finite number")
+    var half = False
+    var dtype = seq_value_text(call, 8, "dtype")
+    if dtype == "float16" or dtype == "half":
+        half = True
+    elif dtype != "float32":
+        raise Error("ValueError: dtype must be 'float32' or 'float16'; got '" + dtype + "'")
+    var mirror = 0
+    if not seq_value_none(call, 7):
+        var axes = _int_items(call, 7)
+        for k in range(len(axes)):  # small-loop(at most 3 mirror axes)
+            var a = axes[k]
+            if a < 0 or a >= r:
+                raise Error("ValueError: mirror_axes must be spatial axes, 0 to " + String(r - 1))
+            if (mirror >> a) & 1 == 1:
+                raise Error("ValueError: mirror_axes: an axis is given twice")
+            mirror |= 1 << a
+    var xa = seq_array(call, 0)
+    var x = seq_array_cast_in(xa, "X")
+    if xa.rank != r + 2 or xa.dim(1) != channels:
+        raise Error("ValueError: X must be (n_volumes, " + String(channels) + ", *volume) with " + String(r)
+            + " spatial axes")
+    for k in range(len(given)):  # small-loop(r: at most 3 axes)
+        var want = given[k] if given[k] > 0 else xa.dim(k + 2)
+        if want != window[k]:
+            raise Error("ValueError: roi_size must equal the model's window (its input_shape after the channels); "
+                + "build the model with input_shape=(channels, *roi_size)")
+    var options = List[Int](length=SWI_OPT_WORDS, fill=0)
+    options[SWI_OPT_N] = xa.dim(0)
+    options[SWI_OPT_BATCH] = batch
+    options[SWI_OPT_RANK] = r
+    for k in range(3):  # small-loop(3 axis slots)
+        options[SWI_OPT_SIZE + k] = 1
+        options[SWI_OPT_STEP + k] = 1
+    for k in range(r):  # small-loop(r: at most 3 axes)
+        if not (overlap[k] >= 0.0 and overlap[k] < 1.0):
+            raise Error("ValueError: overlap must be in [0, 1)")
+        if not (sigma[k] > 0.0):
+            raise Error("ValueError: sigma_scale must be positive")
+        options[SWI_OPT_SIZE + k] = xa.dim(k + 2)
+        var step = Int(Float64(window[k]) * (1.0 - overlap[k]))
+        options[SWI_OPT_STEP + k] = step if step > 0 else 1
+        var s = Float64(window[k]) * sigma[k]
+        options[SWI_OPT_DEN + k] = _f32_bits(-2.0 * s * s)
+    for k in range(r, 3):  # small-loop(unused axis slots)
+        options[SWI_OPT_DEN + k] = _f32_bits(-1.0)
+    options[SWI_OPT_BLEND] = SWI_BLEND_GAUSSIAN if blend == 1 else SWI_BLEND_CONSTANT
+    options[SWI_OPT_PAD] = pad
+    options[SWI_OPT_CVAL] = _f32_bits(cval)
+    options[SWI_OPT_MIRROR] = mirror
+    options[SWI_OPT_PRECISION] = SWI_PRECISION_F16 if half else SWI_PRECISION_F32
+    var pr = 1
+    for k in range(r):  # small-loop(r: at most 3 axes)
+        pr *= window[k]
+    var weights = List[Float32]()
+    var wa = seq_array(call, 1)
+    if wa.given():
+        if wa.count() != pr:
+            raise Error("ValueError: roi_weight_map must hold one weight per window voxel (" + String(pr) + ")")
+        seq_array_f32_into(wa, weights, "roi_weight_map")
+        options[SWI_OPT_WEIGHTS] = 1
+    options.append(SWI_MARK)
+    _resident_words(slot, options, half)
+    _fitted_program(slot)
+    var oc = slot[].n_outputs // pr
+    if oc < 1 or oc * pr != slot[].n_outputs:
+        raise Error("ValueError: sliding_window_inference needs a model whose output is (channels, *window)")
+    var shape: List[Int] = [xa.dim(0), oc]
+    var total = xa.dim(0) * oc
+    for k in range(r):  # small-loop(r: at most 3 axes)
+        shape.append(xa.dim(k + 2))
+        total *= xa.dim(k + 2)
+    var out = List[UInt8](length=4 * total, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr()),
+                                Int(weights.unsafe_ptr()) if wa.given() else 0]
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = weights.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    seq_result_append(call, seq_result_shaped(String("output"), MEMBER_F32, shape, out^))
+
+
+# ---------------------------------------------------------------- to(device, dtype)
+
+
+def _to(call: _CallP) raises:
+    """to(device=None, dtype=None) (bindings/torch_to_unpack.mojo `torch_to_device` and the door's device rule): a
+    float32 dtype only; the library's own device (or None) is the model as it is, another column's is refused naming
+    the library that serves it (a state belongs to the library that made it: C_LIBRARY_NN_SURFACE.md 9)."""
+    if not seq_value_none(call, 1):
+        var dtype = seq_value_text(call, 1, "dtype")
+        if dtype != "float32" and dtype != "torch.float32":
+            raise Error("ValueError: Sequential: runs float32 only (identical mode defines its bits in float32), got "
+                + "dtype '" + dtype + "'")
+    if seq_value_none(call, 0):
+        return
+    var device = seq_value_text(call, 0, "device")
+    var code = -1
+    if device == "cpu":
+        code = DEVICE_CPU
+    elif device == "gpu" or device == "cuda" or device == "mps" or device == "hip":
+        code = DEVICE_GPU
+    else:
+        raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+    var refusal = member_route_device_refusal(code)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+
+
+# ---------------------------------------------------------------- the admit methods' dispatch
+
+
+def _admit(slot: _SlotP, call: _CallP) raises:
+    """An admit method (module note): the training steps and evaluate without a settle (they find or end the
+    session themselves); every other method settles first."""
+    var query = call[].block
+    if query == _Q_TRAIN_STEP:
+        _step(slot, call, STEP_PART_STEP, False)
+        return
+    if query == _Q_TRAIN_STEPS:
+        _step(slot, call, STEP_PART_STEP, True)
+        return
+    if query == _Q_LOSS_AND_GRADS:
+        _step(slot, call, STEP_PART_GRADS, False)
+        return
+    if query == _Q_APPLY:
+        _step(slot, call, STEP_PART_APPLY, False)
+        return
+    if query == _Q_EVALUATE:
+        _step(slot, call, STEP_PART_EVAL, False)
+        return
+    _settle(slot, _entry(call))
+    if (query == _Q_RESIDUAL_BLOCK or query == _Q_PARALLEL or query == _Q_GATED or query == _Q_ENCODER
+            or query == _Q_DECODER):
+        _container(slot, call, query)
+    elif query == _Q_FORWARD:
+        _forward_train(slot, call)
+    elif query == _Q_NEXT_TOKENS:
+        _next_tokens(slot, call)
+    elif query == _Q_STATE_DICT or query == _Q_PARAMETERS or query == _Q_NAMED_PARAMETERS:
+        _state_dict(slot, call)
+    elif query == _Q_LOAD_STATE_DICT:
+        _load_state_dict(slot, call)
+    elif query == _Q_TO:
+        _to(call)
+    elif query == _Q_SAVE_CHECKPOINT:
+        _save_path(slot, call, False)
+    elif query == _Q_EXPORT:
+        _save_path(slot, call, True)
+    elif query == _Q_SLIDING_WINDOW:
+        _sliding_window(slot, call)
+    else:
+        raise Error("member ABI: Sequential has no admit method query " + String(query))
+
+
+# ---------------------------------------------------------------- export blocks, outputs, NEW, IMPORT
+
+
+def _layers_words(slot: _SlotP):
+    """The description's records as float64 rows of ten (code, a0, a1, f, args), for `layers`' C form."""
+    ref layers = slot[].desc.layers
+    var acc = List[Float64](capacity=10 * len(layers))
+    for k in range(len(layers)):  # driver-loop: over the layers (model structure)
+        ref l = layers[k]
+        acc.append(Float64(l.code))
+        acc.append(Float64(l.a0))
+        acc.append(Float64(l.a1))
+        acc.append(l.f)
+        for j in range(6):  # small-loop(the six argument words)
+            acc.append(Float64(l.args[j]))
+    slot[].layer_words = acc^
+
+
+def _export(slot: _SlotP, call: _CallP) raises:
+    """A view of one block (module note); the slot owns the words until its next fit, method or free."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= _BLOCKS:
+            raise Error("member ABI: a Sequential member has " + String(_BLOCKS) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
+    if block == _BLOCK_LAYERS:
+        if len(slot[].layer_words) == 0:
+            _layers_words(slot)
+        call[].dst = MemberMatrix(Int(slot[].layer_words.unsafe_ptr()), len(slot[].desc.layers), 10, MEMBER_F64)
+        call[].block = block
+        call[].out_cols = _BLOCKS
+        return
+    if not slot[].has_params:
+        raise Error("NotFittedError: This Sequential instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_PARAMS:
+        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), 1, len(slot[].params))
+    elif block == _BLOCK_CURVE:
+        call[].dst = MemberMatrix(Int(slot[].curve.unsafe_ptr()), 1, slot[].n_iter)
+    elif block == _BLOCK_M:
+        call[].dst = MemberMatrix(Int(slot[].moment.unsafe_ptr()), 1, len(slot[].moment))
+    elif block == _BLOCK_V:
+        call[].dst = MemberMatrix(Int(slot[].variance.unsafe_ptr()), 1, len(slot[].variance))
+    elif block == _BLOCK_W:
+        call[].dst = MemberMatrix(Int(slot[].third.unsafe_ptr()), 1, len(slot[].third))
+    elif block == _BLOCK_VAL_CURVE:
+        call[].dst = MemberMatrix(Int(slot[].val_curve.unsafe_ptr()), 1, len(slot[].val_curve))
+    elif block == _BLOCK_CLASSES:
+        if slot[].class_count == 0:
+            raise Error("AttributeError: 'Sequential' object has no attribute 'classes_'")
+        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, slot[].class_count, slot[].class_dtype)
+    elif block == _BLOCK_LOOP_MS:
+        slot[].loop_ms = fit_loop_ms_words(slot[].loop)
+        call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    else:
+        raise Error("member ABI: a Sequential member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = _BLOCKS
+
+
+def _import(slot: _SlotP, call: _CallP) raises:
+    """IMPORT of a model file's bytes (core/archive_member_entry.mojo: mojolearn_model_load of an MLCKPT01 file):
+    read by the core's one reader, every refusal in its words ("mojolearn: the model bytes" in a path's place)."""
+    if call[].block != SEQ_BLOCK_CHECKPOINT:
+        raise Error("member ABI: a Sequential member imports only its checkpoint block")
+    var n = call[].x.rows * call[].x.cols
+    var raw = List[UInt8](length=n, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(raw.unsafe_ptr())), src=_U8P(unsafe_from_address=call[].x.data),
+                      count=n)
+    var name = String("the model bytes")
+    var ck = model_checkpoint_read_bytes(raw^, name)
+    _load_checkpoint_into(slot, ck, name)
+
+
+def _outputs(slot: _SlotP, call: _CallP) raises:
+    """OUTPUTS of a fitted state: predict n_outputs float32 values a row (a classifier one label in classes_'
+    dtype), predict_proba the class probabilities."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit before predict")
+    var loss = slot[].fit_loss
+    var asked = call[].flags & 255
+    if asked == MEMBER_OP_PREDICT:
+        if _classifying(loss):
+            call[].out_cols = 1
+            call[].out_dtype = slot[].class_dtype
+        else:
+            call[].out_cols = slot[].n_outputs
+            call[].out_dtype = MEMBER_F32
+    elif asked == MEMBER_OP_PREDICT_PROBA:
+        call[].out_cols = 2 if loss == SEQ_LOSS_BCE_WITH_LOGITS else slot[].n_outputs
+        call[].out_dtype = MEMBER_F32
+    else:
+        member_unsupported(_NAME, asked)
+    call[].classes = slot[].class_count
+
+
+def _capabilities() -> Int:
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT | MEMBER_CAN_TRANSFORM
+            | MEMBER_CAN_STEPS | MEMBER_CAN_MULTI_OUTPUT | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN)
+
+
+def _new(call: _CallP) raises:
+    if call[].param_count < _NEW_FIXED or not call[].params:
+        raise Error("member ABI: a Sequential member takes at least two parameters")
+    var w = _F64P(unsafe_from_address=call[].params)
+    var kind = Int(w[0])
+    if kind == SEQ_UNET_FORM:
+        if call[].param_count != SEQ_UNET_WORDS:
+            raise Error("member ABI: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
+        var words = List[Float64](capacity=SEQ_UNET_WORDS)
+        for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
+            words.append(w[k])
+        call[].state = _mint(seq_unet(words))
+        return
+    if kind == SEQ_LM_FORM:
+        if call[].param_count != SEQ_LM_WORDS:
+            raise Error("member ABI: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
+        var dims = List[Int](capacity=SEQ_LM_DIMS)
+        for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
+            dims.append(Int(w[1 + k]))
+        var compiled = List[Float64](capacity=SEQ_COMPILE_WORDS)
+        for k in range(SEQ_COMPILE_WORDS):  # small-loop(the compile words)
+            compiled.append(w[1 + SEQ_LM_DIMS + k])
+        call[].state = _mint(seq_language_model(dims))
+        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        slot[].compiled = compiled^
+        return
+    if kind == SEQ_CHECKPOINT_FORM:
+        # Sequential.from_checkpoint(path) / Sequential.load(path): the file read by the core's one reader
+        var count = Int(w[1])
+        var path = member_words_take_text(call[].params, 2, count)
+        var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
+        call[].state = _mint(SeqDesc())
+        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        try:
+            _load_checkpoint_into(slot, ck, path)
+        except error:
+            _ = _lookup(call[].state, True)
+            call[].state = 0
+            raise error^
+        return
+    if w[0] != 0.0:
+        raise Error("member ABI: unknown Sequential member kind")
+    var rank = Int(w[1])
+    if rank < 0 or rank > 6 or call[].param_count != _NEW_FIXED + rank:
+        raise Error("member ABI: a Sequential member takes 2 + (input_shape rank) parameters")
+    var desc = SeqDesc()
+    if rank > 0:
+        desc.has_shape = True
+        for k in range(rank):  # small-loop(the input_shape's dimensions)
+            desc.shape.append(Int(w[_NEW_FIXED + k]))
+    call[].state = _mint(desc^)
+
+
+def _sequential_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallP(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        if call[].state != 0:
+            _ = _lookup(call[].state, False)
+        return _capabilities()
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_FREE:
+        if slot[].session_token != 0:
+            try:
+                _session_end(slot, _entry(call), False)  # the device session's buffers go with the state
+            except:
+                pass
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_TRANSFORM:
+        if (call[].flags & MEMBER_VALUES_GIVEN) == 0:
+            _settle(slot, _entry(call))
+        _transform(slot, call)
+        return 0
+    _settle(slot, _entry(call))
+    if operation == MEMBER_OP_FIT:
+        _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _predict(slot, call, False)
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        _predict(slot, call, True)
+    elif operation == MEMBER_OP_OUTPUTS:
+        _outputs(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+    else:
+        member_unsupported(_NAME, operation)
+    return 0
+
+
+def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of Sequential (family 63, schema `MEMBER_ABI`)."""
+    try:
+        var word = _sequential_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+# ---------------------------------------------------------------- the recipe's Sequential form (core/recipe_entry.mojo)
+
+def _loss_name(code: Int) -> String:
+    """The loss name of a compile words' loss code (bindings/mojolearn/_x_sequence_model.py _LOSS)."""
+    var names: List[String] = [String("mse"), String("cross_entropy"), String("bce_with_logits"), String("huber"),
+        String("token_cross_entropy"), String("l1"), String("smooth_l1"), String("nll"), String("kl_div"),
+        String("ctc"), String("dice"), String("dice_ce"), String("bce"), String("poisson_nll"),
+        String("soft_margin"), String("multilabel_soft_margin"), String("hinge_embedding"), String("multi_margin")]
+    if code >= 0 and code < len(names):
+        return names[code].copy()
+    return String(code)
+
+
+def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
+    """The members `input_shape`, `description` and `options` of a recipe's {"sequential": ...} object (Python's
+    `_sequential_spec`, bindings/mojolearn/_verify_recipe.py:378): the layer table as [code, a0, a1, f, [args]] rows
+    and the compile options, keys in sorted order (json.dump(sort_keys=True)). Refused in Python's words for a model
+    with no layers or not compiled. Once per recipe call."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: Refused: this Sequential has no layers")
+    if len(slot[].compiled) < SEQ_COMPILE_WORDS:
+        raise Error("ValueError: Refused: this Sequential is not compiled: call compile(...) before recipe(...)")
+    ref c = slot[].compiled
+    var description = json_add_array(doc)
+    for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure, once per recipe)
+        ref l = slot[].desc.layers[k]
+        var row = json_add_array(doc)
+        json_push(doc, row, json_add_int(doc, l.code))
+        json_push(doc, row, json_add_int(doc, l.a0))
+        json_push(doc, row, json_add_int(doc, l.a1))
+        json_push(doc, row, json_add_float(doc, l.f))
+        var args = json_add_array(doc)
+        for j in range(len(l.args)):  # small-loop(the six argument words)
+            json_push(doc, args, json_add_int(doc, l.args[j]))
+        json_push(doc, row, args)
+        json_push(doc, description, row)
+    var o = json_add_object(doc)
+    json_put(doc, o, "eps", json_add_float(doc, c[SEQ_C_EPS]))
+    json_put(doc, o, "f1", json_add_float(doc, c[SEQ_C_F1]))
+    json_put(doc, o, "f2", json_add_float(doc, c[SEQ_C_F2]))
+    json_put(doc, o, "f7", json_add_float(doc, c[SEQ_C_F7]))
+    json_put(doc, o, "flags", json_add_int(doc, Int(c[SEQ_C_FLAGS])))
+    json_put(doc, o, "gamma", json_add_float(doc, c[SEQ_C_GAMMA]))
+    json_put(doc, o, "huber_delta", json_add_float(doc, c[SEQ_C_SCALAR]))
+    var loss = Int(c[SEQ_C_LOSS])
+    json_put(doc, o, "loss", json_add_string(doc, _loss_name(loss)))
+    if c[SEQ_C_LOSS_WORDS] != 0.0:
+        var lw = json_add_array(doc)
+        for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
+            json_push(doc, lw, json_add_int(doc, Int(c[SEQ_C_LOSS_WORDS + 1 + k])))
+        json_put(doc, o, "loss_words", lw)
+    json_put(doc, o, "lr", json_add_float(doc, c[SEQ_C_LR]))
+    json_put(doc, o, "n_iter_no_change", json_add_int(doc, Int(c[SEQ_C_NO_CHANGE])))
+    json_put(doc, o, "opt", json_add_int(doc, Int(c[SEQ_C_OPT])))
+    json_put(doc, o, "reduction", json_add_int(doc, Int(c[SEQ_C_REDUCTION])))
+    json_put(doc, o, "sched", json_add_int(doc, Int(c[SEQ_C_SCHED])))
+    var sa = json_add_array(doc)
+    for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+        json_push(doc, sa, json_add_float(doc, c[SEQ_C_SCHED_ARGS + k]))
+    json_put(doc, o, "sched_args", sa)
+    json_put(doc, o, "step_size", json_add_int(doc, Int(c[SEQ_C_STEP_SIZE])))
+    json_put(doc, o, "tol", json_add_float(doc, c[SEQ_C_TOL]))
+    if c[SEQ_C_TRAIN] != 0.0:
+        var tw = json_add_array(doc)
+        json_push(doc, tw, json_add_float(doc, c[SEQ_C_TRAIN + 1]))
+        json_push(doc, tw, json_add_float(doc, c[SEQ_C_TRAIN + 2]))
+        json_push(doc, tw, json_add_int(doc, Int(c[SEQ_C_TRAIN + 3])))
+        json_put(doc, o, "train_words", tw)
+    json_put(doc, o, "weight_decay", json_add_float(doc, c[SEQ_C_WD]))
+    json_put(doc, node, "description", description)
+    if slot[].desc.has_shape:
+        var shape = json_add_array(doc)
+        for k in range(len(slot[].desc.shape)):  # small-loop(the input_shape's dimensions)
+            json_push(doc, shape, json_add_int(doc, slot[].desc.shape[k]))
+        json_put(doc, node, "input_shape", shape)
+    else:
+        json_put(doc, node, "input_shape", json_add_null(doc))
+    json_put(doc, node, "options", o)
