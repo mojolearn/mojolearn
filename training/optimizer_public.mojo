@@ -375,6 +375,33 @@ def resident_copy_dev(ctx: DeviceContext, handle: Int, which: Int, th: Int, off:
     return n
 
 
+def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, dst: Int) raises:
+    """`n` floats of the slot's parameter copy at float offset `off` into the device words at `dst`, one
+    device-to-device copy QUEUED on `ctx` (the caller's context: no wait, no host trip). Lane parity-nn2:
+    `param_device` through C copies tensor j into a new tensor of an ops.Session on the SESSION's queue (the
+    session's own order, as MoEBlock's tensors: no drain); IO_PARAM_DEVICE's `resident_copy_dev` is the Python
+    image's form of the same copy into a TrainDeviceArray. The optimizer's own table calls end drained (the
+    uploads and the step's info read synchronize), so the slot's words are written when this is queued. The checks
+    are `public_io`'s: an open slot whose state is on the device, the parameter copy holding the range."""
+    var h = opt_pool_handle(handle, 0)
+    if not _on_device(h):
+        raise Error(
+            "RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
+            "entries (IDENTICAL GPU builds only; MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF or a "
+            "resident-less optimizer turns them off)"
+        )
+    var pool = OPT_POOL.get_or_create_ptr()
+    if n < 1 or off < 0 or off + n > len(pool[].p[h]):
+        raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
+    var src = pool[].p[h].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + off
+    var src_view = DeviceBuffer[DType.float32](ctx, src, n, owning=False)
+    var dst_view = DeviceBuffer[DType.float32](
+        ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), n, owning=False)
+    ctx.enqueue_copy(dst_buf=dst_view, src_buf=src_view)
+    _ = src_view^
+    _ = dst_view^
+
+
 # ===========================================================================
 # THE PUBLIC METHODS
 # ===========================================================================
