@@ -1588,6 +1588,15 @@ def causal_stream_resume(m: CausalCoreModel, data: List[UInt8], tokenizer: Int, 
     for i in range(8):  # small-loop(the magic's eight bytes)
         if data[i] != magic[i]:
             raise Error("generation: unsupported checkpoint schema")
+    # the checksum first: every word read below was written by `causal_stream_snapshot` whole (a damaged checkpoint is
+    # refused here rather than read; the door checks its fingerprint first, which a damaged dict could not crash)
+    var body_end = len(data) - 64
+    var h = Sha256()
+    h.update(Int(data.unsafe_ptr()), body_end)
+    var want = h.hexdigest().as_bytes()
+    for i in range(64):  # small-loop(the checksum's 64 hex digits)
+        if data[body_end + i] != want[i]:
+            raise Error("generation: checkpoint checksum differs")
     var at = 8
     var hs = _section(data, at)
     var raw = List[UInt8](capacity=hs[1])
@@ -1600,13 +1609,6 @@ def causal_stream_resume(m: CausalCoreModel, data: List[UInt8], tokenizer: Int, 
         raise Error("generation: unsupported checkpoint schema")
     if doc.text[json_member(doc, root, "model")] != causal_core_digest(m):
         raise Error("generation: checkpoint model weights/settings do not match")
-    var body_end = len(data) - 64
-    var h = Sha256()
-    h.update(Int(data.unsafe_ptr()), body_end)
-    var want = h.hexdigest().as_bytes()
-    for i in range(64):  # small-loop(the checksum's 64 hex digits)
-        if data[body_end + i] != want[i]:
-            raise Error("generation: checkpoint checksum differs")
     var text = json_member(doc, root, "text")
     var is_text = text >= 0 and doc.kind[text] == JSON_TRUE
     if is_text and tokenizer == 0:
@@ -1627,7 +1629,11 @@ def causal_stream_resume(m: CausalCoreModel, data: List[UInt8], tokenizer: Int, 
     var options = json_member(doc, root, "options")
     oo.greedy = doc.kind[json_item(doc, options, 0)] == JSON_TRUE
     oo.seed_given = True
-    oo.seed = UInt64(atol(doc.text[json_item(doc, options, 1)]))
+    var seed_digits = doc.text[json_item(doc, options, 1)].as_bytes()
+    var seed = UInt64(0)
+    for k in range(len(seed_digits)):  # small-loop(the seed's decimal digits)
+        seed = seed * 10 + UInt64(Int(seed_digits[k]) - 48)
+    oo.seed = seed
     oo.temperature = _json_float(doc, json_item(doc, options, 2))
     oo.top_k = json_number_int(doc, json_item(doc, options, 3))
     oo.top_p = _json_float(doc, json_item(doc, options, 4))
