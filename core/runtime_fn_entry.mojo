@@ -327,7 +327,7 @@ def runtime_activity_json(r: ActivityRecord) -> String:
     return out^
 
 
-struct _Side(Movable):
+struct RuntimeSide(Movable):
     """One side's outputs from its ARRAY LIST table: per output its address, dtype and shape."""
     var address: List[Int]
     var dtype: List[Int]
@@ -339,10 +339,10 @@ struct _Side(Movable):
         self.shape = List[List[Int]]()
 
 
-def _side_of(table: Int) raises -> _Side:
+def _side_of(table: Int) raises -> RuntimeSide:
     """The outputs a side's table lends (core/function_call.mojo's ARRAY LIST, unnamed any_rank items: address, cols,
     MEMBER dtype, the 9-word shape block). Address 0: no output."""
-    var side = _Side()
+    var side = RuntimeSide()
     if table == 0:
         return side^
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
@@ -404,7 +404,7 @@ def _value_repr(address: Int, code: Int, i: Int) -> String:
     return String(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[i]))
 
 
-def _describe(side: _Side, k: Int) raises -> String:
+def runtime_describe_output(side: RuntimeSide, k: Int) raises -> String:
     """_check_both.py `describe_output` of output k as JSON: shape, dtype, the SHA-256 of its bytes, its first values."""
     var item = member_dtype_bytes(side.dtype[k])
     var n = _count(side.shape[k])
@@ -418,7 +418,7 @@ def _describe(side: _Side, k: Int) raises -> String:
         + np_json_text(sha256_hex_addr(side.address[k], n * item)) + ", \"head\": " + head + "]}")
 
 
-def _digest(side: _Side) raises -> String:
+def runtime_outputs_digest(side: RuntimeSide) raises -> String:
     """_check_both.py `outputs_digest`: SHA-256 over each output's dtype name, its shape tuple and its bytes, in order
     (the bytes copied once into one buffer: once per check)."""
     var data = List[UInt8]()
@@ -450,9 +450,13 @@ def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
     dtype, a shape, or the first element whose BYTES differ: -0.0 against 0.0 and two NaN payloads differ), plus each
     side's outputs described (`describe_output`). JSON: {"verdict", "match", "outputs", "elements", "first", "gpu",
     "cpu"}. Once per check."""
-    var gpu = _side_of(gpu_table)
-    var cpu = _side_of(cpu_table)
-    var matched = _digest(gpu) == _digest(cpu)
+    return runtime_check_verdict_of(_side_of(gpu_table), _side_of(cpu_table))
+
+
+def runtime_check_verdict_of(gpu: RuntimeSide, cpu: RuntimeSide) raises -> String:
+    """The verdict of `runtime_check_verdict` over two sides already read (lane misc-b: core/check_entry.mojo's
+    driver hands its two sides' outputs here, so the verdict has ONE body). Once per check."""
+    var matched = runtime_outputs_digest(gpu) == runtime_outputs_digest(cpu)
     var elements = 0
     for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
         elements += _count(gpu.shape[k])
@@ -504,10 +508,10 @@ def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
     out += ", \"first\": " + first
     var gpu_described = String("[")
     for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
-        gpu_described += (", " if k > 0 else "") + _describe(gpu, k)
+        gpu_described += (", " if k > 0 else "") + runtime_describe_output(gpu, k)
     var cpu_described = String("[")
     for k in range(len(cpu.address)):  # small-loop(the cpu side's outputs)
-        cpu_described += (", " if k > 0 else "") + _describe(cpu, k)
+        cpu_described += (", " if k > 0 else "") + runtime_describe_output(cpu, k)
     out += ", \"gpu\": " + gpu_described + "], \"cpu\": " + cpu_described + "]}"
     return out^
 
