@@ -88,7 +88,7 @@
         {"name": "percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,1]"],
          "outputs": [{"name": "time", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which the survival function first falls to each probability p (X, in [0, 1]) or below; inf where never."}]},
         {"name": "at_risk_counts", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,1]"],
-         "outputs": [{"name": "counts", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Per time: subjects at risk just after it, censored and observed up to it (n_times x 3, weighted)."}]}
+         "outputs": [{"name": "counts", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,3]", "doc": "Per time: subjects at risk just after it, censored and observed up to it (n_times x 3, weighted)."}]}
       ],
       "attributes": [
         {"name": "timeline_", "block": "FAMILY", "shape": "[m]", "dtype": "F64", "doc": "Times at which the estimate is given."},
@@ -227,7 +227,7 @@
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "array", "words": {"2": 1}}, {"accept": "text", "words": {"2": 1}}],
             "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
             "stage": "call", "value": "array|None", "doc": "Stratum of each row."}],
-         "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "n_times x n_rows: one row per time, one column per subject (lifelines' layout)."}]},
+         "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows: one row per time, one column per subject (lifelines' layout)."}]},
         {"name": "predict_survival_function", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -238,7 +238,7 @@
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "array", "words": {"2": 1}}, {"accept": "text", "words": {"2": 1}}],
             "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
             "stage": "call", "value": "array|None", "doc": "Stratum of each row."}],
-         "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "n_times x n_rows survival probabilities."}]},
+         "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows survival probabilities."}]},
         {"name": "predict_median", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"],
          "params": [{"name": "strata", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"1": 0}}, {"accept": "array", "words": {"1": 1}}, {"accept": "text", "words": {"1": 1}}],
