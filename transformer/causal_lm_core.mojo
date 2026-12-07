@@ -33,10 +33,13 @@ WHAT THE PYTHON DOOR DOES AND WHERE IT IS HERE (bindings/causal_lm_construct_doo
 
 ROUTES. One route per column, chosen at compile time: the CPU library runs the host block images
 (MEMBER_ROUTE_COLUMN_HOST), a GPU library the device images (the transformer layers through each block's device
-session, opened once per block). The door's other GPU routes (the decode program, the resident sessions) run the
-same kernels; the per-layer route here is the door's own `_read_typed` route, whose decode step is the same per-layer
-calls on every column. `resident=True` keeps its admission refusals (greedy, no eos, a GPU model) and returns the
-ids the default decode returns, which is what the Python docstring promises.
+session, opened once per block). A READ on a GPU column is the door's DECODE PROGRAM (lane lm3c, `_read_program`: the
+door's `_read_program` descriptor from the core's words, the same session entry, one kept program per model under the
+door's lease): the door's measured route, not a second one. The typed per-layer loop (`causal_host_decode_run`, the
+door's `_read_typed`) serves what the door's `_read` sends it: the CPU column and sampled reads. The embedding / norm
+/ head primitives are the door's own entry on each column (`_prim_entry`). `resident=True` keeps its admission
+refusals (greedy, no eos, a GPU model) and returns the ids the default decode returns, which is what the Python
+docstring promises.
 
 NUMERIC PROFILE. A transformer model's None is the inference default 'fixed15_v1' (bindings/causal_lm_construct_door.mojo
 `_model_profile`): its layers run NN3's fixed15 entries (the parts mask and, on a GPU column, the projections' int15
@@ -82,7 +85,14 @@ from core.native_archive_write import NativeArchiveMember, archive_owned, archiv
 from core.generation_buffers_impl import generation_ids_into
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
-from core.causal_owner import causal_positions_admit, CausalModelWords
+from core.causal_owner import (
+    causal_positions_admit, CausalModelWords, CausalLeaseWord, causal_lease_take, causal_lease_release,
+    CAUSAL_LEASE_TAKEN,
+)
+from core.causal_lm_entry_table_sessions import CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE
+from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP
+from transformer.causal_session_entry import causal_sessions_transformer_v1
+from mamba.causal_session_entry import causal_sessions_mamba_v1
 from core.causal_lm_entry_table import (
     CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD, CAUSAL_PRIM_LINEAR_FORWARD, CAUSAL_MAMBA1_FORWARD,
     CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD, CAUSAL_BLOCK_HOST_FORWARD_INT15, CAUSAL_LIN_QUANTIZE_INT15,
@@ -111,9 +121,9 @@ from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from mamba.nn_block_member import (
     NNBlockSlot, NNB_MAMBA1, NNB_MAMBA2, NNB_TRANSFORMER, NNB_STATE, nn_block_weight_names,
     _load_from, _carried_lists, _carried_run, _fresh, _new_state, _transformer_session, _transformer_session_close,
-    _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w,
+    _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w, _plane, _report,
 )
-from training.host.native_primitive_dispatch import host_primitive_v1
+from training.neural_host_dispatch import neural_host_dispatch
 from training.native_primitive_dispatch import native_primitive_v1
 from gemm.host.linalg_dispatch import linalg_native_v1 as causal_linalg_host_v1
 from gemm.linalg_dispatch import linalg_native_v1 as causal_linalg_device_v1
@@ -133,10 +143,13 @@ comptime CAUSAL_CHECKPOINT_MAGIC = "MLGEN001"
 
 @always_inline
 def _prim_entry() -> EntryRef:
-    """The embedding / RMSNorm / linear primitives of this library's column (the door's CAUSAL_TABLE_PRIMITIVES: the
-    training primitive table on both columns, the ops 0 / 2 / 4 the door calls)."""
+    """The embedding / RMSNorm / linear primitives of this library's column: THE DOOR'S OWN ENTRY (lane lm3c, one
+    body): on the CPU column the inference primitives of training/neural_host_dispatch.mojo family 0 (the table
+    training/causal_entry_neural_host.mojo publishes as CAUSAL_TABLE_PRIMITIVES, which the door's CPU route calls; lane
+    lm3b had taken nn2b's training table `host_primitive_v1`, a second body of the same ops 0 / 2 / 4); on a GPU column
+    the device primitive table the door's GPU route calls."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(host_primitive_v1, 0)
+        return EntryRef(neural_host_dispatch[0], 0)
     else:
         return EntryRef(native_primitive_v1, 0)
 
@@ -209,6 +222,10 @@ struct CausalCoreModel(Movable):
     #: none yet) and the session family that owns it (lane lm3c: the door's `_decode_program`)
     var program: Int
     var program_family: Int
+    #: the lease on `program` (one int64 word, never resized: core/causal_owner.mojo `causal_lease_take`): only its
+    #: holder reads on the kept program; a read that loses runs a private program released when it returns (the door's
+    #: lane gs-fix-3 rule)
+    var program_lease: List[Int64]
     var head_packed: Bool
     var head_hi: List[Int8]
     var head_lo: List[Int8]
@@ -247,6 +264,7 @@ struct CausalCoreModel(Movable):
         self.profile_mask = -1
         self.program = 0
         self.program_family = 0
+        self.program_lease = List[Int64](length=1, fill=Int64(0))
         self.head_packed = False
         self.head_hi = List[Int8]()
         self.head_lo = List[Int8]()
@@ -272,10 +290,36 @@ struct CausalCoreModel(Movable):
 
 
 def causal_core_close(mut m: CausalCoreModel):
-    """A GPU column's block sessions closed (the model's free)."""
+    """A GPU column's block sessions and its kept decode program closed (the model's free, or a reload)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         for i in range(len(m.layers)):  # driver-loop: over the model's layers (its free)
             _transformer_session_close(_slot_ptr(m.layers, i))
+        _program_release(m.program_family, m.program)
+        m.program = 0
+
+
+def _program_entry(family: Int) -> EntryRef:
+    """The decode program's session entry of a GPU column (the door's `program_read` family word: 0 the transformer
+    image's, 1 the Mamba image's; core/causal_lm_entry_table_sessions.mojo), called directly: the C library links the
+    image (no table lookup)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return entry_ref_unresolved()
+    else:
+        if family == 0:
+            return EntryRef(causal_sessions_transformer_v1, 0)
+        return EntryRef(causal_sessions_mamba_v1, 0)
+
+
+def _program_release(family: Int, handle: Int):
+    """PROGRAM_RELEASE of a held program (best effort: a free reports nothing)."""
+    if handle == 0:
+        return
+    try:
+        var none = List[Int]()
+        var words: List[Int] = [handle]
+        _ = entry_ref_call(_program_entry(family), CAUSAL_SESSION_PROGRAM_RELEASE, none, words, List[Float64]())
+    except:
+        pass
 
 
 # ---------------------------------------------------------------- the plan's words
@@ -1273,6 +1317,208 @@ def _counter_put(kind: Int, mut st: NNBlockSlot, value: Int):
         st.buffered = value
 
 
+def _program_served(m: CausalCoreModel, s: CausalCoreStream) -> Bool:
+    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column; greedy (the C stream's
+    sampling is the door's sampling policy 0, which the door's typed loop serves, as here); a model with layers; a
+    final norm with eps > 0. fixed15_v1 layers and heads are served (the program adopts their planes)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        if not s.greedy or m.n_layers == 0:
+            return False
+        if m.has_norm and not (m.norm_eps > 0):
+            return False
+        return True
+
+
+def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int, mut tokens: List[Int32]) raises -> Int:
+    """THE GPU READ: one `Program.decode` of the door's decode program (bindings/causal_lm_public_door.mojo
+    `_read_program` :3114-3385, transformer/causal_program_entry.mojo, transformer/causal_lm_program.mojo): the same
+    read descriptor the door builds, from the core's typed words (the door reads them from its Python owner), the same
+    session entry, the same kept program per model (the door's `_decode_program`, here `m.program`) under the same
+    lease, the same publication of the result words. The measured winner the door runs is the one the C library runs
+    ("A measured winner is never deleted on reasoning"); nothing per token is done here: the token loop is the
+    program's executor's.
+    CARE: per read, the descriptor's words (one List of a few words per layer, as the door's) and the token record;
+    per token nothing. The weights are uploaded once per model (the program's key holds their addresses: a held
+    program matches while the model lives)."""
+    var b = s.batch()
+    var length = s.current_length
+    var positions = s.state.positions
+    var cap = s.state.capacity
+    var limit = cap
+    if m.limited:
+        limit = min(limit, m.max_positions)
+    var n = min(capacity, limit - positions - length + 1)
+    var record = List[Int32](length=max(1, n) * b, fill=Int32(0))
+    var fin = List[Int32](length=b, fill=Int32(0))
+    var lens = List[Int32](length=b, fill=Int32(0))
+    for r in range(b):  # small-loop(the batch rows: the row words, once per read)
+        fin[r] = Int32(1 if s.finished[r] else 0)
+        lens[r] = Int32(s.lengths[r])
+    var a: List[Int] = [Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
+                        0 if m.head_packed else m.head_address(), Int(s.current.unsafe_ptr()),
+                        Int(record.unsafe_ptr()), Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr())]
+    for i in range(len(s.eos)):  # small-loop(the stream's end ids: argument words)
+        a.append(s.eos[i])
+    if m.head_packed:
+        a.append(3)
+        a.append(Int(m.head_hi.unsafe_ptr()))
+        a.append(Int(m.head_lo.unsafe_ptr()))
+        a.append(Int(m.head_ex.unsafe_ptr()))
+    else:
+        a.append(0)
+    var f: List[Float64] = [m.norm_eps if m.has_norm else 0.0, Float64(s.temperature), s.top_p]
+    for i in range(m.n_layers):  # driver-loop: over the model's layers (the read descriptor, once per read)
+        var blk = _slot_ptr(m.layers, i)
+        var ls = _slot_ptr(s.state.layers, i)
+        if m.kind == NNB_TRANSFORMER:
+            a.append(OPS_ATTN_STEP)
+            var tail_count = len(blk[].tail)
+            a.append(8 + tail_count)
+            a.append(b)
+            a.append(blk[].d_model)
+            a.append(blk[].n_heads)
+            a.append(blk[].n_kv_heads)
+            a.append(blk[].head_dim)
+            a.append(blk[].intermediate)
+            a.append(cap)
+            a.append(blk[].window)
+            for j in range(tail_count):  # small-loop(the block's option words)
+                a.append(blk[].tail[j])
+            var fixed15 = blk[].parts != 0
+            a.append(20)
+            for j in range(9):  # small-loop(the block's base weights; a planed projection sends 0)
+                a.append(0 if (fixed15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
+            for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
+                a.append(_w(blk, 9 + j))
+            if fixed15:
+                a.append(22)
+                a.append(blk[].parts)
+                for j in range(7):  # small-loop(the seven projections' plane triples)
+                    if _plane(blk, j):
+                        a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                        a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                        a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                    else:
+                        a.append(0)
+                        a.append(0)
+                        a.append(0)
+            else:
+                a.append(0)
+            a.append(2)
+            a.append(Int(ls[].pieces[0].unsafe_ptr()))
+            a.append(Int(ls[].pieces[1].unsafe_ptr()))
+            a.append(1)
+            a.append(ls[].cached)
+            a.append(0)
+        else:
+            var mamba1 = m.kind == NNB_MAMBA1
+            if mamba1 and (ls[].profile_id != 1 or not ls[].usable):
+                raise Error("CausalLM: incompatible or failed Mamba1 state profile")
+            a.append(OPS_M1_STEP if mamba1 else OPS_M2_STEP)
+            a.append(2)
+            a.append(b)
+            a.append(m.d)
+            var base = _base_count(m.kind)
+            a.append(base)
+            for j in range(base):  # small-loop(the block's weights)
+                a.append(_w(blk, j))
+            a.append(0)
+            a.append(len(ls[].pieces))
+            for k in range(len(ls[].pieces)):  # small-loop(the state's pieces)
+                a.append(Int(ls[].pieces[k].unsafe_ptr()))
+            if mamba1:
+                a.append(0)
+                a.append(0)
+            else:
+                f.append(blk[].dt_lo)
+                f.append(blk[].dt_hi)
+                a.append(1)
+                a.append(ls[].buffered)
+                a.append(1)
+                a.append(_report(blk, 0, b * blk[].nheads * 64 * 128))
+    var p: List[Int] = [b, m.v, m.d, m.n_layers, len(s.eos), s.pad, 1 if s.greedy else 0, s.top_k,
+                        Int(s.seed & UInt64(0xFFFFFFFF)), Int(s.seed >> 32), length, max(0, n), s.produced]
+    var family = 0 if m.kind == NNB_TRANSFORMER else 1
+    var entry = _program_entry(family)
+    var reply_words = 5 + 2 * m.n_layers
+    var reply = List[Int](length=reply_words, fill=0)
+    var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
+    var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
+    var held = m.program if (persist and m.program_family == family) else 0
+    var read_words: List[Int] = [held, Int(reply.unsafe_ptr()), reply_words]
+    for i in range(len(p)):  # small-loop(the descriptor's thirteen words)
+        read_words.append(p[i])
+    var ret = List[Int]()
+    try:
+        var served = entry_ref_call(entry, CAUSAL_SESSION_PROGRAM_READ, a, read_words, f)
+        if served != held:
+            if persist:
+                # a new program serves these weights: the held one (another model build's, or none) is released
+                _program_release(m.program_family, m.program)
+                m.program = served
+                m.program_family = family
+            else:
+                _program_release(family, served)
+        for i in range(reply[0]):  # small-loop(the result words: no data)
+            ret.append(reply[1 + i])
+    except error:
+        s.usable = False
+        s.state.usable = False
+        if persist:
+            _program_release(m.program_family, m.program)
+            m.program = 0
+            _ = causal_lease_release(lease)
+        raise error^
+    if persist:
+        _ = causal_lease_release(lease)
+    var wrote = ret[0]
+    var forwards = ret[1]
+    var bad = ret[2]
+    var alive = ret[3] != 0
+    var at = 4
+    for i in range(m.n_layers):  # driver-loop: over the model's layers (the counters back into the state)
+        if m.kind == NNB_TRANSFORMER:
+            s.state.layers[i].cached = ret[at]
+            at += 1
+        elif m.kind == NNB_MAMBA2:
+            s.state.layers[i].buffered = ret[at]
+            at += 1
+        else:
+            s.state.layers[i].position = s.state.layers[i].position + length + forwards - 1
+    if forwards > 0:
+        s.state.positions = positions + length + forwards - 1
+    for r in range(b):  # small-loop(the batch rows)
+        s.finished[r] = fin[r] != 0
+        s.lengths[r] = Int(lens[r])
+    s.produced += wrote
+    if wrote > 0:
+        for k in range(wrote * b):  # small-loop(the committed token record, token-major: the read's output)
+            tokens.append(record[k])
+        var current = List[Int32](capacity=b)
+        for r in range(b):  # small-loop(the batch rows: the last committed pick)
+            current.append(record[(wrote - 1) * b + r])
+        s.current = current^
+        s.current_length = 1
+    var failure = String("")
+    if bad >= 0:
+        failure = "generation: non-finite logit at token " + String(bad)
+    elif alive and wrote < capacity and n < capacity:
+        if m.limited and positions + length + forwards > m.max_positions:
+            failure = "CausalLM: max_tokens or sequence exceeds max_positions"
+        else:
+            failure = "CausalLM: sequence exceeds allocated state capacity"
+    _ = len(record)
+    _ = len(fin)
+    _ = len(lens)
+    _ = len(reply)
+    if failure != "":
+        s.usable = False
+        raise Error(failure)
+    return wrote
+
+
 def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int, mut tokens: List[Int32]) raises -> Int:
     """`GenerationStream.read(max_tokens)` (`_read` :3845 with its typed loop `_read_typed` :3582): up to
     min(count, max_new - produced) tokens; the plan built ONCE here, the loop transformer/causal_host_decode_run.mojo's.
@@ -1295,6 +1541,12 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
     try:
         var l0 = s.current_length
         causal_core_admit(m, s.state, b, l0)
+        if _program_served(m, s):
+            # a GPU column: the door's decode program (`_read_program`); the typed loop below serves the rest (a
+            # CPU column, sampling), as the door's `_read` routes
+            var served = _read_program(m, s, capacity, tokens)
+            s.busy = False
+            return served
         plan.kind = m.layer_kind
         plan.b = b
         plan.d = m.d
