@@ -173,7 +173,7 @@ def _compare(c: OracleCase) raises -> List[List[Float64]]:
     var m = c.word("M", 0)
     var a = c.word("A", 0)
     var b = c.word("B", 0)
-    var ref = _i32(c.ins[0].wide)
+    var ref_i = _i32(c.ins[0].wide)
     var test = _i32(c.ins[1].wide)
     var matching = List[Int32](length=max(m * a, 1), fill=Int32(-1))
     var stats = List[List[Float64]]()
@@ -182,13 +182,13 @@ def _compare(c: OracleCase) raises -> List[List[Float64]]:
         stats.append(List[Float64](length=max(m, 1), fill=0.0))
     for j in range(CMP_WORDS):  # driver-loop: their addresses (the lists no longer grow)
         addresses.append(Int(stats[j].unsafe_ptr()))
-    compare_host(m, Int(ref.unsafe_ptr()), a, Int(test.unsafe_ptr()), b, c.word("WINDOW", 1),
+    compare_host(m, Int(ref_i.unsafe_ptr()), a, Int(test.unsafe_ptr()), b, c.word("WINDOW", 1),
                  Int(matching.unsafe_ptr()), addresses)
     var res = List[List[Float64]]()
     for j in range(6):  # driver-loop: tp, fp, fn, sensitivity, positive predictivity, false positive rate
         res.append(stats[j].copy())
     res.append(_from_i32(matching, m * a))
-    _ = len(ref)
+    _ = len(ref_i)
     _ = len(test)
     return res^
 
@@ -238,7 +238,7 @@ def _detect(c: OracleCase) raises -> List[List[Float64]]:
     var a = c.word("A", 0)
     var fs = c.real("FS", 360.0)
     var sig = c.ins[0].words.copy()
-    var ref = _i32(c.ins[1].wide)
+    var ref_i = _i32(c.ins[1].wide)
     var design = pt_design(fs, 5.0, 15.0, 3, n)
     var beats = List[Int32](length=max(m * n, 1), fill=Int32(-1))
     var counts = List[Int32](length=max(m, 1), fill=Int32(0))
@@ -250,10 +250,10 @@ def _detect(c: OracleCase) raises -> List[List[Float64]]:
         stats.append(List[Float64](length=max(m, 1), fill=0.0))
     for j in range(CMP_WORDS):  # driver-loop: their addresses
         addresses.append(Int(stats[j].unsafe_ptr()))
-    compare_host(m, Int(ref.unsafe_ptr()), a, Int(beats.unsafe_ptr()), n, c.word("WINDOW", 54),
+    compare_host(m, Int(ref_i.unsafe_ptr()), a, Int(beats.unsafe_ptr()), n, c.word("WINDOW", 54),
                  Int(matching.unsafe_ptr()), addresses)
     _ = len(sig)
-    _ = len(ref)
+    _ = len(ref_i)
     _ = len(counts)
     var res = List[List[Float64]]()
     res.append(stats[3].copy())

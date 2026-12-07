@@ -1,0 +1,151 @@
+{
+  "about": "The cross-language identity cases (tests/xlang_identity/README section in verification/records/cross_language_identity/README.md). Inputs are written by tests/xlang_identity/gen_cases.py (integer arithmetic only); each language's case table is written from this file by tools/ops/gen_xlang_identity.py. Every work-changing parameter and every seed is set here explicitly; kinds are the schema's value kinds (int, float, bool, str).",
+  "version": 1,
+  "arrays": {
+    "X_train": {"file": "X_train.f32", "dtype": "F32", "shape": [256, 12]},
+    "X_test": {"file": "X_test.f32", "dtype": "F32", "shape": [64, 12]},
+    "y_reg": {"file": "y_reg.f32", "dtype": "F32", "shape": [256]},
+    "y_cls": {"file": "y_cls.i32", "dtype": "I32", "shape": [256], "classes": 3}
+  },
+  "cases": [
+    {
+      "id": "ridge",
+      "estimator": "Ridge",
+      "why": "a linear solve (the eig solver)",
+      "params": [
+        {"name": "alpha", "kind": "float", "value": 0.5},
+        {"name": "solver", "kind": "str", "value": "eig"},
+        {"name": "fit_intercept", "kind": "bool", "value": true},
+        {"name": "normalize", "kind": "bool", "value": false}
+      ],
+      "fit": {"method": "fit", "X": "X_train", "y": "y_reg"},
+      "outputs": [
+        {"name": "predict", "method": "predict", "X": "X_test", "dtype": "F32", "shape": [64], "role": "values"},
+        {"name": "coef_", "attribute": "coef_", "dtype": "F32", "shape": [12]},
+        {"name": "intercept_", "attribute": "intercept_", "dtype": "F64", "shape": [1]}
+      ]
+    },
+    {
+      "id": "logistic",
+      "estimator": "LogisticRegression",
+      "why": "an iterative fit (quasi-Newton, multinomial over three classes)",
+      "params": [
+        {"name": "penalty", "kind": "str", "value": "l2"},
+        {"name": "tol", "kind": "float", "value": 0.0001},
+        {"name": "C", "kind": "float", "value": 1.0},
+        {"name": "fit_intercept", "kind": "bool", "value": true},
+        {"name": "max_iter", "kind": "int", "value": 200},
+        {"name": "linesearch_max_iter", "kind": "int", "value": 50},
+        {"name": "solver", "kind": "str", "value": "qn"}
+      ],
+      "fit": {"method": "fit", "X": "X_train", "y": "y_cls"},
+      "outputs": [
+        {"name": "predict_proba", "method": "predict_proba", "X": "X_test", "dtype": "F64", "shape": [64, 3], "role": "values"},
+        {"name": "coef_", "attribute": "coef_", "dtype": "F32", "shape": [3, 12]},
+        {"name": "intercept_", "attribute": "intercept_", "dtype": "F32", "shape": [3]}
+      ]
+    },
+    {
+      "id": "kmeans",
+      "estimator": "KMeans",
+      "why": "Lloyd iterations from a seeded k-means++ start",
+      "params": [
+        {"name": "n_clusters", "kind": "int", "value": 4},
+        {"name": "init", "kind": "str", "value": "k-means++"},
+        {"name": "n_init", "kind": "int", "value": 1},
+        {"name": "max_iter", "kind": "int", "value": 100},
+        {"name": "tol", "kind": "float", "value": 0.0001},
+        {"name": "random_state", "kind": "int", "value": 7},
+        {"name": "metric", "kind": "str", "value": "euclidean"},
+        {"name": "oversampling_factor", "kind": "float", "value": 2.0}
+      ],
+      "fit": {"method": "fit", "X": "X_train"},
+      "outputs": [
+        {"name": "predict", "method": "predict", "X": "X_test", "dtype": "I32", "shape": [64], "role": "cluster_labels"},
+        {"name": "cluster_centers_", "attribute": "cluster_centers_", "dtype": "F32", "shape": [4, 12]}
+      ]
+    },
+    {
+      "id": "pca",
+      "estimator": "PCA",
+      "why": "a decomposition (full SVD)",
+      "params": [
+        {"name": "n_components", "kind": "int", "value": 4},
+        {"name": "whiten", "kind": "bool", "value": false},
+        {"name": "svd_solver", "kind": "str", "value": "full"},
+        {"name": "random_state", "kind": "int", "value": 0}
+      ],
+      "fit": {"method": "fit", "X": "X_train"},
+      "outputs": [
+        {"name": "transform", "method": "transform", "X": "X_test", "dtype": "F32", "shape": [64, 4], "role": "values"},
+        {"name": "components_", "attribute": "components_", "dtype": "F32", "shape": [4, 12]},
+        {"name": "explained_variance_", "attribute": "explained_variance_", "dtype": "F32", "shape": [4]}
+      ]
+    },
+    {
+      "id": "scaler",
+      "estimator": "StandardScaler",
+      "why": "a column reduction (mean and variance) and its transform, through fit_transform",
+      "params": [
+        {"name": "with_mean", "kind": "bool", "value": true},
+        {"name": "with_std", "kind": "bool", "value": true}
+      ],
+      "fit": {"method": "fit_transform", "X": "X_train", "output": {"name": "fit_transform", "dtype": "F32", "shape": [256, 12], "role": "values"}},
+      "outputs": [
+        {"name": "mean_", "attribute": "mean_", "dtype": "F32", "shape": [12]},
+        {"name": "scale_", "attribute": "scale_", "dtype": "F32", "shape": [12]}
+      ]
+    },
+    {
+      "id": "forest",
+      "estimator": "RandomForestRegressor",
+      "why": "a seeded tree ensemble (bootstrap, binned splits)",
+      "params": [
+        {"name": "n_estimators", "kind": "int", "value": 8},
+        {"name": "criterion", "kind": "str", "value": "squared_error"},
+        {"name": "max_depth", "kind": "int", "value": 6},
+        {"name": "min_samples_split", "kind": "int", "value": 2},
+        {"name": "min_samples_leaf", "kind": "int", "value": 1},
+        {"name": "max_features", "kind": "float", "value": 1.0},
+        {"name": "bootstrap", "kind": "bool", "value": true},
+        {"name": "random_state", "kind": "int", "value": 11},
+        {"name": "n_bins", "kind": "int", "value": 128}
+      ],
+      "fit": {"method": "fit", "X": "X_train", "y": "y_reg"},
+      "outputs": [
+        {"name": "predict", "method": "predict", "X": "X_test", "dtype": "F32", "shape": [64], "role": "values"},
+        {"name": "feature_importances_", "attribute": "feature_importances_", "dtype": "F32", "shape": [12]}
+      ]
+    },
+    {
+      "id": "knn",
+      "estimator": "KNeighborsClassifier",
+      "why": "a neighbours search (brute force) and its vote",
+      "params": [
+        {"name": "n_neighbors", "kind": "int", "value": 5},
+        {"name": "weights", "kind": "str", "value": "uniform"},
+        {"name": "metric", "kind": "str", "value": "euclidean"},
+        {"name": "algorithm", "kind": "str", "value": "brute"},
+        {"name": "p", "kind": "float", "value": 2.0}
+      ],
+      "fit": {"method": "fit", "X": "X_train", "y": "y_cls"},
+      "outputs": [
+        {"name": "predict_proba", "method": "predict_proba", "X": "X_test", "dtype": "F32", "shape": [64, 3], "role": "values"}
+      ]
+    },
+    {
+      "id": "gaussian_nb",
+      "estimator": "GaussianNB",
+      "why": "a naive Bayes (per-class moments and a log-likelihood)",
+      "params": [
+        {"name": "var_smoothing", "kind": "float", "value": 1e-09}
+      ],
+      "fit": {"method": "fit", "X": "X_train", "y": "y_cls"},
+      "outputs": [
+        {"name": "predict_proba", "method": "predict_proba", "X": "X_test", "dtype": "F32", "shape": [64, 3], "role": "values"},
+        {"name": "theta_", "attribute": "theta_", "dtype": "F32", "shape": [3, 12]},
+        {"name": "var_", "attribute": "var_", "dtype": "F32", "shape": [3, 12]}
+      ]
+    }
+  ]
+}

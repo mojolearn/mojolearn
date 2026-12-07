@@ -99,6 +99,7 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # the largest magnitude a float64 option keeps exactly as an Int (a larger value is outside every order range)
 comptime _INT_SPAN = 4.0e18
+comptime _INT_SPAN_INT: Int = 4000000000000000000  # the same span as an Int (Int() of a float literal does not compile)
 #: the door's refusal of an order option that is not an int, bool, list, tuple, range or 1-d array
 #: (bindings/autoarima_search_pyapi_door.mojo:124-127: `_buffer` of a scalar has no axis); the same words the schema's
 #: kind texts of d, p, q, P, Q and fit_intercept carry (RUN OWED: the parity fixture records Python's own text)
@@ -149,9 +150,9 @@ def _option_int(x: Float64) raises -> Int:
     if x != 0.0 and x * 0.5 == x:  # +-infinity (every finite nonzero value changes when halved)
         raise Error("OverflowError: cannot convert float infinity to integer")
     if x >= _INT_SPAN:
-        return Int(_INT_SPAN)
+        return _INT_SPAN_INT
     if x <= -_INT_SPAN:
-        return -Int(_INT_SPAN)
+        return -_INT_SPAN_INT
     return Int(x)
 
 

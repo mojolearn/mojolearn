@@ -94,7 +94,7 @@ from survival.surv_member_words import (
 )
 from survival.survival_member import (
     SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
-    surv_events, surv_weights, surv_alpha_check, surv_options, surv_new_words, surv_export, surv_import,
+    surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
     surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
     SURV_COX_B_MEAN, SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE,
     SURV_COX_B_STRATA_TEXT, SURV_COX_S_N, SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK,
@@ -530,6 +530,12 @@ def _subjects(call: _CallPtr, who: String) raises -> Tuple[Int, Int]:
     return shape
 
 
+def _new_words(slot: _SlotPtr) -> SurvOptions:
+    """The state's NEW words, read as option words (survival/survival_member.mojo `surv_new_words`, which takes the
+    survival member's slot type; this family's slot holds the same `params`)."""
+    return SurvOptions(Int(slot[].params.unsafe_ptr()), len(slot[].params))
+
+
 def _cox_settings(mut inp: SurvCoxInputs, slot: _SlotPtr):
     inp.alpha = slot[].params[1]
     inp.ties = Int(slot[].params[2])
@@ -541,7 +547,7 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     either column), then the Cox fit of the rows (the survival member's Cox body: entry = start, durations = stop,
     events = status, weights = the IPCW weights, the subjects as clusters when `robust`), then the subjects' words."""
     var who = String("FineGrayFitter")
-    var ctor = surv_new_words(slot)
+    var ctor = _new_words(slot)
     var ctor_tails: List[Int] = [6]
     ctor.begin(ctor_tails)
     var pen_tail = ctor.tail(5, 6, 4)
@@ -656,7 +662,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     Cox RUN per cause (the causes ascending, the events of the other causes censored); each cause's refusal named
     "CauseSpecificCoxFitter (cause k)" as the door names it."""
     var who = String("CauseSpecificCoxFitter")
-    var ctor = surv_new_words(slot)
+    var ctor = _new_words(slot)
     var ctor_tails: List[Int] = [6]
     ctor.begin(ctor_tails)
     var pen_tail = ctor.tail(5, 6, 4)

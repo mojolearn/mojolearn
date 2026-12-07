@@ -36,7 +36,7 @@ def _tasks(units: Int) -> Int:
 
 @always_inline
 def _fp(values: List[Float32]) -> FP:
-    return values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    return FP(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
 def cross_csd_host(c: CrossCall, result: Int) raises:

@@ -53,7 +53,7 @@ struct CspHost(CspColumn):
 
     @always_inline
     def _f(self) -> FP:
-        return self.arena.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        return FP(unsafe_from_address=Int(self.arena.unsafe_ptr()))
 
     @always_inline
     def _xp(self) -> FP:
@@ -63,7 +63,7 @@ struct CspHost(CspColumn):
     def _codes(self) -> CspCodes:
         if self.codes != 0:
             return CspCodes(unsafe_from_address=self.codes)
-        return self.no_codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        return CspCodes(unsafe_from_address=Int(self.no_codes.unsafe_ptr()))
 
     def begin(mut self, words: Int) raises:
         self.arena = List[Float32](length=max(words, 1), fill=Float32(0))

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PYTHON RUNNER OF THE CROSS-LANGUAGE IDENTITY CASES (lane xlang-identity; contract:
+verification/records/cross_language_identity/README.md). Every case is made through the generated Python adapter over
+the C library (python_capi/mojolearn_capi: `Ridge(alpha=...)`, `fit`, `predict`, `coef_`, ...), not the existing
+`mojolearn` wheel; each output is written in the case's dtype, row-major, to <out_dir>/<case>.<output>.bin;
+<out_dir>/<case>.status is "ok" or the exception's text.
+
+    PYTHONPATH=python_capi python3 tests/xlang_identity/python/run_cases.py <cases_dir> <out_dir>
+
+The library is the one mojolearn_capi loads (MOJOLEARN_LIB_DIR, MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME). Reads
+cases.json itself. Needs numpy. Serial by nature: eight small fits sharing one library.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+
+from mojolearn_capi import _generated_estimators as gen
+
+DTYPES = {"F32": "<f4", "F64": "<f8", "I32": "<i4", "I64": "<i8"}
+KINDS = {"int": int, "float": float, "bool": bool, "str": str}
+
+
+def load(cases_dir, spec):
+    a = np.fromfile(os.path.join(cases_dir, spec["file"]), dtype=DTYPES[spec["dtype"]])
+    return a.reshape(spec["shape"])
+
+
+def put(out, cid, name, value, dtype):
+    arr = np.ascontiguousarray(np.asarray(value), dtype=DTYPES[dtype])  # the core's values, in the case's dtype
+    with open(os.path.join(out, "%s.%s.bin" % (cid, name)), "wb") as f:
+        f.write(arr.tobytes())
+
+
+def run(case, inputs, out):
+    params = {p["name"]: KINDS[p["kind"]](p["value"]) for p in case["params"]}
+    model = getattr(gen, case["estimator"])(**params)
+    fit = case["fit"]
+    args = (inputs[fit["X"]],) + ((inputs[fit["y"]],) if fit.get("y") else ())
+    fitted = getattr(model, fit["method"])(*args)
+    if fit.get("output") is not None:
+        put(out, case["id"], fit["output"]["name"], fitted, fit["output"]["dtype"])
+    for o in case["outputs"]:
+        if "method" in o:
+            value = getattr(model, o["method"])(inputs[o["X"]])
+        else:
+            value = getattr(model, o["attribute"])
+        put(out, case["id"], o["name"], value, o["dtype"])
+
+
+def main(argv):
+    if len(argv) != 3:
+        print("usage: run_cases.py <cases_dir> <out_dir>", file=sys.stderr)
+        return 2
+    cases_dir, out = argv[1], argv[2]
+    with open(os.path.join(cases_dir, "cases.json")) as f:
+        spec = json.load(f)
+    inputs = {name: load(cases_dir, a) for name, a in spec["arrays"].items()}
+    failures = 0
+    for case in spec["cases"]:
+        status = "ok"
+        try:
+            run(case, inputs, out)
+        except Exception as e:  # noqa: BLE001 - the case's text is its record
+            status = "%s: %s" % (type(e).__name__, e)
+            failures += 1
+        with open(os.path.join(out, case["id"] + ".status"), "w") as f:
+            f.write(status)
+        print("xlang_python: %s %s" % (case["id"], "ok" if status == "ok" else "FAILED"))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Rust runner of the cross-language identity cases (lane xlang-identity): a program over the repository's
+# mojolearn crate (rust/mojolearn, by path). Its own workspace, not a member of rust/. Built by
+# tools/ops/xlang_identity.py with MOJOLEARN_LIB_DIR, MOJOLEARN_RUNTIME_LIB_DIR and MOJOLEARN_LIB_NAME set (the
+# variables rust/mojolearn-sys/build.rs reads); build.rs here gives the binary those directories as rpaths.
+[package]
+name = "xlang_rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[[bin]]
+name = "xlang_rust"
+path = "src/main.rs"
+
+[dependencies]
+mojolearn = { path = "../../../rust/mojolearn" }
+
+[workspace]

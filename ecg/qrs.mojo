@@ -283,10 +283,10 @@ def blocks_out(words: List[UInt64], m: Int, addresses: List[Int]):
     _ = len(addresses)
 
 
-def compare_host(m: Int, ref: Int, a: Int, test: Int, b: Int, window: Int, matching: Int, stats: List[Int]):
+def compare_host(m: Int, ref_i: Int, a: Int, test: Int, b: Int, window: Int, matching: Int, stats: List[Int]):
     """wfdb.processing.compare_annotations on m lines (one line per task item: the matching is serial by nature);
     the CMP_WORDS statistics into the m-word buffers at `stats`."""
-    var rp = _ip(ref)
+    var rp = _ip(ref_i)
     var tp = _ip(test)
     var mp = _ip(matching)
     var words = List[UInt64](length=max(CMP_WORDS * m, 1), fill=0)

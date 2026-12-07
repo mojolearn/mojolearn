@@ -428,10 +428,10 @@ def _count(row: IP32, cap: Int) -> Int:
 
 
 @always_inline
-def _closest(ref: IP32, test: IP32, r: Int, start: Int, n_test: Int) -> Tuple[Int, Int]:
+def _closest(ref_i: IP32, test: IP32, r: Int, start: Int, n_test: Int) -> Tuple[Int, Int]:
     """wfdb Comparitor._get_closest_samp_num: from test beat `start` on, the closest to reference beat r, stopping
     when the reference beat is first reached or passed."""
-    var rs = Int(ref[r])
+    var rs = Int(ref_i[r])
     var closest = start
     var best = abs(rs - Int(test[start]))
     for q in range(start, n_test):  # the test beats from `start`, ascending
@@ -451,10 +451,10 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
     """wfdb's Comparitor.compare on one line (module note): `matching` row = the matched test index of each
     reference beat or -1; the statistics, one block of m words each (stats[j * m + line]): tp, fp, fn, sensitivity,
     positive predictivity, false positive rate, mean |ref - test| and mean (ref - test) over the matches (samples)."""
-    var ref = ref_rows + line * ref_cap
+    var ref_i = ref_rows + line * ref_cap
     var test = test_rows + line * test_cap
     var m_row = matching + line * ref_cap
-    var n_ref = _count(ref, ref_cap)
+    var n_ref = _count(ref_i, ref_cap)
     var n_test = _count(test, test_cap)
     for q in range(ref_cap):  # every reference beat starts unmatched
         m_row[q] = Int32(-1)
@@ -462,20 +462,20 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
     var r = 0
     var last_matched = -1
     while r < n_ref and t < n_test:  # the greedy matching (serial by nature: each match moves the test cursor)
-        var c = _closest(ref, test, r, t, n_test)
+        var c = _closest(ref_i, test, r, t, n_test)
         var closest = c[0]
         var diff = c[1]
         var closest_next = -1
         var diff_next = 0
         if r < n_ref - 1:
-            var cn = _closest(ref, test, r + 1, t, n_test)
+            var cn = _closest(ref_i, test, r + 1, t, n_test)
             closest_next = cn[0]
             diff_next = cn[1]
         if closest == closest_next and diff_next < diff:
             # the contested test beat belongs to the next reference beat; the one before it, if not yet matched
             if closest - 1 > last_matched:
                 closest = closest - 1
-                diff = abs(Int(ref[r]) - Int(test[closest]))
+                diff = abs(Int(ref_i[r]) - Int(test[closest]))
                 if diff < window:
                     m_row[r] = Int32(closest)
                     last_matched = closest
@@ -493,7 +493,7 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
         var k = Int(m_row[q])
         if k >= 0:
             tp += 1
-            var e = Int(ref[q]) - Int(test[k])
+            var e = Int(ref_i[q]) - Int(test[k])
             abs_sum += abs(e)
             signed_sum += e
     stats[0 * m + line] = dfrom_int(tp)

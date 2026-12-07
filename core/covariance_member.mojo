@@ -253,10 +253,10 @@ def _fit(slot: _Slot, call: _Call) raises:
     var fitted = cov_fit_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, kind, slot[].assume_centered(),
                              p[3], True, call[].scope, call[].pin_kept)
     slot[].clear()
-    slot[].location = fitted.location^
-    slot[].covariance = fitted.covariance^
-    slot[].precision = fitted.precision^
-    slot[].eigenvalues = fitted.eigenvalues^
+    swap(slot[].location, fitted.location)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].covariance, fitted.covariance)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].precision, fitted.precision)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].eigenvalues, fitted.eigenvalues)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     slot[].shrinkage = fitted.shrinkage
     slot[].features = rows.d
     slot[].scalars[0] = Float64(rows.d)
