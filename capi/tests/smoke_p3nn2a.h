@@ -286,7 +286,83 @@ static void nn2a_sequential_refusals_case(void) {
     mojolearn_member_free(f, s);
 }
 
+/* the layer specifications (core/schema/nn_layers.json) and Sequential.add */
+static void nn2a_spec_case(void) {
+    /* Sequential(input_shape=(1, 4, 4, 4)) */
+    double dims[4] = {1, 4, 4, 4};
+    const double *shape_tuples[1] = {dims};
+    const char *sk[1] = {"input_shape"};
+    int64_t skk[1] = {MOJOLEARN_VALUE_NUMBERS};
+    double snn[1] = {0};
+    int64_t sii[1] = {4};
+    int64_t f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 1, sk, skk, snn, sii, NULL, shape_tuples, &f, &s));
+    /* Conv3d(1, 4, 3, padding=1): admitted at construction by conv3d's body */
+    const char *ck[4] = {"in_channels", "out_channels", "kernel_size", "padding"};
+    int64_t ckk[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double cnn[4] = {1, 4, 3, 1};
+    int64_t cii[4] = {1, 4, 3, 1};
+    int64_t cf = -1, conv = 0;
+    OK(mojolearn_estimator_new_named("Conv3d", 4, ck, ckk, cnn, cii, NULL, NULL, &cf, &conv));
+    /* Conv3d(2, ...): its in_channels is checked when added (bindings/sequential_description_pack.mojo:329-331) */
+    cii[0] = 2;
+    cnn[0] = 2;
+    int64_t wf = -1, wrong = 0;
+    OK(mojolearn_estimator_new_named("Conv3d", 4, ck, ckk, cnn, cii, NULL, NULL, &wf, &wrong));
+    {
+        const char *ak[1] = {"kind"};
+        int64_t akk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+        double ann[1] = {0};
+        int64_t aii[1] = {wrong};
+        int64_t result = 0;
+        int64_t rc = mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                                 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 1, ak, akk,
+                                                 ann, aii, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+                                                 NULL, NULL, NULL, 109 + 1, NULL, &result);
+        CHECK(rc != 0, "Sequential.add(Conv3d(in_channels=2)) on a one-channel input was not refused");
+        if (rc != 0) EXPECT_TEXT("ValueError: Conv3d: in_channels=2 but its input has 1 channels");
+        aii[0] = conv;
+        OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                       MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 1, ak, akk, ann, aii, NULL,
+                                       NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                       109 + 1, NULL, &result));
+    }
+    /* the record conv3d's method form writes (code 73, out_channels 4: bindings/sequential_description_pack.mojo:705) */
+    {
+        int64_t result = 0;
+        OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                       MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
+                                       NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                       NN2A_Q_LAYERS + 1, NULL, &result));
+        double words[10];
+        int64_t rows = -1, cols = -1, dtype = -1;
+        if (result != 0) {
+            OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows,
+                                    &cols, &dtype));
+            CHECK(rows == 1 && words[0] == 73.0 && words[1] == 4.0, "add(Conv3d(1, 4, 3)): record code %g a0 %g",
+                  words[0], words[1]);
+            mojolearn_result_free(result);
+        }
+    }
+    /* padding_mode other than 'zeros' (bindings/sequential_native_pack.mojo:121-122) */
+    {
+        const char *pk[4] = {"in_channels", "out_channels", "kernel_size", "padding_mode"};
+        int64_t pkk[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+        double pnn[4] = {1, 4, 3, 0};
+        int64_t pii[4] = {1, 4, 3, 0};
+        const char *ptx[4] = {NULL, NULL, NULL, "reflect"};
+        int64_t pf = -1, ps = 0;
+        REFUSED(mojolearn_estimator_new_named("Conv3d", 4, pk, pkk, pnn, pii, ptx, NULL, &pf, &ps),
+                "Conv3d(padding_mode='reflect')");
+        EXPECT_TEXT("ValueError: Conv3d: padding_mode must be 'zeros' (the other padding modes are not supported)");
+    }
+    mojolearn_member_free(cf, conv);
+    mojolearn_member_free(wf, wrong);
+    mojolearn_member_free(f, s);
+}
+
 static void smoke_p3nn2a(void) {
+    nn2a_spec_case();
     nn2a_lr_schedule_case();
     nn2a_sequential_regressor_case();
     nn2a_sequential_classifier_case();
