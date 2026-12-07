@@ -2981,7 +2981,9 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
                    "ABI 11); got %s" % sources)
-    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE")):
+    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")):
+        # (2026-12-07, lane leftovers W-LO4: the conformal classes' estimator_ / estimators_ are served by
+        # mojolearn_estimator_result too: its conformal branch)
         # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
         # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
         # block)
