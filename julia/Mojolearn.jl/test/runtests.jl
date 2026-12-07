@@ -808,6 +808,27 @@ const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I
                           "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
+# lane adapt2: one light case per second-wave form
+@testset "the second wave's forms: tuple texts, lent, digest, held arrays, class constant" begin
+    @test tuple_texts([("w", 1), ("b", 2)]) == ["w\x1f1", "b\x1f2"]
+    v = Mojolearn._Named()
+    Mojolearn._pack!(v, "a", [1.0, 2.0], "")
+    Mojolearn._pack!(v, "b", [1.0, 2.0], "")
+    lent = Mojolearn._lend!(v, ("a",))
+    @test haskey(lent, "a") && !haskey(lent, "b")
+    _, structure, items = Mojolearn._digest_parts(Any[nothing, true, 3, "ab", UInt8[0x00, 0x01], 1.0,
+                                                       Dict("k" => Int32[1, 2])])
+    @test structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" && length(items) == 1
+    @test Mojolearn._digest_parts(Float64[1, 2])[1] !== nothing
+    p = Float32[0.5, -1.0, 0.25]
+    g = Float32[0.25, 0.5, -0.5]
+    opt = SGD([p]; lr = 0.5)
+    step(opt, [g])
+    @test p == Float32[0.375, -1.25, 0.5]
+    @test opt.momentum == 0.0
+    @test ConstantLR().kind == "constant"
+end
+
 @testset "the public functions' conformance cases (inline: values, arrays, expectations)" begin
     isempty(FUNCTION_CASES) && @info "no public function at this schema: nothing to replay"
     for entry in FUNCTION_CASES
