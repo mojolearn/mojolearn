@@ -123,3 +123,10 @@ matlab -batch "addpath('matlab/mojolearn/tests'); exit(run_tests())"
 `MATLAB tests: passed N failed M skipped K`. The cases are independent: `run_tests('--shard', 'i/n')` runs shard `i` of
 `n`, so the cases split across processes. The cross-language identity runner is `tests/xlang_identity/matlab/run_cases.m`
 (`tools/ops/xlang_identity.py run --langs matlab`).
+
+## Citing
+
+Homepage: <https://mojolearn.org>. To cite Mojolearn, cite the paper: Andrew Hendel, *Bitwise-Identical
+Machine Learning Across GPU and CPU Vendors*, 2026,
+[doi:10.5281/zenodo.23829034](https://doi.org/10.5281/zenodo.23829034). `CITATION.cff` at the top of the repository
+has the same in machine-readable form.

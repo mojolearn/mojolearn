@@ -812,7 +812,8 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         var handles: List[Int64] = [Int64(spec_handle)]
         var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
         value.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, spec_handle))
-        load.put(load.spec_key, value^)
+        var spec_key = load.spec_key.copy()  # one small key, once per load: put mutates load
+        load.put(spec_key, value^)
     var made = _named_freeing(index, load.keys, load.values, spec_handle)
     try:
         if len(load.fit_rows) > 0:

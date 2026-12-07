@@ -16,9 +16,12 @@ comptime VERIFY_DIR_MARK = "{verify_dir}"
 
 def verify_scratch_dir() raises -> String:
     """This process's scratch directory, made at its first use."""
-    var base = getenv("TMPDIR", "/tmp")
-    while base.byte_length() > 1 and base.endswith("/"):  # small-loop(trailing slashes of one path)
-        base = String(base[byte = 0 : base.byte_length() - 1])
+    var raw = getenv("TMPDIR", "/tmp")
+    var end = raw.byte_length()
+    var raw_bytes = raw.as_bytes()
+    while end > 1 and raw_bytes[end - 1] == UInt8(ord("/")):  # small-loop(trailing slashes of one path)
+        end -= 1
+    var base = String(raw[byte=0:end])
     var directory = base + "/mojolearn-verify-" + String(Int(external_call["getpid", c_int]()))
     if not isdir(directory):
         mkdir(directory, 0o700)

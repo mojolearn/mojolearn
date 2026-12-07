@@ -2719,7 +2719,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _set_class_counts(slot, call, slot[].outputs)
         _present_codes(slot)
         if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
-            _radius_tables(slot)  # lane M-NBR: the member form's vote tables, as its fit makes them
+            _radius_tables(slot, call)  # lane M-NBR: the member form's vote tables, as its fit makes them
     slot[].fitted = True
 
 
