@@ -29,9 +29,16 @@ xl_rowmajor(v::AbstractMatrix) = vec(permutedims(v))
 xl_rowmajor(v::AbstractVector) = collect(v)
 xl_rowmajor(v::Number) = [v]
 
+xl_eltype(v::AbstractArray) = eltype(v)
+xl_eltype(v::Number) = typeof(v)
+
+# The words as the core answered them: the element type the generated method or `attribute` returns must BE the case's
+# dtype (never converted here: a float32 widened and narrowed back, or a float read as an integer, would hide what the
+# core answered); another element type fails the case, in words.
 function xl_put(out, id, name, value, dtype)
     T = XL_TYPES[dtype]
-    vals = T.(xl_rowmajor(value))   # the core's values in the case's dtype (exact: a widened value converts back)
+    xl_eltype(value) === T || error("xlang_julia: $(id).$(name): Julia returns $(xl_eltype(value)), cases.json says $(dtype)")
+    vals = Vector{T}(xl_rowmajor(value))
     open(io -> write(io, htol.(vals)), joinpath(out, "$(id).$(name).bin"), "w")
 end
 

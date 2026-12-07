@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Mojo runner's file helpers (lane xlang-identity): read the cases' little-endian inputs, write an output's
-row-major bytes in the case's dtype, write a case's status. Imported by run_cases.mojo and cases_generated.mojo (built
-with -I . -I tests/xlang_identity/mojo). A test tool, not product code: small loops over a few thousand values."""
+row-major words exactly as the core answered them (refused when their type is not the case's dtype), write a case's
+status. Imported by run_cases.mojo and cases_generated.mojo (built with -I . -I tests/xlang_identity/mojo). A test tool, not product code: small loops over a few thousand values."""
 from std.memory import bitcast
 
 
@@ -49,46 +49,53 @@ def _append64(mut b: List[UInt8], u: UInt64):
         b.append(((u >> UInt64(8 * k)) & 0xFF).cast[DType.uint8]())
 
 
-def _encode(values: List[Float64], dtype: String) raises -> List[UInt8]:
-    """The values (the core's, widened to Float64: exact for every element type the cases use) as dtype's bytes."""
-    var b = List[UInt8](capacity=len(values) * 8)
-    for i in range(len(values)):  # small-loop(output values)
-        var v = values[i]
-        if dtype == "F32":
-            _append32(b, bitcast[DType.uint32](v.cast[DType.float32]()))
-        elif dtype == "F64":
-            _append64(b, bitcast[DType.uint64](v))
-        elif dtype == "I32":
-            _append32(b, bitcast[DType.uint32](v.cast[DType.int32]()))
-        elif dtype == "I64":
-            _append64(b, bitcast[DType.uint64](v.cast[DType.int64]()))
-        else:
-            raise Error("xlang mojo: no dtype " + dtype)
-    return b^
-
-
 def _write(path: String, bytes: List[UInt8]) raises:
     with open(path, "w") as fh:
         fh.write_bytes(Span(bytes))
     _ = bytes
 
 
+def _same_dtype(cid: String, name: String, returned: String, dtype: String) raises:
+    """The element type the generated method returns must BE the case's dtype: the words are written as the core
+    answered them, never through another type (a float32 widened and narrowed back, a float read as an integer)."""
+    if returned != dtype:
+        raise Error(
+            "xlang mojo: " + cid + "." + name + ": the Mojo method returns " + returned + ", cases.json says " + dtype
+        )
+
+
+# put: an output's own words, little-endian, in the order the core wrote them (row-major), one overload per element
+# type the generated Mojo methods return.
 def put(outdir: String, cid: String, name: String, values: List[Float32], dtype: String) raises:
-    var wide = List[Float64](capacity=len(values))
+    _same_dtype(cid, name, "F32", dtype)
+    var b = List[UInt8](capacity=len(values) * 4)
     for i in range(len(values)):  # small-loop(output values)
-        wide.append(values[i].cast[DType.float64]())
-    _write(outdir + "/" + cid + "." + name + ".bin", _encode(wide, dtype))
+        _append32(b, bitcast[DType.uint32](values[i]))
+    _write(outdir + "/" + cid + "." + name + ".bin", b)
 
 
 def put(outdir: String, cid: String, name: String, values: List[Float64], dtype: String) raises:
-    _write(outdir + "/" + cid + "." + name + ".bin", _encode(values, dtype))
+    _same_dtype(cid, name, "F64", dtype)
+    var b = List[UInt8](capacity=len(values) * 8)
+    for i in range(len(values)):  # small-loop(output values)
+        _append64(b, bitcast[DType.uint64](values[i]))
+    _write(outdir + "/" + cid + "." + name + ".bin", b)
 
 
 def put(outdir: String, cid: String, name: String, values: List[Int32], dtype: String) raises:
-    var wide = List[Float64](capacity=len(values))
+    _same_dtype(cid, name, "I32", dtype)
+    var b = List[UInt8](capacity=len(values) * 4)
     for i in range(len(values)):  # small-loop(output values)
-        wide.append(values[i].cast[DType.float64]())
-    _write(outdir + "/" + cid + "." + name + ".bin", _encode(wide, dtype))
+        _append32(b, bitcast[DType.uint32](values[i]))
+    _write(outdir + "/" + cid + "." + name + ".bin", b)
+
+
+def put(outdir: String, cid: String, name: String, values: List[Int64], dtype: String) raises:
+    _same_dtype(cid, name, "I64", dtype)
+    var b = List[UInt8](capacity=len(values) * 8)
+    for i in range(len(values)):  # small-loop(output values)
+        _append64(b, bitcast[DType.uint64](values[i]))
+    _write(outdir + "/" + cid + "." + name + ".bin", b)
 
 
 def write_status(outdir: String, cid: String, text: String) raises:

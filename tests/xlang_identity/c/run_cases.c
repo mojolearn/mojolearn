@@ -84,6 +84,15 @@ static int64_t dtype_word(const char *d) {
 
 static size_t item_size(const char *d) { return (strcmp(d, "F64") == 0 || strcmp(d, "I64") == 0) ? 8 : 4; }
 
+/* The core's own dtype of an output (`said`: the stored dtype of an attribute, the dtype mojolearn_member_outputs
+ * answers for a method; -1 when the member does not say) must BE the case's: the runner writes the core's words, never
+ * a conversion of them. NULL when they agree, else the refusal text. */
+static const char *same_dtype(const char *what, int64_t said, const char *dtype) {
+    if (said < 0 || said == dtype_word(dtype)) return NULL;
+    snprintf(ERR, sizeof ERR, "%s: the core's dtype is word %lld, cases.json says %s", what, (long long)said, dtype);
+    return ERR;
+}
+
 static const xl_loaded *array_of(const char *name) {
     for (int i = 0; i < XL_N_ARRAYS; ++i)
         if (strcmp(LOADED[i].spec->name, name) == 0) return &LOADED[i];
@@ -179,6 +188,7 @@ static const char *run_case(const xl_case *c, const char *out) {
             failed = core_error("fit output size");
             goto done;
         }
+        if ((failed = same_dtype(fit_out->name, odtype, fit_out->dtype)) != NULL) goto done;
         dst = calloc((size_t)(orows * ocols > 0 ? orows * ocols : 1), item_size(fit_out->dtype));
     }
     int64_t rc = mojolearn_member_fit(family, state, x->data, x->spec->rows, x->spec->cols, MOJOLEARN_DTYPE_F32,
@@ -222,6 +232,7 @@ static const char *run_case(const xl_case *c, const char *out) {
                 failed = core_error(o->method);
                 goto done;
             }
+            if ((failed = same_dtype(o->name, t, o->dtype)) != NULL) goto done;
             buf = calloc((size_t)(r * cc > 0 ? r * cc : 1), item);
             if (mojolearn_member_call(family, state, op, ox->data, ox->spec->rows, ox->spec->cols,
                                       MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, buf, r, cc,
@@ -235,9 +246,11 @@ static const char *run_case(const xl_case *c, const char *out) {
                 failed = core_error(o->attribute);
                 goto done;
             }
+            /* the attribute AS STORED (dst_dtype -1), after checking that what is stored is the case's dtype */
+            if ((failed = same_dtype(o->attribute, t, o->dtype)) != NULL) goto done;
             buf = calloc((size_t)(r * cc > 0 ? r * cc : 1), item);
             if (mojolearn_estimator_attribute(c->estimator, state, o->attribute, buf, (int64_t)((size_t)(r * cc) * item),
-                                              dtype_word(o->dtype), &r, &cc, &t) != 0) {
+                                              -1, &r, &cc, &t) != 0) {
                 free(buf);
                 failed = core_error(o->attribute);
                 goto done;
