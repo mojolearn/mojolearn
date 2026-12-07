@@ -12,6 +12,7 @@ adding an estimator is one schema file and a rerun of both generators.
     python3 tools/ops/gen_adapters.py                  write every language's files
     python3 tools/ops/gen_adapters.py --lang r         one language (cpp | go | julia | matlab | mojo | python | r |
                                                        rust)
+    python3 tools/ops/gen_adapters.py --lang citation  the citation copies, from capi/citation.json
     python3 tools/ops/gen_adapters.py --check          rc 1 when a file differs from what the manifest gives
                                                        (tools/ops/merge_checks.sh `schema`)
 
@@ -38,12 +39,15 @@ from adapter_templates import mojo_template, r_template  # noqa: E402
 from adapter_templates import cpp_template, go_template, julia_template, rust_template  # noqa: E402
 from adapter_templates import python_template  # noqa: E402
 from adapter_templates import matlab_template  # noqa: E402
+from adapter_templates import citation_template  # noqa: E402
 
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
 for _template in (cpp_template, go_template, julia_template, rust_template):
     TEMPLATES[_template.LANG] = _template
 TEMPLATES[python_template.LANG] = python_template
 TEMPLATES[matlab_template.LANG] = matlab_template
+# not a language: the paper's citation from capi/citation.json into every package's citation file (its module note)
+TEMPLATES[citation_template.LANG] = citation_template
 MANIFEST = REPO / "capi" / "mojolearn_api.json"
 CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
 FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
