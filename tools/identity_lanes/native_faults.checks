@@ -532,3 +532,13 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
+# misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
+# (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
+# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
+# misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
+# host_model, host_predict, host_predict_proba (a saved model's ZIP then fails to parse).
+# C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
