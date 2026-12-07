@@ -1291,15 +1291,21 @@ def _to(blk: _SlotPtr, call: _CallPtr) raises:
         raise Error(refusal)
 
 
-def _open_session(blk: _SlotPtr, call: _CallPtr) raises:
-    """decode_session(state): a session of the block on the state (bindings/mamba_public_native_door.mojo:527-668,
-    the Transformer door's session): its own copy of the block's configuration and weights and of the state's
-    pieces, the step words built once, the state marked held."""
+def _decode_session(blk: _SlotPtr, call: _CallPtr) raises:
+    """decode_session(state): the session's member word in NNB_MADE (D3)."""
+    var word = _open_session(blk, call[].state, _held(_options(call), NNB_O_STATE))
+    _made(blk, NNB_SESSION + blk[].kind, word)
+
+
+def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
+    """A session of the block on the state (bindings/mamba_public_native_door.mojo:527-668, the Transformer door's
+    session): its own copy of the block's configuration and weights and of the state's pieces, the step words built
+    once, the state marked held. Its member word. `decode_session(state)` and `<Kind>DecodeSession(block, state)`."""
     _require_loaded(blk)
     var kind = blk[].kind
-    var o = _options(call)
+    if kind >= NNB_SESSION:
+        raise Error("TypeError: a decode session takes a Mamba1Block, Mamba2Block, Mamba3Block or TransformerBlock")
     var what = nn_block_kind_name(NNB_SESSION + kind)
-    var held = _held(o, NNB_O_STATE)
     if held.word == 0:
         raise Error(what + ": state is required (allocate_state)")
     var st = _at(held.word)
@@ -1322,7 +1328,7 @@ def _open_session(blk: _SlotPtr, call: _CallPtr) raises:
     session.profile_id = st[].profile_id
     session.usable = st[].usable
     session.pieces = st[].pieces.copy()
-    session.block_word = call[].state
+    session.block_word = block_word
     session.state_word = held.word
     session.state_handle = held.handle
     session.open = True
@@ -1335,7 +1341,7 @@ def _open_session(blk: _SlotPtr, call: _CallPtr) raises:
     _carried_lists(s, s, s, Int(s[].scratch_x.unsafe_ptr()), Int(s[].scratch_y.unsafe_ptr()), s[].batch, 1, True,
                    s[].step_addresses, s[].step_words, s[].step_floats)
     st[].held_by = word
-    _made(blk, NNB_SESSION + kind, word)
+    return word
 
 
 # ---------------------------------------------------------------- sessions
@@ -1600,8 +1606,17 @@ def _new(call: _CallPtr) raises:
     if kind < 0 or kind >= NNB_KINDS:
         raise Error("member ABI: unknown NN_BLOCK member kind " + String(kind))
     if kind >= NNB_SESSION and kind < NNB_STATE:
-        raise Error("TypeError: " + nn_block_kind_name(kind) + " is made by " + nn_block_kind_name(kind - NNB_SESSION)
-                    + ".decode_session(state)")
+        # <Kind>DecodeSession(block, state): the NEW words [1 .. 5] the block, [6 .. 10] the state (each: given, member
+        # word split32, C handle split32), as decode_session(state) opens it
+        var o = _Options(words, count)
+        var block = _held(o, 1)
+        if block.word == 0:
+            raise _missing(nn_block_kind_name(kind) + ".__init__", "block")
+        var blk = _at(block.word)
+        if blk[].kind != kind - NNB_SESSION:
+            raise Error("TypeError: a " + nn_block_kind_name(kind) + " takes a " + nn_block_kind_name(kind - NNB_SESSION))
+        call[].state = _open_session(blk, block.word, _held(o, 6))
+        return
     if kind >= NNB_STATE:
         var st = _new_state_record(kind, words, count)
         call[].state = _mint(st^)
@@ -1782,7 +1797,7 @@ def _nn_block_member(operation: Int, address: Int) raises -> Int:
     elif query == NNB_Q_ALLOCATE_STATE:
         _allocate_state(slot, call)
     elif query == NNB_Q_DECODE_SESSION:
-        _open_session(slot, call)
+        _decode_session(slot, call)
     elif query == NNB_Q_TO:
         _to(slot, call)
     elif query == NNB_Q_SESSION_INFO and kind == NNB_MAMBA3:
