@@ -246,7 +246,7 @@ def _find(labels: F64P, count: Int, at: Int, v: Float64) -> Int:
 
 
 def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float64], levels: List[Float64],
-                  level_counts: List[Float64], has_ref: Bool, ref: Int) raises -> CombatDesign:
+                  level_counts: List[Float64], has_ref: Bool, ref_i: Int) raises -> CombatDesign:
     """The design words of a table against KNOWN batches and levels (a fit passes the labels it just found, a
     transform the fitted ones): a batch or a level outside them is refused in words. Rows in parallel."""
     var c = layout.c
@@ -297,7 +297,7 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
     var chunk = host_predict_chunk(n, units)
 
     def rows(unit: Int) {imm n, imm c, imm d, imm q, imm b, imm chunk, imm tp, imm yp, imm dp_, imm cp, imm bdp,
-                         imm feat, imm cats, imm conts, imm n_cat, imm n_cont, imm batch_col, imm has_ref, imm ref,
+                         imm feat, imm cats, imm conts, imm n_cat, imm n_cont, imm batch_col, imm has_ref, imm ref_i,
                          imm cont_at, imm blp, imm lvp, imm lap, imm cap_, imm lcp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             var row = tp + i * c
@@ -312,7 +312,7 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
             cp[i] = Int32(j)
             dp_[i * q + j] = dw(1.0)
             if has_ref:
-                dp_[i * q + ref] = dw(1.0)
+                dp_[i * q + ref_i] = dw(1.0)
             for t in range(n_cat):  # categorical columns: the indicator of the row's level, the first level none
                 var lv = _find(lvp, lcp[t], lap[t], Float64(row[cats[t]]))
                 if lv < 0:
@@ -387,7 +387,7 @@ def _par(count: Int, work: Int) -> Tuple[Int, Int]:
     return (units, host_predict_chunk(count, units))
 
 
-def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mut work: CombatWork) raises:
+def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, mut work: CombatWork) raises:
     """Every fit step on the host cores (combat/combat_body.mojo), in the order of the module note."""
     var n = des.n
     var d = des.d
@@ -419,7 +419,7 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mu
 
     host_parallelize(crosses, c_units)
     var lower = combat_factor(gram, q)
-    var overlap = combat_rank_check(gram, lower, q, b, spec.has_ref, ref, n)
+    var overlap = combat_rank_check(gram, lower, q, b, spec.has_ref, ref_i, n)
     work.overlap = overlap[0]
     work.overlap_col = overlap[1]
     var lp = cw(lower)
@@ -439,13 +439,13 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mu
     var grp = cw(work.grand)
     var has_ref = spec.has_ref
 
-    def grands(unit: Int) {imm f_chunk, imm d, imm b, imm bp_, imm cnp, imm n, imm has_ref, imm ref, imm grp}:
+    def grands(unit: Int) {imm f_chunk, imm d, imm b, imm bp_, imm cnp, imm n, imm has_ref, imm ref_i, imm grp}:
         for f in range(unit * f_chunk, min((unit + 1) * f_chunk, d)):  # this task's features
-            grand_body(f, bp_, d, b, cnp, n, has_ref, ref, grp)
+            grand_body(f, bp_, d, b, cnp, n, has_ref, ref_i, grp)
 
     host_parallelize(grands, f_units)
-    var vrows = combat_varpool_rows(des, has_ref, ref)
-    var vcount = (Int(des.bounds[ref + 1]) - Int(des.bounds[ref])) if has_ref else n
+    var vrows = combat_varpool_rows(des, has_ref, ref_i)
+    var vcount = (Int(des.bounds[ref_i + 1]) - Int(des.bounds[ref_i])) if has_ref else n
     var vrp = ci(vrows)
     var vpp = cw(work.var_pooled)
 
@@ -582,8 +582,8 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mu
         # every form, eb=False included (neuroCombat's find_non_eb_adjustments sets them too): the reference column
         # is all ones, so a non-reference row's adjustment adds gamma*_ref, which must be 0
         for f in range(d):  # small-loop(d features: the reference batch's gamma* = 0, delta* = 1)
-            work.gamma_star[ref * d + f] = dw(0.0)
-            work.delta_star[ref * d + f] = dw(1.0)
+            work.gamma_star[ref_i * d + f] = dw(0.0)
+            work.delta_star[ref_i * d + f] = dw(1.0)
     _ = len(gram)
     _ = len(cross)
     _ = len(lower)
@@ -622,7 +622,7 @@ def _host_standardize(des: CombatDesign, mut work: CombatWork):
         host_parallelize(mods, nd_units)
 
 
-def _host_adjust(des: CombatDesign, work: CombatWork, has_ref: Bool, ref: Int, dst: Int):
+def _host_adjust(des: CombatDesign, work: CombatWork, has_ref: Bool, ref_i: Int, dst: Int):
     """The harmonized features (float32, rows x features) into `dst`, across the host cores."""
     var n = des.n
     var d = des.d
@@ -643,9 +643,9 @@ def _host_adjust(des: CombatDesign, work: CombatWork, has_ref: Bool, ref: Int, d
     var nd_chunk = nd_par[1]
 
     def adjust(unit: Int) {imm nd_chunk, imm n, imm d, imm q, imm b, imm sp, imm dp_, imm gsp, imm dsp, imm vpp,
-                           imm grp, imm mdp, imm cp, imm has_ref, imm ref, imm yp, imm op}:
+                           imm grp, imm mdp, imm cp, imm has_ref, imm ref_i, imm yp, imm op}:
         for cell in range(unit * nd_chunk, min((unit + 1) * nd_chunk, n * d)):  # this task's cells
-            adjust_body(cell, sp, dp_, q, b, d, gsp, dsp, vpp, grp, mdp, cp, has_ref, ref, yp, op)
+            adjust_body(cell, sp, dp_, q, b, d, gsp, dsp, vpp, grp, mdp, cp, has_ref, ref_i, yp, op)
 
     if n * d > 0:
         host_parallelize(adjust, nd_units)
@@ -711,11 +711,11 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     var b = len(batches)
     if b < 2:
         raise Error("ValueError: ComBat: the table holds one batch; harmonization needs at least two")
-    var ref = _ref_index(spec, batches)
+    var ref_i = _ref_index(spec, batches)
     if spec.eb and len(layout.features) < 2:
         raise Error("ValueError: ComBat: empirical Bayes pools each site's effects over the features and needs at least"
             + " two feature columns (the table has " + String(len(layout.features)) + "); use eb=False")
-    var des = combat_design(table, n, layout, batches, labels[1], labels[2], spec.has_ref, ref)
+    var des = combat_design(table, n, layout, batches, labels[1], labels[2], spec.has_ref, ref_i)
     # a batch of one subject has no within-batch variance: mean_only (R sva ComBat's rule; neuroCombat has none and
     # returns NaN variances there)
     var mean_only = spec.mean_only
@@ -726,9 +726,9 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
         raise Error(COMBAT_CONFOUNDED_TEXT)
     var work = CombatWork(n, des.d, des.q, b)
     if host:
-        _host_fit(des, spec, mean_only, ref, work)
+        _host_fit(des, spec, mean_only, ref_i, work)
     else:
-        combat_fit_device_steps(des, spec, mean_only, ref, work)
+        combat_fit_device_steps(des, spec, mean_only, ref_i, work)
     var m = CombatModel()
     var d = des.d
     m.d = d
@@ -741,7 +741,7 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     m.scalars[COMBAT_S_LEVELS] = Float64(len(labels[1]))
     m.scalars[COMBAT_S_CONTINUOUS] = Float64(len(layout.continuous))
     m.scalars[COMBAT_S_ROWS] = Float64(n)
-    m.scalars[COMBAT_S_REF] = Float64(ref)
+    m.scalars[COMBAT_S_REF] = Float64(ref_i)
     m.scalars[COMBAT_S_EB] = 1.0 if spec.eb else 0.0
     m.scalars[COMBAT_S_PARAMETRIC] = 1.0 if spec.parametric else 0.0
     m.scalars[COMBAT_S_MEAN_ONLY] = 1.0 if mean_only else 0.0
@@ -777,9 +777,9 @@ def combat_transform(model: CombatModel, spec: CombatSpec, table: Int, n: Int, c
     if len(layout.features) != model.d:
         raise Error("ValueError: ComBat: the table has " + String(len(layout.features)) + " feature columns; the fit"
             + " had " + String(model.d))
-    var ref = Int(model.scalars[COMBAT_S_REF])
-    var has_ref = ref >= 0
-    var des = combat_design(table, n, layout, model.batches, model.levels, model.level_counts, has_ref, ref)
+    var ref_i = Int(model.scalars[COMBAT_S_REF])
+    var has_ref = ref_i >= 0
+    var des = combat_design(table, n, layout, model.batches, model.levels, model.level_counts, has_ref, ref_i)
     if des.q != model.q:
         raise Error("ValueError: ComBat: the table's covariates do not match the fit's design")
     var d = model.d
@@ -791,6 +791,6 @@ def combat_transform(model: CombatModel, spec: CombatSpec, table: Int, n: Int, c
     work.delta_star = _words_of(model.delta_star, model.b * d)
     if host:
         _host_standardize(des, work)
-        _host_adjust(des, work, has_ref, ref, dst)
+        _host_adjust(des, work, has_ref, ref_i, dst)
     else:
-        combat_transform_device_steps(des, work, has_ref, ref, dst)
+        combat_transform_device_steps(des, work, has_ref, ref_i, dst)

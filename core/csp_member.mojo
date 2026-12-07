@@ -316,12 +316,12 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     slot[].scalars[1] = Float64(fitted.rank)
     slot[].scalars[2] = Float64(fitted.classes)
     slot[].scalars[3] = Float64(fitted.k)
-    slot[].filters = fitted.filters^
-    slot[].patterns = fitted.patterns^
-    slot[].mean = fitted.mean^
-    slot[].std = fitted.std^
-    slot[].eigenvalues = fitted.eigenvalues^
-    slot[].evokeds = fitted.evokeds^
+    swap(slot[].filters, fitted.filters)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].patterns, fitted.patterns)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].mean, fitted.mean)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].std, fitted.std)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].eigenvalues, fitted.eigenvalues)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].evokeds, fitted.evokeds)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _run_transform[DEVICE](slot, call, n, c, t, call[].dst)

@@ -204,14 +204,14 @@ inline std::vector<Case> cases() {
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
     out.push_back(Case{"CSP", &fixtures[0], mojolearn::Keywords{},
-                       true, "n_components", mojolearn::Value("bogus"), "construct", "ValueError: n_components must be an integer.",
+                       true, "n_components", mojolearn::Value("bogus"), "construct", "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
                        "TypeError: CSP.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::labels,
                        Served::absent, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, true,
                        mojolearn::Keywords{}});
     out.push_back(Case{"SPoC", &fixtures[0], mojolearn::Keywords{},
-                       true, "n_components", mojolearn::Value("bogus"), "construct", "ValueError: n_components must be an integer.",
+                       true, "n_components", mojolearn::Value("bogus"), "construct", "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
                        "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::absent, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},

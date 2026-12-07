@@ -72,7 +72,7 @@ Serial by nature: one member operation per call.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, MEMBER_F32, MEMBER_I32, MEMBER_I64,
+    MemberCall, MemberMatrix, MemberRef, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_EXPORT_OWN,
     member_call, member_call_from_spans, member_unsupported,

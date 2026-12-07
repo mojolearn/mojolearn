@@ -1337,7 +1337,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "construct",
-        "text": "ValueError: n_components must be an integer."
+        "text": "TypeError: n_components must be an instance of int, got <class 'str'> instead."
       },
       "unknown_keyword": "TypeError: CSP.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -1376,7 +1376,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "construct",
-        "text": "ValueError: n_components must be an integer."
+        "text": "TypeError: n_components must be an instance of int, got <class 'str'> instead."
       },
       "unknown_keyword": "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,

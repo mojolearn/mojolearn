@@ -545,9 +545,15 @@ def _coefs(slot: _SlotPtr, params: List[Float64], cov: List[Float64], p: Int):
     """params, bse, tvalues, pvalues and cov_params_default (the doors' PACK: mixedmodels/results.mojo)."""
     var table = mm_coef_table(params, cov, p)
     _set(slot, MM_B_PARAMS, params.copy(), 1, p)
-    _set(slot, MM_B_BSE, table.bse^, 1, p)
-    _set(slot, MM_B_TVALUES, table.tvalues^, 1, p)
-    _set(slot, MM_B_PVALUES, table.pvalues^, 1, p)
+    var bse = List[Float64]()
+    swap(bse, table.bse)  # moved out, not copied
+    _set(slot, MM_B_BSE, bse^, 1, p)
+    var tvalues = List[Float64]()
+    swap(tvalues, table.tvalues)  # moved out, not copied
+    _set(slot, MM_B_TVALUES, tvalues^, 1, p)
+    var pvalues = List[Float64]()
+    swap(pvalues, table.pvalues)  # moved out, not copied
+    _set(slot, MM_B_PVALUES, pvalues^, 1, p)
     _set(slot, MM_B_COV, cov.copy(), p, p)
 
 

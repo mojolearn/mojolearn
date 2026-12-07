@@ -429,7 +429,9 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     var total = UInt64(len(w.bytes))
     for k in range(8):  # small-loop(the 8 bytes of the length word)
         w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
-    return w.bytes^
+    var bytes = List[UInt8]()
+    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
+    return bytes^
 
 
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,

@@ -78,11 +78,11 @@ def k_cb_solve(lower: DP, rhs: DP, m: Int32, d: Int32, dst: DP):
     solve_body(f, lower, rhs, Int(m), Int(d), dst)
 
 
-def k_cb_grand(b_hat: DP, d: Int32, b: Int32, counts: DP, n: Int32, has_ref: Int32, ref: Int32, grand: DP):
+def k_cb_grand(b_hat: DP, d: Int32, b: Int32, counts: DP, n: Int32, has_ref: Int32, ref_i: Int32, grand: DP):
     var f = _tid()
     if f >= Int(d):
         return
-    grand_body(f, b_hat, Int(d), Int(b), counts, Int(n), has_ref != 0, Int(ref), grand)
+    grand_body(f, b_hat, Int(d), Int(b), counts, Int(n), has_ref != 0, Int(ref_i), grand)
 
 
 def k_cb_varpool(design: DP, y: DP, b_hat: DP, q: Int32, d: Int32, rows: IP, count: Int32, var_out: DP):
@@ -157,21 +157,21 @@ def k_cb_nonparam(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, gamma_hat: D
     nonparam_body(cell, s, order, bounds, Int(d), gamma_hat, delta_hat, two_pi, g_out, d_out)
 
 
-def k_cb_ref(gamma_star: DP, delta_star: DP, ref: Int32, d: Int32):
+def k_cb_ref(gamma_star: DP, delta_star: DP, ref_i: Int32, d: Int32):
     var f = _tid()
     if f >= Int(d):
         return
-    gamma_star[Int(ref) * Int(d) + f] = D64_ZERO
-    delta_star[Int(ref) * Int(d) + f] = D64_ONE
+    gamma_star[Int(ref_i) * Int(d) + f] = D64_ZERO
+    delta_star[Int(ref_i) * Int(d) + f] = D64_ONE
 
 
 def k_cb_adjust(s: DP, design: DP, q: Int32, b: Int32, n: Int32, d: Int32, gamma_star: DP, delta_star: DP,
-                var_in: DP, grand: DP, mod_in: DP, code: IP, has_ref: Int32, ref: Int32, y: DP, dst: FP):
+                var_in: DP, grand: DP, mod_in: DP, code: IP, has_ref: Int32, ref_i: Int32, y: DP, dst: FP):
     var cell = _tid()
     if cell >= Int(n) * Int(d):
         return
     adjust_body(cell, s, design, Int(q), Int(b), Int(d), gamma_star, delta_star, var_in, grand, mod_in, code,
-                has_ref != 0, Int(ref), y, dst)
+                has_ref != 0, Int(ref_i), y, dst)
 
 
 # ================================================================ buffers
@@ -219,7 +219,7 @@ def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], count: Int, mut 
 # ================================================================ the drivers
 
 
-def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int,
+def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int,
                             mut work: CombatWork) raises:
     """combat/combat.mojo `_host_fit` on the device, step for step; the fitted words come down into `work`."""
     var ctx = process_ctx[_CB_DEVCTX_SLOT]()
@@ -241,7 +241,7 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     var gram_h = List[UInt64](length=max(q * q, 1), fill=0)
     _down(ctx, gram, q * q, gram_h)
     var lower_h = combat_factor(gram_h, q)
-    var overlap = combat_rank_check(gram_h, lower_h, q, b, spec.has_ref, ref, n)
+    var overlap = combat_rank_check(gram_h, lower_h, q, b, spec.has_ref, ref_i, n)
     work.overlap = overlap[0]
     work.overlap_col = overlap[1]
     var lower = _up(ctx, lower_h, q * q)
@@ -254,9 +254,9 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     var grand = _new(ctx, d)
     var has_ref = Int32(1) if spec.has_ref else Int32(0)
     ctx.enqueue_function[k_cb_grand](b_hat.unsafe_ptr(), Int32(d), Int32(b), counts.unsafe_ptr(), Int32(n), has_ref,
-                                     Int32(ref), grand.unsafe_ptr(), grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
-    var vrows_h = combat_varpool_rows(des, spec.has_ref, ref)
-    var vcount = (Int(des.bounds[ref + 1]) - Int(des.bounds[ref])) if spec.has_ref else n
+                                     Int32(ref_i), grand.unsafe_ptr(), grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var vrows_h = combat_varpool_rows(des, spec.has_ref, ref_i)
+    var vcount = (Int(des.bounds[ref_i + 1]) - Int(des.bounds[ref_i])) if spec.has_ref else n
     var vrows = _up_i(ctx, vrows_h, max(vcount, 1))
     var var_pooled = _new(ctx, d)
     ctx.enqueue_function[k_cb_varpool](design.unsafe_ptr(), y.unsafe_ptr(), b_hat.unsafe_ptr(), Int32(q), Int32(d),
@@ -347,7 +347,7 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
                                             gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(),
                                             grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
     if spec.has_ref:  # every form (combat/combat.mojo `_host_fit`)
-        ctx.enqueue_function[k_cb_ref](gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(ref), Int32(d),
+        ctx.enqueue_function[k_cb_ref](gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(ref_i), Int32(d),
                                        grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
     # the fitted words down once
     _down(ctx, b_hat, q * d, work.b_hat)
@@ -383,7 +383,7 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     _ = len(blower_h)
 
 
-def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: Bool, ref: Int, dst: Int) raises:
+def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: Bool, ref_i: Int, dst: Int) raises:
     """combat/combat.mojo's host transform on the device: the covariates' mean, the standardized data and the
     adjustment, one (row, feature) cell per thread, with the fitted words uploaded once; float32 down into `dst`."""
     var ctx = process_ctx[_CB_DEVCTX_SLOT]()
@@ -409,7 +409,7 @@ def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: 
     ctx.enqueue_function[k_cb_adjust](s.unsafe_ptr(), design.unsafe_ptr(), Int32(q), Int32(b), Int32(n), Int32(d),
                                       gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), var_pooled.unsafe_ptr(),
                                       grand.unsafe_ptr(), mod_mean.unsafe_ptr(), code.unsafe_ptr(),
-                                      Int32(1) if has_ref else Int32(0), Int32(ref), y.unsafe_ptr(), out.unsafe_ptr(),
+                                      Int32(1) if has_ref else Int32(0), Int32(ref_i), y.unsafe_ptr(), out.unsafe_ptr(),
                                       grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
     if n * d > 0:
         var view = out.create_sub_buffer[DType.float32](0, n * d)

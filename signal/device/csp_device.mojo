@@ -351,15 +351,15 @@ struct CspDevice(CspColumn):
 
     @always_inline
     def _f(self) -> FP:
-        return self.df.unsafe_ptr()
+        return FP(unsafe_from_address=Int(self.df.unsafe_ptr()))
 
     @always_inline
     def _xp(self) -> FP:
-        return self.dx.unsafe_ptr()
+        return FP(unsafe_from_address=Int(self.dx.unsafe_ptr()))
 
     @always_inline
     def _cp(self) -> CspCodes:
-        return self.dc.unsafe_ptr()
+        return CspCodes(unsafe_from_address=Int(self.dc.unsafe_ptr()))
 
     def begin(mut self, words: Int) raises:
         self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
