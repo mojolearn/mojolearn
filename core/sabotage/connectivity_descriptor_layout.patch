@@ -1,0 +1,9 @@
+diff --git a/core/hierarchy_connectivity_plan.mojo b/core/hierarchy_connectivity_plan.mojo
+--- a/core/hierarchy_connectivity_plan.mojo
++++ b/core/hierarchy_connectivity_plan.mojo
+@@ -356,4 +356,4 @@ def connectivity_descriptor(descriptor: Int, n: Int) raises -> HierarchyConnectivityPlan:
+                                 n)
+     return connectivity_compressed(_descriptor_storage(data, nnz, data_dtype),
+                                    _descriptor_storage(indices, nnz, index_dtype),
+-                                   _descriptor_storage(pointers, n + 1, pointer_dtype), n, layout == 2, False)
++                                   _descriptor_storage(pointers, n + 1, pointer_dtype), n, layout != 2, False)  # SABOTAGE (lane sparse2, 2026-12-07): CSR read as CSC
