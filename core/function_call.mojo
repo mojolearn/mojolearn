@@ -923,9 +923,15 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     var missing = List[String]()
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
         # a list with min_items 0 may be left out (resample's *arrays); one with items to give is checked by
-        # `function_admit_lists` in its own words (`min_text`) when it is given, and missing here when it is not
-        if not lay.arrays[i].optional and view_of[i] < 0 and not (lay.arrays[i].list and lay.arrays[i].min_items == 0):
-            missing.append(lay.arrays[i].name)
+        # `function_admit_lists` in its own words (`min_text`) when it is given, and missing here when it is not.
+        # lane fnfix2: a list that HAS its own too-few words (`min_text`) is refused in them for no items too: a C
+        # caller's list of no items IS the empty list (no "not given" form exists for it), and Python's varargs list is
+        # never "missing" (train_test_split() raises "At least one array required as input"; the core said "missing 1
+        # required positional argument: 'arrays'")
+        ref spec = lay.arrays[i]
+        var counted = spec.list and (spec.min_items == 0 or spec.min_text.byte_length() > 0)
+        if not spec.optional and view_of[i] < 0 and not counted:
+            missing.append(spec.name)
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "positional"))
     for j in range(len(e.params)):  # small-loop(the function's params)
