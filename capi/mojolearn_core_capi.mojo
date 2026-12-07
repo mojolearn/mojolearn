@@ -87,6 +87,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
+    member_state_publish_late,
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -319,6 +320,7 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         # the device the caller names (or MOJOLEARN_DEVICE_DEFAULT, the library's) is admitted against this library's
         # column once, here; every later call of the state runs on that column (ABI 7). The route of the kind NEW
         # word 0 names (a kind-dependent family), resolved ONCE and kept with the state (core/member_state_table.mojo)
+        member_state_publish_late(family)  # lane wire-core2: the late-bound entries (two compares for other families)
         var plan = member_route(family, member_route_new_kind(family, params, n_params), device,
                                 MEMBER_ROUTE_MODE_DEFAULT, -1)
         var call = MemberCall(plan.route)

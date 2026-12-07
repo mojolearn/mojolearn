@@ -20,7 +20,9 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.parallel_member import parallel_member_v1
+# lane wire-core2: no import of core/parallel_member.mojo (it imports the host door: a module cycle through the
+# resolver); its entry is read from the late-bound leaf
+from core.member_late_entry import member_late_entry
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime PARALLEL_ROUTE_FAMILIES = "Parallel (76)"
@@ -63,5 +65,7 @@ def parallel_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> M
     route.mode = m
     route.vendor = v
     plan.route = route
-    plan.member = MemberRef(EntryRef(parallel_member_v1, 0), 0)
+    # lane wire-core2: the member entry is LATE-BOUND (core/member_late_entry.mojo: core/parallel_member.mojo calls the
+    # host door, which imports the resolver, which imports this row; core/member_state_ops.mojo publishes it)
+    plan.member = MemberRef(EntryRef(member_late_entry(MEMBER_FAMILY_PARALLEL, String("Parallel")), 0), 0)
     return plan^

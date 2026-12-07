@@ -42,7 +42,11 @@ from core.member_state_table import (
 from core.member_host_door import member_host_nested, member_host_adopt
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
-from core.parallel_member import parallel_member_attach
+from core.parallel_member import parallel_member_attach, parallel_member_v1
+# lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
+from core.member_late_entry import member_late_publish
+from core.member_families import MEMBER_FAMILY_NN_SCVI
+from autograd.scvi_member import scvi_member_v2
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from tokenizer.corpus_entry import tok_state_mint
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
@@ -106,6 +110,17 @@ def member_state_nested_of(handle: Int64) -> SchemaNested:
         return SchemaNested()
 
 
+def member_state_publish_late(family: Int):
+    """Publish a LATE-BOUND family's member entry for this library (core/member_late_entry.mojo: PARALLEL and NN_SCVI,
+    whose members reach the host door, so their route rows cannot import them). Called before the family's first
+    construction by every path that can make one (a construction by name here, a raw construction and a model load);
+    a repeated publication is a no-op. One lock and a two-entry scan, once per such construction."""
+    if family == MEMBER_FAMILY_PARALLEL:
+        member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
+    elif family == MEMBER_FAMILY_NN_SCVI:
+        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
+
+
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
     and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
@@ -119,6 +134,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     copies it now (a ParticleFilter's model, a GP kernel) is marked, so its later set_params is refused in words
     (audit-p3-n-seqss SN2 (c)). Once per construction."""
     ref e = schema_estimator_ref(index)[]
+    if e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI:
+        member_state_publish_late(e.family)  # lane wire-core2: two compares for every other construction
     var made = member_host_named_state(index, keys, values)
     var handle = member_state_mint_made(made^)
     if e.family == MEMBER_FAMILY_PARALLEL:
