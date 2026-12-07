@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_text.mojo b/tokenizer/tokenizer_text.mojo
+--- a/tokenizer/tokenizer_text.mojo
++++ b/tokenizer/tokenizer_text.mojo
+@@ -90,7 +90,7 @@
+     if policy == UTF8_REPLACE:
+         dst.append(UInt8(0xEF))
+         dst.append(UInt8(0xBF))
+-        dst.append(UInt8(0xBD))
++        dst.append(UInt8(0xBE))  # SABOTAGE faults-lm1-utf8-replace (lane LM1, 2026-12-07): errors='replace' writes U+FFFE, not U+FFFD (decode / decode_batch, every column)
+     elif policy == UTF8_IGNORE:
+         pass
+     elif policy == UTF8_BACKSLASHREPLACE:
