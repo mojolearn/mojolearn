@@ -440,7 +440,11 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     var digest = String("")
     try:
         var s = 0
-        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
+        # lane AUDIT-VERIFY: a result-object function keeps its scalars as RESULT fields in their own dtype and writes
+        # nothing into `values` (core/function_call.mojo `function_call_body`): its scalars were hashed twice, once as
+        # the never-written 0.0 under the field's own name
+        var scalars_in_values = not plan[].layout.result_object
+        for k in range(len(plan[].visible) if scalars_in_values else 0):  # small-loop(the function's visible outputs)
             ref o = plan[].layout.outputs[plan[].visible[k]]
             if o.kind != FUNCTION_OUTPUT_SCALAR:
                 continue
