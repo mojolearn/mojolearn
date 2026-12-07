@@ -1458,7 +1458,11 @@ def function_lines(f, scope_names, scope):
     # W2-GEN T-CR (manifest "dst_of", Python's out=): such a parameter is the caller's Output for that output, passed
     # as its dst, never a named value
     dst_params = [p for p in f["params"] if p.get("dst_of")]
-    value_params = [p for p in f["params"] if not p.get("dst_of")]
+    # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): the C-only arrays / params filled from one public argument (a
+    # DigestValue) by the runtime's one encoder, detail::digest_parts: no argument of their own
+    filled = offer.filled_from(f)
+    filled_arrays, filled_params = (set(filled[1]), set(filled[2])) if filled else (set(), set())
+    value_params = [p for p in f["params"] if not p.get("dst_of") and p["name"] not in filled_params]
     if value_params:
         struct = cpp_name(f["name"] + "_params", "function params struct")
         claim(scope, scope_names, struct, "the params struct of function %s" % f["path"])
@@ -1485,11 +1489,20 @@ def function_lines(f, scope_names, scope):
     # array key once per item, in order ("<list>.<name>" per item of a named list)
     listed = any(arrays[a].get("list") or arrays[a].get("named") for a in order)
     argname = {}
+    local["parts_"] = 1
     for a in order:
+        if a in filled_arrays:
+            argname[a] = "parts_.items"  # (filled by the encoder: the arrays inside the value)
+            continue
         arg = free_argument(cpp_name(a, "array"), local)
         local[arg] = 1
         argname[a] = arg
         spec = arrays[a]
+        if filled and a == filled[0]:
+            # the value of any structure; one numeric array goes as itself (parts_.array), else as the encoder's parts
+            params.append("const DigestValue &%s" % arg)
+            argname[a] = "parts_.array"
+            continue
         if spec.get("named"):
             kind = "const std::vector<std::pair<std::string, Input>> &"
             empty = "{}"
@@ -1542,6 +1555,11 @@ def function_lines(f, scope_names, scope):
     out.append("/// Python: %s. Returns %s." % (python_signature(f), returns))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     out.append("    static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"]))
+    if filled:
+        src_arg = next(p.split("&")[-1] for p in params if p.startswith("const DigestValue &"))
+        out.append("    const detail::DigestParts parts_ = detail::digest_parts(%s);  // the one encoder, once" % src_arg)
+        # (the structure text, held for the call: the pack borrows its bytes)
+        out.append("    const Value structure_(parts_.structure);")
     if order and listed:
         # one key and view per item, built once per call (a named item's key "<list>.<name>" kept beside it)
         out.append("    std::vector<const char *> names;")
@@ -1579,6 +1597,8 @@ def function_lines(f, scope_names, scope):
     else:
         out.append("    detail::Pack values;")
     out.append("    values.add_all(keywords);")
+    for pname in sorted(filled_params):
+        out.append("    if (!parts_.whole) values.add(%s, structure_);" % cstr(pname))
     if order and listed:
         out.append("    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values%s);" % given)
     elif order:
