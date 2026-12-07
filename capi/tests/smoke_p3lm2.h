@@ -119,6 +119,254 @@ static void lm2_step(int64_t family, int64_t state, int step, float *loss) {
     OK(mojolearn_result_free(result));
 }
 
+/* ---- lane lm2b (2026-12-07): the parameters as named tensors, packed low-bit tensors, the registry function, duplicate
+ * JSON keys, the restores' after-read option checks, run_metadata's library keys. Called from smoke_p3lm2 (step 8)
+ * with the light config `cs` (no capi_smoke.c line of its own). */
+static const char *lm2b_names[LM2_T] = {"embed", "block0.norm1_w", "block0.w_q", "block0.w_k", "block0.w_v",
+                                        "block0.w_o", "block0.norm2_w", "block0.w_gate", "block0.w_up",
+                                        "block0.w_down", "lm_head"};
+static const int64_t lm2b_rank[LM2_T] = {2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 2};
+static const int64_t lm2b_dims[LM2_T][2] = {{8, 4}, {4, 0}, {4, 4}, {2, 4}, {2, 4}, {4, 4}, {4, 0}, {4, 4}, {4, 4},
+                                            {4, 4}, {8, 4}};
+static const int64_t lm2b_offset[LM2_T] = {0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136};
+
+/* load_parameters(named arrays) of a state made with parameters=None */
+static int64_t lm2b_load(int64_t family, int64_t state, const char *est, int64_t n, const char *const *keys,
+                         const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes,
+                         const int64_t *dtypes) {
+    int64_t result = 0;
+    return mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                       MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                       NULL, NULL, n, keys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
+                                       lm2_query(est, "load_parameters") + 1, NULL, &result);
+}
+
+/* a state of `est` made with parameters=None (the trainer with the smoke's schedule) */
+static int64_t lm2b_awaiting(const char *est, int64_t shape, int64_t *family, int64_t *state) {
+    int trainer = strcmp(est, "SmallByteLanguageModelTrainer") == 0;
+    const char *keys[3] = {"parameters", "shape", "data_schedule"};
+    int64_t kinds[3] = {MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
+    double numbers[3] = {0, 0, 0};
+    int64_t integers[3] = {0, shape, 0};
+    const char *texts[3] = {NULL, NULL, "{\"corpus\": \"mojolearn-smoke\"}"};
+    return mojolearn_estimator_new_with_handles(est, trainer ? 3 : 2, keys, kinds, numbers, integers, texts, NULL, NULL,
+                                                family, state);
+}
+
+/* the text RESULT field `name` into buf (NUL-ended); its byte count, -1 when refused */
+static int64_t lm2b_text(int64_t result, const char *name, char *buf, int64_t cap) {
+    int64_t rows = -1, cols = -1, dtype = -1;
+    if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return -1;
+    int64_t count = rows * (cols > 0 ? cols : 1);
+    if (count < 0 || count >= cap) return -1;
+    if (mojolearn_result_get(result, name, buf, count, MOJOLEARN_DTYPE_U8, &rows, &cols, &dtype) != 0) return -1;
+    buf[count] = '\0';
+    return count;
+}
+
+static void smoke_p3lm2b(int64_t cf, int64_t cs) {
+    const char *est = "SmallByteLanguageModelTrainer";
+    float flat[LM2_N];
+    for (int i = 0; i < LM2_N; i++) flat[i] = lm2_cycle[i % 8];
+    char dflat[65], tflat[65];
+    int64_t ff = -1, fs = 0;
+    OK(lm2_trainer(cs, 0, &ff, &fs));
+    if (fs == 0) return;
+    lm2_digests(ff, fs, dflat, tflat);
+
+    /* a. the registry function (Python's static parameter_registry(shape)) */
+    {
+        int64_t id = -1;
+        OK(mojolearn_function_find("SmallByteLanguageModelTrainer.parameter_registry", &id));
+        const char *keys[1] = {"shape"};
+        int64_t kinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+        double numbers[1] = {0};
+        int64_t integers[1] = {cs};
+        int64_t result = 0;
+        OK(mojolearn_function_call(id, 1, keys, kinds, numbers, integers, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, &result));
+        if (result) {
+            static char text[4096];
+            int64_t n = lm2b_text(result, "registry", text, sizeof text);
+            const char *head = "[{\"name\": \"embed\", \"shape\": [8, 4], \"offset\": 0, \"size\": 32}, "
+                               "{\"name\": \"block0.norm1_w\", \"shape\": [4], \"offset\": 32, \"size\": 4}, ";
+            CHECK(n > 0 && strncmp(text, head, strlen(head)) == 0, "parameter_registry function: %s", text);
+            OK(mojolearn_result_free(result));
+        }
+    }
+
+    /* b. the trainer from a dict of named tensors: parameters=None, then load_parameters; block0.w_q given column-major
+       (an R / Julia matrix as it is). The same model as the flat construction: the same digests */
+    static float colmaj[16];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++) colmaj[j * 4 + i] = flat[36 + i * 4 + j];
+    const void *arrays[LM2_T];
+    const int64_t *shapes[LM2_T];
+    int64_t dtypes[LM2_T];
+    for (int k = 0; k < LM2_T; k++) {
+        arrays[k] = flat + lm2b_offset[k];
+        shapes[k] = lm2b_dims[k];
+        dtypes[k] = MOJOLEARN_DTYPE_F32;
+    }
+    arrays[2] = colmaj;
+    dtypes[2] = MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    int64_t nf = -1, ns = 0, res = 0;
+    OK(lm2b_awaiting(est, cs, &nf, &ns));
+    if (ns != 0) {
+        int32_t ids[LM2_B * (LM2_L + 1)];
+        lm2_ids(0, ids, LM2_L + 1);
+        CHECK(lm2_call(nf, ns, MOJOLEARN_OP_TRANSFORM, lm2_query(est, "train_step"), ids, LM2_B, LM2_L + 1,
+                       MOJOLEARN_DTYPE_I32, NULL, &res) != 0, "%s: a step before load_parameters was not refused", est);
+        CHECK(strncmp(last_error(), "RuntimeError: Byte-LM parameters were not given", 47) == 0, "%s: %s", est,
+              last_error());
+        /* one tensor short: the door's registry words */
+        CHECK(lm2b_load(nf, ns, est, LM2_T - 1, lm2b_names, arrays, lm2b_rank, shapes, dtypes) != 0,
+              "%s: a dict missing lm_head was not refused", est);
+        CHECK(strcmp(last_error(), "ValueError: Byte-LM named parameters must contain the exact configured tensor "
+                                   "registry") == 0, "%s refusal text: %s", est, last_error());
+        OK(lm2b_load(nf, ns, est, LM2_T, lm2b_names, arrays, lm2b_rank, shapes, dtypes));
+        char dn[65], tn[65];
+        lm2_digests(nf, ns, dn, tn);
+        CHECK(strcmp(dn, dflat) == 0 && strcmp(tn, tflat) == 0, "%s from named tensors: digests %s / %s != the flat "
+              "construction's %s / %s", est, dn, tn, dflat, tflat);
+        CHECK(lm2b_load(nf, ns, est, LM2_T, lm2b_names, arrays, lm2b_rank, shapes, dtypes) != 0,
+              "%s: a second load_parameters was not refused", est);
+        OK(mojolearn_member_free(nf, ns));
+    }
+
+    /* c. LanguageModelInference from packed tensors (the CPU library): bfloat16 bits and int8 codes * 2**-5 hold the
+       cycle's values exactly, so the model's digest_ is the flat trainer's */
+    int64_t device = -1;
+    OK(mojolearn_core_column(&device, NULL, NULL));
+    if (device == MOJOLEARN_DEVICE_CPU) {
+        static uint16_t bits[LM2_N];
+        static int8_t codes[LM2_N];
+        static int32_t exps[LM2_T][8];
+        for (int i = 0; i < LM2_N; i++) {
+            uint32_t word;
+            memcpy(&word, &flat[i], sizeof word);
+            bits[i] = (uint16_t)(word >> 16);
+            codes[i] = (int8_t)lrintf(flat[i] * 32.0f);
+        }
+        for (int fmt = 0; fmt < 2; fmt++) {
+            const char *keys[2 * LM2_T];
+            const void *parts[2 * LM2_T];
+            int64_t ranks[2 * LM2_T];
+            const int64_t *dims[2 * LM2_T];
+            int64_t types[2 * LM2_T];
+            static int64_t rows[LM2_T][1];
+            int64_t n = 0;
+            for (int k = 0; k < LM2_T; k++) {
+                keys[n] = lm2b_names[k];
+                ranks[n] = lm2b_rank[k];
+                dims[n] = lm2b_dims[k];
+                if (lm2b_rank[k] == 1) {
+                    parts[n] = flat + lm2b_offset[k];
+                    types[n++] = MOJOLEARN_DTYPE_F32;
+                } else if (fmt == 0) {
+                    parts[n] = bits + lm2b_offset[k];
+                    types[n++] = MOJOLEARN_DTYPE_BF16;
+                } else {
+                    parts[n] = codes + lm2b_offset[k];
+                    types[n++] = MOJOLEARN_DTYPE_I8;
+                    for (int r = 0; r < 8; r++) exps[k][r] = -5;
+                    rows[k][0] = lm2b_dims[k][0];
+                    keys[n] = lm2b_names[k];
+                    parts[n] = exps[k];
+                    ranks[n] = 1;
+                    dims[n] = rows[k];
+                    types[n++] = MOJOLEARN_DTYPE_I32;
+                }
+            }
+            int64_t inf = -1, ins = 0;
+            OK(lm2b_awaiting("LanguageModelInference", cs, &inf, &ins));
+            if (ins == 0) continue;
+            OK(lm2b_load(inf, ins, "LanguageModelInference", n, keys, parts, ranks, dims, types));
+            char di[65];
+            int64_t length = 0;
+            OK(mojolearn_member_digest(inf, ins, di, 65, &length));
+            CHECK(strcmp(di, dflat) == 0, "LanguageModelInference from %s tensors: digest_ %s != %s",
+                  fmt ? "int8" : "bfloat16", di, dflat);
+            OK(mojolearn_member_free(inf, ins));
+        }
+        /* one bfloat16 and one int8 tensor: the door's mixed-format words */
+        int64_t inf = -1, ins = 0;
+        OK(lm2b_awaiting("LanguageModelInference", cs, &inf, &ins));
+        if (ins != 0) {
+            const char *keys[LM2_T + 1];
+            const void *parts[LM2_T + 1];
+            int64_t ranks[LM2_T + 1];
+            const int64_t *dims[LM2_T + 1];
+            int64_t types[LM2_T + 1];
+            static int64_t one_row[1] = {8};
+            static int32_t one_exp[8] = {-5, -5, -5, -5, -5, -5, -5, -5};
+            int64_t n = 0;
+            for (int k = 0; k < LM2_T; k++) {
+                keys[n] = lm2b_names[k];
+                ranks[n] = lm2b_rank[k];
+                dims[n] = lm2b_dims[k];
+                parts[n] = flat + lm2b_offset[k];
+                types[n] = MOJOLEARN_DTYPE_F32;
+                if (k == 0) { parts[n] = bits; types[n] = MOJOLEARN_DTYPE_BF16; }
+                if (k == LM2_T - 1) { parts[n] = codes + lm2b_offset[k]; types[n] = MOJOLEARN_DTYPE_I8; }
+                n++;
+                if (k == LM2_T - 1) {
+                    keys[n] = lm2b_names[k];
+                    parts[n] = one_exp;
+                    ranks[n] = 1;
+                    dims[n] = one_row;
+                    types[n++] = MOJOLEARN_DTYPE_I32;
+                }
+            }
+            CHECK(lm2b_load(inf, ins, "LanguageModelInference", n, keys, parts, ranks, dims, types) != 0,
+                  "LanguageModelInference: mixed packed formats were not refused");
+            CHECK(strcmp(last_error(), "ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a "
+                                       "model one way") == 0, "LanguageModelInference refusal text: %s", last_error());
+            OK(mojolearn_member_free(inf, ins));
+        }
+    }
+
+    /* d. a JSON checkpoint naming a key twice: refused as the door refuses it */
+    {
+        const char *dup = "{\"payload\": {\"a\": 1, \"a\": 2}, \"payload_sha256\": \"x\", "
+                          "\"schema\": \"mojolearn.small-byte-lm-json-checkpoint.v1\"}";
+        int64_t lf = -1, ls = 0;
+        CHECK(mojolearn_model_load((const unsigned char *)dup, (int64_t)strlen(dup), MOJOLEARN_DEVICE_DEFAULT, &lf,
+                                   &ls) != 0, "a checkpoint with a duplicated key was loaded");
+        CHECK(strcmp(last_error(), "ValueError: Byte-LM checkpoint is not valid bounded JSON") == 0,
+              "duplicate key refusal text: %s", last_error());
+    }
+
+    /* e. from_checkpoint reads the file before it checks resident (the door's order): a missing file with resident=5
+       is refused for the file, not for resident */
+    {
+        const char *keys[2] = {"path", "resident"};
+        int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
+        double numbers[2] = {0, 5};
+        int64_t integers[2] = {0, 5};
+        const char *texts[2] = {"/nonexistent/mojolearn-lm2b-smoke.json", NULL};
+        int64_t rf = -1, rs = 0;
+        CHECK(mojolearn_estimator_new_named("SmallByteLanguageModelTrainer.from_checkpoint", 2, keys, kinds, numbers,
+                                            integers, texts, NULL, &rf, &rs) != 0, "from_checkpoint of a missing file");
+        CHECK(strstr(last_error(), "resident") == NULL, "from_checkpoint refused resident before reading the file: %s",
+              last_error());
+    }
+
+    /* f. run_metadata names the loaded library file and its SHA-256 */
+    OK(lm2_call(ff, fs, MOJOLEARN_OP_TRANSFORM, lm2_query(est, "run_metadata"), NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                &res));
+    if (res) {
+        static char meta[65536];
+        int64_t n = lm2b_text(res, "metadata", meta, sizeof meta);
+        CHECK(n > 0 && strstr(meta, "\"binding_sha256\":\"") != NULL && strstr(meta, "\"binding_file\":\"") != NULL &&
+              strstr(meta, "\"source_sha256\":{") != NULL && strstr(meta, "\"source_scope\":\"") != NULL,
+              "run_metadata's library keys: %.300s", meta);
+        OK(mojolearn_result_free(res));
+    }
+    OK(mojolearn_member_free(ff, fs));
+    (void)cf;
+}
+
 static void smoke_p3lm2(void) {
     const char *est = "SmallByteLanguageModelTrainer";
     int64_t cf = -1, cs = 0;
@@ -324,6 +572,8 @@ static void smoke_p3lm2(void) {
                                "the full result") == 0, "%s refusal text: %s", est, last_error());
     OK(mojolearn_member_free(f1, s1));
     OK(mojolearn_member_free(f2, s2));
+    /* 8. lane lm2b's part (the dict and packed forms, the registry function, duplicate keys, option order, metadata) */
+    smoke_p3lm2b(cf, cs);
     OK(mojolearn_member_free(cf, cs));
 }
 

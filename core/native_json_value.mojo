@@ -363,9 +363,14 @@ def json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int = 0) ra
 
 struct JsonReader(Movable):
     var at: Int
+    # lane lm2b (2026-12-07): `json_parse_unique` refuses an object that names a member twice, as the Python package's
+    # bounded readers do (bindings/native_json_door.mojo `native_json_parse_unique`, the byte LM's JSON checkpoint);
+    # False for `json_parse` (a later member replaces an earlier one, a dictionary's rule)
+    var unique: Bool
 
     def __init__(out self):
         self.at = 0
+        self.unique = False
 
 
 def _json_ws(raw: List[UInt8], mut reader: JsonReader):
@@ -500,6 +505,9 @@ def _json_value(mut doc: JsonDoc, raw: List[UInt8], mut reader: JsonReader, dept
                 if _json_peek(raw, reader) != 58:
                     raise Error("JSON: expected ':' at " + String(reader.at))
                 reader.at += 1
+                if reader.unique and json_member(doc, node, name) >= 0:
+                    # the door's words (bindings/native_json_door.mojo): one compare per member, unique readers only
+                    raise Error("JSON: duplicate object key at " + String(reader.at))
                 var member = _json_value(doc, raw, reader, depth + 1)
                 json_put(doc, node, name, member)
             else:
@@ -544,6 +552,19 @@ def _json_value(mut doc: JsonDoc, raw: List[UInt8], mut reader: JsonReader, dept
 def json_parse(mut doc: JsonDoc, raw: List[UInt8]) raises -> Int:
     """Parse one document into the arena; returns its root node."""
     var reader = JsonReader()
+    var root = _json_value(doc, raw, reader, 0)
+    _json_ws(raw, reader)
+    if reader.at != len(raw):
+        raise Error("JSON: trailing data at " + String(reader.at))
+    return root
+
+
+def json_parse_unique(mut doc: JsonDoc, raw: List[UInt8]) raises -> Int:
+    """`json_parse` refusing an object that names a member twice ("JSON: duplicate object key at <offset>"), at any
+    depth: the Python package's `native_json_parse_unique` (lane lm2b: the byte LM's JSON checkpoint and the JSON text
+    forms of its dicts)."""
+    var reader = JsonReader()
+    reader.unique = True
     var root = _json_value(doc, raw, reader, 0)
     _json_ws(raw, reader)
     if reader.at != len(raw):

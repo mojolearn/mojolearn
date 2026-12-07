@@ -33,7 +33,7 @@ from std.math import isfinite
 from std.memory import unsafe_memcpy
 from core.host_helpers_impl import all_finite_f32
 from core.native_json_value import (
-    JsonDoc, json_parse, json_member, json_kind, json_count, json_item, json_string, json_escape_into,
+    JsonDoc, json_parse, json_parse_unique, json_member, json_kind, json_count, json_item, json_string, json_escape_into,
     JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
@@ -515,11 +515,12 @@ def byte_schedule_vocabulary(doc: JsonDoc, root: Int, vocab: Int) raises:
 
 def byte_schedule_admit(text: String, vocab: Int) raises -> String:
     """The C form of `data_schedule` (a JSON object TEXT, Python's dict): parsed, walked, canonicalized and its
-    vocabulary checked against the model's (construction and restore)."""
+    vocabulary checked against the model's (construction and restore). A text naming a member twice is refused in the
+    same words (lane lm2b): Python's dict cannot hold it, so it is no dict the door could be given."""
     var doc = JsonDoc()
     var root = -1
     try:
-        root = json_parse(doc, _bytes_of(text))
+        root = json_parse_unique(doc, _bytes_of(text))
     except:
         raise Error("ValueError: Byte-LM data_schedule must be a nonempty JSON object")
     var canonical = byte_schedule_canonical(doc, root, "Byte-LM data_schedule")
@@ -952,7 +953,9 @@ def byte_json_checkpoint_read(bytes: Int, length: Int, mode: Int) raises -> Byte
     var doc = JsonDoc()
     var envelope = -1
     try:
-        envelope = json_parse(doc, raw)
+        # lane lm2b: a duplicated key at any depth is refused, as the door's `byte_json_payload`
+        # (`native_json_parse_unique`, bindings/byte_lm_json_checkpoint_pyapi_door.mojo:38) refuses it
+        envelope = json_parse_unique(doc, raw)
     except:
         raise Error("ValueError: Byte-LM checkpoint is not valid bounded JSON")
     var payload = json_member(doc, envelope, "payload")
