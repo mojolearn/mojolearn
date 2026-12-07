@@ -191,6 +191,8 @@ def test_conformance_case_values():
     assert "e.value = -1.5;" in text and "e.fit_form = 'y_only';" in text
     assert "'Est2', 'own_smoke'" in text
     assert "e.construct = {'r', mojolearn.Model.shaped([1], [1])};" in text
+    # the replay's coverage list: every generated class (run_tests.m fails on one with neither a case nor a reason)
+    assert "c.offered = {'Est', 'Tup'};" in text
     assert "c.fixtures.shared = struct('rows', 2, 'cols', 1, 'x', [0, 1]" in text
 
 
@@ -217,6 +219,7 @@ def test_function_cases_arrays_and_refusal():
     assert "f.refusal = struct('param', 'k', 'value', {int64(3)}, 'text', 'bad');" in text
     assert "f.skip = 'C path: owed';" in text
     assert "function a = arr(data, shape)" in text
+    assert "fc.offered = {'f'};" in text  # the replay's coverage list (run_tests.m function_coverage)
 
 
 def test_never_raises_on_sparse_manifest():
