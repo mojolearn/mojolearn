@@ -119,13 +119,16 @@ from transformer.causal_host_decode_run import (
 )
 from transformer.causal_lm_public_impl import (
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_join_continuation, causal_lm_drop_eos,
-    causal_lm_utf8_cut,
+    causal_lm_utf8_cut, causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_last_ids,
 )
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from transformer.causal_options_core import causal_options_admit
-from transformer.causal_read_core import causal_program_forwards, causal_program_failure
+from transformer.causal_read_core import (
+    causal_program_forwards, causal_program_failure, causal_program_head, causal_program_layer,
+    causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, CausalProgramReply,
+)
 from transformer.causal_checkpoint_hash import (
     CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
     causal_py_bools, causal_py_shape, causal_py_options,
@@ -1512,104 +1515,88 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     var record = List[Int32](length=max(1, n) * b, fill=Int32(0))
     var fin = List[Int32](length=b, fill=Int32(0))
     var lens = List[Int32](length=b, fill=Int32(0))
-    for r in range(b):  # small-loop(the batch rows: the row words, once per read)
-        fin[r] = Int32(1 if s.finished[r] else 0)
-        lens[r] = Int32(s.lengths[r])
-    var a: List[Int] = [Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
-                        0 if m.head_packed else m.head_address(), Int(s.current.unsafe_ptr()),
-                        Int(record.unsafe_ptr()), Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr())]
-    for i in range(len(s.eos)):  # small-loop(the stream's end ids: argument words)
-        a.append(s.eos[i])
-    if m.head_packed:
-        a.append(3)
-        a.append(Int(m.head_hi.unsafe_ptr()))
-        a.append(Int(m.head_lo.unsafe_ptr()))
-        a.append(Int(m.head_ex.unsafe_ptr()))
-    else:
-        a.append(0)
-    var f: List[Float64] = [m.norm_eps if m.has_norm else 0.0, Float64(s.temperature), s.top_p]
+    causal_lm_row_flags_put(s.finished, s.lengths, i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())))
+    # ONE BODY (lane causal-door): the descriptor's layout is transformer/causal_read_core.mojo's, the door's too;
+    # this function passes the records' words
+    var a = List[Int]()
+    var f = List[Float64]()
+    causal_program_head(a, f, Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
+                        m.head_address(), Int(s.current.unsafe_ptr()), Int(record.unsafe_ptr()),
+                        Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr()), s.eos, m.head_packed,
+                        Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr()),
+                        m.norm_eps, s.temperature, s.top_p)
+    # one set of section lists for the whole read, cleared per layer (the door made five per layer)
+    var ints = List[Int](capacity=32)
+    var weights = List[Int](capacity=20)
+    var planes = List[Int](capacity=22)
+    var pieces = List[Int](capacity=4)
+    var words = List[Int](capacity=1)
     for i in range(m.n_layers):  # driver-loop: over the model's layers (the read descriptor, once per read)
         var blk = _slot_ptr(m.layers, i)
         var ls = _slot_ptr(s.state.layers, i)
+        ints.clear()
+        weights.clear()
+        planes.clear()
+        pieces.clear()
+        words.clear()
         if m.kind == NNB_TRANSFORMER:
-            a.append(OPS_ATTN_STEP)
-            var tail_count = len(blk[].tail)
-            a.append(8 + tail_count)
-            a.append(b)
-            a.append(blk[].d_model)
-            a.append(blk[].n_heads)
-            a.append(blk[].n_kv_heads)
-            a.append(blk[].head_dim)
-            a.append(blk[].intermediate)
-            a.append(cap)
-            a.append(blk[].window)
-            for j in range(tail_count):  # small-loop(the block's option words)
-                a.append(blk[].tail[j])
+            ints.append(b)
+            ints.append(blk[].d_model)
+            ints.append(blk[].n_heads)
+            ints.append(blk[].n_kv_heads)
+            ints.append(blk[].head_dim)
+            ints.append(blk[].intermediate)
+            ints.append(cap)
+            ints.append(blk[].window)
+            for j in range(len(blk[].tail)):  # small-loop(the block's option words)
+                ints.append(blk[].tail[j])
             var fixed15 = blk[].parts != 0
-            a.append(20)
             for j in range(9):  # small-loop(the block's base weights; a planed projection sends 0)
-                a.append(0 if (fixed15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
+                weights.append(0 if (fixed15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
             for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
-                a.append(_w(blk, 9 + j))
+                weights.append(_w(blk, 9 + j))
             if fixed15:
-                a.append(22)
-                a.append(blk[].parts)
+                planes.append(blk[].parts)
                 for j in range(7):  # small-loop(the seven projections' plane triples)
                     if _plane(blk, j):
-                        a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_ex[j].unsafe_ptr()))
                     else:
-                        a.append(0)
-                        a.append(0)
-                        a.append(0)
-            else:
-                a.append(0)
-            a.append(2)
-            a.append(Int(ls[].pieces[0].unsafe_ptr()))
-            a.append(Int(ls[].pieces[1].unsafe_ptr()))
-            a.append(1)
-            a.append(ls[].cached)
-            a.append(0)
+                        planes.append(0)
+                        planes.append(0)
+                        planes.append(0)
+            pieces.append(Int(ls[].pieces[0].unsafe_ptr()))
+            pieces.append(Int(ls[].pieces[1].unsafe_ptr()))
+            words.append(ls[].cached)
+            causal_program_layer(a, OPS_ATTN_STEP, ints, weights, planes, pieces, words, 0)
         else:
             var mamba1 = m.kind == NNB_MAMBA1
-            if mamba1 and (ls[].profile_id != 1 or not ls[].usable):
-                raise Error("CausalLM: incompatible or failed Mamba1 state profile")
-            a.append(OPS_M1_STEP if mamba1 else OPS_M2_STEP)
-            a.append(2)
-            a.append(b)
-            a.append(m.d)
-            var base = _base_count(m.kind)
-            a.append(base)
-            for j in range(base):  # small-loop(the block's weights)
-                a.append(_w(blk, j))
-            a.append(0)
-            a.append(len(ls[].pieces))
-            for k in range(len(ls[].pieces)):  # small-loop(the state's pieces)
-                a.append(Int(ls[].pieces[k].unsafe_ptr()))
             if mamba1:
-                a.append(0)
-                a.append(0)
-            else:
+                causal_program_mamba1_admit(ls[].profile_id, ls[].usable)
+            ints.append(b)
+            ints.append(m.d)
+            for j in range(_base_count(m.kind)):  # small-loop(the block's weights)
+                weights.append(_w(blk, j))
+            for k in range(len(ls[].pieces)):  # small-loop(the state's pieces)
+                pieces.append(Int(ls[].pieces[k].unsafe_ptr()))
+            var report = 0
+            if not mamba1:
                 f.append(blk[].dt_lo)
                 f.append(blk[].dt_hi)
-                a.append(1)
-                a.append(ls[].buffered)
-                a.append(1)
-                a.append(_report(blk, 0, b * blk[].nheads * 64 * 128))
-    var p: List[Int] = [b, m.v, m.d, m.n_layers, len(s.eos), s.pad, 1 if s.greedy else 0, s.top_k,
-                        Int(s.seed & UInt64(0xFFFFFFFF)), Int(s.seed >> 32), length, max(0, n), s.produced]
+                words.append(ls[].buffered)
+                report = _report(blk, 0, b * blk[].nheads * 64 * 128)
+            causal_program_layer(a, OPS_M1_STEP if mamba1 else OPS_M2_STEP, ints, weights, planes, pieces, words,
+                                 report)
     var family = 0 if m.kind == NNB_TRANSFORMER else 1
     var entry = _program_entry(family)
-    var reply_words = 5 + 2 * m.n_layers
+    var reply_words = causal_program_reply_words(m.n_layers)
     var reply = List[Int](length=reply_words, fill=0)
     var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
     var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
     var held = m.program if (persist and m.program_family == family) else 0
-    var read_words: List[Int] = [held, Int(reply.unsafe_ptr()), reply_words]
-    for i in range(len(p)):  # small-loop(the descriptor's thirteen words)
-        read_words.append(p[i])
-    var ret = List[Int]()
+    var read_words = causal_program_read_words(held, Int(reply.unsafe_ptr()), reply_words, b, m.v, m.d, m.n_layers,
+                                               len(s.eos), s.pad, s.greedy, s.top_k, s.seed, length, n, s.produced)
     try:
         var served = entry_ref_call(entry, CAUSAL_SESSION_PROGRAM_READ, a, read_words, f)
         if served != held:
@@ -1620,8 +1607,6 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
                 m.program_family = family
             else:
                 _program_release(family, served)
-        for i in range(reply[0]):  # small-loop(the result words: no data)
-            ret.append(reply[1 + i])
     except error:
         s.usable = False
         s.state.usable = False
@@ -1632,32 +1617,27 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
         raise error^
     if persist:
         _ = causal_lease_release(lease)
-    var wrote = ret[0]
-    var forwards = ret[1]
-    var bad = ret[2]
-    var alive = ret[3] != 0
-    var at = 4
+    var ret = CausalProgramReply(reply)
+    var wrote = ret.wrote
+    var forwards = ret.forwards
+    var bad = ret.bad
+    var alive = ret.alive
     for i in range(m.n_layers):  # driver-loop: over the model's layers (the counters back into the state)
         if m.kind == NNB_TRANSFORMER:
-            s.state.layers[i].cached = ret[at]
-            at += 1
+            s.state.layers[i].cached = ret.counter(reply)
         elif m.kind == NNB_MAMBA2:
-            s.state.layers[i].buffered = ret[at]
-            at += 1
+            s.state.layers[i].buffered = ret.counter(reply)
         else:
             s.state.layers[i].position = s.state.layers[i].position + length + forwards - 1
     if forwards > 0:
         s.state.positions = positions + length + forwards - 1
-    for r in range(b):  # small-loop(the batch rows)
-        s.finished[r] = fin[r] != 0
-        s.lengths[r] = Int(lens[r])
+    causal_lm_row_flags_take(i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())), s.finished, s.lengths)
     s.produced += wrote
     if wrote > 0:
         for k in range(wrote * b):  # small-loop(the committed token record, token-major: the read's output)
             tokens.append(record[k])
-        var current = List[Int32](capacity=b)
-        for r in range(b):  # small-loop(the batch rows: the last committed pick)
-            current.append(record[(wrote - 1) * b + r])
+        var current = List[Int32](length=b, fill=Int32(0))
+        causal_lm_last_ids(i32_ptr(Int(record.unsafe_ptr())), i32_ptr(Int(current.unsafe_ptr())), b, wrote)
         s.current = current^
         s.current_length = 1
     var failure = causal_program_failure(bad, alive, wrote, capacity, n, m.limited, positions, length, forwards,
@@ -1705,24 +1685,12 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         plan.d = m.d
         plan.v = m.v
         plan.l = l0
-        var d = m.d
         var device_mamba = False
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             device_mamba = m.kind != NNB_TRANSFORMER
-        var span = b * l0
-        plan.x_a = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.x_b = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.hn = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.logits = List[Float32](unsafe_uninit_length=max(1, span * m.v))
-        if m.head_packed:
-            plan.hi = List[Int8](unsafe_uninit_length=max(1, span * d))
-            plan.lo = List[Int8](unsafe_uninit_length=max(1, span * d))
-            plan.ex = List[Int32](unsafe_uninit_length=max(1, span))
-        else:
-            plan.hi = List[Int8](length=1, fill=0)
-            plan.lo = List[Int8](length=1, fill=0)
-            plan.ex = List[Int32](length=1, fill=0)
-        plan.tokens2 = List[Int32](length=2 * b, fill=0)
+        # the read's scratch: ONE BODY with the door's `_read_typed` (`CausalHostDecodePlan.scratch`)
+        plan.packed = m.head_packed
+        plan.scratch()
         var reports = List[List[Float32]]()
         for i in range(m.n_layers):  # driver-loop: over the model's layers, once per read
             var blk = _slot_ptr(m.layers, i)

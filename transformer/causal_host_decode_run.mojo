@@ -179,6 +179,28 @@ struct CausalHostDecodePlan(Movable):
         self.wrote = 0
         self.forward_failed = False
 
+    def scratch(mut self):
+        """The read's scratch, once per read, ONE BODY for the door's `_read_typed` and the core's `causal_core_read`
+        (lane causal-door, 2026-12-07): the two activation buffers, the norm output and the logits for the prompt
+        span (b * l), the int15 activation planes when the head is packed (`packed` set first), and the two token
+        rows. Unfilled: the loop zero-fills every word a run reads or writes in part before each run, where the old
+        per-token loop's fresh Arrays were zero filled (audit ALMS: a fill here was one more pass over
+        b*l*(3d+v) words per read)."""
+        var span = self.b * self.l
+        self.x_a = List[Float32](unsafe_uninit_length=max(1, span * self.d))
+        self.x_b = List[Float32](unsafe_uninit_length=max(1, span * self.d))
+        self.hn = List[Float32](unsafe_uninit_length=max(1, span * self.d))
+        self.logits = List[Float32](unsafe_uninit_length=max(1, span * self.v))
+        if self.packed:
+            self.hi = List[Int8](unsafe_uninit_length=max(1, span * self.d))
+            self.lo = List[Int8](unsafe_uninit_length=max(1, span * self.d))
+            self.ex = List[Int32](unsafe_uninit_length=max(1, span))
+        else:
+            self.hi = List[Int8](length=1, fill=0)
+            self.lo = List[Int8](length=1, fill=0)
+            self.ex = List[Int32](length=1, fill=0)
+        self.tokens2 = List[Int32](length=2 * self.b, fill=0)
+
 
 def causal_host_decode_run[C: CausalHostDecodeCalls](
     mut plan: CausalHostDecodePlan, capacity: Int, max_new: Int, mut produced: Int,

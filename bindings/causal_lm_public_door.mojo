@@ -78,7 +78,10 @@ from core.fitted_digest import fitted_digest_hex
 from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from transformer.causal_checkpoint_hash import CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum
 from transformer.causal_options_core import causal_options_admit
-from transformer.causal_read_core import causal_program_forwards, causal_program_failure
+from transformer.causal_read_core import (
+    causal_program_forwards, causal_program_failure, causal_program_head, causal_program_layer,
+    causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, CausalProgramReply,
+)
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -3145,11 +3148,14 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     var pn = _weight_addr(mf["_norm"], keep)
     # Lane fixed15-decode: a fixed15_v1 head sends its plane triple and a zero
     # float32 head (the program's OPS_LINEAR15 adopts the planes).
-    var head15 = List[Int]()
+    var head_hi = 0
+    var head_lo = 0
+    var head_ex = 0
     var head_planes = mf["_head_int15"]
     if mw.head_packed:
-        for k in range(3):  # small-loop(3: the head's plane triple): address words
-            head15.append(_weight_addr(head_planes[k], keep))
+        head_hi = _weight_addr(head_planes[0], keep)
+        head_lo = _weight_addr(head_planes[1], keep)
+        head_ex = _weight_addr(head_planes[2], keep)
     var tokens = generation_array([max(1, n) * b], "i")
     var fin = generation_array([b], "i")
     var lens = generation_array([b], "i")
@@ -3158,14 +3164,22 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     # The row words into the program's row arrays (typed; `fin` / `lens` are
     # held by `keep` to the end of the read).
     causal_lm_row_flags_put(s.finished, s.lengths, fin_p, lens_p)
-    var a: List[Int] = [_weight_addr(mf["_embed"], keep), pn,
+    # ONE BODY (lane causal-door, 2026-12-07): the descriptor's layout is
+    # transformer/causal_read_core.mojo's, the C library's too
+    # (transformer/causal_lm_core.mojo `_read_program`); this door UNPACKS the
+    # Python owner's fields into its typed words.
+    var a = List[Int]()
+    var f = List[Float64]()
+    causal_program_head(a, f, _weight_addr(mf["_embed"], keep), pn,
                         0 if mw.head_packed else _weight_addr(mf["_head"], keep),
-                        _addr(s.current, keep), _addr(tokens, keep), Int(fin_p), Int(lens_p)]
-    for i in range(len(s.eos)):  # driver-loop: over eos: the stream's end ids: argument words
-        a.append(s.eos[i])
-    a.append(len(head15))
-    a.extend(head15^)
-    var f: List[Float64] = [mw.norm_eps if pn != 0 else 0.0, Float64(s.temperature), s.top_p]
+                        _addr(s.current, keep), _addr(tokens, keep), Int(fin_p), Int(lens_p), s.eos,
+                        mw.head_packed, head_hi, head_lo, head_ex, mw.norm_eps, s.temperature, s.top_p)
+    # One set of section lists for the read, cleared per layer (before: five
+    # new lists per layer per read).
+    var ints = List[Int](capacity=32)
+    var weights = List[Int](capacity=20)
+    var planes = List[Int](capacity=22)
+    var words = List[Int](capacity=1)
     var sts = List[PythonObject]()
     var reports = List[PythonObject]()
     var nk = causal_keys()
@@ -3186,11 +3200,13 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
         if py_get(st, nk[].k__resident_session) is not None:
             raise Error("CausalLM: layer state is owned by a decode session (resident in it); sync_state() or close it first")
         var w = blk["_w"]
-        var weights = List[Int]()
+        ints.clear()
+        weights.clear()
+        planes.clear()
+        words.clear()
         # Lane fixed15-decode: a fixed15_v1 layer (its own parts mask) sends
         # the mask and its 21 plane addresses, and a zero weight slot for each
         # part with planes (the layout of `_transformer_arg_words`).
-        var planes = List[Int]()
         var triples = PythonObject(None)
         if kind == CAUSAL_LAYER_TRANSFORMER:
             var parts = Int(py=py_get(blk, "_np_parts", PythonObject(0)))
@@ -3204,15 +3220,19 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
         for j in range(len(w)):  # driver-loop: over the block's weight slots
             var planed = len(planes) > 0 and j >= 2 and triples[j - 2] is not None
             weights.append(0 if planed else _weight_addr(w[j], keep))
-        var ints = List[Int]()
-        var words = List[Int]()
         var code = OPS_ATTN_STEP
         if kind == CAUSAL_LAYER_TRANSFORMER:
             var optional = blk["_wopt"]
             for j in range(len(optional)):  # driver-loop: over the block's optional weight slots
                 weights.append(_weight_addr(optional[j], keep))
-            ints = [b, Int(py=blk["d_model"]), Int(py=blk["n_heads"]), Int(py=blk["n_kv_heads"]),
-                    Int(py=blk["head_dim"]), Int(py=blk["intermediate"]), cap, Int(py=blk["window"])]
+            ints.append(b)
+            ints.append(Int(py=blk["d_model"]))
+            ints.append(Int(py=blk["n_heads"]))
+            ints.append(Int(py=blk["n_kv_heads"]))
+            ints.append(Int(py=blk["head_dim"]))
+            ints.append(Int(py=blk["intermediate"]))
+            ints.append(cap)
+            ints.append(Int(py=blk["window"]))
             var tail = blk["_opts_tail"]
             for j in range(len(tail)):  # driver-loop: over the block's option words
                 ints.append(Int(py=tail[j]))
@@ -3229,11 +3249,13 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
                 raise Error("CausalLM: state arithmetic profile differs")
             words.append(cached)
         else:
-            ints = [b, d]
+            ints.append(b)
+            ints.append(d)
             if kind == CAUSAL_LAYER_MAMBA1:
                 code = OPS_M1_STEP
-                if Int(py=py_item(st, nk[].k_profile_id)) != 1 or not _generation_bool(py_item(st, nk[].k__nn34_usable)):
-                    raise Error("CausalLM: incompatible or failed Mamba1 state profile")
+                # ONE BODY: the admission's words are causal_read_core's
+                causal_program_mamba1_admit(Int(py=py_item(st, nk[].k_profile_id)),
+                                            _generation_bool(py_item(st, nk[].k__nn34_usable)))
             else:
                 code = OPS_M2_STEP
                 var limits = blk["dt_limit"]
@@ -3249,37 +3271,23 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
             if not unowned:
                 unowned = Optional(CausalLayerStateWords())
             pieces = _program_state_pieces(kind, blk, st, b, cap, keep, copies, False, unowned.value())
-        a.append(code)
-        a.append(len(ints))
-        a.extend(ints^)
-        a.append(len(weights))
-        a.extend(weights^)
-        a.append(len(planes))
-        a.extend(planes^)
-        a.append(len(pieces))
-        a.extend(pieces^)
-        a.append(len(words))
-        a.extend(words^)
+        var report_address = 0
         if kind == CAUSAL_LAYER_MAMBA2:
             var report = generation_array([b, Int(py=blk["nheads"]), 64, 128])
-            a.append(1)
-            a.append(_addr(report, keep))
+            report_address = _addr(report, keep)
             reports.append(report)
         else:
-            a.append(0)
             reports.append(PythonObject(None))
+        causal_program_layer(a, code, ints, weights, planes, pieces, words, report_address)
         sts.append(st)
-    var p: List[Int] = [b, v, d, len(blocks), len(s.eos), s.pad, 1 if s.greedy else 0, s.top_k,
-                        Int(s.seed & UInt64(0xFFFFFFFF)), Int(s.seed >> 32), length, max(0, n), s.produced]
     var fields = _standalone_record_fields(mods, s.model)
     # The model's decode program is a native registry handle in its block
     # image (core/causal_lm_entry_table_sessions.mojo PROGRAM_READ); the
     # model keeps its thin owner (core/causal_session_handles.mojo).
     var entries = s.model._native_entries
     var family = mw.program_read
-    var reply_words = 5 + 2 * len(blocks)
+    var reply_words = causal_program_reply_words(len(blocks))
     var reply = List[Int](length=reply_words, fill=0)
-    var ret = List[Int]()
     # The kept decode program is ONE device session (its KV cache, its
     # tensors) and the call below releases the GIL, so only the holder of
     # the model's lease may run on it (lane gs-fix-3: the read tested the
@@ -3295,9 +3303,9 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     try:
         var owner = py_get(fields, "_decode_program") if persist else PythonObject(None)
         var held = 0 if owner is None else owner.downcast_value_ptr[CausalSessionHandles]()[].primary
-        var read_words: List[Int] = [held, Int(reply.unsafe_ptr()), reply_words]
-        for i in range(len(p)):  # driver-loop: over descriptor words (argument packing)
-            read_words.append(p[i])
+        var read_words = causal_program_read_words(held, Int(reply.unsafe_ptr()), reply_words, b, v, d, len(blocks),
+                                                   len(s.eos), s.pad, s.greedy, s.top_k, s.seed, length, n,
+                                                   s.produced)
         # A held program's owner already carries its resolved session entry
         # (resolved once at its construction); only the first read of a model,
         # with no owner yet, resolves it by the admitted key.
@@ -3316,9 +3324,6 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
                 CAUSAL_SESSION_PROGRAM_RELEASE))
             if persist:
                 causal_model_cache_set(mods, s.model, fields, "_decode_program", fresh)
-        for i in range(reply[0]):  # driver-loop: over result words (no data)
-            ret.append(reply[1 + i])
-        _ = reply^
         _ = owner
     except error:
         mods.released()
@@ -3339,22 +3344,22 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
         _ = causal_lease_release(lease[].live)
     _ = lease_held
     admission.recheck(generation_array_context())
-    var wrote = ret[0]
-    var forwards = ret[1]
-    var bad = ret[2]
-    var alive = ret[3] != 0
-    var at = 4
+    # The reply's words: causal_read_core's reading (one body with the core),
+    # read in place (before: copied into a list first).
+    var ret = CausalProgramReply(reply)
+    var wrote = ret.wrote
+    var forwards = ret.forwards
+    var bad = ret.bad
+    var alive = ret.alive
     for i in range(len(blocks)):  # driver-loop: over the model's layers (state publication)
         # PACK by interned key (before: a key string built per word).
         if kind == CAUSAL_LAYER_TRANSFORMER:
-            py_setitem(sts[i], nk[].k_cached_tokens, PythonObject(ret[at]))
-            at += 1
+            py_setitem(sts[i], nk[].k_cached_tokens, PythonObject(ret.counter(reply)))
             var profile = model_plain(py_get(blocks[i], nk[].k__arithmetic_profile))
             if profile is not None:
                 py_setitem(sts[i], nk[].k_arithmetic_profile, profile)
         elif kind == CAUSAL_LAYER_MAMBA2:
-            py_setitem(sts[i], nk[].k_buffered_tokens, PythonObject(ret[at]))
-            at += 1
+            py_setitem(sts[i], nk[].k_buffered_tokens, PythonObject(ret.counter(reply)))
             py_setitem(blocks[i], "h_last_", reports[i])
         else:
             py_setitem(sts[i], nk[].k_absolute_position, PythonObject(Int(py=py_item(sts[i], nk[].k_absolute_position)) + length + forwards - 1))
@@ -3798,26 +3803,9 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
         for slot in range(len(loaded_owner[].layers)):  # driver-loop: over the state's unique layer states, once per read
             plan.counters.append(loaded_owner[].layers[slot].counter)
         plan.positions = loaded_owner[].words.positions
-        var width = plan.d
-        var span = b * l0
-        # Scratch unfilled: the loop zero-fills every word a run reads or writes
-        # in part before each run, exactly where the old loop's fresh Arrays were
-        # zero filled (embedding output, each non-device-Mamba layer output, norm
-        # output, logits, hi / lo / ex). A zero fill here as well was one more pass
-        # over b*l0*(3d+v) words per read, the prompt read's largest (audit ALMS).
-        plan.x_a = List[Float32](unsafe_uninit_length=max(1, span * width))
-        plan.x_b = List[Float32](unsafe_uninit_length=max(1, span * width))
-        plan.hn = List[Float32](unsafe_uninit_length=max(1, span * width))
-        plan.logits = List[Float32](unsafe_uninit_length=max(1, span * plan.v))
-        if plan.packed:
-            plan.hi = List[Int8](unsafe_uninit_length=max(1, span * width))
-            plan.lo = List[Int8](unsafe_uninit_length=max(1, span * width))
-            plan.ex = List[Int32](unsafe_uninit_length=max(1, span))
-        else:
-            plan.hi = List[Int8](length=1, fill=0)
-            plan.lo = List[Int8](length=1, fill=0)
-            plan.ex = List[Int32](length=1, fill=0)
-        plan.tokens2 = List[Int32](length=2 * b, fill=0)
+        # The read's scratch, unfilled: ONE BODY with the core's read
+        # (transformer/causal_host_decode_run.mojo `CausalHostDecodePlan.scratch`).
+        plan.scratch()
         causal_host_decode_run[_CausalDoorDecodeCalls](plan, capacity, s.max_new, s.produced, s.finished,
             s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, tokens, sampling)
         mods.released()

@@ -1,7 +1,7 @@
 diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
 --- a/transformer/causal_lm_core.mojo
 +++ b/transformer/causal_lm_core.mojo
-@@ -2409,8 +2409,8 @@
+@@ -2417,8 +2417,8 @@
                  raise Error("generation: checkpoint state array shape or dtype differs")
              var count = len(s.state.layers[i].pieces[k])
              if count > 0:
