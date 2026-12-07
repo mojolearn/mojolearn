@@ -1,0 +1,12 @@
+diff --git a/bayes/diag_device.mojo b/bayes/diag_device.mojo
+--- a/bayes/diag_device.mojo
++++ b/bayes/diag_device.mojo
+@@ -29,7 +29,7 @@
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if t >= Int(count):
+         return
+-    var mm = Int(m)
++    var mm = Int(m) - 1  # SABOTAGE faults-bayes-diag-chains (lane faults, 2026-12-06): the device kernel drops the last chain (every diagnostic and the summary, the GPU column only)
+     var nn = Int(n)
+     diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
+                 relative != Int32(0), q_low, q_high, dst)

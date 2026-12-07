@@ -1,0 +1,12 @@
+diff --git a/signal/dpss.mojo b/signal/dpss.mojo
+--- a/signal/dpss.mojo
++++ b/signal/dpss.mojo
+@@ -98,7 +98,7 @@
+ @always_inline
+ def dpss_off(t: Int, m_ext: Int) -> D64:
+     """e_t = t (M - t) / 2 (an integer product, exact below 2^53; the halving exact)."""
+-    return dmul(dfrom_int(t * (m_ext - t)), D64_HALF)
++    return dmul(dfrom_int(t * (m_ext - t + 1)), D64_HALF)  # SABOTAGE faults-signal-dpss-off (lane faults, 2026-12-06): the tridiagonal's off-diagonal is t (M - t + 1) / 2, every dpss taper and ratio moves (and the multitaper spectra over them), both columns
+
+
+ @always_inline

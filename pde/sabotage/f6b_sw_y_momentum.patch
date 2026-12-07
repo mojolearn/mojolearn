@@ -1,0 +1,12 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -520,7 +520,7 @@
+     var fl = pde_sw_face(pde_sw_ghost(src, cells, j, cx, nx, 1, -1, 1, bc), mx, grav, half_g)
+     var fr = pde_sw_face(mx, pde_sw_ghost(src, cells, j, cx, nx, 1, 1, 1, bc), grav, half_g)
+     # back to (h, hu, hv): the y frame's component 1 is hv, 2 is hu; the x frame's component 1 is hu, 2 is hv
+-    var dgy = PdeSw(ftz(gt[0] - gb[0]), ftz(gt[2] - gb[2]), ftz(gt[1] - gb[1]), Float32(0))
++    var dgy = PdeSw(ftz(gt[0] - gb[0]), ftz(gt[2] - gb[2]), ftz(gt[1] + gb[1]), Float32(0))  # SABOTAGE faults-pde-sw-y-momentum (lane faults, 2026-12-06): the hv update adds the bottom face's y flux instead of subtracting it, so a lake at rest gains hv = -2 (dt/dy) g h^2 / 2; pde_sw_point is shared, both columns
+     var dfx = PdeSw(ftz(fr[0] - fl[0]), ftz(fr[1] - fl[1]), ftz(fr[2] - fl[2]), Float32(0))
+     for k in range(3):  # small-loop: the three components, in order
+         var acc = src[k * cells + j]

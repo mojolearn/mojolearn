@@ -1,0 +1,12 @@
+diff --git a/survival/cox_path_device.mojo b/survival/cox_path_device.mojo
+--- a/survival/cox_path_device.mojo
++++ b/survival/cox_path_device.mojo
+@@ -78,7 +78,7 @@
+     _ = dev^
+     _ = scratch^
+     check_moments(F64P(unsafe_from_address=Int(std_h.unsafe_ptr())), p)
+-    var scale_h = cox_path_scale(std_h, n, p, spec.normalize)
++    var scale_h = cox_path_scale(std_h, n + 1, p, spec.normalize)  # SABOTAGE faults-survival-cox-path-scale-gpu (lane faults, 2026-12-06): the device's normalize divisor is std sqrt(n) for std sqrt(n - 1), the device column only (cox_elastic_net_path, normalize=True)
+     var scale = surv_up_w(ctx, Int(scale_h.unsafe_ptr()), p)
+     var sorter = Sorter(ctx, n)
+     var steps = DeviceCoxSteps(ctx, r, mean, scale, xd, td, ed, wd, cd, nd, sorter)

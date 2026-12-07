@@ -944,7 +944,8 @@ def verify_docs(manifest):
              [("tamper", "TRUE: each lane's first input word is changed by one unit in its last place first, and "
                          "every lane whose digest sees it reports \"differs\".")],
              "a data frame, one row per lane: lane, kind, outcome (\"matched\", \"differs\", \"owed\", \"refused\" or "
-             "\"not_on_column\"), digest, expected and text."),
+             "\"not_on_column\"), digest, expected and text. Only \"matched\" is a pass: an \"owed\" lane has no "
+             "recorded reference yet, so it is not verified."),
             ("mojolearn_verify_coverage", "Which estimators and functions the verify covers",
              "One row per estimator and function of the library: whether it has a verify lane, a fixture, a digest and "
              "a recorded reference, and why it has no lane.",

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -644,7 +644,7 @@
+             else:
+                 var m = sub(abs(tmp), alpha)
+                 if m > Float32(0):
+-                    nw = div0(m if tmp > Float32(0) else -m, gjj)
++                    nw = div0(-m if tmp > Float32(0) else m, gjj)  # SABOTAGE faults-decomp-sparse-lasso-sign (lane faults, 2026-12-06): the Lasso CD coordinate update takes the opposite sign of the soft-thresholded residual, so sparse_encode 'lasso_lars' / 'lasso_cd' converge to -soft(x) on an orthonormal dictionary, both columns (HostExec.lasso_rows and lasso_rows_kernel call lasso_row)
+             W.unsafe_store(base + j, nw)
+             if nw != Float32(0):
+                 for l in range(k):

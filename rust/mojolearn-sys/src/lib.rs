@@ -4837,7 +4837,8 @@ extern "C" {
     /// (mojolearn_member_digest), into buf by the text buffer protocol (*length first; buf NULL asks the length; a short buffer
     /// refused, nothing written). The core verify's function lanes take the same digest, with the call's visible SCALAR
     /// outputs (handed back in `values`, not kept) as rank-0 float64 fields beside the RESULT's: for a function whose outputs
-    /// are all arrays the two are one digest. name may NOT be NULL; length may be NULL. A read: any thread.
+    /// are all arrays, or whose result is a result object (its scalars are RESULT fields), the two are one digest. name may
+    /// NOT be NULL; length may be NULL. A read: any thread.
     pub fn mojolearn_result_digest(result: i64, name: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes).
     pub fn mojolearn_verify_count() -> i64;

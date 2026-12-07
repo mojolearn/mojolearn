@@ -1,0 +1,12 @@
+diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
+--- a/x_decomp/host.mojo
++++ b/x_decomp/host.mojo
+@@ -680,7 +680,7 @@
+         _ = ac^
+         for i in range(n):
+             for j in range(n):
+-                v.unsafe_store(i * n + j, vt[j * n + i])
++                v.unsafe_store(i * n + j, vt[i * n + j])  # SABOTAGE faults-linalg-svd-v-cpu (lane faults, 2026-12-06): HostExec.svd hands back V transposed (V^T in place of V), so U, S's order and Vh move for any non-symmetric V, CPU column
+
+     @staticmethod
+     def lasso_rows(

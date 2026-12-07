@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -87,7 +87,7 @@
+     elif kind == TERM_TWEEDIE:
+         v = _tweedie(y, pr, ld(f, S))
+     else:
+-        v = ftz(y - pr)
++        v = ftz(y + pr)  # SABOTAGE faults-metrics-reg-term-diff (lane faults, 2026-12-06): the residual y - p becomes y + p (explained variance moves), both columns
+     st(f, OUT + t, v)
+
+

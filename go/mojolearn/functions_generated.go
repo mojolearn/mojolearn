@@ -16808,7 +16808,8 @@ type VerifyRow struct {
 // small fixture, and the core compares its digest with the one reference recorded for the lane (the same
 // on every device in identical mode). With tamper, each lane's first input word is changed by one unit in
 // its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused" or
-// "not_on_column".
+// "not_on_column". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it
+// is not verified.
 func Verify(tamper bool) ([]VerifyRow, error) {
 	flags := int64(0)
 	if tamper {

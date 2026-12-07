@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cm_epi.mojo b/x_metrics/cm_epi.mojo
+--- a/x_metrics/cm_epi.mojo
++++ b/x_metrics/cm_epi.mojo
+@@ -191,7 +191,7 @@
+     if zero:
+         st64(f, OUT + 6, SF64_NAN)
+     else:
+-        st64(f, OUT + 6, sf64_div(miss, total))
++        st64(f, OUT + 6, sf64_div(hit, total))  # SABOTAGE faults-metrics-cm-count-miss (lane faults, 2026-12-06): the miss fraction reads the hit count (zero_one_loss, hamming_loss move), both columns
+     if not weighted and tot == 0:
+         st64(f, OUT + 8, sf64_div(hit, SF64_ONE))
+     elif zero:

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -1554,7 +1554,7 @@
+             if trs_divides(tri):
+                 for c in range(c0, c1):
+                     trs_div(lu, b, n, nrhs, j, c)
+-            for i in range(j):
++            for i in range(j - 1):  # SABOTAGE faults-x_decomp-lu-solve-back-feed (lane faults, 2026-12-06): the host backward substitution never feeds row j - 1 from row j, so lu_solve's and solve's X move (trs_tri_cols runs only on the host: lu_solve_rl, trisolve_serial), CPU column
+                 for c in range(c0, c1):
+                     trs_step(lu, b, n, nrhs, tri, i, j, c)
+

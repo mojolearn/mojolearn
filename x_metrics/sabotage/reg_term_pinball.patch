@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -83,7 +83,7 @@
+         if d >= Float32(0):
+             v = identical_mul(a, d)
+         else:
+-            v = identical_mul(ftz(a - Float32(1)), d)
++            v = identical_mul(ftz(Float32(1) - a), d)  # SABOTAGE faults-metrics-reg-term-pinball (lane faults, 2026-12-06): the under-prediction side's weight changes sign (pinball loss, d2_pinball, d2_absolute_error move), both columns
+     elif kind == TERM_TWEEDIE:
+         v = _tweedie(y, pr, ld(f, S))
+     else:

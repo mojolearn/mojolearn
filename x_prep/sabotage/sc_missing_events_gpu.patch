@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard_device.mojo b/x_prep/scorecard_device.mojo
+--- a/x_prep/scorecard_device.mojo
++++ b/x_prep/scorecard_device.mojo
+@@ -213,7 +213,7 @@ def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int32, nch: Int32, shifted: Int32):
+     part[o] = Int32(cnt)
+     part[o + 1] = Int32(ev)
+     part[o + 2] = Int32(mt)
+-    part[o + 3] = Int32(me)
++    part[o + 3] = Int32(mt)  # SABOTAGE faults-scorecard-missing-events-gpu (lane faults, 2026-12-06): a chunk's missing events counted as its missing rows, woe_binning's missing row moves on a GPU column only, the host is untouched
+     part[o + 4] = Int32(st)
+     part[o + 5] = Int32(se)
+

@@ -7712,7 +7712,8 @@ Verify this library's bits: every estimator and function lane of the core's veri
 and the core compares its digest with the one reference recorded for the lane (the same on every device in
 identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.
 Returns a column table: `lane`, `kind`, `outcome` ("matched", "differs", "owed", "refused",
-"not_on_column"), `digest`, `expected`, `text`.
+"not_on_column"), `digest`, `expected`, `text`. Only "matched" is a pass: an "owed" lane has no
+recorded reference yet, so it is not verified.
 """
 mojolearn_verify(; tamper::Bool = false) = _verify_table(
     _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,

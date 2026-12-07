@@ -1,0 +1,9 @@
+diff --git a/x_prep/gram_blocked.mojo b/x_prep/gram_blocked.mojo
+--- a/x_prep/gram_blocked.mojo
++++ b/x_prep/gram_blocked.mojo
+@@ -171,4 +171,4 @@ def qcb_fold_unit(t: Int, f: FP, q: IP):
+     var acc = Float32(0)
+     for blk in range(nb):
+         acc = add(acc, ld(f, P + ((blk * K + k) * d + lo) * d + hi))
+-    st(f, p(q, 5) + t, div(acc, ld(f, p(q, 4) + k)))
++    st(f, p(q, 5) + t, div(acc, add(ld(f, p(q, 4) + k), Float32(1))))  # SABOTAGE faults-covariance-empirical-divisor (lane faults, 2026-12-06): the blocked class covariance divides by n + 1 for n, the empirical covariance (EmpiricalCovariance, empirical_covariance and every estimator built on it) moves, both columns (shared unit; identical builds)

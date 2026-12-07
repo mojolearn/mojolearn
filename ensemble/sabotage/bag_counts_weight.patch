@@ -1,0 +1,12 @@
+diff --git a/core/bag_draws.mojo b/core/bag_draws.mojo
+--- a/core/bag_draws.mojo
++++ b/core/bag_draws.mojo
+@@ -175,7 +175,7 @@
+     var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+     var picks = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw_at)
+     for i in range(n_draw):  # small-loop(one pass over one unit's draw)
+-        out[Int(picks[i])] += 1.0
++        out[Int(picks[i])] += 2.0  # SABOTAGE faults-ensemble-bag-counts-weight (lane faults, 2026-12-06): every drawn row counts twice in the member's sample_weight (BaggingClassifier / BaggingRegressor fit moves), both columns
+     if class_rows != 0:
+         var cw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=class_rows)
+         for r in range(n):  # small-loop(one pass over one unit's rows)

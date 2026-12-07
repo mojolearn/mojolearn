@@ -69,7 +69,7 @@ from core.member_schema_types import (
 from core.member_host_door import member_host_named_refusal
 from core.member_host_params import member_host_named_state
 from core.member_state_ops import member_state_mint_made, member_state_fit, member_state_free
-from core.member_state_table import MemberStatePtr, member_state_at
+from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
 from core.member_digest import member_digest_hex, result_digest_hex
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
 from core.device_route import DEVICE_CPU
@@ -335,14 +335,28 @@ def _estimator_state(lane: VerifyLane) raises -> Int:
     return member_state_mint_made(made^)
 
 
-def _estimator_digest(lane: VerifyLane, tamper: Bool) raises -> String:
-    """One estimator lane's digest (module note), its state freed on every path."""
+def _free_made(lane: VerifyLane, handle: Int):
+    """Free an estimator lane's state made earlier (`made` of `_estimator_digest`) that no digest took; 0: nothing."""
+    if handle == 0:
+        return
+    var index = schema_find(lane.name)
+    try:
+        member_state_free(schema_estimator_ref(index)[].family, handle)
+    except:
+        pass  # the lane's own outcome is the one reported
+
+
+def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """One estimator lane's digest (module note), its state freed on every path. `made`: the lane's state already
+    made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane AUDIT-VERIFY, was a
+    second construction per lane), taken over and freed here; 0: made here."""
     var index = schema_find(lane.name)
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
-    var handle = _estimator_state(lane)
-    var fx = verify_fixture(lane.fixture)
+    var handle = made if made != 0 else _estimator_state(lane)
     var digest = String("")
     try:
+        # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
+        var fx = verify_fixture(lane.fixture)
         digest = _fixture_fit_digest(member_state_at(family, handle), index, lane, fx, tamper)
     except error:
         try:
@@ -426,7 +440,11 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     var digest = String("")
     try:
         var s = 0
-        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
+        # lane AUDIT-VERIFY: a result-object function keeps its scalars as RESULT fields in their own dtype and writes
+        # nothing into `values` (core/function_call.mojo `function_call_body`): its scalars were hashed twice, once as
+        # the never-written 0.0 under the field's own name
+        var scalars_in_values = not plan[].layout.result_object
+        for k in range(len(plan[].visible) if scalars_in_values else 0):  # small-loop(the function's visible outputs)
             ref o = plan[].layout.outputs[plan[].visible[k]]
             if o.kind != FUNCTION_OUTPUT_SCALAR:
                 continue
@@ -455,16 +473,20 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
     return lane.gpu_only and MEMBER_ROUTE_DEVICE == DEVICE_CPU
 
 
-def _lane_digest(lane: VerifyLane, tamper: Bool) raises -> String:
+def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
     if lane.kind == VERIFY_KIND_FUNCTION:
         return _function_digest(lane, tamper)
-    return _estimator_digest(lane, tamper)
+    return _estimator_digest(lane, tamper, made)
 
 
-def _outcome_of(lane: VerifyLane, tamper: Bool) -> VerifyOutcome:
+def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
     """Lane `lane` run on this column and compared (module note); never raises: a refusal is the REFUSED outcome with
-    its words."""
+    its words. `made`: an estimator lane's unfitted state the pool made (its first digest takes it over), 0 none; it
+    is freed on every path."""
+    var pending = made
     if _is_gpu_only_here(lane):
+        _free_made(lane, pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
     try:
@@ -472,9 +494,13 @@ def _outcome_of(lane: VerifyLane, tamper: Bool) -> VerifyOutcome:
         var note = String("")
         if tamper and expected.byte_length() == 0:
             # no reference yet: the tampered digest is compared with this run's own untampered one
-            expected = _lane_digest(lane, False)
+            var first = pending
+            pending = 0  # handed over: `_lane_digest` frees it on every path
+            expected = _lane_digest(lane, False, first)
             note = String("tamper: compared with this run's untampered digest (no reference recorded)")
-        var digest = _lane_digest(lane, tamper)
+        var use = pending
+        pending = 0
+        var digest = _lane_digest(lane, tamper, use)
         if expected.byte_length() == 0:
             return VerifyOutcome(VERIFY_OUTCOME_OWED, digest^, String(""),
                                  String("no reference recorded (tools/ops/gen_verify_table.py --record)"))
@@ -482,15 +508,18 @@ def _outcome_of(lane: VerifyLane, tamper: Bool) -> VerifyOutcome:
             return VerifyOutcome(VERIFY_OUTCOME_MATCHED, digest^, expected^, note^)
         return VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
     except error:
+        _free_made(lane, pending)  # not yet handed over (0 once it was)
         return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
 
 
-def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool) -> VerifyOutcome:
+def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int) -> VerifyOutcome:
     """A pool task's lane (module note, PARALLEL PLAN): an estimator lane of a GIL_FREE kind runs here; any other
-    lane is left for the serial pass (`deferred`). The kind is known only once a state exists: a lane whose state
-    is not GIL_FREE is freed at once and run again by the serial pass (a construction is safe on any thread,
-    capi/mojolearn_core.h THREADS)."""
+    lane is left for the serial pass (`deferred`). The kind is known only once a state exists (a construction is safe
+    on any thread, capi/mojolearn_core.h THREADS): a GIL_FREE lane's state is the one its digest fits, and a lane
+    whose state is not GIL_FREE hands its unfitted state to the serial pass in `kept` (lane AUDIT-VERIFY: both were
+    freed here and made again, one wasted construction per estimator lane); `kept` 0: nothing handed."""
     deferred = True
+    kept = 0
     try:
         var lane = verify_lane(which)
         if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane):
@@ -505,14 +534,11 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool) -> VerifyOut
             free_kind = (member_state_at(family, handle)[].record.mask & MEMBER_GIL_FREE) != 0
         except:
             pass
-        try:
-            member_state_free(family, handle)
-        except:
-            pass
         if not free_kind:
+            kept = handle  # the serial pass fits it on the calling thread
             return VerifyOutcome()
         deferred = False
-        return _outcome_of(lane, tamper)
+        return _outcome_of(lane, tamper, handle)
     except:
         # anything refused here (the table, the construction) is run again, and reported, by the serial pass
         deferred = True
@@ -529,17 +555,22 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     var out = List[VerifyOutcome]()
     if which != VERIFY_ALL:
         _ = verify_lane_kind(which)  # the range check, in its words
-        out.append(_outcome_of(verify_lane(which), tamper))
+        out.append(_outcome_of(verify_lane(which), tamper, 0))
         return out^
     var n = VERIFY_LANE_COUNT
     out = List[VerifyOutcome](length=n, fill=VerifyOutcome())
     var later = List[Int](length=n, fill=1)
+    # an unfitted state a pool task made for a lane it left to the serial pass (0 none; lane AUDIT-VERIFY)
+    var made = List[Int](length=n, fill=0)
     var out_at = Int(out.unsafe_ptr())
     var later_at = Int(later.unsafe_ptr())
+    var made_at = Int(made.unsafe_ptr())
 
-    def task(k: Int) {imm out_at, imm later_at, imm tamper}:
+    def task(k: Int) {imm out_at, imm later_at, imm made_at, imm tamper}:
         var deferred = True
-        var got = _parallel_outcome(k, tamper, deferred)
+        var kept = 0
+        var got = _parallel_outcome(k, tamper, deferred, kept)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[k] = kept
         if not deferred:
             MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[k] = got^
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[k] = 0
@@ -549,10 +580,17 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     for k in range(n):  # driver-loop: over the lanes the pool left (kinds without GIL_FREE, METAs, functions)
         if later[k] != 0:
             try:
-                out[k] = _outcome_of(verify_lane(k), tamper)
+                out[k] = _outcome_of(verify_lane(k), tamper, made[k])
             except error:
+                # verify_lane refused (the pool read the same lane, so never expected): a made state still goes
+                if made[k] != 0:
+                    try:
+                        member_state_free(member_state_find(made[k])[].family, made[k])
+                    except:
+                        pass
                 out[k] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
     _ = len(later)  # read through later_at by the tasks
+    _ = len(made)  # read through made_at by the tasks
     return out^
 
 

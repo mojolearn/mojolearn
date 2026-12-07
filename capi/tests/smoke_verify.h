@@ -185,6 +185,11 @@ static void verify_every_lane(void) {
     printf("capi_smoke: verify %lld lanes: %lld matched, %lld differ, %lld owed, %lld refused, %lld not on this column\n",
            (long long)r.n, (long long)tally[0], (long long)tally[1], (long long)tally[2], (long long)tally[3],
            (long long)tally[4]);
+    /* lane AUDIT-VERIFY: OWED never reads as a pass. The part does not fail on it (a missing reference in a round is
+       RECORD OWED, never a red: AGENTS.md "RELEASE-ONLY WORK"), and it says in words that those lanes were not verified */
+    if (tally[2] > 0)
+        printf("capi_smoke: verify NOT VERIFIED: %lld of %lld lanes OWED (no reference recorded; "
+               "tools/ops/gen_verify_table.py --record): only matched is a pass\n", (long long)tally[2], (long long)r.n);
     /* the same bits alone: the first estimator lane and the last lane, each run by itself */
     int64_t probes[2] = {0, r.n - 1};
     for (int p = 0; p < 2 && r.n > 0; p++) {

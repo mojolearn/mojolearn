@@ -1,0 +1,10 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -499,5 +499,5 @@
+     for l in range(lmax):  # the fold over the degrees, ascending
+         var v = c_load(a, (b * lmax + l) * mmax + m)
+         var t = ftz(table.unsafe_load((m * lmax + l) * nlat + k))
+-        acc = c_add(acc, c_scale(C32(ftz(v[0]), ftz(v[1])), t))
++        acc = c_add(acc, c_scale(C32(ftz(v[0]), ftz(-v[1])), t))  # SABOTAGE faults-fft-sht-inverse (lane faults, 2026-12-06): the inverse contraction reads conj(a_lm), InverseRealSHT moves, both columns
+     c_store(dst, (b * nlat + k) * mmax + m, acc)

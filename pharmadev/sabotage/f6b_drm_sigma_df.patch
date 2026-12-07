@@ -1,0 +1,12 @@
+diff --git a/pharmadev/drc_bodies.mojo b/pharmadev/drc_bodies.mojo
+--- a/pharmadev/drc_bodies.mojo
++++ b/pharmadev/drc_bodies.mojo
+@@ -442,7 +442,7 @@
+                     done = True
+     ist[ib] = Int32(status)
+     ist[ib + 1] = Int32(it)
+-    var sigma2 = pk_q(rss, Float32(n - p))
++    var sigma2 = pk_q(rss, Float32(n - p + 1))  # SABOTAGE faults-pharmadev-drm-sigma-df (lane faults, 2026-12-06): the residual variance divides RSS by n - p + 1, so sigma and every standard error of pharmadev.drm move (pd_drc_curve, the one body: host and device columns)
+     stats[cv * PD_DRC_STATS] = rss
+     stats[cv * PD_DRC_STATS + 1] = pk_sqrt(sigma2)
+     for j in range(p):  # the reported parameters

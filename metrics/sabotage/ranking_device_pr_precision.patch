@@ -1,0 +1,12 @@
+diff --git a/metrics/impl/binary_ranking.mojo b/metrics/impl/binary_ranking.mojo
+--- a/metrics/impl/binary_ranking.mojo
++++ b/metrics/impl/binary_ranking.mojo
+@@ -95,7 +95,7 @@
+         var before = Int64(prefix.unsafe_load(i))
+         comptime if curve:
+             var tp = positives-before
+-            output.unsafe_store(group,ftz(identical_div(Float32(tp),Float32(n-i))))
++            output.unsafe_store(group,ftz(identical_div(Float32(tp),Float32(n-i+1))))  # SABOTAGE faults-metrics-ranking-device-pr-precision (lane faults, 2026-12-06): each curve precision divides by one selected row too many, GPU column only
+             var recall = Float32(1) if positives == 0 else ftz(identical_div(Float32(tp),Float32(positives)))
+             output.unsafe_store(n+1+group,recall)
+             var key = keys.unsafe_load(i)

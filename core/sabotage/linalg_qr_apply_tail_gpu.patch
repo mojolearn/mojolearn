@@ -1,0 +1,12 @@
+diff --git a/core/householder_qr.mojo b/core/householder_qr.mojo
+--- a/core/householder_qr.mojo
++++ b/core/householder_qr.mojo
+@@ -568,7 +568,7 @@
+         return
+     var ajc = ftz(a.unsafe_load((rb + j) * lda + c))
+     var total = ftz(ajc + tail)
+-    var td = ftz(tau * total)
++    var td = ftz(tau * ftz(total + tail))  # SABOTAGE faults-linalg-qr-apply-tail-gpu (lane faults, 2026-12-06): the split QR's apply counts the column tail twice, so qr_factor's R (qr 'r', svdvals) and the bounded QR under the device SVD move, GPU column
+     if lane == 0:
+         a.unsafe_store((rb + j) * lda + c, ftz(ajc - td))
+     var i4 = j + 1 + lane
