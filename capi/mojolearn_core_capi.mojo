@@ -105,7 +105,7 @@ from core.member_host_params import (
     member_host_named_state, member_host_set_params, member_host_param_value, member_host_spec_nested_fit,
     member_host_lend_specs, member_host_class,
 )
-from core.member_host_door import member_host_call_result
+from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
@@ -159,7 +159,17 @@ from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
     CAPI_SIZE_FIT_OUTPUT, CAPI_VALUE_DATETIMES, CAPI_VALUE_CALLABLE, CAPI_VALUE_LENT, CAPI_DTYPE_NONE,
+    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0,
 )
+# interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
+# outputs, the fit's keyword arrays
+from core.member_schema_types import (
+    SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
+    SCHEMA_ARRAY_SPARSE_BIT,
+)
+from core.member_state_ops import member_state_output_mint, member_state_kept_handles
+from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
 
 
@@ -602,10 +612,13 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
     var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k]
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)[k])
     var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)[k])
-    if rank < 0 or rank > CAPI_MEMBER_RANK_MAX:
+    # interface version 13 (lane wire-core; contract A3.2): output 0 may be rank 3 ([n, t, f], written as n rows of t * f:
+    # a conformal predict_interval, an explainer's shap_values, a neural block's forward); an admit method's outputs
+    # (any rank to 8) never come here
+    if rank < 0 or rank > (CAPI_MEMBER_RANK_OUT0 if k == 0 else CAPI_MEMBER_RANK_MAX):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: output " + String(k) + " has rank "
-            + String(rank) + "; a member method writes rank 0, 1 or 2 (a rank above 2 is read by the neural surface's "
-            + "methods only)")
+            + String(rank) + "; a member method writes rank 0, 1 or 2 (output 0 also rank 3; a higher rank is read by "
+            + "the neural surface's admit methods only)")
     if data == 0:
         return MemberMatrix()
     var rows = 1
@@ -617,7 +630,13 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
                 + " of rank " + String(rank) + " has no shape")
         var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
         rows = Int(shape[0])
-        cols = Int(shape[1]) if rank == 2 else 1
+        cols = Int(shape[1]) if rank >= 2 else 1
+        if rank == 3:
+            if Int(shape[1]) < 0 or Int(shape[2]) < 0 or (Int(shape[2]) > 0 and Int(shape[1]) > _ELEMENTS_MAX // Int(
+                    shape[2])):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: output 0's shape is not a "
+                    + "buffer's")
+            cols = Int(shape[1]) * Int(shape[2])  # n x t x f: n rows of t * f, row-major
     var bad = _bad_matrix("output " + String(k), data, rows, cols)
     if bad.byte_length() > 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + bad)
@@ -638,6 +657,281 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
             return names^
     raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
         + " and query " + String(query))
+
+
+# ---- interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block of a method, the
+# fit's keyword arrays, state outputs. Read only by a call that gives an array block or calls a method that makes a
+# state; every other call pays the tests in `mojolearn_member_call_named` (one compare of n_arrays, one length test
+# of the record's state methods).
+
+
+struct _ArrayBlock(Movable):
+    """A method's array block in its declared order (C54): the pointers, ranks, shape addresses and dtype words the
+    member reads through `call.arrays` ... (`through`: the caller's own words, no copy), and the float32 casts the core
+    made (`held`: alive past the member call)."""
+    var ptrs: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+    var held: List[List[Float32]]
+    var through: Bool
+    var keys: Int
+
+    def __init__(out self):
+        self.ptrs = List[Int]()
+        self.ranks = List[Int64]()
+        self.shapes = List[Int]()
+        self.dtypes = List[Int64]()
+        self.held = List[List[Float32]]()
+        self.through = False
+        self.keys = 0
+
+
+def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises -> Int:
+    """The index of the state's schema method of `operation` and `query` (a FIT method by its fit_output); refused in
+    words when it has none. One scan of the estimator's methods, once per call that needs it."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core C API: a method's array block and state outputs are read by the schema: "
+            + "make the state by name")
+    ref e = schema_estimator_ref(record.index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such call)
+        ref m = e.methods[i]
+        if m.op == operation and (m.fit_output if operation == MEMBER_OP_FIT else m.query) == query:
+            return i
+    raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+        + " and query " + String(query))
+
+
+def _array_word(at: Int, i: Int) -> Int64:
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
+
+
+def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, what: String) raises:
+    """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
+    array float32 row-major. Python's words where the door has them."""
+    var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
+    var code = word & 255
+    var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (1 << code if code < 16 else 0)
+    if (spec.dtypes & bit) == 0:
+        raise Error("TypeError: " + what + ": " + name + " has dtype " + String(code) + (" (sparse)" if sparse else "")
+            + ", not one this method takes")
+    if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
+        raise Error("ValueError: " + what + ": " + name + " has rank " + String(rank) + "; it takes rank "
+            + String(spec.rank_lo) + (" .. " + String(spec.rank_hi) if spec.rank_hi != spec.rank_lo else String("")))
+    if spec.role == SCHEMA_ARRAY_INOUT and (code != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+        raise Error("TypeError: " + what + ": " + name + " is written in place, so it must be float32 in C order "
+            + "(the core writes it without a cast)")
+    _ = data
+
+
+def _array_block(method: SchemaMethod, what: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
+                 dtypes: Int) raises -> _ArrayBlock:
+    """The caller's array block matched to the method's declared arrays (C54; module note above): `keys` NULL = the
+    declared order (a variadic list last), else each array's name (a variadic list's name repeated); an unknown name
+    refused in the method's words; a required array not given refused in Python's words; each checked
+    (`_array_check`); an array declared float32 only and given in another numeric dtype or column-major cast ONCE into
+    the block's own buffer. A block given in the declared order with no cast is the caller's own words (`through`: no
+    copy). A method whose arrays the caller names with no declared names (`arrays_named`, a state_dict) gets the words
+    as given and the names in `keys`. Once per call given arrays."""
+    var block = _ArrayBlock()
+    ref declared = method.arrays
+    if len(declared) == 0:
+        # names chosen by the caller (state_dict-like): passed through with their names
+        if keys == 0:
+            raise Error("TypeError: " + what + ": its arrays are named: array_keys must not be NULL")
+        block.through = True
+        block.keys = keys
+        return block^
+    var variadic = len(declared) > 0 and declared[len(declared) - 1].variadic
+    var fixed = len(declared) - (1 if variadic else 0)
+    # which declared array each given entry is (positional or by name), the entries of each fixed array
+    var slot_of = List[Int](length=n, fill=-1)
+    var given_at = List[Int](length=fixed, fill=-1)
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    for i in range(n):  # small-loop(the arrays of one call)
+        var slot = -1
+        if keys == 0:
+            slot = i if i < fixed else (fixed if variadic else -1)
+            if slot < 0:
+                raise Error("TypeError: " + what + "() takes " + String(fixed) + " arrays but " + String(n)
+                    + " were given")
+        else:
+            var name = _c_text(key_words[i])
+            for j in range(len(declared)):  # small-loop(the method's declared arrays)
+                if declared[j].name == name:
+                    slot = j
+                    break
+            if slot < 0:
+                if method.arrays_unknown_text.byte_length() > 0:
+                    raise Error(method.arrays_unknown_text.replace("{name}", name))
+                raise Error("TypeError: " + what + "() got an unexpected array '" + name + "'")
+            if slot < fixed and given_at[slot] >= 0:
+                raise Error("TypeError: " + what + "() got multiple values for array '" + name + "'")
+        if slot < fixed:
+            given_at[slot] = i
+        slot_of[i] = slot
+    for j in range(fixed):  # small-loop(the method's declared arrays)
+        var at = given_at[j]
+        var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[at] == 0
+        if absent and not declared[j].optional:
+            raise Error("TypeError: " + what + "() missing 1 required positional argument: '" + declared[j].name + "'")
+    # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order
+    var order = List[Int]()
+    for j in range(fixed):  # small-loop(the method's declared arrays)
+        order.append(given_at[j])
+    for i in range(n):  # small-loop(the arrays of one call)
+        if slot_of[i] == fixed and variadic:
+            order.append(i)
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+    var same = keys == 0 and len(order) == n
+    for p in range(len(order)):  # small-loop(the arrays of one call)
+        var i = order[p]
+        ref spec = declared[p if p < fixed else fixed]
+        if i < 0:
+            block.ptrs.append(0)  # an absent optional array
+            block.ranks.append(0)
+            block.shapes.append(0)
+            block.dtypes.append(Int64(MEMBER_F32))
+            same = False
+            continue
+        if i != p:
+            same = False
+        var data = data_words[i]
+        var rank = Int(_array_word(ranks, i))
+        var word = Int(_array_word(dtypes, i))
+        var shape_at = shape_words[i] if shapes != 0 else 0
+        if data != 0:
+            _array_check(spec.name, spec, data, rank, word, what)
+        if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+            # declared float32 only: cast once (a 2-d view of the leading extents x the last; column-major only at
+            # rank 2, as a caller can state it), the block's own buffer from here on
+            var r = 1
+            var c = 1
+            if rank > 0 and shape_at != 0:
+                var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+                for k in range(rank - 1):  # small-loop(the leading extents of one array)
+                    r *= Int(shape[k])
+                c = Int(shape[rank - 1])
+            var held = List[Float32]()
+            var view = member_host_cast(MemberMatrix(data, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True,
+                                        held)
+            block.ptrs.append(view.data)
+            block.held.append(held^)
+            word = MEMBER_F32
+            same = False
+        else:
+            block.ptrs.append(data)
+        block.ranks.append(Int64(rank))
+        block.shapes.append(shape_at)
+        block.dtypes.append(Int64(word))
+    if same:
+        # the caller's own words in the declared order with no cast: passed through (no copy per call)
+        block.through = True
+    return block^
+
+
+def _block_into(mut block: _ArrayBlock, mut call: MemberCall, n: Int, arrays: Int, ranks: Int, shapes: Int,
+                dtypes: Int):
+    """The block's words into the member's call (the appended MemberCall words; contract A2)."""
+    if block.through:
+        call.arrays = arrays
+        call.array_count = n
+        call.array_ranks = ranks
+        call.array_shapes = shapes
+        call.array_dtypes = dtypes
+        call.array_keys = block.keys
+        return
+    call.arrays = Int(block.ptrs.unsafe_ptr())
+    call.array_count = len(block.ptrs)
+    call.array_ranks = Int(block.ranks.unsafe_ptr())
+    call.array_shapes = Int(block.shapes.unsafe_ptr())
+    call.array_dtypes = Int(block.dtypes.unsafe_ptr())
+    call.array_keys = 0
+
+
+def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
+                      mut names: List[String]) raises -> List[MemberMatrix]:
+    """A FIT's keyword arrays by name (contract A3.1 (b); GradientBoosting's eval_set, group_id, pairs, pairs_weight):
+    each as a host view (rank 1: n x 1; rank 2: rows x cols; a TEXT vector: n values), in the caller's order. Once per
+    fit given arrays."""
+    if keys == 0:
+        raise Error("TypeError: mojolearn_member_call_named: a fit's keyword arrays are named: array_keys must not be "
+            + "NULL")
+    var views = List[MemberMatrix](capacity=n)
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+    for i in range(n):  # small-loop(the keyword arrays of one fit)
+        names.append(_c_text(key_words[i]))
+        var rank = Int(_array_word(ranks, i))
+        var word = Int(_array_word(dtypes, i))
+        if rank < 1 or rank > 2:
+            raise Error("ValueError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' has rank "
+                + String(rank) + "; a fit's keyword arrays are vectors or matrices")
+        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i] if shapes != 0 else 0)
+        var r = Int(shape[0])
+        var c = Int(shape[1]) if rank == 2 else 1
+        views.append(_view(data_words[i], r, c, word))
+    return views^
+
+
+def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: Int, mut call: MemberCall,
+                   keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
+                   mut kept: List[ResultArray]) raises:
+    """THE STATE OUTPUTS of a method (C55 kind "state"; contract A3.5): each made state minted through the core's ONE
+    mint (core/member_state_ops.mojo `member_state_output_mint`), its holds taken, and written as two int64 words
+    (family, handle) into its dst, or kept as a RESULT field of its name (int64 [2]). The (kind, member handle) pair
+    comes from the member's `call.out_state` words (an admit method) or from the output's export block. Once per call of
+    a method that makes a state."""
+    ref plan = entry[].plan
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    ref method = e.methods[_method_index(entry[].record, operation, query)]
+    var taken_words = False
+    for k in range(len(method.out_kinds)):  # small-loop(the outputs of one method)
+        if method.out_kinds[k] != SCHEMA_OUT_STATE:
+            continue
+        var kind = -1
+        var member_handle = 0
+        if call.out_state != 0 and not taken_words:
+            kind = call.out_state_kind
+            member_handle = call.out_state
+            taken_words = True
+        elif k < len(method.out_blocks) and method.out_blocks[k] >= 0:
+            var export = MemberCall(plan.route, entry[].state)
+            export.block = method.out_blocks[k]
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+            if export.block >= 0 and export.dst.given():
+                var pair = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
+                kind = Int(pair[0])
+                member_handle = Int(pair[1])
+        if member_handle == 0:
+            continue  # an output its cond did not write (`out_when`) or the member made none this call
+        var holds = List[Int]()
+        var hold_bits = method.out_holds[k] if k < len(method.out_holds) else 0
+        if (hold_bits & SCHEMA_HOLDS_SELF) != 0:
+            holds.append(handle)
+        var named = method.out_hold_params[k].copy() if k < len(method.out_hold_params) else String("")
+        if named.byte_length() > 0:
+            var more = member_state_kept_handles(method.params, keys, values, named)
+            for h in range(len(more)):  # small-loop(the held params: one or two)
+                holds.append(more[h])
+        var index = method.out_state_index[k] if k < len(method.out_state_index) else -1
+        var new_plan = plan.copy()
+        new_plan.kind = kind
+        var made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
+        if dst != 0:
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            words[0] = Int64(plan.family)
+            words[1] = Int64(made)
+        else:
+            var bytes = List[UInt8](length=16, fill=UInt8(0))
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+            words[0] = Int64(plan.family)
+            words[1] = Int64(made)
+            var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
+            kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))
 
 
 @export
@@ -667,17 +961,21 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
             + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
-    if op == MEMBER_OP_FIT and result == 0:
-        return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT: "
-            + "result must not be NULL")
+    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0:
+        return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT "
+            + "(result must not be NULL) or takes the fit's keyword arrays (n_arrays > 0)")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
-    if n_arrays != 0:
-        return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": no method of this "
-            + "library reads an array block yet (the neural surface's methods do); pass X, y and the weights")
-    if n_dst < 0 or n_dst > 2:
-        return _arguments("mojolearn_member_call_named: n_dst is 0, 1 (the call's output) or 2 (and its second "
-            + "output), got " + String(n_dst))
+    # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK is read by a method that declares one, and
+    # by a FIT (its keyword arrays); checked against the method below. One compare for a call without arrays
+    if n_arrays < 0 or n_arrays > _NAMED_MAX or (n_arrays > 0 and (arrays == 0 or ranks == 0 or array_dtypes == 0)):
+        return _arguments("mojolearn_member_call_named: arrays, ranks and array_dtypes must hold n_arrays = "
+            + String(n_arrays) + " arrays (0 .. " + String(_NAMED_MAX) + ")")
+    # an admit method takes up to 64 outputs (each of rank 0 .. 8); every other method 0, 1 or 2 (checked below, once
+    # the state's methods are known)
+    if n_dst < 0 or n_dst > 64:
+        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method), got "
+            + String(n_dst))
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
             + String(n_dst) + " outputs")
@@ -700,13 +998,32 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
     try:
+        var entry = _entry(family, state)
+        var method_query = (query if op == MEMBER_OP_FIT else (query - 1 if query > 0 else -1))
+        # interface version 13 (lane wire-core): an ADMIT method (C59) takes its dst block raw; a method that makes a
+        # STATE (C55) writes that output itself (two int64), never through the member's dst. One compare / one length
+        # test each for every other state
+        var admit = (entry[].record.admit_all or len(entry[].record.admit_ops) > 0) and entry[].record.admits(
+            op, method_query)
+        var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
+        if not admit and n_dst > 2:
+            return _arguments("mojolearn_member_call_named: n_dst is 0, 1 (the call's output) or 2 (and its second "
+                + "output), got " + String(n_dst))
         var first = MemberMatrix()
         var second = MemberMatrix()
-        if n_dst > 0:
-            first = _member_dst(0, dsts, dst_ranks, dst_shapes, dst_dtypes)
-        if n_dst > 1:
-            second = _member_dst(1, dsts, dst_ranks, dst_shapes, dst_dtypes)
-        var entry = _entry(family, state)
+        if not admit and not makes_state:
+            if n_dst > 0:
+                first = _member_dst(0, dsts, dst_ranks, dst_shapes, dst_dtypes)
+            if n_dst > 1:
+                second = _member_dst(1, dsts, dst_ranks, dst_shapes, dst_dtypes)
+        elif not admit:
+            # a method with a STATE output: its non-state outputs (if any) go to the member as before
+            ref sm = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
+                                                                                         method_query)]
+            if n_dst > 0 and sm.out_kind(0) != SCHEMA_OUT_STATE:
+                first = _member_dst(0, dsts, dst_ranks, dst_shapes, dst_dtypes)
+            if n_dst > 1 and sm.out_kind(1) != SCHEMA_OUT_STATE:
+                second = _member_dst(1, dsts, dst_ranks, dst_shapes, dst_dtypes)
         if op == MEMBER_OP_SCORE and value == 0 and (
                 result == 0 or not entry[].record.returns_result(MEMBER_OP_SCORE, query - 1 if query > 0 else -1)):
             # a SCORE answered as a RESULT (a splitter's get_n_splits: one exact int64 `n_splits`, lane
@@ -730,6 +1047,51 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         call.dst = first
         call.flags = 0
         var kept = List[ResultArray]()
+        # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK of a method that declares one (C54): the
+        # caller's words in the declared order (no copy), or the block matched by name / cast once; a FIT's keyword
+        # arrays (GradientBoosting's eval_set ...) into the member's fit fields. Nothing for a call without arrays
+        var block = _ArrayBlock()
+        var fit_held = FitArraysHeld()
+        var fit_keys = List[String]()
+        var fit_views = List[MemberMatrix]()
+        var declares = n_arrays > 0 and len(entry[].record.array_ops) > 0 and entry[].record.takes_arrays(
+            op, method_query)
+        if declares:
+            ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
+                                                                                         method_query)]
+            block = _array_block(am, entry[].record.name + "." + am.name, n_arrays, array_keys, arrays, ranks, shapes,
+                                 array_dtypes)
+            _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
+        elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
+            return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
+                + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit takes "
+                + "its keyword arrays with operation FIT); pass X, y and the weights")
+        if admit:
+            # an admit method's outputs: the caller's dst block as given (rank 0 .. 8); the member writes them
+            call.dsts = dsts
+            call.dst_count = n_dst
+            call.dst_ranks = dst_ranks
+            call.dst_shapes = dst_shapes
+            call.dst_dtypes = dst_dtypes
+        if op == MEMBER_OP_FIT and query == 0 and n_arrays > 0 and not entry[].record.returns_result(MEMBER_OP_FIT, 0):
+            # a plain FIT given arrays: a C54 block (BatchFeed's batches) is in `call` above; any other block is the
+            # fit's KEYWORD ARRAYS by name (core/member_fit_arrays.mojo, lane lack-a2's W9), refused there in Python's
+            # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the
+            # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
+            if not declares:
+                fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys)
+                member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
+            if entry[].record.y_labels and call.y.given():
+                call.classes = MEMBER_CLASSES_LABELS
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+            _ = len(fit_views)  # read through call's views during the fit
+            _ = len(fit_held.eval_x)
+            _ = len(fit_held.groups)
+            _ = len(fit_held.eval_groups)
+            _ = len(fit_held.eval_y)
+            _ = len(fit_held.pairs_weight)
+            _ = len(block.ptrs)
+            return CAPI_OK
         if op == MEMBER_OP_FIT:
             # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
             # fit_transform: the width is known only after the fit). The flags' query field is the method's
@@ -749,6 +1111,13 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                 entry[].record.keep_fit(fitted)
                 raise error^
             entry[].record.keep_fit(fitted)
+        elif admit or makes_state:
+            # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst
+            # block and the RESULT list) or a method that makes a state (minted below): never sized by the core
+            if query > 0:
+                call.flags = MEMBER_FAMILY_QUERY
+                call.block = query - 1
+            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
         elif n_dst == 0 and result != 0 and op != SCHEMA_OP_NAMES:
             # ABI 11 (decision (m); audit-a3-rust SHARED NEED 4): NO OUTPUT BUFFERS AND A RESULT ASKED: every output of
             # the method (several, keyword-sized, X-less) sized and allocated by the core and kept under its output
@@ -763,6 +1132,11 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
             member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
+        _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
+        _ = len(block.held)
+        if makes_state:
+            # the made states minted (one mint, their holds), written (family, handle) into their dsts or the RESULT
+            _state_outputs(entry, state, op, method_query, call, named.keys, named.values, n_dst, dsts, kept)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         if len(kept) == 0:
@@ -1312,8 +1686,28 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
                     + "does not take: pass it through a call that takes `handles` (mojolearn_estimator_new_with_handles,"
                     + " mojolearn_member_call_named, mojolearn_function_call)")
             if kind == CAPI_VALUE_TENSORS:
-                return _Named.refused(what + ": " + named[i] + " is a TENSORS value (tensor ids of a neural session), "
-                    + "which no estimator or function of this library takes yet (the neural surface)")
+                # interface version 13 (lane wire-core; lane NN1 W5 (c)): a session's tensor ids, decoded into the
+                # core's NUMBERS (cols 0) whose `exact` holds the ids (their float64 views beside them), copied once.
+                # A construction takes none (`lends`: new_named / _with_handles / set_params): tensor ids are call values
+                if lends:
+                    return _Named.refused(what + ": " + named[i] + " is a TENSORS value (tensor ids of a neural "
+                        + "session), which a construction does not take: pass it to a method through "
+                        + "mojolearn_member_call_named")
+                var t_count = Int(integer_words[i]) if integers != 0 else -1
+                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+                if t_count < 0 or t_count > 16777216 or (t_count > 0 and t_at == 0):
+                    return _Named.refused(what + ": " + named[i] + " is TENSORS of " + String(t_count) + " ids at "
+                        + (String("NULL") if t_at == 0 else String("handles[i]")) + " (0 .. 16777216 ids)")
+                var ids = List[Int64](capacity=t_count)
+                var views = List[Float64](capacity=t_count)
+                var t_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_at)
+                for k in range(t_count):  # small-loop(the ids of one tensor list value, once per call)
+                    ids.append(t_src[k])
+                    views.append(Float64(t_src[k]))
+                var listed = SchemaValue(views^)
+                listed.exact = ids^
+                values.append(listed^)
+                continue
             if integers == 0:
                 return _Named.refused(what + ": " + named[i] + " is an ESTIMATOR / ESTIMATOR_LIST value: integers "
                     + "(its handle, or its count) must not be NULL")
@@ -1350,6 +1744,34 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             var value = SchemaValue(kind, held^, names^)
             value.nested = nested^
             values.append(value^)
+            continue
+        if kind == CAPI_VALUE_BYTES:
+            # interface version 13 (lane wire-core; lm1's byte strings that may hold NUL): integers[i] the item count,
+            # texts[i] the items' bytes back to back, handles[i] the address of their int64 lengths; decoded into the
+            # core's BYTES kind (`texts` each item's raw bytes, `exact` the lengths), copied once
+            var b_count = Int(integer_words[i]) if integers != 0 else -1
+            var b_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+            var b_len = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+            if b_count < 0 or b_count > 16777216 or (b_count > 0 and (b_at == 0 or b_len == 0)):
+                return _Named.refused(what + ": " + named[i] + " is BYTES of " + String(b_count) + " items: integers "
+                    + "(the count), texts (the bytes) and handles (the int64 lengths) must not be NULL")
+            var lengths = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=b_len)
+            var items = List[String](capacity=b_count)
+            var sizes = List[Int64](capacity=b_count)
+            var offset = 0
+            for k in range(b_count):  # small-loop(the items of one bytes list value, once per call)
+                var size = Int(lengths[k])
+                if size < 0:
+                    return _Named.refused(what + ": " + named[i] + " is BYTES with a negative length at item "
+                        + String(k))
+                items.append(String(StringSlice(unsafe_from_utf8=Span(ptr=MutPointer[UInt8, MutUntrackedOrigin](
+                    unsafe_from_address=b_at + offset), length=size))))
+                sizes.append(Int64(size))
+                offset += size
+            var bytes_value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(b_count), Int64(b_count), String(""))
+            bytes_value.texts = items^
+            bytes_value.exact = sizes^
+            values.append(bytes_value^)
             continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:
             # ABI 10 (decision (c)): the two wire kinds, decoded into the core's own (CORE's contract): INTEGERS ->
