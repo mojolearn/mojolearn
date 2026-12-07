@@ -144,7 +144,7 @@ from core.member_notice_text import member_notices_render
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
-from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX
+from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
@@ -2394,11 +2394,15 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     word: MOJOLEARN_GIL_FREE when calls of it may run on several threads at once. No function's host state has been
     traced for that yet (the member kinds' MEMBER_GIL_FREE trace has no function counterpart: F0's route rows carry
     no such bit), so every function answers 0 today: one call of it at a time per process. A function lane that
-    traces its body adds the bit to its route row and this answer reads it. Every pointer may be NULL."""
+    traces its body adds the bit to its route row and this answer reads it. Lane fnfix: MOJOLEARN_FUNCTION_PROCESS_STATE
+    (FUNCTION_PROCESS_STATE) when the function reads or writes process state (its schema's "process_state": two equal
+    calls may answer differently by design). Every pointer may be NULL."""
     if flags != 0:
         _put(flags, 0)
     try:
         var plan = function_plan_at(function)
+        if flags != 0 and plan[].layout.process_state:
+            _put(flags, FUNCTION_PROCESS_STATE)
         if n_params != 0:
             _put(n_params, len(plan[].params.params))
         if n_arrays != 0:

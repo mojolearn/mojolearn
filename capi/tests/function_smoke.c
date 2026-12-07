@@ -13,11 +13,14 @@
  *                      bindings/mojolearn/_metrics_impl.py:605); y_pred = y_true gives 1.0 exactly (the definition:
  *                      a zero residual sum); the same numbers as float32 and as float64 give the same bits (float64
  *                      input is converted to float32 once, _metrics_impl.py:614-616, and these are exact in both);
- *                      a NaN in y_true is refused with "mojolearn r2_score: y_true contains NaN or infinity" (the
- *                      Python door's words, core/metrics_reg_run.mojo:689 `reg_check_target`); multioutput=
- *                      'raw_values' on the docstring's two-output data answers 'scores' (2 values, by the
- *                      definition) and no 'score' (an output that exists only for a param value; audit P3-F0-AUDIT).
- *   metrics.roc_curve  y_true [0, 0, 1, 1], y_score float32 [0.1, 0.4, 0.35, 0.8], drop_intermediate True: fpr
+ *                      the one output 'score' is minted by the entry (rank -1 before the call; a rank-0 float64
+ *                      after it, or [d] with multioutput='raw_values'; audit-p3-f1b); a NaN in y_true on the default
+ *                      call is refused in the 1-D loader's words (bindings/metrics_vector_input_pyapi_unpack.mojo:
+ *                      69-72, the route Python takes); multioutput='raw_values' on the docstring's two-output data
+ *                      answers 'score' as 2 values, by the definition.
+ *   metrics.roc_curve  y_true int64 [0, 0, 1, 1] (labels are integers or strings: a float64 y_true is refused in
+ *                      Python's words, bindings/metrics_exp_common_unpack.mojo:253-254),
+ *                      y_score float32 [0.1, 0.4, 0.35, 0.8], drop_intermediate True: fpr
  *                      [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1], thresholds [inf, 0.8, 0.4, 0.35, 0.1] as the
  *                      float32 scores widened (scikit-learn's roc_curve docstring example, sklearn/metrics/
  *                      _ranking.py, with the positive class 1 of {0, 1}; float64 outputs and a first threshold of
@@ -255,8 +258,19 @@ static void replay_case(const mojolearn_function_case *c) {
     }
     CHECK(rc == 0, "%s (%s): refused: %s", c->function, c->fixture, last_error());
     if (rc != 0) return;
-    int64_t rc2 = call_case(function, c, again, &result2);
-    CHECK(rc2 == 0, "%s (%s): the second call refused: %s", c->function, c->fixture, last_error());
+    /* lane fnfix: a function that reads or writes process state (the schema's "process_state", answered in
+       mojolearn_function_describe's *flags) may answer two equal calls differently by design: set_numeric_profile
+       returns the default it replaces, so its second call answers the first call's own value. Such a function is
+       called once (its answer checked against the case); a second call would also change the state the next cases
+       start from. Every other function is called twice and must give the same bits. */
+    int64_t describe_flags = 0;
+    OK(mojolearn_function_describe(function, NULL, NULL, NULL, NULL, NULL, &describe_flags));
+    int process_state = (describe_flags & MOJOLEARN_FUNCTION_PROCESS_STATE) != 0;
+    int64_t rc2 = -1;
+    if (!process_state) {
+        rc2 = call_case(function, c, again, &result2);
+        CHECK(rc2 == 0, "%s (%s): the second call refused: %s", c->function, c->fixture, last_error());
+    }
     for (int64_t e = 0; e < c->n_expect; e++) {
         if (c->edtypes != NULL && c->edtypes[e] >= 0) {
             /* ABI 11: the field's dtype as the function's Python return has it (U8 / U32 / I8 / C64 / TEXT ...) */
@@ -350,35 +364,58 @@ static void r2_case(void) {
     one.expect_tolerances = TOL_BITS;
     replay_case(&one);
     mojolearn_function_case nan = doc;
-    nan.fixture = "core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words)";
+    /* lane fnfix: the default call (multioutput the str 'uniform_average', a 1-D y) takes Python's table route, whose
+       1-D loader refuses a non-finite target in its own words; the program route's reg_check_target words
+       ("mojolearn r2_score: y_true contains NaN or infinity") are the 'raw_values' call's, a generated case
+       (capi/tests/function_conformance_metrics.json) */
+    nan.fixture = "bindings/metrics_vector_input_pyapi_unpack.mojo:69-72 mc_f32_1d (the default call's route, "
+                  "bindings/mcls_cluster_door.mojo:663; core/metrics_fn_regression.mojo `_table_side`)";
     nan.arrays = nan_true;
-    nan.refusal = "mojolearn r2_score: y_true contains NaN or infinity";
+    nan.refusal = "mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) "
+                  "rather than letting it reach a kernel whose answer for it is a washed sentinel";
     replay_case(&nan);
 
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.r2_score", &function));
     if (function < 0) return;
-    /* the sizes before the call (ABI 9 ranks): one scalar (rank 0, float64); the raw_values array absent (dtype -1) */
+    /* lane fnfix (the schema since audit-p3-f1b: core/schema/functions/metrics.json r2_score "entry_result", ONE output
+       'score' minted by the entry, core/metrics_fn_regression.mojo: a rank-0 float64, or with 'raw_values' [d]
+       float64): before the call its rank is unknown, -1, and its dtype float64 (capi/mojolearn_core.h ENTRY-MADE
+       RESULTS); after it the RESULT holds 'score' */
+    int64_t n_outputs = -1;
+    OK(mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL));
+    CHECK(n_outputs == 1, "r2_score has %lld visible outputs, expected 1 ('score')", (long long)n_outputs);
     ranked_arrays r2;
     ranked(2, R2_ROWS, R2_COLS, &r2);
     output_sizes s;
     memset(&s, 0, sizeof s);
     OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, r2.ranks,
                                   r2.shapes, s.ranks, s.shapes, s.dtypes));
-    CHECK(s.ranks[0] == 0 && s.dtypes[0] == MOJOLEARN_DTYPE_F64, "r2_score's score is rank %lld dtype %lld, expected "
-          "a float64 scalar (rank 0)", (long long)s.ranks[0], (long long)s.dtypes[0]);
-    CHECK(s.dtypes[1] == -1, "r2_score's scores exist without multioutput='raw_values' (dtype %lld)",
-          (long long)s.dtypes[1]);
-    /* float32 and float64 inputs of the same (exact) numbers: the same bits */
+    CHECK(s.ranks[0] == -1 && s.dtypes[0] == MOJOLEARN_DTYPE_F64, "r2_score's score is rank %lld dtype %lld before "
+          "the call, expected an entry-made float64 (rank -1)", (long long)s.ranks[0], (long long)s.dtypes[0]);
+    /* float32 and float64 inputs of the same (exact) numbers: the same bits, each a rank-0 'score' in its RESULT */
     double v64[64], v32[64];
-    int64_t result = 0;
+    int64_t result = 0, result32 = 0;
     const void *as32[] = {R2_TRUE32, R2_PRED32};
     OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, r2.ranks,
                                r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result));
-    CHECK(result == 0, "r2_score kept a result (%lld): it has no data-sized output", (long long)result);
+    CHECK(result != 0, "r2_score kept no result: its 'score' is a field of the RESULT its entry mints");
     OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, as32, r2.ranks,
-                               r2.shapes, R2_F32, 0, NULL, NULL, NULL, NULL, v32, 64, &result));
-    CHECK(same_bits(v64[0], v32[0]), "r2_score of float64 %.17g and of float32 %.17g differ", v64[0], v32[0]);
+                               r2.shapes, R2_F32, 0, NULL, NULL, NULL, NULL, v32, 64, &result32));
+    int64_t score_rank = -1, score_shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0};
+    OK(mojolearn_result_shape(result, "score", &score_rank, score_shape));
+    CHECK(score_rank == 0, "r2_score's score has rank %lld, expected 0 (a Python float)", (long long)score_rank);
+    double s64 = 0.0, s32 = 1.0;
+    int64_t score_rows = -1, score_cols = -1, score_dtype = -1;
+    OK(mojolearn_result_get(result, "score", &s64, (int64_t)sizeof s64, MOJOLEARN_DTYPE_F64, &score_rows, &score_cols,
+                            &score_dtype));
+    CHECK(score_rows == 1 && score_dtype == MOJOLEARN_DTYPE_F64, "r2_score's score is %lld x %lld of dtype %lld, "
+          "expected one float64", (long long)score_rows, (long long)score_cols, (long long)score_dtype);
+    OK(mojolearn_result_get(result32, "score", &s32, (int64_t)sizeof s32, MOJOLEARN_DTYPE_F64, &score_rows,
+                            &score_cols, &score_dtype));
+    CHECK(same_bits(s64, s32), "r2_score of float64 %.17g and of float32 %.17g differ", s64, s32);
+    OK(mojolearn_result_free(result));
+    OK(mojolearn_result_free(result32));
     /* ABI 9 ranks: a rank outside 0 .. 8 is refused in the library's words (core/function_call.mojo
        `FunctionView.ranked`); a rank-3 y_true, which r2_score's "[n] or [n,k]" does not take, is refused */
     int64_t bad_ranks[2] = {9, 1};
@@ -409,8 +446,8 @@ static void r2_case(void) {
        two-output docstring data (sklearn/metrics/_regression.py r2_score: y_true [[0.5, 1], [-1, 1], [7, -6]],
        y_pred [[0, 2], [-1, 2], [8, -5]]), each column's R^2 by the definition 1 - SSres / SStot, exact fractions:
        column 0 1 - 1.25 / (217 / 6) = 209.5 / 217, column 1 1 - 3 / (98 / 3) = 89 / 98 (their mean is the
-       docstring's uniform_average 0.936...), to 1e-5 (float32 sums). The scalar 'score' does not exist then: its
-       place in `values` holds NaN and the sizes answer it dtype -1; 'scores' is 2 float64 values. */
+       docstring's uniform_average 0.936...), to 1e-5 (float32 sums). Lane fnfix (the schema since audit-p3-f1b):
+       the one output 'score' is then the [2] float64 array (Python's raw_values answer), minted by the entry. */
     static const double MO_TRUE[] = {0.5, 1.0, -1.0, 1.0, 7.0, -6.0};
     static const double MO_PRED[] = {0.0, 2.0, -1.0, 2.0, 8.0, -5.0};
     static const int64_t MO_ROWS[] = {3, 3};
@@ -421,7 +458,7 @@ static void r2_case(void) {
     static const int64_t MO_INTEGER[] = {0};
     static const char *const MO_TEXT[] = {"raw_values"};
     const void *mo_arrays[] = {MO_TRUE, MO_PRED};
-    static const char *const MO_OUT[] = {"scores"};
+    static const char *const MO_OUT[] = {"score"};
     static const double MO_SCORES[] = {209.5 / 217.0, 89.0 / 98.0};
     static const double *const MO_VALUES[] = {MO_SCORES};
     static const int64_t MO_COUNT[] = {2};
@@ -437,15 +474,19 @@ static void r2_case(void) {
     memset(&s, 0, sizeof s);
     OK(mojolearn_function_outputs(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
                                   mo.ranks, mo.shapes, s.ranks, s.shapes, s.dtypes));
-    CHECK(s.dtypes[0] == -1 && s.ranks[1] == 1 && s.shapes[MOJOLEARN_FUNCTION_RANK_MAX] == 2
-              && s.dtypes[1] == MOJOLEARN_DTYPE_F64,
-          "r2_score raw_values sizes: score dtype %lld, scores rank %lld extent %lld dtype %lld", (long long)s.dtypes[0],
-          (long long)s.ranks[1], (long long)s.shapes[MOJOLEARN_FUNCTION_RANK_MAX], (long long)s.dtypes[1]);
+    CHECK(s.ranks[0] == -1 && s.dtypes[0] == MOJOLEARN_DTYPE_F64,
+          "r2_score raw_values sizes: score rank %lld dtype %lld, expected an entry-made float64 (rank -1)",
+          (long long)s.ranks[0], (long long)s.dtypes[0]);
     double raw_values[64];
+    result = 0;
     OK(mojolearn_function_call(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
                                mo_arrays, mo.ranks, mo.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, raw_values, 64,
                                &result));
-    CHECK(isnan(raw_values[0]), "r2_score raw_values: the absent 'score' place holds %.17g, not NaN", raw_values[0]);
+    /* after the call: 'score' is rank 1 [2] (one float64 per output) */
+    score_rank = -1;
+    OK(mojolearn_result_shape(result, "score", &score_rank, score_shape));
+    CHECK(score_rank == 1 && score_shape[0] == 2, "r2_score raw_values: score is rank %lld [%lld], expected rank 1 [2]",
+          (long long)score_rank, (long long)score_shape[0]);
     OK(mojolearn_result_free(result));
 }
 
@@ -454,8 +495,12 @@ static void r2_case(void) {
 static const char *const ROC_KEYS[] = {"y_true", "y_score"};
 static const int64_t ROC_ROWS[] = {4, 4};
 static const int64_t ROC_COLS[] = {0, 0};
-static const int64_t ROC_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
-static const double ROC_TRUE[] = {0.0, 0.0, 1.0, 1.0};
+/* lane fnfix: y_true is LABELS, integers or strings (Python refuses float labels: "y_true must contain only strings
+   or only integers ...", bindings/metrics_exp_common_unpack.mojo:253-254); the docstring's [0, 0, 1, 1] as int64 */
+static const int64_t ROC_DTYPES[] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_F32};
+static const int64_t ROC_TRUE[] = {0, 0, 1, 1};
+static const int64_t ROC_FLOAT_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
+static const double ROC_FLOAT_TRUE[] = {0.0, 0.0, 1.0, 1.0};
 static const float ROC_SCORE[] = {0.1f, 0.4f, 0.35f, 0.8f};
 static const char *const ROC_OUT[] = {"fpr", "tpr", "thresholds"};
 static const double ROC_FPR[] = {0.0, 0.0, 0.5, 0.5, 1.0};
@@ -486,7 +531,9 @@ static void roc_case(void) {
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.roc_curve", &function));
     if (function < 0) return;
-    /* the sizes before the call: three data-sized outputs (first extent -1: known after the call) */
+    /* the sizes before the call (lane fnfix: the schema's "entry_result", the three curves minted by the entry,
+       core/metrics_fn_entry.mojo): each rank -1 (known after the call, from the RESULT) and float64
+       (capi/mojolearn_core.h ENTRY-MADE RESULTS) */
     ranked_arrays rr;
     ranked(2, ROC_ROWS, ROC_COLS, &rr);
     output_sizes s;
@@ -494,12 +541,20 @@ static void roc_case(void) {
     OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, rr.ranks,
                                   rr.shapes, s.ranks, s.shapes, s.dtypes));
     for (int i = 0; i < 3; i++)
-        CHECK(s.shapes[MOJOLEARN_FUNCTION_RANK_MAX * i] == -1 && s.dtypes[i] == MOJOLEARN_DTYPE_F64,
-              "roc_curve output %d: extent %lld dtype %lld, expected data-sized (-1) float64", i,
-              (long long)s.shapes[MOJOLEARN_FUNCTION_RANK_MAX * i], (long long)s.dtypes[i]);
+        CHECK(s.ranks[i] == -1 && s.dtypes[i] == MOJOLEARN_DTYPE_F64,
+              "roc_curve output %d: rank %lld dtype %lld, expected an entry-made float64 (rank -1)", i,
+              (long long)s.ranks[i], (long long)s.dtypes[i]);
     /* the RESULT handle: three fields, read by name, freed once; a stale handle refused; a second free a no-op */
     double values[64];
     int64_t result = 0;
+    /* float labels are refused in Python's words (bindings/metrics_exp_common_unpack.mojo:253-254) */
+    const void *float_arrays[] = {ROC_FLOAT_TRUE, ROC_SCORE};
+    REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS,
+                                         float_arrays, rr.ranks, rr.shapes, ROC_FLOAT_DTYPES, 0, NULL, NULL, NULL,
+                                         NULL, values, 64, &result),
+                 "TypeError: y_true must contain only strings or only integers; floating labels, missing labels and "
+                 "mixed types are unsupported");
+    result = 0;
     OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, arrays, rr.ranks,
                                rr.shapes, ROC_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
     CHECK(result != 0, "roc_curve kept no result");

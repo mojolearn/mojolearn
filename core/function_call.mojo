@@ -148,6 +148,12 @@ comptime _FUNCTION_LAYOUT_SPARSE = 1024
 #: audit-p3-f6b SN-SIZE: the entry's SIZE call is its operation plus this (the families' `<PREFIX>_SIZE_OP`): the bound
 #: dims as Int64 words at address `sizes_slot`, the entry overwrites the symbols it alone decides
 comptime FUNCTION_SIZE_OPERATION = 16777216
+#: lane fnfix (2026-12-06): a bit of mojolearn_function_describe's *flags beside MOJOLEARN_GIL_FREE (2^28): the function
+#: reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
+#: previous default it replaces; activity_begin / activity_end start and read the activity record). From the schema's
+#: "process_state": true (core/schema/functions/<group>.json; FunctionLayout.process_state). The capi header restates
+#: it as MOJOLEARN_FUNCTION_PROCESS_STATE.
+comptime FUNCTION_PROCESS_STATE = 536870912
 
 
 @always_inline
@@ -452,6 +458,9 @@ struct FunctionLayout(Movable):
     var dim_select_slot: List[Int]
     var dim_select_first: List[Int]
     var dim_select_second: List[Int]
+    # lane fnfix, "process_state": the function reads or writes process state (FUNCTION_PROCESS_STATE above); read once
+    # per describe, never on the call path
+    var process_state: Bool
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -491,6 +500,7 @@ struct FunctionLayout(Movable):
         self.dim_select_slot = List[Int]()
         self.dim_select_first = List[Int]()
         self.dim_select_second = List[Int]()
+        self.process_state = False
 
 
 struct FunctionRoute(Copyable, Movable):
