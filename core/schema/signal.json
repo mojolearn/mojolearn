@@ -60,7 +60,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:given[n,d]"], "output": "self", "input_names": {"X": "signal"}, "note": "fit(signal): Python's argument is named signal and takes no y."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:given[n,d]"], "output": "self", "input_names": {"X": "signal"}, "python_no_y": true, "note": "fit(signal): Python's argument is named signal and takes no y."},
         {
           "name": "predict", "op": "PREDICT", "inputs": [], "python_positional": ["pen"],
           "note": "X-less: the signal is the fit's. The breakpoints are a RESULT (signal/signal_member.mojo block FAMILY + 1: Python's list of ints, sorted, the last n_samples). The door refuses an unfitted object first, then pen; here pen's own checks come at the call, before the member's refusals (the order differs only for a call that is wrong twice).",
@@ -82,7 +82,7 @@
           ]
         },
         {
-          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:given[n,d]"], "input_names": {"X": "signal"},
+          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:given[n,d]"], "input_names": {"X": "signal"}, "python_no_y": true, "python_positional": ["pen"],
           "note": "fit(signal) then predict(pen) in ONE call (bindings/mojolearn/_signal_api.py:1043-1045): a FIT method whose output is a RESULT (audit-p3-m-trees SN2: mojolearn_member_call_named op FIT, query field = fit_output PREDICT; core/member_host_door.mojo `member_host_fit_result`), the breakpoints the member keeps as block FAMILY + 1 (signal/signal_member.mojo `_pelt_fit`). pen is this method's keyword (Python's second positional argument): its keyword view is this method's, not fit's (audit N-SIGSPEC SHARED NEED X3: `_fit_steps` reads a fit_output method's own params); checked at the fit stage, so a call wrong in pen and in the signal names pen first (Python's fit refuses the signal first).",
           "params": [
             {

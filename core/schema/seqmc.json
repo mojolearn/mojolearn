@@ -74,7 +74,7 @@
          "stage": "fit", "value": "str", "doc": "Decoder used by predict and decode: 'viterbi' or 'map'."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"],
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "note": "X: one column of symbols (non-negative integers). lengths: the fit's keyword (given 1 / None 0 at option 0, count_tail at option 1: whether it was given decides, never its emptiness, so lengths=[] is refused as the door refuses it).",
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
@@ -82,7 +82,7 @@
             "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"],
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
@@ -220,14 +220,14 @@
          "stage": "fit", "value": "str", "doc": "Decoder used by predict and decode: 'viterbi' or 'map'."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"],
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"],
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "python_no_y": true, "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],

@@ -1427,7 +1427,7 @@
          "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
          "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (bindings/mojolearn/_decomp_als.py:96): show_progress accepted, not read",
          "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
         {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
