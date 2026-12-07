@@ -69,6 +69,10 @@ from combat.combat_work import (
     combat_varpool_rows, combat_batch_counts, COMBAT_MAX_ITERATIONS, COMBAT_CONFOUNDED_TEXT,
 )
 from combat.combat_device import combat_fit_device_steps, combat_transform_device_steps
+from std.sys.compile import is_defined
+
+#: the CPU column's own define (tools/ops/capi_build.sh --target host): device arms are compiled out there
+comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 #: the fitted scalars (EXPORT block SCALARS)
 comptime COMBAT_SCALAR_WORDS = 13
@@ -728,7 +732,10 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     if host:
         _host_fit(des, spec, mean_only, ref_i, work)
     else:
-        combat_fit_device_steps(des, spec, mean_only, ref_i, work)
+        comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
+            raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
+        else:
+            combat_fit_device_steps(des, spec, mean_only, ref_i, work)
     var m = CombatModel()
     var d = des.d
     m.d = d
@@ -793,4 +800,7 @@ def combat_transform(model: CombatModel, spec: CombatSpec, table: Int, n: Int, c
         _host_standardize(des, work)
         _host_adjust(des, work, has_ref, ref_i, dst)
     else:
-        combat_transform_device_steps(des, work, has_ref, ref_i, dst)
+        comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
+            raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
+        else:
+            combat_transform_device_steps(des, work, has_ref, ref_i, dst)

@@ -73,6 +73,10 @@ from survival.cox_tv import (
 from survival.cox_tv_device import cox_tv_concordance_device
 from combat.combat_work import CombatSpec
 from combat.combat import CombatModel, combat_fit, combat_transform, COMBAT_SCALAR_WORDS
+from std.sys.compile import is_defined
+
+#: the CPU column's own define (tools/ops/capi_build.sh --target host): device arms are compiled out there
+comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
@@ -280,7 +284,10 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var eta = cox_tv_eta_host(plan.table, plan.mean, params_std)
         concordance = cox_tv_concordance_host(plan.table, eta)
     else:
-        concordance = cox_tv_concordance_device(plan.table, plan.mean, params_std)
+        comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
+            raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
+        else:
+            concordance = cox_tv_concordance_device(plan.table, plan.mean, params_std)
     var fit = cox_tv_finish(plan, concordance)
     _tv_blocks(slot, fit)
 
