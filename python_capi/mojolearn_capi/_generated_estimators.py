@@ -7,180 +7,34 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-#   AgglomerativeClustering: fit an array block beside the inputs X: the runtime passes one or the other
 #   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
-#   UMAP: fit an array block beside the inputs X, y: the runtime passes one or the other
 #   LayerNorm: no fit method
-#   SCVI: fit an array block beside the inputs X: the runtime passes one or the other
-#   Sequential: fit an array block beside the inputs X, y: the runtime passes one or the other
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   LSTMRegressor: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
-#   LSTMClassifier: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
-#   GRURegressor: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
-#   GRUClassifier: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
-#   RNNRegressor: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
-#   RNNClassifier: fit an array block beside the inputs X, y, sample_weight: the runtime passes one or the other
 #   ParallelByteLanguageModelTrainer.close: Python: the method close is the runtime's
-#   ParallelByteLanguageModelTrainer.logical_shards: Python: the attribute logical_shards has the name of a parameter or a method
-#   ParallelByteLanguageModelTrainer.pool_optimizer: Python: the attribute pool_optimizer has the name of a parameter or a method
-#   ParallelByteLanguageModelTrainer.devices: Python: the attribute devices has the name of a parameter or a method
-#   Worker.name: Python: the attribute name has the name of a parameter or a method
-#   Worker.shards: Python: the attribute shards has the name of a parameter or a method
-#   Worker.chained: Python: the attribute chained has the name of a parameter or a method
-#   Worker.retain_gradients: Python: the attribute retain_gradients has the name of a parameter or a method
 #   TreeExplainer.close: Python: the method close is the runtime's
-#   RealSHT.nlat: Python: the attribute nlat has the name of a parameter or a method
-#   RealSHT.nlon: Python: the attribute nlon has the name of a parameter or a method
-#   RealSHT.lmax: Python: the attribute lmax has the name of a parameter or a method
-#   RealSHT.mmax: Python: the attribute mmax has the name of a parameter or a method
-#   RealSHT.csphase: Python: the attribute csphase has the name of a parameter or a method
-#   RealSHT.grid: Python: the attribute grid has the name of a parameter or a method
-#   RealSHT.norm: Python: the attribute norm has the name of a parameter or a method
-#   InverseRealSHT.nlat: Python: the attribute nlat has the name of a parameter or a method
-#   InverseRealSHT.nlon: Python: the attribute nlon has the name of a parameter or a method
-#   InverseRealSHT.lmax: Python: the attribute lmax has the name of a parameter or a method
-#   InverseRealSHT.mmax: Python: the attribute mmax has the name of a parameter or a method
-#   InverseRealSHT.csphase: Python: the attribute csphase has the name of a parameter or a method
-#   InverseRealSHT.grid: Python: the attribute grid has the name of a parameter or a method
-#   InverseRealSHT.norm: Python: the attribute norm has the name of a parameter or a method
-#   RealVectorSHT.nlat: Python: the attribute nlat has the name of a parameter or a method
-#   RealVectorSHT.nlon: Python: the attribute nlon has the name of a parameter or a method
-#   RealVectorSHT.lmax: Python: the attribute lmax has the name of a parameter or a method
-#   RealVectorSHT.mmax: Python: the attribute mmax has the name of a parameter or a method
-#   RealVectorSHT.csphase: Python: the attribute csphase has the name of a parameter or a method
-#   RealVectorSHT.grid: Python: the attribute grid has the name of a parameter or a method
-#   RealVectorSHT.norm: Python: the attribute norm has the name of a parameter or a method
-#   InverseRealVectorSHT.nlat: Python: the attribute nlat has the name of a parameter or a method
-#   InverseRealVectorSHT.nlon: Python: the attribute nlon has the name of a parameter or a method
-#   InverseRealVectorSHT.lmax: Python: the attribute lmax has the name of a parameter or a method
-#   InverseRealVectorSHT.mmax: Python: the attribute mmax has the name of a parameter or a method
-#   InverseRealVectorSHT.csphase: Python: the attribute csphase has the name of a parameter or a method
-#   InverseRealVectorSHT.grid: Python: the attribute grid has the name of a parameter or a method
-#   InverseRealVectorSHT.norm: Python: the attribute norm has the name of a parameter or a method
-#   STL.seasonal: Python: the attribute seasonal has the name of a parameter or a method; offered as fit().seasonal (its DecomposeResult)
-#   STL.trend: Python: the attribute trend has the name of a parameter or a method; offered as fit().trend (its DecomposeResult)
 #   HostGBDT.model_sha256: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
 #   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
-#   SmallByteLanguageModelTrainer.train_steps: Python: takes X of shape [s,b,l] in its own dtype: the runtime passes a vector or a matrix
 #   SmallByteLanguageModelTrainer.close: Python: the method close is the runtime's
-#   SmallByteLanguageModelTrainer.data_schedule: Python: the attribute data_schedule has the name of a parameter or a method
-#   LanguageModelInference.shape: Python: the attribute shape has the name of a parameter or a method
 #   CausalLM.vendor_used: Python: the method vendor_used is the runtime's
 #   CausalLM.numeric_mode_used: Python: the method numeric_mode_used is the runtime's
 #   CausalLM.check: Python: the method check is the runtime's
-#   CausalLM.numeric_profile: Python: the attribute numeric_profile has the name of a parameter or a method
-#   CausalLM.device: Python: the attribute device has the name of a parameter or a method
-#   CausalLM.weight_format: Python: the attribute weight_format has the name of a parameter or a method
 #   CausalLM.digest_: Python: the attribute digest_ is the runtime's (it serves it for every estimator)
-#   CausalLM.plan: Python: the attribute plan has the name of a parameter or a method
-#   CausalLM.max_positions: Python: the attribute max_positions has the name of a parameter or a method
 #   ParallelCausalLM.vendor_used: Python: the method vendor_used is the runtime's
 #   ParallelCausalLM.numeric_mode_used: Python: the method numeric_mode_used is the runtime's
 #   ParallelCausalLM.check: Python: the method check is the runtime's
 #   ParallelCausalLM.digest_: Python: the attribute digest_ is the runtime's (it serves it for every estimator)
-#   ParallelCausalLM.plan: Python: the attribute plan has the name of a parameter or a method
-#   CausalLMState.batch_size: Python: the attribute batch_size has the name of a parameter or a method
-#   CausalLMState.max_tokens: Python: the attribute max_tokens has the name of a parameter or a method
 #   SafetensorsFile.close: Python: the method close is the runtime's
-#   SafetensorsFile.path: Python: the attribute path has the name of a parameter or a method
-#   Tokenizer.pattern: Python: the attribute pattern has the name of a parameter or a method
-#   Tokenizer.normalizer: Python: the attribute normalizer has the name of a parameter or a method
-#   Tokenizer.source: Python: the attribute source has the name of a parameter or a method
-#   Tokenizer.bos_ids: Python: the attribute bos_ids has the name of a parameter or a method
-#   Tokenizer.eos_ids: Python: the attribute eos_ids has the name of a parameter or a method
-#   Tokenizer.added: Python: the attribute added has the name of a parameter or a method
-#   Tokenizer.device: Python: the attribute device has the name of a parameter or a method
-#   HFConfig.path: Python: the attribute path has the name of a parameter or a method
-#   ModelPlan.kind: Python: the attribute kind has the name of a parameter or a method
-#   ModelPlan.n_layers: Python: the attribute n_layers has the name of a parameter or a method
-#   ModelPlan.d_model: Python: the attribute d_model has the name of a parameter or a method
-#   ModelPlan.n_heads: Python: the attribute n_heads has the name of a parameter or a method
-#   ModelPlan.n_kv_heads: Python: the attribute n_kv_heads has the name of a parameter or a method
-#   ModelPlan.head_dim: Python: the attribute head_dim has the name of a parameter or a method
-#   ModelPlan.intermediate: Python: the attribute intermediate has the name of a parameter or a method
-#   ModelPlan.vocab_size: Python: the attribute vocab_size has the name of a parameter or a method
-#   ModelPlan.tie_embeddings: Python: the attribute tie_embeddings has the name of a parameter or a method
-#   ModelPlan.norm_eps: Python: the attribute norm_eps has the name of a parameter or a method
-#   ModelPlan.max_position_embeddings: Python: the attribute max_position_embeddings has the name of a parameter or a method
-#   ModelPlan.embed_name: Python: the attribute embed_name has the name of a parameter or a method
-#   ModelPlan.norm_name: Python: the attribute norm_name has the name of a parameter or a method
-#   ModelPlan.head_name: Python: the attribute head_name has the name of a parameter or a method
-#   ModelPlan.model_type: Python: the attribute model_type has the name of a parameter or a method
-#   ModelPlan.block_options: Python: the attribute block_options has the name of a parameter or a method
-#   ModelPlan.block_kwargs: Python: the attribute block_kwargs has the name of a parameter or a method
-#   ModelPlan.layer_map: Python: the attribute layer_map has the name of a parameter or a method
-#   ModelPlan.config: Python: the attribute config has the name of a parameter or a method
-#   ModelPlan.family: Python: the attribute family has the name of a parameter or a method
-#   TensorInfo.name: Python: the attribute name has the name of a parameter or a method
-#   TensorInfo.dtype: Python: the attribute dtype has the name of a parameter or a method
-#   TensorInfo.file: Python: the attribute file has the name of a parameter or a method
-#   TensorInfo.shape: Python: the attribute shape has the name of a parameter or a method
-#   TensorInfo.begin: Python: the attribute begin has the name of a parameter or a method
-#   TensorInfo.end: Python: the attribute end has the name of a parameter or a method
-#   BpeVocabularyTrainer.vocab_size: Python: the attribute vocab_size has the name of a parameter or a method
-#   BpeVocabularyTrainer.min_frequency: Python: the attribute min_frequency has the name of a parameter or a method
-#   TrainedBpeVocabulary.tokens: Python: the attribute tokens has the name of a parameter or a method
-#   TrainedBpeVocabulary.merges: Python: the attribute merges has the name of a parameter or a method
-#   TrainedBpeVocabulary.stats: Python: the attribute stats has the name of a parameter or a method
-#   TokenizedCorpus.tokens_dir: Python: the attribute tokens_dir has the name of a parameter or a method
-#   TokenizedCorpus.vocabulary_path: Python: the attribute vocabulary_path has the name of a parameter or a method
-#   TokenBatches.batch: Python: the attribute batch has the name of a parameter or a method
-#   TokenBatches.length: Python: the attribute length has the name of a parameter or a method
 #   Mamba1DecodeSession.close: Python: the method close is the runtime's
-#   Mamba1DecodeSession.state: Python: the attribute state has the name of a parameter or a method
 #   Mamba2DecodeSession.close: Python: the method close is the runtime's
-#   Mamba2DecodeSession.state: Python: the attribute state has the name of a parameter or a method
 #   Mamba3DecodeSession.close: Python: the method close is the runtime's
-#   Mamba3DecodeSession.state: Python: the attribute state has the name of a parameter or a method
 #   TransformerDecodeSession.close: Python: the method close is the runtime's
-#   TransformerDecodeSession.state: Python: the attribute state has the name of a parameter or a method
-#   Mamba1State.conv_window: Python: the attribute conv_window has the name of a parameter or a method
-#   Mamba1State.h: Python: the attribute h has the name of a parameter or a method
-#   Mamba1State.profile_id: Python: the attribute profile_id has the name of a parameter or a method
-#   Mamba1State.absolute_position: Python: the attribute absolute_position has the name of a parameter or a method
-#   Mamba2State.conv_window: Python: the attribute conv_window has the name of a parameter or a method
-#   Mamba2State.h: Python: the attribute h has the name of a parameter or a method
-#   Mamba2State.buffer_xbc: Python: the attribute buffer_xbc has the name of a parameter or a method
-#   Mamba2State.buffer_dtraw: Python: the attribute buffer_dtraw has the name of a parameter or a method
-#   Mamba2State.buffered_tokens: Python: the attribute buffered_tokens has the name of a parameter or a method
-#   Mamba3State.theta: Python: the attribute theta has the name of a parameter or a method
-#   Mamba3State.h: Python: the attribute h has the name of a parameter or a method
-#   Mamba3State.buffer_qrot: Python: the attribute buffer_qrot has the name of a parameter or a method
-#   Mamba3State.buffer_krot: Python: the attribute buffer_krot has the name of a parameter or a method
-#   Mamba3State.buffer_v: Python: the attribute buffer_v has the name of a parameter or a method
-#   Mamba3State.buffer_dt: Python: the attribute buffer_dt has the name of a parameter or a method
-#   Mamba3State.buffer_sig: Python: the attribute buffer_sig has the name of a parameter or a method
-#   Mamba3State.buffer_adt: Python: the attribute buffer_adt has the name of a parameter or a method
-#   Mamba3State.pending_k: Python: the attribute pending_k has the name of a parameter or a method
-#   Mamba3State.pending_v: Python: the attribute pending_v has the name of a parameter or a method
-#   Mamba3State.buffered_tokens: Python: the attribute buffered_tokens has the name of a parameter or a method
-#   Mamba3State.pending: Python: the attribute pending has the name of a parameter or a method
-#   TransformerState.k_cache: Python: the attribute k_cache has the name of a parameter or a method
-#   TransformerState.v_cache: Python: the attribute v_cache has the name of a parameter or a method
-#   TransformerState.batch_size: Python: the attribute batch_size has the name of a parameter or a method
-#   TransformerState.cached_tokens: Python: the attribute cached_tokens has the name of a parameter or a method
-#   TransformerState.max_tokens: Python: the attribute max_tokens has the name of a parameter or a method
-#   TransformerState.n_kv_heads: Python: the attribute n_kv_heads has the name of a parameter or a method
-#   TransformerState.head_dim: Python: the attribute head_dim has the name of a parameter or a method
-#   TransformerState.window: Python: the attribute window has the name of a parameter or a method
 #   Conv2d.forward_tensor: Python: the name forward is also another method's
 #   Conv2d.backward_tensor: Python: the name backward is also another method's
-#   Conv2d.in_channels: Python: the attribute in_channels has the name of a parameter or a method
-#   Conv2d.out_channels: Python: the attribute out_channels has the name of a parameter or a method
-#   Conv2d.groups: Python: the attribute groups has the name of a parameter or a method
 #   Conv1d.forward_tensor: Python: the name forward is also another method's
 #   Conv1d.backward_tensor: Python: the name backward is also another method's
-#   Conv1d.in_channels: Python: the attribute in_channels has the name of a parameter or a method
-#   Conv1d.out_channels: Python: the attribute out_channels has the name of a parameter or a method
-#   Conv1d.groups: Python: the attribute groups has the name of a parameter or a method
-#   BatchNorm2d.num_features: Python: the attribute num_features has the name of a parameter or a method
-#   BatchNorm1d.num_features: Python: the attribute num_features has the name of a parameter or a method
-#   Dropout2d.p: Python: the attribute p has the name of a parameter or a method
-#   BasicBlock.inplanes: Python: the attribute inplanes has the name of a parameter or a method
-#   BasicBlock.planes: Python: the attribute planes has the name of a parameter or a method
 #   BasicBlock.conv1.weight_: Python: the attribute 'conv1.weight_' is not a Python identifier
 #   BasicBlock.bn1.weight_: Python: the attribute 'bn1.weight_' is not a Python identifier
 #   BasicBlock.bn1.bias_: Python: the attribute 'bn1.bias_' is not a Python identifier
@@ -196,9 +50,6 @@
 #   BasicBlock.downsample.1.bias_: Python: the attribute 'downsample.1.bias_' is not a Python identifier
 #   BasicBlock.downsample.1.running_mean_: Python: the attribute 'downsample.1.running_mean_' is not a Python identifier
 #   BasicBlock.downsample.1.running_var_: Python: the attribute 'downsample.1.running_var_' is not a Python identifier
-#   GCNConv.in_channels: Python: the attribute in_channels has the name of a parameter or a method
-#   GCNConv.out_channels: Python: the attribute out_channels has the name of a parameter or a method
-#   GCNConv.cached: Python: the attribute cached has the name of a parameter or a method
 #   SAGEConv.lin_l.weight_: Python: the attribute 'lin_l.weight_' is not a Python identifier
 #   SAGEConv.lin_l.bias_: Python: the attribute 'lin_l.bias_' is not a Python identifier
 #   SAGEConv.lin_l.grad_weight_: Python: the attribute 'lin_l.grad_weight_' is not a Python identifier
@@ -207,111 +58,56 @@
 #   SAGEConv.lin.bias_: Python: the attribute 'lin.bias_' is not a Python identifier
 #   SAGEConv.lin.grad_weight_: Python: the attribute 'lin.grad_weight_' is not a Python identifier
 #   SAGEConv.lin.grad_bias_: Python: the attribute 'lin.grad_bias_' is not a Python identifier
-#   SAGEConv.in_channels: Python: the attribute in_channels has the name of a parameter or a method
-#   SAGEConv.out_channels: Python: the attribute out_channels has the name of a parameter or a method
-#   SAGEConv.cached: Python: the attribute cached has the name of a parameter or a method
 #   MoEBlock.forward_tensor: Python: the name forward is also another method's
 #   MoEBlock.backward_tensor: Python: its required argument x follows an optional one
-#   Embedding.weight: Python: the attribute weight has the name of a parameter or a method
-#   Embedding.num_embeddings: Python: the attribute num_embeddings has the name of a parameter or a method
-#   Embedding.embedding_dim: Python: the attribute embedding_dim has the name of a parameter or a method
-#   Embedding.padding_idx: Python: the attribute padding_idx has the name of a parameter or a method
 #   SGD.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   SGD.step: Python: two variadic array lists: no Python signature has that form
-#   SGD.step_accumulated: Python: two variadic array lists: no Python signature has that form
-#   SGD.step_device: Python: two variadic array lists: no Python signature has that form
 #   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-#   SGD.lr: Python: the attribute lr has the name of a parameter or a method
-#   SGD.lr_schedule: Python: the attribute lr_schedule has the name of a parameter or a method
 #   Adam.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adam.step: Python: two variadic array lists: no Python signature has that form
-#   Adam.step_accumulated: Python: two variadic array lists: no Python signature has that form
-#   Adam.step_device: Python: two variadic array lists: no Python signature has that form
 #   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-#   Adam.lr: Python: the attribute lr has the name of a parameter or a method
-#   Adam.lr_schedule: Python: the attribute lr_schedule has the name of a parameter or a method
 #   AdamW.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   AdamW.step: Python: two variadic array lists: no Python signature has that form
-#   AdamW.step_accumulated: Python: two variadic array lists: no Python signature has that form
-#   AdamW.step_device: Python: two variadic array lists: no Python signature has that form
 #   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-#   AdamW.lr: Python: the attribute lr has the name of a parameter or a method
-#   AdamW.lr_schedule: Python: the attribute lr_schedule has the name of a parameter or a method
 #   RMSprop.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   RMSprop.step: Python: two variadic array lists: no Python signature has that form
-#   RMSprop.lr: Python: the attribute lr has the name of a parameter or a method
 #   Adagrad.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adagrad.step: Python: two variadic array lists: no Python signature has that form
-#   Adagrad.lr: Python: the attribute lr has the name of a parameter or a method
 #   Lion.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Lion.step: Python: two variadic array lists: no Python signature has that form
-#   Lion.lr: Python: the attribute lr has the name of a parameter or a method
 #   Adafactor.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adafactor.step: Python: two variadic array lists: no Python signature has that form
-#   Adafactor.lr: Python: the attribute lr has the name of a parameter or a method
 #   Adafactor.state: C path: one dict per params: read it with state_dict()
 #   LAMB.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   LAMB.step: Python: two variadic array lists: no Python signature has that form
-#   LAMB.lr: Python: the attribute lr has the name of a parameter or a method
 #   Adamax.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adamax.step: Python: two variadic array lists: no Python signature has that form
-#   Adamax.lr: Python: the attribute lr has the name of a parameter or a method
 #   NAdam.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   NAdam.step: Python: two variadic array lists: no Python signature has that form
-#   NAdam.lr: Python: the attribute lr has the name of a parameter or a method
-#   StepLR.base_lr: Python: the attribute base_lr has the name of a parameter or a method
-#   StepLR.step_size: Python: the attribute step_size has the name of a parameter or a method
-#   StepLR.gamma: Python: the attribute gamma has the name of a parameter or a method
-#   ExponentialLR.base_lr: Python: the attribute base_lr has the name of a parameter or a method
-#   ExponentialLR.gamma: Python: the attribute gamma has the name of a parameter or a method
-#   OneCycleLR.max_lr: Python: the attribute max_lr has the name of a parameter or a method
-#   OneCycleLR.total_steps: Python: the attribute total_steps has the name of a parameter or a method
-#   OneCycleLR.pct_start: Python: the attribute pct_start has the name of a parameter or a method
-#   OneCycleLR.anneal_strategy: Python: the attribute anneal_strategy has the name of a parameter or a method
-#   OneCycleLR.div_factor: Python: the attribute div_factor has the name of a parameter or a method
-#   OneCycleLR.final_div_factor: Python: the attribute final_div_factor has the name of a parameter or a method
-#   OneCycleLR.three_phase: Python: the attribute three_phase has the name of a parameter or a method
-#   ConstantLR.peak_lr: Python: the attribute peak_lr has the name of a parameter or a method
-#   ConstantLR.warmup_steps: Python: the attribute warmup_steps has the name of a parameter or a method
-#   ConstantLR.total_steps: Python: the attribute total_steps has the name of a parameter or a method
-#   ConstantLR.min_lr: Python: the attribute min_lr has the name of a parameter or a method
-#   WarmupLinearLR.peak_lr: Python: the attribute peak_lr has the name of a parameter or a method
-#   WarmupLinearLR.warmup_steps: Python: the attribute warmup_steps has the name of a parameter or a method
-#   WarmupLinearLR.total_steps: Python: the attribute total_steps has the name of a parameter or a method
-#   WarmupLinearLR.min_lr: Python: the attribute min_lr has the name of a parameter or a method
-#   WarmupCosineLR.peak_lr: Python: the attribute peak_lr has the name of a parameter or a method
-#   WarmupCosineLR.warmup_steps: Python: the attribute warmup_steps has the name of a parameter or a method
-#   WarmupCosineLR.total_steps: Python: the attribute total_steps has the name of a parameter or a method
-#   WarmupCosineLR.min_lr: Python: the attribute min_lr has the name of a parameter or a method
+#   SCVI.set_state: Python: its required argument n_genes follows an optional one
+#   Sequential.predict: Python: an array block beside the inputs X: the runtime passes one or the other
+#   Sequential.predict_proba: Python: an array block beside the inputs X: the runtime passes one or the other
 #   Session.close: Python: the method close is the runtime's
 #   Session.take: Python: the argument indices appears twice
 #   Session.embedding: Python: the argument ids appears twice
-#   Program.save: Python: the method save is the runtime's
-#   ImportedProgram.save: Python: the method save is the runtime's
 #   ImportedProgram.io: Python: the method _io starts with '_' (private in Python)
-#   DistributedProgram.save: Python: the method save is the runtime's
 #   DistributedProgram.close: Python: the method close is the runtime's
-#   PartitionedProgram.save: Python: the method save is the runtime's
 #   PartitionedProgram.close: Python: the method close is the runtime's
 #   make_scorer.make_scorer: Python: its maker function: the name make_scorer is taken in the package
-#   WaveletPacket.maxlevel: Python: the attribute maxlevel has the name of a parameter or a method
-#   CausalLM.load: Python: its name load is also a method of CausalLM
-#   ParallelCausalLM.load: Python: its name load is also a method of ParallelCausalLM
+#   LSTMRegressor.step: Python: its python_positional names state, which is not one of its keywords
+#   LSTMRegressor.load_state_dict: Python: its python_positional names state, which is not one of its keywords
+#   LSTMClassifier.step: Python: its python_positional names state, which is not one of its keywords
+#   LSTMClassifier.load_state_dict: Python: its python_positional names state, which is not one of its keywords
+#   GRURegressor.step: Python: its python_positional names state, which is not one of its keywords
+#   GRURegressor.load_state_dict: Python: its python_positional names state, which is not one of its keywords
+#   GRUClassifier.step: Python: its python_positional names state, which is not one of its keywords
+#   GRUClassifier.load_state_dict: Python: its python_positional names state, which is not one of its keywords
+#   RNNRegressor.step: Python: its python_positional names state, which is not one of its keywords
+#   RNNRegressor.load_state_dict: Python: its python_positional names state, which is not one of its keywords
+#   RNNClassifier.step: Python: its python_positional names state, which is not one of its keywords
+#   RNNClassifier.load_state_dict: Python: its python_positional names state, which is not one of its keywords
 #   Checkpoint.open: Python: it makes a Checkpoint, which this package does not offer
-#   SCVI.load: Python: it makes a SCVI, which this package does not offer
-#   Sequential.from_checkpoint: Python: it makes a Sequential, which this package does not offer
-#   Sequential.load: Python: it makes a Sequential, which this package does not offer
-#   UNet: Python: it makes a Sequential, which this package does not offer
-#   LanguageModel: Python: it makes a Sequential, which this package does not offer
+#   Sequential.load: Python: its name load is also a method of Sequential
 """The estimators of mojolearn_capi (generated from the Mojolearn core's schema)."""
 
 from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401
                        _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
-                       _x_items, _ragged, _record_class,
+                       _x_items, _ragged, _ragged_labels, _record_class,
                        _DictAttribute, _SentinelAttribute, _PropertySetter,
                        _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,
-                       _rebuild_from_state, _with_arrays)
+                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
+                       _state_dict_out, _state_dict_in)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -3045,19 +2841,19 @@ class CNNClassifier(_Estimator):
 
 # ---- SplitConformalRegressor
 
-_M_SplitConformalRegressor_fit = _Method('SplitConformalRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_SplitConformalRegressor_fit = _Method('SplitConformalRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_SplitConformalRegressor_fit = (None,)
 _K_M_SplitConformalRegressor_fit = ((b'fit_params', 'dict|None'),)
 _S_M_SplitConformalRegressor_fit = ((b'fit_params', 'dict|None', None),)
-_M_SplitConformalRegressor_conformalize = _Method('SplitConformalRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_SplitConformalRegressor_conformalize = _Method('SplitConformalRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_SplitConformalRegressor_conformalize = (None,)
 _K_M_SplitConformalRegressor_conformalize = ((b'predict_params', 'dict|None'),)
 _S_M_SplitConformalRegressor_conformalize = ((b'predict_params', 'dict|None', None),)
-_M_SplitConformalRegressor_predict_interval = _Method('SplitConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None), ('y_pred_intervals', 'data', None, None, False, False, None)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_SplitConformalRegressor_predict_interval = _Method('SplitConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalRegressor_predict_interval = (False, False)
 _K_M_SplitConformalRegressor_predict_interval = ((b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''))
 _S_M_SplitConformalRegressor_predict_interval = ((b'minimize_interval_width', '', None), (b'allow_infinite_bounds', '', None))
-_M_SplitConformalRegressor_predict = _Method('SplitConformalRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_SplitConformalRegressor_predict = _Method('SplitConformalRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalRegressor_predict = ()
 _K_M_SplitConformalRegressor_predict = ()
 _S_M_SplitConformalRegressor_predict = ()
@@ -3163,19 +2959,19 @@ class SplitConformalRegressor(_Estimator):
 
 # ---- SplitConformalClassifier
 
-_M_SplitConformalClassifier_fit = _Method('SplitConformalClassifier', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_SplitConformalClassifier_fit = _Method('SplitConformalClassifier', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_SplitConformalClassifier_fit = (None,)
 _K_M_SplitConformalClassifier_fit = ((b'fit_params', 'dict|None'),)
 _S_M_SplitConformalClassifier_fit = ((b'fit_params', 'dict|None', None),)
-_M_SplitConformalClassifier_conformalize = _Method('SplitConformalClassifier', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_SplitConformalClassifier_conformalize = _Method('SplitConformalClassifier', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_SplitConformalClassifier_conformalize = (None,)
 _K_M_SplitConformalClassifier_conformalize = ((b'predict_params', 'dict|None'),)
 _S_M_SplitConformalClassifier_conformalize = ((b'predict_params', 'dict|None', None),)
-_M_SplitConformalClassifier_predict_set = _Method('SplitConformalClassifier', 'predict_set', 0, outputs=('y_pred', 'y_pred_set'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None), ('y_pred_set', 'data', None, None, False, False, None)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_SplitConformalClassifier_predict_set = _Method('SplitConformalClassifier', 'predict_set', 0, outputs=('y_pred', 'y_pred_set'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_set', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalClassifier_predict_set = (None,)
 _K_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', 'dict|None'),)
 _S_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', 'dict|None', None),)
-_M_SplitConformalClassifier_predict = _Method('SplitConformalClassifier', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_SplitConformalClassifier_predict = _Method('SplitConformalClassifier', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalClassifier_predict = ()
 _K_M_SplitConformalClassifier_predict = ()
 _S_M_SplitConformalClassifier_predict = ()
@@ -3284,15 +3080,15 @@ class SplitConformalClassifier(_Estimator):
 
 # ---- CrossConformalRegressor
 
-_M_CrossConformalRegressor_fit_conformalize = _Method('CrossConformalRegressor', 'fit_conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_CrossConformalRegressor_fit_conformalize = _Method('CrossConformalRegressor', 'fit_conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_CrossConformalRegressor_fit_conformalize = (None, None, None)
 _K_M_CrossConformalRegressor_fit_conformalize = ((b'groups', ''), (b'fit_params', 'dict|None'), (b'predict_params', 'dict|None'))
 _S_M_CrossConformalRegressor_fit_conformalize = ((b'groups', '', None), (b'fit_params', 'dict|None', None), (b'predict_params', 'dict|None', None))
-_M_CrossConformalRegressor_predict_interval = _Method('CrossConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None), ('y_pred_intervals', 'data', None, None, False, False, None)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_CrossConformalRegressor_predict_interval = _Method('CrossConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_CrossConformalRegressor_predict_interval = ('mean', False, False)
 _K_M_CrossConformalRegressor_predict_interval = ((b'aggregate_predictions', ''), (b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''))
 _S_M_CrossConformalRegressor_predict_interval = ((b'aggregate_predictions', '', None), (b'minimize_interval_width', '', None), (b'allow_infinite_bounds', '', None))
-_M_CrossConformalRegressor_predict = _Method('CrossConformalRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_CrossConformalRegressor_predict = _Method('CrossConformalRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_CrossConformalRegressor_predict = ('mean',)
 _K_M_CrossConformalRegressor_predict = ((b'aggregate_predictions', ''),)
 _S_M_CrossConformalRegressor_predict = ((b'aggregate_predictions', '', None),)
@@ -3396,19 +3192,19 @@ class CrossConformalRegressor(_Estimator):
 
 # ---- ConformalizedQuantileRegressor
 
-_M_ConformalizedQuantileRegressor_fit = _Method('ConformalizedQuantileRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_ConformalizedQuantileRegressor_fit = _Method('ConformalizedQuantileRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_ConformalizedQuantileRegressor_fit = (None,)
 _K_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', 'dict|None'),)
 _S_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', 'dict|None', None),)
-_M_ConformalizedQuantileRegressor_conformalize = _Method('ConformalizedQuantileRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
+_M_ConformalizedQuantileRegressor_conformalize = _Method('ConformalizedQuantileRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False)))
 _D_M_ConformalizedQuantileRegressor_conformalize = (None,)
 _K_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', 'dict|None'),)
 _S_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', 'dict|None', None),)
-_M_ConformalizedQuantileRegressor_predict_interval = _Method('ConformalizedQuantileRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None), ('y_pred_intervals', 'data', None, None, False, False, None)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_ConformalizedQuantileRegressor_predict_interval = _Method('ConformalizedQuantileRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_ConformalizedQuantileRegressor_predict_interval = (False, False, False)
 _K_M_ConformalizedQuantileRegressor_predict_interval = ((b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''), (b'symmetric_correction', ''))
 _S_M_ConformalizedQuantileRegressor_predict_interval = ((b'minimize_interval_width', '', None), (b'allow_infinite_bounds', '', None), (b'symmetric_correction', '', None))
-_M_ConformalizedQuantileRegressor_predict = _Method('ConformalizedQuantileRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_ConformalizedQuantileRegressor_predict = _Method('ConformalizedQuantileRegressor', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_ConformalizedQuantileRegressor_predict = ()
 _K_M_ConformalizedQuantileRegressor_predict = ()
 _S_M_ConformalizedQuantileRegressor_predict = ()
@@ -4896,63 +4692,63 @@ class Coordinator(_Estimator):
 
 # ---- ParallelByteLanguageModelTrainer
 
-_M_ParallelByteLanguageModelTrainer_train_step = _Method('ParallelByteLanguageModelTrainer', 'train_step', 0, outputs=('losses', 'completed_steps', 'logical_shards', 'reduction'), admit=True, out_specs=(('losses', 'data', None, None, False, False, None), ('completed_steps', 'data', None, None, False, False, None), ('logical_shards', 'data', None, None, False, False, None), ('reduction', 'data', None, None, False, False, None)), arrays=(('shards', 0, ('I32',), False, False),))
+_M_ParallelByteLanguageModelTrainer_train_step = _Method('ParallelByteLanguageModelTrainer', 'train_step', 0, outputs=('losses', 'completed_steps', 'logical_shards', 'reduction'), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False), ('completed_steps', 'data', None, None, False, False, None, False), ('logical_shards', 'data', None, None, False, False, None, False), ('reduction', 'data', None, None, False, False, None, False)), arrays=(('shards', 0, ('I32',), False, False),))
 _D_M_ParallelByteLanguageModelTrainer_train_step = ()
 _K_M_ParallelByteLanguageModelTrainer_train_step = ()
 _S_M_ParallelByteLanguageModelTrainer_train_step = ()
-_M_ParallelByteLanguageModelTrainer_train_step_from = _Method('ParallelByteLanguageModelTrainer', 'train_step_from', 0, outputs=('losses', 'completed_steps', 'logical_shards', 'reduction'), admit=True, out_specs=(('losses', 'data', None, None, False, False, None), ('completed_steps', 'data', None, None, False, False, None), ('logical_shards', 'data', None, None, False, False, None), ('reduction', 'data', None, None, False, False, None)))
+_M_ParallelByteLanguageModelTrainer_train_step_from = _Method('ParallelByteLanguageModelTrainer', 'train_step_from', 0, outputs=('losses', 'completed_steps', 'logical_shards', 'reduction'), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False), ('completed_steps', 'data', None, None, False, False, None, False), ('logical_shards', 'data', None, None, False, False, None, False), ('reduction', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_train_step_from = (_REQUIRED, _REQUIRED)
 _K_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', ''), (b'steps', 'list'))
 _S_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', '', 'estimator'), (b'steps', 'list', None))
-_M_ParallelByteLanguageModelTrainer_state_dict = _Method('ParallelByteLanguageModelTrainer', 'state_dict', 0, outputs=('state', 'parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None), ('parameters', 'data', None, None, False, False, None), ('m', 'data', None, None, False, False, None), ('v', 'data', None, None, False, False, None), ('flags', 'data', None, None, False, False, None)))
+_M_ParallelByteLanguageModelTrainer_state_dict = _Method('ParallelByteLanguageModelTrainer', 'state_dict', 0, outputs=('state', 'parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None, False), ('parameters', 'data', None, None, False, False, None, False), ('m', 'data', None, None, False, False, None, False), ('v', 'data', None, None, False, False, None, False), ('flags', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_state_dict = (0,)
 _K_M_ParallelByteLanguageModelTrainer_state_dict = ((b'rank', ''),)
 _S_M_ParallelByteLanguageModelTrainer_state_dict = ((b'rank', '', None),)
-_M_ParallelByteLanguageModelTrainer_export_raw = _Method('ParallelByteLanguageModelTrainer', 'export_raw', 0, outputs=('parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None), ('m', 'data', None, None, False, False, None), ('v', 'data', None, None, False, False, None), ('flags', 'data', None, None, False, False, None)))
+_M_ParallelByteLanguageModelTrainer_export_raw = _Method('ParallelByteLanguageModelTrainer', 'export_raw', 0, outputs=('parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None, True), ('m', 'data', None, None, False, False, None, True), ('v', 'data', None, None, False, False, None, True), ('flags', 'data', None, None, False, False, None, True)))
 _D_M_ParallelByteLanguageModelTrainer_export_raw = (0, None)
 _K_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', ''), (b'into', 'dict|None'))
 _S_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', '', None), (b'into', 'dict|None', None))
-_M_ParallelByteLanguageModelTrainer_set_lr = _Method('ParallelByteLanguageModelTrainer', 'set_lr', 0, outputs=('lr',), admit=True, out_specs=(('lr', 'data', None, None, False, False, None),))
+_M_ParallelByteLanguageModelTrainer_set_lr = _Method('ParallelByteLanguageModelTrainer', 'set_lr', 0, outputs=('lr',), admit=True, out_specs=(('lr', 'data', None, None, False, False, None, False),))
 _D_M_ParallelByteLanguageModelTrainer_set_lr = (_REQUIRED,)
 _K_M_ParallelByteLanguageModelTrainer_set_lr = ((b'lr', ''),)
 _S_M_ParallelByteLanguageModelTrainer_set_lr = ((b'lr', '', None),)
-_M_ParallelByteLanguageModelTrainer_export_gradients = _Method('ParallelByteLanguageModelTrainer', 'export_gradients', 0, outputs=('gradients',), admit=True, out_specs=(('gradients', 'data', None, None, False, False, None),))
+_M_ParallelByteLanguageModelTrainer_export_gradients = _Method('ParallelByteLanguageModelTrainer', 'export_gradients', 0, outputs=('gradients',), admit=True, out_specs=(('gradients', 'data', None, None, False, False, None, True),))
 _D_M_ParallelByteLanguageModelTrainer_export_gradients = (0, None)
 _K_M_ParallelByteLanguageModelTrainer_export_gradients = ((b'rank', ''), (b'into', 'array|None'))
 _S_M_ParallelByteLanguageModelTrainer_export_gradients = ((b'rank', '', None), (b'into', 'array|None', None))
-_M_ParallelByteLanguageModelTrainer_shard_gradient = _Method('ParallelByteLanguageModelTrainer', 'shard_gradient', 0, outputs=('loss', 'gradient'), admit=True, out_specs=(('loss', 'data', None, None, False, False, None), ('gradient', 'data', None, None, False, False, None)), arrays=(('ids', 0, ('I32',), False, False),))
+_M_ParallelByteLanguageModelTrainer_shard_gradient = _Method('ParallelByteLanguageModelTrainer', 'shard_gradient', 0, outputs=('loss', 'gradient'), admit=True, out_specs=(('loss', 'data', None, None, False, False, None, False), ('gradient', 'data', None, None, False, False, None, True)), arrays=(('ids', 0, ('I32',), False, False),))
 _D_M_ParallelByteLanguageModelTrainer_shard_gradient = ()
 _K_M_ParallelByteLanguageModelTrainer_shard_gradient = ()
 _S_M_ParallelByteLanguageModelTrainer_shard_gradient = ()
-_M_ParallelByteLanguageModelTrainer_apply_gradient = _Method('ParallelByteLanguageModelTrainer', 'apply_gradient', 0, outputs=('completed_steps',), admit=True, out_specs=(('completed_steps', 'data', None, None, False, False, None),), arrays=(('total', 0, ('F32',), False, False),))
+_M_ParallelByteLanguageModelTrainer_apply_gradient = _Method('ParallelByteLanguageModelTrainer', 'apply_gradient', 0, outputs=('completed_steps',), admit=True, out_specs=(('completed_steps', 'data', None, None, False, False, None, False),), arrays=(('total', 0, ('F32',), False, False),))
 _D_M_ParallelByteLanguageModelTrainer_apply_gradient = ()
 _K_M_ParallelByteLanguageModelTrainer_apply_gradient = ()
 _S_M_ParallelByteLanguageModelTrainer_apply_gradient = ()
-_M_ParallelByteLanguageModelTrainer_fold_reset = _Method('ParallelByteLanguageModelTrainer', 'fold_reset', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None),), arrays=(('prefix', 0, ('F32',), True, False),))
+_M_ParallelByteLanguageModelTrainer_fold_reset = _Method('ParallelByteLanguageModelTrainer', 'fold_reset', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),), arrays=(('prefix', 0, ('F32',), True, False),))
 _D_M_ParallelByteLanguageModelTrainer_fold_reset = ()
 _K_M_ParallelByteLanguageModelTrainer_fold_reset = ()
 _S_M_ParallelByteLanguageModelTrainer_fold_reset = ()
-_M_ParallelByteLanguageModelTrainer_shard_gradient_fold = _Method('ParallelByteLanguageModelTrainer', 'shard_gradient_fold', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32',), False, False),))
+_M_ParallelByteLanguageModelTrainer_shard_gradient_fold = _Method('ParallelByteLanguageModelTrainer', 'shard_gradient_fold', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32',), False, False),))
 _D_M_ParallelByteLanguageModelTrainer_shard_gradient_fold = ()
 _K_M_ParallelByteLanguageModelTrainer_shard_gradient_fold = ()
 _S_M_ParallelByteLanguageModelTrainer_shard_gradient_fold = ()
-_M_ParallelByteLanguageModelTrainer_fold_add = _Method('ParallelByteLanguageModelTrainer', 'fold_add', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None),), arrays=(('gradient', 0, ('F32',), False, False),))
+_M_ParallelByteLanguageModelTrainer_fold_add = _Method('ParallelByteLanguageModelTrainer', 'fold_add', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),), arrays=(('gradient', 0, ('F32',), False, False),))
 _D_M_ParallelByteLanguageModelTrainer_fold_add = ()
 _K_M_ParallelByteLanguageModelTrainer_fold_add = ()
 _S_M_ParallelByteLanguageModelTrainer_fold_add = ()
-_M_ParallelByteLanguageModelTrainer_fold_export = _Method('ParallelByteLanguageModelTrainer', 'fold_export', 0, outputs=('total',), admit=True, out_specs=(('total', 'data', None, None, False, False, None),))
+_M_ParallelByteLanguageModelTrainer_fold_export = _Method('ParallelByteLanguageModelTrainer', 'fold_export', 0, outputs=('total',), admit=True, out_specs=(('total', 'data', None, None, False, False, None, True),))
 _D_M_ParallelByteLanguageModelTrainer_fold_export = ()
 _K_M_ParallelByteLanguageModelTrainer_fold_export = ()
 _S_M_ParallelByteLanguageModelTrainer_fold_export = ()
-_M_ParallelByteLanguageModelTrainer_optimizer_ownership = _Method('ParallelByteLanguageModelTrainer', 'optimizer_ownership', 0, outputs=('ownership', 'fields'), admit=True, out_specs=(('ownership', 'data', None, None, False, False, None), ('fields', 'data', None, None, False, False, None)))
+_M_ParallelByteLanguageModelTrainer_optimizer_ownership = _Method('ParallelByteLanguageModelTrainer', 'optimizer_ownership', 0, outputs=('ownership', 'fields'), admit=True, out_specs=(('ownership', 'data', None, None, False, False, None, False), ('fields', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_optimizer_ownership = ()
 _K_M_ParallelByteLanguageModelTrainer_optimizer_ownership = ()
 _S_M_ParallelByteLanguageModelTrainer_optimizer_ownership = ()
-_M_ParallelByteLanguageModelTrainer_model_ownership = _Method('ParallelByteLanguageModelTrainer', 'model_ownership', 0, outputs=('ownership', 'fields'), admit=True, out_specs=(('ownership', 'data', None, None, False, False, None), ('fields', 'data', None, None, False, False, None)))
+_M_ParallelByteLanguageModelTrainer_model_ownership = _Method('ParallelByteLanguageModelTrainer', 'model_ownership', 0, outputs=('ownership', 'fields'), admit=True, out_specs=(('ownership', 'data', None, None, False, False, None, False), ('fields', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_model_ownership = ()
 _K_M_ParallelByteLanguageModelTrainer_model_ownership = ()
 _S_M_ParallelByteLanguageModelTrainer_model_ownership = ()
-_M_ParallelByteLanguageModelTrainer_checkpoint = _Method('ParallelByteLanguageModelTrainer', 'checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None),))
+_M_ParallelByteLanguageModelTrainer_checkpoint = _Method('ParallelByteLanguageModelTrainer', 'checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
 _D_M_ParallelByteLanguageModelTrainer_checkpoint = (_REQUIRED,)
 _K_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', ''),)
 _S_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', '', 'path'),)
@@ -4985,6 +4781,12 @@ class ParallelByteLanguageModelTrainer(_Estimator):
     ----------
     step_ : scalar
         The committed step.
+    logical_shards : scalar
+        Number of logical shards of every step.
+    pool_optimizer : scalar
+        Whether the optimizer state is pooled (pool_optimizer as resolved at construction).
+    devices : array of shape [k]
+        The device indices.
     has_device_fold : scalar
         True when the trainer folds on the device (opens the session, as Python's property).
     """
@@ -4992,7 +4794,7 @@ class ParallelByteLanguageModelTrainer(_Estimator):
     _NAME = 'ParallelByteLanguageModelTrainer'
     _PARAMS = ('state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
     _VALUE_TYPES = {'devices': 'list'}
-    _ATTRIBUTE_NAMES = ('step_', 'has_device_fold')
+    _ATTRIBUTE_NAMES = ('step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
     load = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
@@ -5052,7 +4854,7 @@ class ParallelByteLanguageModelTrainer(_Estimator):
         into : dict or None, default=None
             Caller-owned buffers written in place and returned.
         """
-        return self._admit(_M_ParallelByteLanguageModelTrainer_export_raw, (rank, into), _D_M_ParallelByteLanguageModelTrainer_export_raw, _S_M_ParallelByteLanguageModelTrainer_export_raw, ())
+        return self._admit(_M_ParallelByteLanguageModelTrainer_export_raw, (rank, _D_M_ParallelByteLanguageModelTrainer_export_raw[1]), _D_M_ParallelByteLanguageModelTrainer_export_raw, _S_M_ParallelByteLanguageModelTrainer_export_raw, (), into=into)
 
     def set_lr(self, lr):
         """The fitted estimator's `set_lr`: the core runs it and returns its output.
@@ -5074,7 +4876,7 @@ class ParallelByteLanguageModelTrainer(_Estimator):
         into : array or None, default=None
             A caller-owned float32[n_total] buffer written in place and returned.
         """
-        return self._admit(_M_ParallelByteLanguageModelTrainer_export_gradients, (rank, into), _D_M_ParallelByteLanguageModelTrainer_export_gradients, _S_M_ParallelByteLanguageModelTrainer_export_gradients, ())
+        return self._admit(_M_ParallelByteLanguageModelTrainer_export_gradients, (rank, _D_M_ParallelByteLanguageModelTrainer_export_gradients[1]), _D_M_ParallelByteLanguageModelTrainer_export_gradients, _S_M_ParallelByteLanguageModelTrainer_export_gradients, (), into=into)
 
     def shard_gradient(self, ids):
         """The fitted estimator's `shard_gradient`: the core runs it and returns its output.
@@ -5147,16 +4949,19 @@ class ParallelByteLanguageModelTrainer(_Estimator):
         return self._admit(_M_ParallelByteLanguageModelTrainer_checkpoint, (path,), _D_M_ParallelByteLanguageModelTrainer_checkpoint, _S_M_ParallelByteLanguageModelTrainer_checkpoint, ())
 
     step_ = _Attribute('step_', 0, 3, 'The committed step.')
+    logical_shards = _LiveAttribute('logical_shards', _Attribute('logical_shards', 0, 3, 'Number of logical shards of every step.'))
+    pool_optimizer = _LiveAttribute('pool_optimizer', _Attribute('pool_optimizer', 0, -1, 'Whether the optimizer state is pooled (pool_optimizer as resolved at construction).'))
+    devices = _LiveAttribute('devices', _Attribute('devices', 1, -1, 'The device indices.'))
     has_device_fold = _Attribute('has_device_fold', 0, -1, "True when the trainer folds on the device (opens the session, as Python's property).")
 
 
 # ---- Worker
 
-_M_Worker_run = _Method('Worker', 'run', 0, outputs=('committed',), admit=True, out_specs=(('committed', 'data', None, None, False, False, None),))
+_M_Worker_run = _Method('Worker', 'run', 0, outputs=('committed',), admit=True, out_specs=(('committed', 'data', None, None, False, False, None, False),))
 _D_M_Worker_run = ()
 _K_M_Worker_run = ()
 _S_M_Worker_run = ()
-_M_Worker_drain_events = _Method('Worker', 'drain_events', 0, outputs=('step', 'state', 'total_sha256', 'losses', 'hash_scheme', 'state_sha256', 'gradient_sha256', 'lr_f32_hex', 'losses_f32_hex', 'hash_seconds', 'seconds', 'checkpoint_path', 'checkpoint_sha256', 'checkpoint_seconds', 'expected_mismatch', 'total_bytes'), admit=True, out_specs=(('step', 'data', None, None, False, False, None), ('state', 'data', None, None, False, False, None), ('total_sha256', 'data', None, None, False, False, None), ('losses', 'data', None, None, False, False, None), ('hash_scheme', 'data', None, None, False, False, None), ('state_sha256', 'data', None, None, False, False, None), ('gradient_sha256', 'data', None, None, False, False, None), ('lr_f32_hex', 'data', None, None, False, False, None), ('losses_f32_hex', 'data', None, None, False, False, None), ('hash_seconds', 'data', None, None, False, False, None), ('seconds', 'data', None, None, False, False, None), ('checkpoint_path', 'data', None, None, False, False, None), ('checkpoint_sha256', 'data', None, None, False, False, None), ('checkpoint_seconds', 'data', None, None, False, False, None), ('expected_mismatch', 'data', None, None, False, False, None), ('total_bytes', 'data', None, None, False, False, None)))
+_M_Worker_drain_events = _Method('Worker', 'drain_events', 0, outputs=('step', 'state', 'total_sha256', 'losses', 'hash_scheme', 'state_sha256', 'gradient_sha256', 'lr_f32_hex', 'losses_f32_hex', 'hash_seconds', 'seconds', 'checkpoint_path', 'checkpoint_sha256', 'checkpoint_seconds', 'expected_mismatch', 'total_bytes'), admit=True, out_specs=(('step', 'data', None, None, False, False, None, False), ('state', 'data', None, None, False, False, None, False), ('total_sha256', 'data', None, None, False, False, None, False), ('losses', 'data', None, None, False, False, None, False), ('hash_scheme', 'data', None, None, False, False, None, False), ('state_sha256', 'data', None, None, False, False, None, False), ('gradient_sha256', 'data', None, None, False, False, None, False), ('lr_f32_hex', 'data', None, None, False, False, None, False), ('losses_f32_hex', 'data', None, None, False, False, None, False), ('hash_seconds', 'data', None, None, False, False, None, False), ('seconds', 'data', None, None, False, False, None, False), ('checkpoint_path', 'data', None, None, False, False, None, False), ('checkpoint_sha256', 'data', None, None, False, False, None, False), ('checkpoint_seconds', 'data', None, None, False, False, None, False), ('expected_mismatch', 'data', None, None, False, False, None, False), ('total_bytes', 'data', None, None, False, False, None, False)))
 _D_M_Worker_drain_events = ()
 _K_M_Worker_drain_events = ()
 _S_M_Worker_drain_events = ()
@@ -5206,12 +5011,23 @@ class Worker(_Estimator):
         Keep each applied summed gradient in its event (total_bytes).
     hash_scheme : str, default='sha256.v1'
         How committed state and gradients are hashed. One of: "sha256.v1", "sliced-sha256-8.v2".
+
+    Attributes
+    ----------
+    name : scalar
+        The worker's name.
+    shards : array of shape [k]
+        The owned logical shards, ascending.
+    chained : scalar
+        The chained setting the worker was made with.
+    retain_gradients : scalar
+        The retain_gradients setting the worker was made with.
     """
 
     _NAME = 'Worker'
     _PARAMS = ('state', 'shards', 'batches', 'address', 'name', 'device', 'trainer', 'connect_timeout', 'timeout', 'chained', 'lr_for_step', 'on_commit', 'log_path', 'checkpoint_dir', 'checkpoint_steps', 'expected_commits', 'retain_gradients', 'hash_scheme')
     _VALUE_TYPES = {'shards': 'list', 'checkpoint_steps': 'list'}
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('name', 'shards', 'chained', 'retain_gradients')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Worker')
     load = _Unavailable('the core writes no model file for Worker')
@@ -5230,6 +5046,11 @@ class Worker(_Estimator):
         """The fitted estimator's `drain_events`: the core runs it and returns its output.
         """
         return self._admit(_M_Worker_drain_events, (), _D_M_Worker_drain_events, _S_M_Worker_drain_events, ())
+
+    name = _LiveAttribute('name', _Attribute('name', 0, -1, "The worker's name."))
+    shards = _LiveAttribute('shards', _Attribute('shards', 1, -1, 'The owned logical shards, ascending.'))
+    chained = _LiveAttribute('chained', _Attribute('chained', 0, -1, 'The chained setting the worker was made with.'))
+    retain_gradients = _LiveAttribute('retain_gradients', _Attribute('retain_gradients', 0, -1, 'The retain_gradients setting the worker was made with.'))
 
 
 # ---- CSP
@@ -9471,11 +9292,11 @@ class MultiOutputClassifier(_Estimator):
 
 # ---- TreeExplainer
 
-_M_TreeExplainer_shap_values = _Method('TreeExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_TreeExplainer_shap_values = _Method('TreeExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_TreeExplainer_shap_values = (None, None, False, True)
 _K_M_TreeExplainer_shap_values = ((b'y', ''), (b'tree_limit', ''), (b'approximate', ''), (b'check_additivity', ''))
 _S_M_TreeExplainer_shap_values = ((b'y', '', None), (b'tree_limit', '', None), (b'approximate', '', None), (b'check_additivity', '', None))
-_M_TreeExplainer_shap_interaction_values = _Method('TreeExplainer', 'shap_interaction_values', 0, outputs=('shap_interaction_values',), admit=True, out_specs=(('shap_interaction_values', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_TreeExplainer_shap_interaction_values = _Method('TreeExplainer', 'shap_interaction_values', 0, outputs=('shap_interaction_values',), admit=True, out_specs=(('shap_interaction_values', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_TreeExplainer_shap_interaction_values = (None, None)
 _K_M_TreeExplainer_shap_interaction_values = ((b'y', ''), (b'tree_limit', ''))
 _S_M_TreeExplainer_shap_interaction_values = ((b'y', '', None), (b'tree_limit', '', None))
@@ -9572,7 +9393,7 @@ class TreeExplainer(_Estimator):
 
 # ---- KernelExplainer
 
-_M_KernelExplainer_shap_values = _Method('KernelExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_KernelExplainer_shap_values = _Method('KernelExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_KernelExplainer_shap_values = ('auto', 'auto')
 _K_M_KernelExplainer_shap_values = ((b'nsamples', ''), (b'l1_reg', ''))
 _S_M_KernelExplainer_shap_values = ((b'nsamples', '', None), (b'l1_reg', '', None))
@@ -9643,7 +9464,7 @@ class KernelExplainer(_Estimator):
 
 # ---- PermutationExplainer
 
-_M_PermutationExplainer_shap_values = _Method('PermutationExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
+_M_PermutationExplainer_shap_values = _Method('PermutationExplainer', 'shap_values', 0, outputs=('shap_values',), admit=True, out_specs=(('shap_values', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_PermutationExplainer_shap_values = (10,)
 _K_M_PermutationExplainer_shap_values = ((b'npermutations', ''),)
 _S_M_PermutationExplainer_shap_values = ((b'npermutations', '', None),)
@@ -10235,11 +10056,28 @@ class RealSHT(_Estimator):
         Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires
         a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the
         library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    nlat : scalar
+        Number of latitudes.
+    nlon : scalar
+        Number of longitudes.
+    lmax : scalar
+        Number of degrees (resolved).
+    mmax : scalar
+        Number of orders (resolved).
+    csphase : scalar
+        Whether the Condon-Shortley phase is included.
+    grid : scalar
+        The latitude grid.
+    norm : scalar
+        The normalization.
     """
 
     _NAME = 'RealSHT'
     _PARAMS = ('nlat', 'nlon', 'lmax', 'mmax', 'grid', 'norm', 'csphase', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('nlat', 'nlon', 'lmax', 'mmax', 'csphase', 'grid', 'norm')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RealSHT')
     load = _Unavailable('the core writes no model file for RealSHT')
@@ -10264,6 +10102,14 @@ class RealSHT(_Estimator):
         array of shape [n,c]
         """
         return self._apply(_M_RealSHT___call__, X, None, None, _given(_D_M_RealSHT___call__, (pairs,), _K_M_RealSHT___call__))
+
+    nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
+    nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
+    lmax = _LiveAttribute('lmax', _Attribute('lmax', 0, 3, 'Number of degrees (resolved).'))
+    mmax = _LiveAttribute('mmax', _Attribute('mmax', 0, 3, 'Number of orders (resolved).'))
+    csphase = _LiveAttribute('csphase', _Attribute('csphase', 0, -1, 'Whether the Condon-Shortley phase is included.'))
+    grid = _LiveAttribute('grid', _Attribute('grid', 0, -1, 'The latitude grid.'))
+    norm = _LiveAttribute('norm', _Attribute('norm', 0, -1, 'The normalization.'))
 
 
 # ---- InverseRealSHT
@@ -10297,11 +10143,28 @@ class InverseRealSHT(_Estimator):
         Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires
         a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the
         library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    nlat : scalar
+        Number of latitudes.
+    nlon : scalar
+        Number of longitudes.
+    lmax : scalar
+        Number of degrees (resolved).
+    mmax : scalar
+        Number of orders (resolved).
+    csphase : scalar
+        Whether the Condon-Shortley phase is included.
+    grid : scalar
+        The latitude grid.
+    norm : scalar
+        The normalization.
     """
 
     _NAME = 'InverseRealSHT'
     _PARAMS = ('nlat', 'nlon', 'lmax', 'mmax', 'grid', 'norm', 'csphase', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('nlat', 'nlon', 'lmax', 'mmax', 'csphase', 'grid', 'norm')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for InverseRealSHT')
     load = _Unavailable('the core writes no model file for InverseRealSHT')
@@ -10326,6 +10189,14 @@ class InverseRealSHT(_Estimator):
         array of shape [n,c]
         """
         return self._apply(_M_InverseRealSHT___call__, X, None, None, _given(_D_M_InverseRealSHT___call__, (pairs,), _K_M_InverseRealSHT___call__))
+
+    nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
+    nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
+    lmax = _LiveAttribute('lmax', _Attribute('lmax', 0, 3, 'Number of degrees (resolved).'))
+    mmax = _LiveAttribute('mmax', _Attribute('mmax', 0, 3, 'Number of orders (resolved).'))
+    csphase = _LiveAttribute('csphase', _Attribute('csphase', 0, -1, 'Whether the Condon-Shortley phase is included.'))
+    grid = _LiveAttribute('grid', _Attribute('grid', 0, -1, 'The latitude grid.'))
+    norm = _LiveAttribute('norm', _Attribute('norm', 0, -1, 'The normalization.'))
 
 
 # ---- RealVectorSHT
@@ -10358,11 +10229,28 @@ class RealVectorSHT(_Estimator):
         Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires
         a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the
         library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    nlat : scalar
+        Number of latitudes.
+    nlon : scalar
+        Number of longitudes.
+    lmax : scalar
+        Number of degrees (resolved).
+    mmax : scalar
+        Number of orders (resolved).
+    csphase : scalar
+        Whether the Condon-Shortley phase is included.
+    grid : scalar
+        The latitude grid.
+    norm : scalar
+        The normalization.
     """
 
     _NAME = 'RealVectorSHT'
     _PARAMS = ('nlat', 'nlon', 'lmax', 'mmax', 'grid', 'norm', 'csphase', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('nlat', 'nlon', 'lmax', 'mmax', 'csphase', 'grid', 'norm')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RealVectorSHT')
     load = _Unavailable('the core writes no model file for RealVectorSHT')
@@ -10387,6 +10275,14 @@ class RealVectorSHT(_Estimator):
         array of shape [n,c]
         """
         return self._apply(_M_RealVectorSHT___call__, X, None, None, _given(_D_M_RealVectorSHT___call__, (pairs,), _K_M_RealVectorSHT___call__))
+
+    nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
+    nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
+    lmax = _LiveAttribute('lmax', _Attribute('lmax', 0, 3, 'Number of degrees (resolved).'))
+    mmax = _LiveAttribute('mmax', _Attribute('mmax', 0, 3, 'Number of orders (resolved).'))
+    csphase = _LiveAttribute('csphase', _Attribute('csphase', 0, -1, 'Whether the Condon-Shortley phase is included.'))
+    grid = _LiveAttribute('grid', _Attribute('grid', 0, -1, 'The latitude grid.'))
+    norm = _LiveAttribute('norm', _Attribute('norm', 0, -1, 'The normalization.'))
 
 
 # ---- InverseRealVectorSHT
@@ -10419,11 +10315,28 @@ class InverseRealVectorSHT(_Estimator):
         Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires
         a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the
         library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    nlat : scalar
+        Number of latitudes.
+    nlon : scalar
+        Number of longitudes.
+    lmax : scalar
+        Number of degrees (resolved).
+    mmax : scalar
+        Number of orders (resolved).
+    csphase : scalar
+        Whether the Condon-Shortley phase is included.
+    grid : scalar
+        The latitude grid.
+    norm : scalar
+        The normalization.
     """
 
     _NAME = 'InverseRealVectorSHT'
     _PARAMS = ('nlat', 'nlon', 'lmax', 'mmax', 'grid', 'norm', 'csphase', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('nlat', 'nlon', 'lmax', 'mmax', 'csphase', 'grid', 'norm')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for InverseRealVectorSHT')
     load = _Unavailable('the core writes no model file for InverseRealVectorSHT')
@@ -10448,6 +10361,14 @@ class InverseRealVectorSHT(_Estimator):
         array of shape [n,c]
         """
         return self._apply(_M_InverseRealVectorSHT___call__, X, None, None, _given(_D_M_InverseRealVectorSHT___call__, (pairs,), _K_M_InverseRealVectorSHT___call__))
+
+    nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
+    nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
+    lmax = _LiveAttribute('lmax', _Attribute('lmax', 0, 3, 'Number of degrees (resolved).'))
+    mmax = _LiveAttribute('mmax', _Attribute('mmax', 0, 3, 'Number of orders (resolved).'))
+    csphase = _LiveAttribute('csphase', _Attribute('csphase', 0, -1, 'Whether the Condon-Shortley phase is included.'))
+    grid = _LiveAttribute('grid', _Attribute('grid', 0, -1, 'The latitude grid.'))
+    norm = _LiveAttribute('norm', _Attribute('norm', 0, -1, 'The normalization.'))
 
 
 # ---- ARIMA
@@ -12116,6 +12037,10 @@ class STL(_Estimator):
     ----------
     observed : array of shape [s,o]
         The input series (DecomposeResult.observed).
+    seasonal : array of shape [s,o]
+        The seasonal component (DecomposeResult.seasonal).
+    trend : array of shape [s,o]
+        The trend component (DecomposeResult.trend).
     resid : array of shape [s,o]
         The residual component (DecomposeResult.resid).
     weights : array of shape [s,o]
@@ -12129,7 +12054,7 @@ class STL(_Estimator):
     _NAME = 'STL'
     _PARAMS = ('endog', 'period', 'seasonal', 'trend', 'low_pass', 'seasonal_deg', 'trend_deg', 'low_pass_deg', 'robust', 'seasonal_jump', 'trend_jump', 'low_pass_jump', 'numeric_mode', 'device')
     _VALUE_TYPES = {'endog': 'array'}
-    _ATTRIBUTE_NAMES = ('observed', 'resid', 'weights', 'config')
+    _ATTRIBUTE_NAMES = ('observed', 'seasonal', 'trend', 'resid', 'weights', 'config')
     _FIT = _M_STL_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for STL')
@@ -12159,6 +12084,8 @@ class STL(_Estimator):
         return self._result_object(_M_STL_fit, self._fit(_M_STL_fit, None, None, None, _given(_D_M_STL_fit, (inner_iter, outer_iter), _K_M_STL_fit)))
 
     observed = _Attribute('observed', 2, -1, 'The input series (DecomposeResult.observed).')
+    seasonal = _LiveAttribute('seasonal', _Attribute('seasonal', 2, -1, 'The seasonal component (DecomposeResult.seasonal).'))
+    trend = _LiveAttribute('trend', _Attribute('trend', 2, -1, 'The trend component (DecomposeResult.trend).'))
     resid = _Attribute('resid', 2, -1, 'The residual component (DecomposeResult.resid).')
     weights = _Attribute('weights', 2, -1, 'The robustness weights (DecomposeResult.weights).')
     config = _Attribute('config', 1, -1, "The decomposition settings, in this order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 or 0). trend and low_pass are the lengths used (statsmodels' defaults when None was given).")
@@ -16476,6 +16403,133 @@ def all_points_membership_vectors(estimator, *, batch_size=_D_M_HDBSCAN_all_poin
     return estimator.all_points_membership_vectors(batch_size=batch_size, device=device)
 
 
+# ---- AgglomerativeClustering
+
+_M_AgglomerativeClustering_fit = _Method('AgglomerativeClustering', 'fit', 0, arrays=(('connectivity', 0, ('SPARSE',), True, False),), array_kw={'connectivity': 0})
+_M_AgglomerativeClustering_fit_predict = _Method('AgglomerativeClustering', 'fit_predict', 1, arrays=(('connectivity', 0, ('SPARSE',), True, False),), array_kw={'connectivity': 0})
+_M_AgglomerativeClustering_predict = _Method('AgglomerativeClustering', 'predict', 1)
+
+
+class AgglomerativeClustering(_Estimator):
+    """Hierarchical clustering by merging the closest pairs of clusters.
+
+    Parameters
+    ----------
+    n_clusters : int or None, default=2
+        Number of clusters, between 1 and the number of samples; None with `distance_threshold`.
+    metric : str, default='euclidean'
+        One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of: "euclidean",
+        "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed".
+    connectivity : str or array or None, default=None
+        'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of:
+        "pairwise", "knn".
+    linkage : str, default='ward'
+        Merge criterion. Only 'single' can predict. One of: "ward", "complete", "average", "single".
+    c : int, default=15
+        Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused.
+    memory : str or None, default=None
+        Must be None.
+    compute_full_tree : str or bool, default='auto'
+        With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of: "auto".
+    distance_threshold : float or None, default=None
+        Merge distance at or above which clusters are no longer merged.
+    compute_distances : bool, default=False
+        Store the merge distances in `distances_` even without `distance_threshold`.
+    prediction_data : bool, default=False
+        Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the
+        'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit.
+
+    Attributes
+    ----------
+    labels_ : array of shape [n]
+        Cluster of each training row.
+    children_ : array of shape [m,2]
+        The merges, one per row.
+    distances_ : array of shape [m]
+        Merge distances (with `distance_threshold` or `compute_distances`).
+    n_clusters_ : scalar
+        Number of clusters found.
+    n_boruvka_rounds_ : scalar
+        Number of Boruvka rounds of the minimum spanning tree.
+    n_connected_components_ : scalar
+        Connected components of the connectivity graph.
+    n_leaves_ : scalar
+        Number of leaves of the merge tree (the training rows).
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    """
+
+    _NAME = 'AgglomerativeClustering'
+    _PARAMS = ('n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', 'compute_distances', 'prediction_data')
+    _VALUE_TYPES = {'connectivity': 'str|array|None'}
+    _estimator_type = 'clusterer'
+    _ATTRIBUTE_NAMES = ('labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', 'n_leaves_', 'n_features_in_')
+    _FIT = _M_AgglomerativeClustering_fit
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-agglomerative-1'
+
+    def __init__(self, n_clusters=2, *, metric='euclidean', connectivity=None, linkage='ward', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False):
+        self._construct((n_clusters, metric, connectivity, linkage, c, memory, compute_full_tree, distance_threshold, compute_distances, prediction_data))
+
+    def fit(self, X, y=None, *, connectivity=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_AgglomerativeClustering_fit, X, None, None, _with_arrays(None, (('connectivity', connectivity),)))
+
+    def fit_predict(self, X, y=None, *, connectivity=None):
+        """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._fit(_M_AgglomerativeClustering_fit_predict, X, None, None, _with_arrays(None, (('connectivity', connectivity),)))
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_AgglomerativeClustering_predict, X, None, None, None)
+
+    labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
+    children_ = _Attribute('children_', 2, -1, 'The merges, one per row.')
+    distances_ = _Attribute('distances_', 1, -1, 'Merge distances (with `distance_threshold` or `compute_distances`).')
+    n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters found.')
+    n_boruvka_rounds_ = _Attribute('n_boruvka_rounds_', 0, 3, 'Number of Boruvka rounds of the minimum spanning tree.')
+    n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the connectivity graph.')
+    n_leaves_ = _Attribute('n_leaves_', 0, -1, 'Number of leaves of the merge tree (the training rows).')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+
+
 # ---- IsolationForest
 
 _M_IsolationForest_fit = _Method('IsolationForest', 'fit', 0)
@@ -18152,6 +18206,7 @@ class ByteLanguageModelConfig(_Estimator):
 # ---- SmallByteLanguageModelTrainer
 
 _M_SmallByteLanguageModelTrainer_train_step = _Method('SmallByteLanguageModelTrainer', 'train_step', 0, outputs=('loss', 'step', 'completed_steps', 'next_batch_index', 'flags', 'flat_gradients'), xdtype='given')
+_M_SmallByteLanguageModelTrainer_train_steps = _Method('SmallByteLanguageModelTrainer', 'train_steps', 0, outputs=('losses', 'loss', 'step', 'completed_steps', 'next_batch_index', 'flags', 'flat_gradients'), xdtype='given')
 _M_SmallByteLanguageModelTrainer_evaluate = _Method('SmallByteLanguageModelTrainer', 'evaluate', 0, xdtype='given')
 _M_SmallByteLanguageModelTrainer_logits = _Method('SmallByteLanguageModelTrainer', 'logits', 0, outputs=('logits',), xdtype='given')
 _D_M_SmallByteLanguageModelTrainer_logits = (None,)
@@ -18166,23 +18221,23 @@ _M_SmallByteLanguageModelTrainer_export_state = _Method('SmallByteLanguageModelT
 _M_SmallByteLanguageModelTrainer_state_dict = _Method('SmallByteLanguageModelTrainer', 'state_dict', 0, outputs=('state', 'parameters', 'm', 'v', 'flags'), texts={'state': 'json'})
 _M_SmallByteLanguageModelTrainer_attention_stage_report = _Method('SmallByteLanguageModelTrainer', 'attention_stage_report', 0, outputs=('report',), texts={'report': 'json'})
 _M_SmallByteLanguageModelTrainer_run_metadata = _Method('SmallByteLanguageModelTrainer', 'run_metadata', 0, outputs=('metadata',), texts={'metadata': 'json'})
-_M_SmallByteLanguageModelTrainer_load_parameters = _Method('SmallByteLanguageModelTrainer', 'load_parameters', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_SmallByteLanguageModelTrainer_load_parameters = _Method('SmallByteLanguageModelTrainer', 'load_parameters', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_SmallByteLanguageModelTrainer_load_parameters = ()
 _K_M_SmallByteLanguageModelTrainer_load_parameters = ()
 _S_M_SmallByteLanguageModelTrainer_load_parameters = ()
-_M_SmallByteLanguageModelTrainer_load_state_dict = _Method('SmallByteLanguageModelTrainer', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('parameters', 0, ('F32',), False, False), ('m', 0, ('F32',), False, False), ('v', 0, ('F32',), False, False), ('flags', 0, ('I32',), False, False)))
+_M_SmallByteLanguageModelTrainer_load_state_dict = _Method('SmallByteLanguageModelTrainer', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('parameters', 0, ('F32',), False, False), ('m', 0, ('F32',), False, False), ('v', 0, ('F32',), False, False), ('flags', 0, ('I32',), False, False)))
 _D_M_SmallByteLanguageModelTrainer_load_state_dict = (_REQUIRED,)
 _K_M_SmallByteLanguageModelTrainer_load_state_dict = ((b'state', ''),)
 _S_M_SmallByteLanguageModelTrainer_load_state_dict = ((b'state', '', None),)
-_M_SmallByteLanguageModelTrainer_save_checkpoint = _Method('SmallByteLanguageModelTrainer', 'save_checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None),))
+_M_SmallByteLanguageModelTrainer_save_checkpoint = _Method('SmallByteLanguageModelTrainer', 'save_checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
 _D_M_SmallByteLanguageModelTrainer_save_checkpoint = (_REQUIRED,)
 _K_M_SmallByteLanguageModelTrainer_save_checkpoint = ((b'path', ''),)
 _S_M_SmallByteLanguageModelTrainer_save_checkpoint = ((b'path', '', 'path'),)
-_M_SmallByteLanguageModelTrainer_export_checkpoint = _Method('SmallByteLanguageModelTrainer', 'export_checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None),))
+_M_SmallByteLanguageModelTrainer_export_checkpoint = _Method('SmallByteLanguageModelTrainer', 'export_checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
 _D_M_SmallByteLanguageModelTrainer_export_checkpoint = (_REQUIRED,)
 _K_M_SmallByteLanguageModelTrainer_export_checkpoint = ((b'path', ''),)
 _S_M_SmallByteLanguageModelTrainer_export_checkpoint = ((b'path', '', 'path'),)
-_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = _Method('SmallByteLanguageModelTrainer', 'export_checkpoint_binary', 0, outputs=('sha256',), admit=True, out_specs=(('sha256', 'data', 'utf8', None, False, False, None),))
+_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = _Method('SmallByteLanguageModelTrainer', 'export_checkpoint_binary', 0, outputs=('sha256',), admit=True, out_specs=(('sha256', 'data', 'utf8', None, False, False, None, False),))
 _D_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = (_REQUIRED,)
 _K_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = ((b'path', ''),)
 _S_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = ((b'path', '', 'path'),)
@@ -18232,13 +18287,15 @@ class SmallByteLanguageModelTrainer(_Estimator):
         Number of completed training steps.
     parameters_ : array of shape [p]
         A copy of the current flat float32 parameters (an open session downloads them).
+    data_schedule : scalar
+        A copy of the data_schedule descriptor, as its canonical JSON text.
     """
 
     _NAME = 'SmallByteLanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device')
     _VALUE_TYPES = {'parameters': 'array|dict', 'betas': 'tuple'}
     _LENT_PARAMS = frozenset(['parameters'])
-    _ATTRIBUTE_NAMES = ('step_', 'parameters_')
+    _ATTRIBUTE_NAMES = ('step_', 'parameters_', 'data_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
     load = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
@@ -18291,6 +18348,21 @@ class SmallByteLanguageModelTrainer(_Estimator):
             Also readable by name (`result.loss`).
         """
         return self._named(_M_SmallByteLanguageModelTrainer_train_step, X, None, None, None)
+
+    def train_steps(self, X):
+        """The fitted estimator's `train_steps`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        tuple (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients)
+            Also readable by name (`result.losses`).
+        """
+        return self._named(_M_SmallByteLanguageModelTrainer_train_steps, X, None, None, None)
 
     def evaluate(self, X):
         """The fitted estimator's `evaluate`: the core runs it and returns its output.
@@ -18457,6 +18529,7 @@ class SmallByteLanguageModelTrainer(_Estimator):
 
     step_ = _Attribute('step_', 0, 3, 'Number of completed training steps.')
     parameters_ = _Attribute('parameters_', 1, -1, 'A copy of the current flat float32 parameters (an open session downloads them).')
+    data_schedule = _LiveAttribute('data_schedule', _Attribute('data_schedule', 0, -1, 'A copy of the data_schedule descriptor, as its canonical JSON text.'))
 
 
 # ---- LanguageModelInference
@@ -18474,7 +18547,7 @@ _M_LanguageModelInference_next_bytes = _Method('LanguageModelInference', 'next_b
 _D_M_LanguageModelInference_next_bytes = (None, None, None)
 _K_M_LanguageModelInference_next_bytes = ((b'lengths', 'list|None'), (b'threaded', ''), (b'threads', ''))
 _M_LanguageModelInference_parameters_sha256 = _Method('LanguageModelInference', 'parameters_sha256', 0, outputs=('sha256',), texts={'sha256': 'utf8'})
-_M_LanguageModelInference_load_parameters = _Method('LanguageModelInference', 'load_parameters', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_LanguageModelInference_load_parameters = _Method('LanguageModelInference', 'load_parameters', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_LanguageModelInference_load_parameters = ()
 _K_M_LanguageModelInference_load_parameters = ()
 _S_M_LanguageModelInference_load_parameters = ()
@@ -18504,13 +18577,15 @@ class LanguageModelInference(_Estimator):
         The name of the arithmetic profile the CPU binding computes.
     weight_format : scalar
         "float32", or the packed format of the parameters given ("bfloat16" or "int8").
+    shape : estimator
+        The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).
     """
 
     _NAME = 'LanguageModelInference'
     _PARAMS = ('parameters', 'shape', 'threaded', 'threads')
     _VALUE_TYPES = {'parameters': 'array|dict'}
     _LENT_PARAMS = frozenset(['parameters'])
-    _ATTRIBUTE_NAMES = ('profile', 'weight_format')
+    _ATTRIBUTE_NAMES = ('profile', 'weight_format', 'shape')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LanguageModelInference')
     load = _Unavailable('the core writes no model file for LanguageModelInference')
@@ -18628,66 +18703,69 @@ class LanguageModelInference(_Estimator):
 
     profile = _Attribute('profile', 0, -1, 'The name of the arithmetic profile the CPU binding computes.')
     weight_format = _Attribute('weight_format', 0, -1, '"float32", or the packed format of the parameters given ("bfloat16" or "int8").')
+    shape = _LiveAttribute('shape', _StateAttribute('shape', 'The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).'))
 
 
 # ---- CausalLM
 
-_M_CausalLM_forward = _Method('CausalLM', 'forward', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_CausalLM_forward = _Method('CausalLM', 'forward', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_forward = (None,)
 _K_M_CausalLM_forward = ((b'state', ''),)
 _S_M_CausalLM_forward = ((b'state', '', 'estimator'),)
-_M_CausalLM_step = _Method('CausalLM', 'step', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_CausalLM_step = _Method('CausalLM', 'step', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_step = (_REQUIRED,)
 _K_M_CausalLM_step = ((b'state', ''),)
 _S_M_CausalLM_step = ((b'state', '', 'estimator'),)
-_M_CausalLM_allocate_state = _Method('CausalLM', 'allocate_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'state', None, 'CausalLMState', False, False, None),))
+_M_CausalLM_allocate_state = _Method('CausalLM', 'allocate_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'state', None, 'CausalLMState', False, False, None, False),))
 _D_M_CausalLM_allocate_state = (_REQUIRED, _REQUIRED)
 _K_M_CausalLM_allocate_state = ((b'batch_size', ''), (b'max_tokens', ''))
 _S_M_CausalLM_allocate_state = ((b'batch_size', '', None), (b'max_tokens', '', None))
-_M_CausalLM_reset_state = _Method('CausalLM', 'reset_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_CausalLM_reset_state = _Method('CausalLM', 'reset_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_CausalLM_reset_state = (_REQUIRED,)
 _K_M_CausalLM_reset_state = ((b'state', ''),)
 _S_M_CausalLM_reset_state = ((b'state', '', 'estimator'),)
-_M_CausalLM_generate = _Method('CausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_CausalLM_generate = _Method('CausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_generate = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None, False)
 _K_M_CausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''), (b'resident', ''))
 _S_M_CausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None), (b'resident', '', None))
-_M_CausalLM_stream = _Method('CausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_CausalLM_stream = _Method('CausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_stream = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_CausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_CausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_CausalLM_generate_text = _Method('CausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None),))
+_M_CausalLM_generate_text = _Method('CausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None, False),))
 _D_M_CausalLM_generate_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_CausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_CausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_CausalLM_stream_text = _Method('CausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),))
+_M_CausalLM_stream_text = _Method('CausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),))
 _D_M_CausalLM_stream_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_CausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_CausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_CausalLM_resume_generation = _Method('CausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
+_M_CausalLM_resume_generation = _Method('CausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
 _D_M_CausalLM_resume_generation = (None,)
 _K_M_CausalLM_resume_generation = ((b'tokenizer', ''),)
 _S_M_CausalLM_resume_generation = ((b'tokenizer', '', 'estimator'),)
-_M_CausalLM_state_dict = _Method('CausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_CausalLM_state_dict = _Method('CausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_CausalLM_state_dict = ()
 _K_M_CausalLM_state_dict = ()
 _S_M_CausalLM_state_dict = ()
-_M_CausalLM_parameters = _Method('CausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_CausalLM_parameters = _Method('CausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_CausalLM_parameters = ()
 _K_M_CausalLM_parameters = ()
 _S_M_CausalLM_parameters = ()
-_M_CausalLM_named_parameters = _Method('CausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_CausalLM_named_parameters = _Method('CausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_CausalLM_named_parameters = ()
 _K_M_CausalLM_named_parameters = ()
 _S_M_CausalLM_named_parameters = ()
-_M_CausalLM_load_state_dict = _Method('CausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('state_dict', 0, ('F32',), False, True),))
+_M_CausalLM_load_state_dict = _Method('CausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('state_dict', 0, ('F32',), False, True),))
 _D_M_CausalLM_load_state_dict = ()
 _K_M_CausalLM_load_state_dict = ()
 _S_M_CausalLM_load_state_dict = ()
-_M_CausalLM_blocks = _Method('CausalLM', 'blocks', 0, outputs=('block',), admit=True, out_specs=(('block', 'state', None, None, False, False, None),))
+_M_CausalLM_blocks = _Method('CausalLM', 'blocks', 0, outputs=('block',), admit=True, out_specs=(('block', 'state', None, None, False, False, None, False),))
 _D_M_CausalLM_blocks = (_REQUIRED,)
 _K_M_CausalLM_blocks = ((b'index', ''),)
 _S_M_CausalLM_blocks = ((b'index', '', None),)
+_C_CausalLM_loadD = (_REQUIRED, 'float32', None, None, None)
+_C_CausalLM_loadS = ((b'path', '', 'path'), (b'weight_format', '', None), (b'max_positions', '', None), (b'device', '', None), (b'numeric_profile', 'str|dict|None', None))
 
 
 class CausalLM(_Estimator):
@@ -18726,12 +18804,23 @@ class CausalLM(_Estimator):
         'transformer', 'mamba1' or 'mamba2'.
     model_type : scalar
         The config's model_type.
+    numeric_profile : scalar
+        The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the
+        overrides that differ from the preset.
+    device : scalar
+        'cpu' or 'gpu'.
+    weight_format : scalar
+        'float32', 'bfloat16' or 'int8'.
+    plan : scalar
+        The ModelPlan as JSON.
     d_model : scalar
         Hidden size.
     vocab_size : scalar
         Vocabulary size.
     n_layers : scalar
         Layer count.
+    max_positions : scalar
+        The position limit, or None.
     norm_eps : scalar
         The final norm's epsilon.
     unused_names : scalar
@@ -18743,7 +18832,7 @@ class CausalLM(_Estimator):
     _NAME = 'CausalLM'
     _PARAMS = ('plan', 'weights', 'weight_format', 'max_positions', 'device', 'numeric_profile')
     _VALUE_TYPES = {'weights': 'dict', 'numeric_profile': 'str|dict|None'}
-    _ATTRIBUTE_NAMES = ('kind', 'model_type', 'd_model', 'vocab_size', 'n_layers', 'norm_eps', 'unused_names', 'config')
+    _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CausalLM')
     load = _Unavailable('the core writes no model file for CausalLM')
@@ -18754,6 +18843,15 @@ class CausalLM(_Estimator):
     def __init__(self, plan, weights, *, weight_format='float32', max_positions=None, device=None, numeric_profile=None):
         self._construct((plan, weights, weight_format, max_positions, device, numeric_profile))
         self._construct_with(_M_CausalLM_load_state_dict, weights)
+
+    @classmethod
+    def load(cls, path, *, weight_format=_C_CausalLM_loadD[1], max_positions=_C_CausalLM_loadD[2], device=_C_CausalLM_loadD[3], numeric_profile=_C_CausalLM_loadD[4]):
+        """Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or
+        model.safetensors.index.json and its shards).
+
+        Returns a CausalLM.
+        """
+        return cls._construct_named(b'CausalLM.load', (path, weight_format, max_positions, device, numeric_profile), _C_CausalLM_loadD, _C_CausalLM_loadS)
 
     def forward(self, ids, state=_D_M_CausalLM_forward[0]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -18959,9 +19057,14 @@ class CausalLM(_Estimator):
 
     kind = _Attribute('kind', 0, -1, "'transformer', 'mamba1' or 'mamba2'.")
     model_type = _Attribute('model_type', 0, -1, "The config's model_type.")
+    numeric_profile = _LiveAttribute('numeric_profile', _Attribute('numeric_profile', 0, -1, "The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset."))
+    device = _LiveAttribute('device', _Attribute('device', 0, -1, "'cpu' or 'gpu'."))
+    weight_format = _LiveAttribute('weight_format', _Attribute('weight_format', 0, -1, "'float32', 'bfloat16' or 'int8'."))
+    plan = _LiveAttribute('plan', _TextAttribute('plan', 'json', 'The ModelPlan as JSON.'))
     d_model = _Attribute('d_model', 0, -1, 'Hidden size.')
     vocab_size = _Attribute('vocab_size', 0, -1, 'Vocabulary size.')
     n_layers = _Attribute('n_layers', 0, -1, 'Layer count.')
+    max_positions = _LiveAttribute('max_positions', _Attribute('max_positions', 0, -1, 'The position limit, or None.'))
     norm_eps = _Attribute('norm_eps', 0, -1, "The final norm's epsilon.")
     unused_names = _TextAttribute('unused_names', 'json', 'Checkpoint tensors the plan did not use (a JSON list).')
     config = _TextAttribute('config', 'json', 'The configuration (JSON).')
@@ -18969,62 +19072,64 @@ class CausalLM(_Estimator):
 
 # ---- ParallelCausalLM
 
-_M_ParallelCausalLM_forward = _Method('ParallelCausalLM', 'forward', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_ParallelCausalLM_forward = _Method('ParallelCausalLM', 'forward', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_forward = (None,)
 _K_M_ParallelCausalLM_forward = ((b'state', ''),)
 _S_M_ParallelCausalLM_forward = ((b'state', '', 'estimator'),)
-_M_ParallelCausalLM_step = _Method('ParallelCausalLM', 'step', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_ParallelCausalLM_step = _Method('ParallelCausalLM', 'step', 0, outputs=('logits',), admit=True, out_specs=(('logits', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_step = (_REQUIRED,)
 _K_M_ParallelCausalLM_step = ((b'state', ''),)
 _S_M_ParallelCausalLM_step = ((b'state', '', 'estimator'),)
-_M_ParallelCausalLM_allocate_state = _Method('ParallelCausalLM', 'allocate_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'state', None, 'CausalLMState', False, False, None),))
+_M_ParallelCausalLM_allocate_state = _Method('ParallelCausalLM', 'allocate_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'state', None, 'CausalLMState', False, False, None, False),))
 _D_M_ParallelCausalLM_allocate_state = (_REQUIRED, _REQUIRED)
 _K_M_ParallelCausalLM_allocate_state = ((b'batch_size', ''), (b'max_tokens', ''))
 _S_M_ParallelCausalLM_allocate_state = ((b'batch_size', '', None), (b'max_tokens', '', None))
-_M_ParallelCausalLM_reset_state = _Method('ParallelCausalLM', 'reset_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_ParallelCausalLM_reset_state = _Method('ParallelCausalLM', 'reset_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_reset_state = (_REQUIRED,)
 _K_M_ParallelCausalLM_reset_state = ((b'state', ''),)
 _S_M_ParallelCausalLM_reset_state = ((b'state', '', 'estimator'),)
-_M_ParallelCausalLM_generate = _Method('ParallelCausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_ParallelCausalLM_generate = _Method('ParallelCausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_generate = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None, False)
 _K_M_ParallelCausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''), (b'resident', ''))
 _S_M_ParallelCausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None), (b'resident', '', None))
-_M_ParallelCausalLM_stream = _Method('ParallelCausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
+_M_ParallelCausalLM_stream = _Method('ParallelCausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_stream = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_ParallelCausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_ParallelCausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_ParallelCausalLM_generate_text = _Method('ParallelCausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None),))
+_M_ParallelCausalLM_generate_text = _Method('ParallelCausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None, False),))
 _D_M_ParallelCausalLM_generate_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_ParallelCausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_ParallelCausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_ParallelCausalLM_stream_text = _Method('ParallelCausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),))
+_M_ParallelCausalLM_stream_text = _Method('ParallelCausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),))
 _D_M_ParallelCausalLM_stream_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
 _K_M_ParallelCausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
 _S_M_ParallelCausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
-_M_ParallelCausalLM_resume_generation = _Method('ParallelCausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
+_M_ParallelCausalLM_resume_generation = _Method('ParallelCausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
 _D_M_ParallelCausalLM_resume_generation = (None,)
 _K_M_ParallelCausalLM_resume_generation = ((b'tokenizer', ''),)
 _S_M_ParallelCausalLM_resume_generation = ((b'tokenizer', '', 'estimator'),)
-_M_ParallelCausalLM_state_dict = _Method('ParallelCausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_ParallelCausalLM_state_dict = _Method('ParallelCausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_state_dict = ()
 _K_M_ParallelCausalLM_state_dict = ()
 _S_M_ParallelCausalLM_state_dict = ()
-_M_ParallelCausalLM_parameters = _Method('ParallelCausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_ParallelCausalLM_parameters = _Method('ParallelCausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_parameters = ()
 _K_M_ParallelCausalLM_parameters = ()
 _S_M_ParallelCausalLM_parameters = ()
-_M_ParallelCausalLM_named_parameters = _Method('ParallelCausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_ParallelCausalLM_named_parameters = _Method('ParallelCausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_named_parameters = ()
 _K_M_ParallelCausalLM_named_parameters = ()
 _S_M_ParallelCausalLM_named_parameters = ()
-_M_ParallelCausalLM_load_state_dict = _Method('ParallelCausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('state_dict', 0, ('F32',), False, True),))
+_M_ParallelCausalLM_load_state_dict = _Method('ParallelCausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('state_dict', 0, ('F32',), False, True),))
 _D_M_ParallelCausalLM_load_state_dict = ()
 _K_M_ParallelCausalLM_load_state_dict = ()
 _S_M_ParallelCausalLM_load_state_dict = ()
-_M_ParallelCausalLM_blocks = _Method('ParallelCausalLM', 'blocks', 0, outputs=('block',), admit=True, out_specs=(('block', 'state', None, None, False, False, None),))
+_M_ParallelCausalLM_blocks = _Method('ParallelCausalLM', 'blocks', 0, outputs=('block',), admit=True, out_specs=(('block', 'state', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_blocks = (_REQUIRED,)
 _K_M_ParallelCausalLM_blocks = ((b'index', ''),)
 _S_M_ParallelCausalLM_blocks = ((b'index', '', None),)
+_C_ParallelCausalLM_loadD = (_REQUIRED, _REQUIRED, 'float32', None, None)
+_C_ParallelCausalLM_loadS = ((b'path', '', 'path'), (b'layer_devices', 'list', None), (b'weight_format', '', None), (b'max_positions', '', None), (b'numeric_profile', '', None))
 
 
 class ParallelCausalLM(_Estimator):
@@ -19055,6 +19160,8 @@ class ParallelCausalLM(_Estimator):
         'cpu' or 'gpu'.
     weight_format : scalar
         'float32', 'bfloat16' or 'int8'.
+    plan : scalar
+        The ModelPlan as JSON.
     d_model : scalar
         Hidden size.
     vocab_size : scalar
@@ -19074,7 +19181,7 @@ class ParallelCausalLM(_Estimator):
     _NAME = 'ParallelCausalLM'
     _PARAMS = ('plan', 'weights', 'layer_devices')
     _VALUE_TYPES = {'weights': 'dict', 'layer_devices': 'list'}
-    _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
+    _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelCausalLM')
     load = _Unavailable('the core writes no model file for ParallelCausalLM')
@@ -19085,6 +19192,14 @@ class ParallelCausalLM(_Estimator):
     def __init__(self, plan, weights, *, layer_devices):
         self._construct((plan, weights, layer_devices))
         self._construct_with(_M_ParallelCausalLM_load_state_dict, weights)
+
+    @classmethod
+    def load(cls, path, *, layer_devices, weight_format=_C_ParallelCausalLM_loadD[2], max_positions=_C_ParallelCausalLM_loadD[3], numeric_profile=_C_ParallelCausalLM_loadD[4]):
+        """Load a checkpoint directory with one device index per layer.
+
+        Returns a ParallelCausalLM.
+        """
+        return cls._construct_named(b'ParallelCausalLM.load', (path, layer_devices, weight_format, max_positions, numeric_profile), _C_ParallelCausalLM_loadD, _C_ParallelCausalLM_loadS)
 
     def forward(self, ids, state=_D_M_ParallelCausalLM_forward[0]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -19293,6 +19408,7 @@ class ParallelCausalLM(_Estimator):
     numeric_profile = _Attribute('numeric_profile', 0, -1, "The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset.")
     device = _Attribute('device', 0, -1, "'cpu' or 'gpu'.")
     weight_format = _Attribute('weight_format', 0, -1, "'float32', 'bfloat16' or 'int8'.")
+    plan = _LiveAttribute('plan', _TextAttribute('plan', 'json', 'The ModelPlan as JSON.'))
     d_model = _Attribute('d_model', 0, -1, 'Hidden size.')
     vocab_size = _Attribute('vocab_size', 0, -1, 'Vocabulary size.')
     n_layers = _Attribute('n_layers', 0, -1, 'Layer count.')
@@ -19304,7 +19420,7 @@ class ParallelCausalLM(_Estimator):
 
 # ---- CausalLMState
 
-_M_CausalLMState_load_layers = _Method('CausalLMState', 'load_layers', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('layers', 0, ('F32', 'I64', 'I32'), False, True),), arrays_named=True)
+_M_CausalLMState_load_layers = _Method('CausalLMState', 'load_layers', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('layers', 0, ('F32', 'I64', 'I32'), False, True),), arrays_named=True)
 _D_M_CausalLMState_load_layers = ()
 _K_M_CausalLMState_load_layers = ()
 _S_M_CausalLMState_load_layers = ()
@@ -19332,6 +19448,10 @@ class CausalLMState(_Estimator):
 
     Attributes
     ----------
+    batch_size : scalar
+        Sequences.
+    max_tokens : scalar
+        The capacity the caches were allocated for.
     positions : scalar
         Tokens consumed per row.
     n_layers : scalar
@@ -19341,7 +19461,7 @@ class CausalLMState(_Estimator):
     _NAME = 'CausalLMState'
     _PARAMS = ('batch_size', 'max_tokens', 'layers', 'owner')
     _VALUE_TYPES = {'layers': 'dict'}
-    _ATTRIBUTE_NAMES = ('positions', 'n_layers')
+    _ATTRIBUTE_NAMES = ('batch_size', 'max_tokens', 'positions', 'n_layers')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CausalLMState')
     load = _Unavailable('the core writes no model file for CausalLMState')
@@ -19363,21 +19483,23 @@ class CausalLMState(_Estimator):
         """
         return self._admit(_M_CausalLMState_load_layers, (), _D_M_CausalLMState_load_layers, _S_M_CausalLMState_load_layers, state_dict)
 
+    batch_size = _LiveAttribute('batch_size', _Attribute('batch_size', 0, -1, 'Sequences.'))
+    max_tokens = _LiveAttribute('max_tokens', _Attribute('max_tokens', 0, -1, 'The capacity the caches were allocated for.'))
     positions = _Attribute('positions', 0, -1, 'Tokens consumed per row.')
     n_layers = _Attribute('n_layers', 0, -1, 'len(layers).')
 
 
 # ---- GenerationStream
 
-_M_GenerationStream_read = _Method('GenerationStream', 'read', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', None, None, False, False, None),))
+_M_GenerationStream_read = _Method('GenerationStream', 'read', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', None, None, False, False, None, False),))
 _D_M_GenerationStream_read = (1,)
 _K_M_GenerationStream_read = ((b'max_tokens', ''),)
 _S_M_GenerationStream_read = ((b'max_tokens', '', None),)
-_M_GenerationStream_info = _Method('GenerationStream', 'info', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None),))
+_M_GenerationStream_info = _Method('GenerationStream', 'info', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_GenerationStream_info = ()
 _K_M_GenerationStream_info = ()
 _S_M_GenerationStream_info = ()
-_M_GenerationStream_state_dict = _Method('GenerationStream', 'state_dict', 0, outputs=('checkpoint',), admit=True, out_specs=(('checkpoint', 'data', None, None, False, True, None),))
+_M_GenerationStream_state_dict = _Method('GenerationStream', 'state_dict', 0, outputs=('checkpoint',), admit=True, out_specs=(('checkpoint', 'data', None, None, False, True, None, False),))
 _D_M_GenerationStream_state_dict = ()
 _K_M_GenerationStream_state_dict = ()
 _S_M_GenerationStream_state_dict = ()
@@ -19423,19 +19545,19 @@ class GenerationStream(_Estimator):
 
 # ---- SafetensorsFile
 
-_M_SafetensorsFile_names = _Method('SafetensorsFile', 'names', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_SafetensorsFile_names = _Method('SafetensorsFile', 'names', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_SafetensorsFile_names = ()
 _K_M_SafetensorsFile_names = ()
 _S_M_SafetensorsFile_names = ()
-_M_SafetensorsFile_info = _Method('SafetensorsFile', 'info', 0, outputs=('info',), admit=True, out_specs=(('info', 'state', None, 'TensorInfo', False, False, None),))
+_M_SafetensorsFile_info = _Method('SafetensorsFile', 'info', 0, outputs=('info',), admit=True, out_specs=(('info', 'state', None, 'TensorInfo', False, False, None, False),))
 _D_M_SafetensorsFile_info = (_REQUIRED,)
 _K_M_SafetensorsFile_info = ((b'name', ''),)
 _S_M_SafetensorsFile_info = ((b'name', '', None),)
-_M_SafetensorsFile_contains = _Method('SafetensorsFile', 'contains', 0, outputs=('found',), protocol='contains', admit=True, out_specs=(('found', 'int', None, None, False, False, None),))
+_M_SafetensorsFile_contains = _Method('SafetensorsFile', 'contains', 0, outputs=('found',), protocol='contains', admit=True, out_specs=(('found', 'int', None, None, False, False, None, False),))
 _D_M_SafetensorsFile_contains = (_REQUIRED,)
 _K_M_SafetensorsFile_contains = ((b'name', ''),)
 _S_M_SafetensorsFile_contains = ((b'name', '', None),)
-_M_SafetensorsFile_read = _Method('SafetensorsFile', 'read', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'data', None, None, False, False, None),))
+_M_SafetensorsFile_read = _Method('SafetensorsFile', 'read', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'data', None, None, False, False, None, False),))
 _D_M_SafetensorsFile_read = (_REQUIRED, 'widen')
 _K_M_SafetensorsFile_read = ((b'name', ''), (b'bf16', ''))
 _S_M_SafetensorsFile_read = ((b'name', '', None), (b'bf16', '', None))
@@ -19448,11 +19570,16 @@ class SafetensorsFile(_Estimator):
     ----------
     path : str
         The .safetensors file.
+
+    Attributes
+    ----------
+    path : scalar
+        The file's path.
     """
 
     _NAME = 'SafetensorsFile'
     _PARAMS = ('path',)
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('path',)
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SafetensorsFile')
     load = _Unavailable('the core writes no model file for SafetensorsFile')
@@ -19499,26 +19626,28 @@ class SafetensorsFile(_Estimator):
         """
         return self._admit(_M_SafetensorsFile_read, (name, bf16), _D_M_SafetensorsFile_read, _S_M_SafetensorsFile_read, ())
 
+    path = _LiveAttribute('path', _Attribute('path', 0, -1, "The file's path."))
+
 
 # ---- Tokenizer
 
-_M_Tokenizer_encode = _Method('Tokenizer', 'encode', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None),), arrays=(('data', 0, ('U8',), True, False),))
+_M_Tokenizer_encode = _Method('Tokenizer', 'encode', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('data', 0, ('U8',), True, False),))
 _D_M_Tokenizer_encode = (None, True, False)
 _K_M_Tokenizer_encode = ((b'text', ''), (b'add_special_tokens', ''), (b'allow_special', ''))
 _S_M_Tokenizer_encode = ((b'text', '', None), (b'add_special_tokens', '', None), (b'allow_special', '', None))
-_M_Tokenizer_encode_bytes = _Method('Tokenizer', 'encode_bytes', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None),), arrays=(('data', 0, ('U8',), True, False),))
+_M_Tokenizer_encode_bytes = _Method('Tokenizer', 'encode_bytes', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('data', 0, ('U8',), True, False),))
 _D_M_Tokenizer_encode_bytes = (None, False)
 _K_M_Tokenizer_encode_bytes = ((b'text', ''), (b'allow_special', ''))
 _S_M_Tokenizer_encode_bytes = ((b'text', '', None), (b'allow_special', '', None))
-_M_Tokenizer_decode = _Method('Tokenizer', 'decode', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64'), False, False),))
+_M_Tokenizer_decode = _Method('Tokenizer', 'decode', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64'), False, False),))
 _D_M_Tokenizer_decode = ('replace',)
 _K_M_Tokenizer_decode = ((b'errors', ''),)
 _S_M_Tokenizer_decode = ((b'errors', '', None),)
-_M_Tokenizer_decode_bytes = _Method('Tokenizer', 'decode_bytes', 0, outputs=('data',), admit=True, out_specs=(('data', 'data', None, None, False, False, None),), arrays=(('ids', 0, ('I32', 'I64'), False, False),))
+_M_Tokenizer_decode_bytes = _Method('Tokenizer', 'decode_bytes', 0, outputs=('data',), admit=True, out_specs=(('data', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64'), False, False),))
 _D_M_Tokenizer_decode_bytes = ()
 _K_M_Tokenizer_decode_bytes = ()
 _S_M_Tokenizer_decode_bytes = ()
-_M_Tokenizer_pretokenize = _Method('Tokenizer', 'pretokenize', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'data', None, None, False, False, None),), arrays=(('data', 0, ('U8',), True, False),))
+_M_Tokenizer_pretokenize = _Method('Tokenizer', 'pretokenize', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'data', None, None, False, False, None, False),), arrays=(('data', 0, ('U8',), True, False),))
 _D_M_Tokenizer_pretokenize = (None,)
 _K_M_Tokenizer_pretokenize = ((b'text', ''),)
 _S_M_Tokenizer_pretokenize = ((b'text', '', None),)
@@ -19557,6 +19686,12 @@ class Tokenizer(_Estimator):
 
     Attributes
     ----------
+    pattern : scalar
+        The pre-tokenization pattern's name.
+    normalizer : scalar
+        'NFC' or None.
+    source : scalar
+        Where the tables came from.
     n_vocab : scalar
         The ranks, extended by the added tokens above them.
     n_ranks : scalar
@@ -19567,12 +19702,20 @@ class Tokenizer(_Estimator):
         The EOS id, or None.
     unicode_version : scalar
         The Unicode version of the normalization tables.
+    bos_ids : array of shape [b]
+        Template ids before the text.
+    eos_ids : array of shape [e]
+        Template ids after the text.
+    added : scalar
+        {content: id} of the added tokens.
+    device : scalar
+        The device as given, or None.
     """
 
     _NAME = 'Tokenizer'
     _PARAMS = ('tokens', 'merges', 'pattern', 'added', 'normalizer', 'bos_ids', 'eos_ids', 'ignore_merges', 'source', 'device')
     _VALUE_TYPES = {'tokens': 'list', 'merges': 'list', 'added': 'dict|None', 'bos_ids': 'tuple', 'eos_ids': 'tuple'}
-    _ATTRIBUTE_NAMES = ('n_vocab', 'n_ranks', 'bos_token_id', 'eos_token_id', 'unicode_version')
+    _ATTRIBUTE_NAMES = ('pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'bos_token_id', 'eos_token_id', 'unicode_version', 'bos_ids', 'eos_ids', 'added', 'device')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Tokenizer')
     load = _Unavailable('the core writes no model file for Tokenizer')
@@ -19607,7 +19750,7 @@ class Tokenizer(_Estimator):
         """
         return self._admit(_M_Tokenizer_encode, (text, add_special_tokens, allow_special), _D_M_Tokenizer_encode, _S_M_Tokenizer_encode, (data,))
 
-    def encode_bytes(self, data=None, text=_D_M_Tokenizer_encode_bytes[0], allow_special=_D_M_Tokenizer_encode_bytes[1]):
+    def encode_bytes(self, data=None, allow_special=_D_M_Tokenizer_encode_bytes[1]):
         """The fitted estimator's `encode_bytes`: the core runs it and returns its output.
 
         Parameters
@@ -19619,7 +19762,7 @@ class Tokenizer(_Estimator):
         allow_special : bool, default=False
             Recognize added tokens.
         """
-        return self._admit(_M_Tokenizer_encode_bytes, (text, allow_special), _D_M_Tokenizer_encode_bytes, _S_M_Tokenizer_encode_bytes, (data,))
+        return self._admit(_M_Tokenizer_encode_bytes, ((data if _is_tensor_id(data) else _D_M_Tokenizer_encode_bytes[0]), allow_special), _D_M_Tokenizer_encode_bytes, _S_M_Tokenizer_encode_bytes, ((None if _is_tensor_id(data) else data),))
 
     def decode(self, ids, errors=_D_M_Tokenizer_decode[0]):
         """The fitted estimator's `decode`: the core runs it and returns its output.
@@ -19641,7 +19784,7 @@ class Tokenizer(_Estimator):
         """
         return self._admit(_M_Tokenizer_decode_bytes, (), _D_M_Tokenizer_decode_bytes, _S_M_Tokenizer_decode_bytes, (ids,))
 
-    def pretokenize(self, data=None, text=_D_M_Tokenizer_pretokenize[0]):
+    def pretokenize(self, data=None):
         """The fitted estimator's `pretokenize`: the core runs it and returns its output.
 
         Parameters
@@ -19650,34 +19793,41 @@ class Tokenizer(_Estimator):
         text : str, default=None
             The data as str (its UTF-8 bytes), or the `data` array.
         """
-        return self._admit(_M_Tokenizer_pretokenize, (text,), _D_M_Tokenizer_pretokenize, _S_M_Tokenizer_pretokenize, (data,))
+        return self._admit(_M_Tokenizer_pretokenize, ((data if _is_tensor_id(data) else _D_M_Tokenizer_pretokenize[0]),), _D_M_Tokenizer_pretokenize, _S_M_Tokenizer_pretokenize, ((None if _is_tensor_id(data) else data),))
 
+    pattern = _LiveAttribute('pattern', _Attribute('pattern', 0, -1, "The pre-tokenization pattern's name."))
+    normalizer = _LiveAttribute('normalizer', _Attribute('normalizer', 0, -1, "'NFC' or None."))
+    source = _LiveAttribute('source', _Attribute('source', 0, -1, 'Where the tables came from.'))
     n_vocab = _Attribute('n_vocab', 0, -1, 'The ranks, extended by the added tokens above them.')
     n_ranks = _Attribute('n_ranks', 0, -1, 'The ranks.')
     bos_token_id = _Attribute('bos_token_id', 0, -1, 'The BOS id, or None.')
     eos_token_id = _Attribute('eos_token_id', 0, -1, 'The EOS id, or None.')
     unicode_version = _Attribute('unicode_version', 0, -1, 'The Unicode version of the normalization tables.')
+    bos_ids = _LiveAttribute('bos_ids', _Attribute('bos_ids', 1, -1, 'Template ids before the text.'))
+    eos_ids = _LiveAttribute('eos_ids', _Attribute('eos_ids', 1, -1, 'Template ids after the text.'))
+    added = _LiveAttribute('added', _TextAttribute('added', 'json', '{content: id} of the added tokens.'))
+    device = _LiveAttribute('device', _Attribute('device', 0, -1, 'The device as given, or None.'))
 
 
 # ---- HFConfig
 
-_M_HFConfig_get = _Method('HFConfig', 'get', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None),))
+_M_HFConfig_get = _Method('HFConfig', 'get', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_HFConfig_get = (_REQUIRED, None)
 _K_M_HFConfig_get = ((b'key', ''), (b'default', 'bool|int|float|str|None|list'))
 _S_M_HFConfig_get = ((b'key', '', None), (b'default', 'bool|int|float|str|None|list', None))
-_M_HFConfig_getitem = _Method('HFConfig', 'getitem', 0, outputs=('value',), protocol='getitem', admit=True, out_specs=(('value', 'data', 'json', None, False, False, None),))
+_M_HFConfig_getitem = _Method('HFConfig', 'getitem', 0, outputs=('value',), protocol='getitem', admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_HFConfig_getitem = (_REQUIRED,)
 _K_M_HFConfig_getitem = ((b'key', ''),)
 _S_M_HFConfig_getitem = ((b'key', '', None),)
-_M_HFConfig_contains = _Method('HFConfig', 'contains', 0, outputs=('found',), protocol='contains', admit=True, out_specs=(('found', 'int', None, None, False, False, None),))
+_M_HFConfig_contains = _Method('HFConfig', 'contains', 0, outputs=('found',), protocol='contains', admit=True, out_specs=(('found', 'int', None, None, False, False, None, False),))
 _D_M_HFConfig_contains = (_REQUIRED,)
 _K_M_HFConfig_contains = ((b'key', ''),)
 _S_M_HFConfig_contains = ((b'key', '', None),)
-_M_HFConfig_keys = _Method('HFConfig', 'keys', 0, outputs=('keys',), admit=True, out_specs=(('keys', 'data', None, None, False, False, None),))
+_M_HFConfig_keys = _Method('HFConfig', 'keys', 0, outputs=('keys',), admit=True, out_specs=(('keys', 'data', None, None, False, False, None, False),))
 _D_M_HFConfig_keys = ()
 _K_M_HFConfig_keys = ()
 _S_M_HFConfig_keys = ()
-_M_HFConfig_to_dict = _Method('HFConfig', 'to_dict', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None),))
+_M_HFConfig_to_dict = _Method('HFConfig', 'to_dict', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_HFConfig_to_dict = ()
 _K_M_HFConfig_to_dict = ()
 _S_M_HFConfig_to_dict = ()
@@ -19699,11 +19849,13 @@ class HFConfig(_Estimator):
     ----------
     model_type : scalar
         The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str.
+    path : scalar
+        The file the config came from, or None.
     """
 
     _NAME = 'HFConfig'
     _PARAMS = ('data', 'path')
-    _ATTRIBUTE_NAMES = ('model_type',)
+    _ATTRIBUTE_NAMES = ('model_type', 'path')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for HFConfig')
     load = _Unavailable('the core writes no model file for HFConfig')
@@ -19758,15 +19910,16 @@ class HFConfig(_Estimator):
         return self._admit(_M_HFConfig_to_dict, (), _D_M_HFConfig_to_dict, _S_M_HFConfig_to_dict, ())
 
     model_type = _Attribute('model_type', 0, -1, "The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str.")
+    path = _LiveAttribute('path', _Attribute('path', 0, -1, 'The file the config came from, or None.'))
 
 
 # ---- ModelPlan
 
-_M_ModelPlan_layer_weights = _Method('ModelPlan', 'layer_weights', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None),))
+_M_ModelPlan_layer_weights = _Method('ModelPlan', 'layer_weights', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_ModelPlan_layer_weights = (_REQUIRED,)
 _K_M_ModelPlan_layer_weights = ((b'i', ''),)
 _S_M_ModelPlan_layer_weights = ((b'i', '', None),)
-_M_ModelPlan_checkpoint_names = _Method('ModelPlan', 'checkpoint_names', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None),))
+_M_ModelPlan_checkpoint_names = _Method('ModelPlan', 'checkpoint_names', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
 _D_M_ModelPlan_checkpoint_names = ()
 _K_M_ModelPlan_checkpoint_names = ()
 _S_M_ModelPlan_checkpoint_names = ()
@@ -19818,11 +19971,54 @@ class ModelPlan(_Estimator):
         The configuration, as JSON text.
     family : str, default=None
         [tokenizer, note], as JSON text.
+
+    Attributes
+    ----------
+    kind : scalar
+        The layer kind.
+    n_layers : scalar
+        Layer count.
+    d_model : scalar
+        Hidden size.
+    n_heads : scalar
+        Attention heads, or None.
+    n_kv_heads : scalar
+        Key/value heads, or None.
+    head_dim : scalar
+        Head width, or None.
+    intermediate : scalar
+        MLP width, or None.
+    vocab_size : scalar
+        Vocabulary size.
+    tie_embeddings : scalar
+        The head is the embedding.
+    norm_eps : scalar
+        The final norm's epsilon.
+    max_position_embeddings : scalar
+        The config's position limit, or None.
+    embed_name : scalar
+        The embedding's checkpoint name.
+    norm_name : scalar
+        The final norm's checkpoint name, or None.
+    head_name : scalar
+        The head's checkpoint name, or None.
+    model_type : scalar
+        The config's model_type.
+    block_options : scalar
+        The block options (JSON).
+    block_kwargs : scalar
+        The block kwargs (JSON).
+    layer_map : scalar
+        The layer map (JSON).
+    config : scalar
+        The configuration (JSON).
+    family : scalar
+        [tokenizer, note] (JSON).
     """
 
     _NAME = 'ModelPlan'
     _PARAMS = ('kind', 'n_layers', 'd_model', 'n_heads', 'n_kv_heads', 'head_dim', 'intermediate', 'vocab_size', 'tie_embeddings', 'norm_eps', 'max_position_embeddings', 'embed_name', 'norm_name', 'head_name', 'model_type', 'block_options', 'block_kwargs', 'layer_map', 'config', 'family')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('kind', 'n_layers', 'd_model', 'n_heads', 'n_kv_heads', 'head_dim', 'intermediate', 'vocab_size', 'tie_embeddings', 'norm_eps', 'max_position_embeddings', 'embed_name', 'norm_name', 'head_name', 'model_type', 'block_options', 'block_kwargs', 'layer_map', 'config', 'family')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ModelPlan')
     load = _Unavailable('the core writes no model file for ModelPlan')
@@ -19846,6 +20042,27 @@ class ModelPlan(_Estimator):
         """The fitted estimator's `checkpoint_names`: the core runs it and returns its output.
         """
         return self._admit(_M_ModelPlan_checkpoint_names, (), _D_M_ModelPlan_checkpoint_names, _S_M_ModelPlan_checkpoint_names, ())
+
+    kind = _LiveAttribute('kind', _Attribute('kind', 0, -1, 'The layer kind.'))
+    n_layers = _LiveAttribute('n_layers', _Attribute('n_layers', 0, -1, 'Layer count.'))
+    d_model = _LiveAttribute('d_model', _Attribute('d_model', 0, -1, 'Hidden size.'))
+    n_heads = _LiveAttribute('n_heads', _Attribute('n_heads', 0, -1, 'Attention heads, or None.'))
+    n_kv_heads = _LiveAttribute('n_kv_heads', _Attribute('n_kv_heads', 0, -1, 'Key/value heads, or None.'))
+    head_dim = _LiveAttribute('head_dim', _Attribute('head_dim', 0, -1, 'Head width, or None.'))
+    intermediate = _LiveAttribute('intermediate', _Attribute('intermediate', 0, -1, 'MLP width, or None.'))
+    vocab_size = _LiveAttribute('vocab_size', _Attribute('vocab_size', 0, -1, 'Vocabulary size.'))
+    tie_embeddings = _LiveAttribute('tie_embeddings', _Attribute('tie_embeddings', 0, -1, 'The head is the embedding.'))
+    norm_eps = _LiveAttribute('norm_eps', _Attribute('norm_eps', 0, -1, "The final norm's epsilon."))
+    max_position_embeddings = _LiveAttribute('max_position_embeddings', _Attribute('max_position_embeddings', 0, -1, "The config's position limit, or None."))
+    embed_name = _LiveAttribute('embed_name', _Attribute('embed_name', 0, -1, "The embedding's checkpoint name."))
+    norm_name = _LiveAttribute('norm_name', _Attribute('norm_name', 0, -1, "The final norm's checkpoint name, or None."))
+    head_name = _LiveAttribute('head_name', _Attribute('head_name', 0, -1, "The head's checkpoint name, or None."))
+    model_type = _LiveAttribute('model_type', _Attribute('model_type', 0, -1, "The config's model_type."))
+    block_options = _LiveAttribute('block_options', _TextAttribute('block_options', 'json', 'The block options (JSON).'))
+    block_kwargs = _LiveAttribute('block_kwargs', _TextAttribute('block_kwargs', 'json', 'The block kwargs (JSON).'))
+    layer_map = _LiveAttribute('layer_map', _TextAttribute('layer_map', 'json', 'The layer map (JSON).'))
+    config = _LiveAttribute('config', _TextAttribute('config', 'json', 'The configuration (JSON).'))
+    family = _LiveAttribute('family', _TextAttribute('family', 'json', '[tokenizer, note] (JSON).'))
 
 
 # ---- TensorInfo
@@ -19873,6 +20090,18 @@ class TensorInfo(_Estimator):
 
     Attributes
     ----------
+    name : scalar
+        The tensor's name.
+    dtype : scalar
+        The safetensors dtype spelling.
+    file : scalar
+        The file the tensor is in, or None.
+    shape : array of shape [n]
+        The dimensions.
+    begin : scalar
+        The first byte offset into the data section.
+    end : scalar
+        The end byte offset.
     nbytes : scalar
         end - begin.
     size : scalar
@@ -19882,7 +20111,7 @@ class TensorInfo(_Estimator):
     _NAME = 'TensorInfo'
     _PARAMS = ('name', 'dtype', 'shape', 'begin', 'end', 'file')
     _VALUE_TYPES = {'shape': 'tuple|list'}
-    _ATTRIBUTE_NAMES = ('nbytes', 'size')
+    _ATTRIBUTE_NAMES = ('name', 'dtype', 'file', 'shape', 'begin', 'end', 'nbytes', 'size')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TensorInfo')
     load = _Unavailable('the core writes no model file for TensorInfo')
@@ -19892,6 +20121,12 @@ class TensorInfo(_Estimator):
     def __init__(self, name, dtype, shape, begin, end, file):
         self._construct((name, dtype, shape, begin, end, file))
 
+    name = _LiveAttribute('name', _Attribute('name', 0, -1, "The tensor's name."))
+    dtype = _LiveAttribute('dtype', _Attribute('dtype', 0, -1, 'The safetensors dtype spelling.'))
+    file = _LiveAttribute('file', _Attribute('file', 0, -1, 'The file the tensor is in, or None.'))
+    shape = _LiveAttribute('shape', _Attribute('shape', 1, -1, 'The dimensions.'))
+    begin = _LiveAttribute('begin', _Attribute('begin', 0, -1, 'The first byte offset into the data section.'))
+    end = _LiveAttribute('end', _Attribute('end', 0, -1, 'The end byte offset.'))
     nbytes = _Attribute('nbytes', 0, -1, 'end - begin.')
     size = _Attribute('size', 0, -1, 'The element count (the product of the dimensions).')
 
@@ -20122,11 +20357,18 @@ class BpeVocabularyTrainer(_Estimator):
         Where training runs: None on this library's device; every device trains the same vocabulary. One of: "gpu",
         "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded
         (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    vocab_size : scalar
+        Number of ranks to train.
+    min_frequency : scalar
+        Minimum pair count for a merge.
     """
 
     _NAME = 'BpeVocabularyTrainer'
     _PARAMS = ('vocab_size', 'min_frequency', 'backend', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('vocab_size', 'min_frequency')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
     load = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
@@ -20149,6 +20391,9 @@ class BpeVocabularyTrainer(_Estimator):
         """
         _x, _y = _ragged(documents, 'U8')
         return self._named(_M_BpeVocabularyTrainer_train, _x, _y, None, None)
+
+    vocab_size = _LiveAttribute('vocab_size', _Attribute('vocab_size', 0, 3, 'Number of ranks to train.'))
+    min_frequency = _LiveAttribute('min_frequency', _Attribute('min_frequency', 0, 3, 'Minimum pair count for a merge.'))
 
 
 # ---- TrainedBpeVocabulary
@@ -20188,12 +20433,18 @@ class TrainedBpeVocabulary(_Estimator):
         The rule that settles equal counts.
     identity : scalar
         The BpeTokenizer.identity of this vocabulary, without loading it.
+    tokens : array of shape [n]
+        Token byte strings in rank order (rank = id), the 256 single bytes first.
+    merges : array of shape [m,3]
+        (left_id, right_id, new_id) in the order the merges were made.
+    stats : scalar
+        Training statistics, including n_ties_broken and tie_break.
     """
 
     _NAME = 'TrainedBpeVocabulary'
     _PARAMS = ('tokens', 'merges', 'stats')
     _VALUE_TYPES = {'tokens': 'list', 'merges': 'list|array', 'stats': 'dict|str'}
-    _ATTRIBUTE_NAMES = ('n_tokens', 'n_ties_broken', 'tie_break', 'identity')
+    _ATTRIBUTE_NAMES = ('n_tokens', 'n_ties_broken', 'tie_break', 'identity', 'tokens', 'merges', 'stats')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
     load = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
@@ -20273,6 +20524,9 @@ class TrainedBpeVocabulary(_Estimator):
     n_ties_broken = _Attribute('n_ties_broken', 0, -1, 'How many merge selections had two or more pairs at the top count.')
     tie_break = _Attribute('tie_break', 0, -1, 'The rule that settles equal counts.')
     identity = _TextAttribute('identity', 'json', 'The BpeTokenizer.identity of this vocabulary, without loading it.')
+    tokens = _LiveAttribute('tokens', _RaggedAttribute('tokens', 'Token byte strings in rank order (rank = id), the 256 single bytes first.'))
+    merges = _LiveAttribute('merges', _Attribute('merges', 2, -1, '(left_id, right_id, new_id) in the order the merges were made.'))
+    stats = _LiveAttribute('stats', _TextAttribute('stats', 'json', 'Training statistics, including n_ties_broken and tie_break.'))
 
 
 # ---- TokenizedCorpus
@@ -20297,6 +20551,10 @@ class TokenizedCorpus(_Estimator):
     ----------
     n_vocab : scalar
         Number of token ids in the vocabulary, <|endoftext|> included.
+    tokens_dir : scalar
+        Directory holding tokens.i32 (the int32 ids) and manifest.json.
+    vocabulary_path : scalar
+        The vocabulary's canonical rank file.
     vocabulary : scalar
         The vocabulary identity record (schema, sha256, n_vocab).
     manifest : scalar
@@ -20305,7 +20563,7 @@ class TokenizedCorpus(_Estimator):
 
     _NAME = 'TokenizedCorpus'
     _PARAMS = ('tokens_dir', 'vocabulary_path')
-    _ATTRIBUTE_NAMES = ('n_vocab', 'vocabulary', 'manifest')
+    _ATTRIBUTE_NAMES = ('n_vocab', 'tokens_dir', 'vocabulary_path', 'vocabulary', 'manifest')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TokenizedCorpus')
     load = _Unavailable('the core writes no model file for TokenizedCorpus')
@@ -20344,6 +20602,8 @@ class TokenizedCorpus(_Estimator):
         return self._named(_M_TokenizedCorpus_batches, None, None, None, _given(_D_M_TokenizedCorpus_batches, (batch, length), _K_M_TokenizedCorpus_batches))
 
     n_vocab = _Attribute('n_vocab', 0, 3, 'Number of token ids in the vocabulary, <|endoftext|> included.')
+    tokens_dir = _LiveAttribute('tokens_dir', _Attribute('tokens_dir', 0, -1, 'Directory holding tokens.i32 (the int32 ids) and manifest.json.'))
+    vocabulary_path = _LiveAttribute('vocabulary_path', _Attribute('vocabulary_path', 0, -1, "The vocabulary's canonical rank file."))
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
     manifest = _TextAttribute('manifest', 'json', 'The parsed token manifest.')
 
@@ -20379,6 +20639,10 @@ class TokenBatches(_Estimator):
     ----------
     vocabulary : scalar
         The vocabulary identity record (schema, sha256, n_vocab).
+    batch : scalar
+        Rows per batch.
+    length : scalar
+        Tokens per row.
     lo : scalar
         The training range's first token.
     hi : scalar
@@ -20399,7 +20663,7 @@ class TokenBatches(_Estimator):
 
     _NAME = 'TokenBatches'
     _PARAMS = ('tokens_dir', 'batch', 'length')
-    _ATTRIBUTE_NAMES = ('vocabulary', 'lo', 'hi', 'modulus', 'dir', 'manifest_sha256', 'sha256', 'manifest', 'ids_all')
+    _ATTRIBUTE_NAMES = ('vocabulary', 'batch', 'length', 'lo', 'hi', 'modulus', 'dir', 'manifest_sha256', 'sha256', 'manifest', 'ids_all')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TokenBatches')
     load = _Unavailable('the core writes no model file for TokenBatches')
@@ -20469,6 +20733,8 @@ class TokenBatches(_Estimator):
         return self._named(_M_TokenBatches_data_schedule, None, None, None, _given(_D_M_TokenBatches_data_schedule, (extra,), _K_M_TokenBatches_data_schedule))
 
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
+    batch = _LiveAttribute('batch', _Attribute('batch', 0, 3, 'Rows per batch.'))
+    length = _LiveAttribute('length', _Attribute('length', 0, 3, 'Tokens per row.'))
     lo = _Attribute('lo', 0, 3, "The training range's first token.")
     hi = _Attribute('hi', 0, 3, "The training range's end in tokens.")
     modulus = _Attribute('modulus', 0, 3, 'hi - lo - length - 1.')
@@ -20795,6 +21061,180 @@ class QNRegressor(_Estimator):
     retcode_ = _Attribute('retcode_', 0, -1, "The solver's return code, as on `LogisticRegression` (0 means converged).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
+
+
+# ---- UMAP
+
+_M_UMAP_fit = _Method('UMAP', 'fit', 0, x_optional=True, arrays=(('graph', 0, ('SPARSE',), True, False),), array_kw={'graph': 0})
+_M_UMAP_fit_transform = _Method('UMAP', 'fit_transform', 2, x_optional=True, arrays=(('graph', 0, ('SPARSE',), True, False),), array_kw={'graph': 0})
+_M_UMAP_transform = _Method('UMAP', 'transform', 2)
+_M_UMAP_get_feature_names_out = _Method('UMAP', 'get_feature_names_out', 0, outputs=('names',))
+_D_M_UMAP_get_feature_names_out = (None,)
+_K_M_UMAP_get_feature_names_out = ((b'input_features', 'list|None'),)
+
+
+class UMAP(_Estimator):
+    """Uniform Manifold Approximation and Projection (UMAP) embedding.
+
+    Parameters
+    ----------
+    n_neighbors : int, default=15
+        Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as
+        umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where
+        umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding
+        with no graph, as umap-learn does, and its transform is refused.
+    n_components : int, default=2
+        Embedding dimension.
+    min_dist : float, default=0.1
+        Minimum distance between embedded points.
+    spread : float, default=1.0
+        Scale of the embedded points.
+    n_epochs : int or None, default=None
+        Optimization epochs; None picks 500 for small and 200 for large data.
+    random_state : int, default=0
+        Seed of the layout.
+    set_op_mix_ratio : float, default=1.0
+        Mix of fuzzy union (1) and intersection (0).
+    local_connectivity : float, default=1.0
+        Number of nearest neighbors assumed connected.
+    metric : str, default='euclidean'
+        Distance metric of the neighbor graph. One of: "euclidean", "l2", "sqeuclidean", "cosine", "manhattan",
+        "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "precomputed".
+    init : str or array, default='spectral'
+        Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. One of: "spectral",
+        "random", "pca", "multi_component".
+    learning_rate : float, default=1.0
+        Initial learning rate of the layout.
+    repulsion_strength : float, default=1.0
+        Weight of the negative samples.
+    negative_sample_rate : int, default=5
+        Negative samples per positive sample.
+    a : float or None, default=None
+        Curve parameter a; None fits it from min_dist and spread.
+    b : float or None, default=None
+        Curve parameter b; None fits it from min_dist and spread.
+    metric_kwds : dict or None, default=None
+        Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0).
+    target_n_neighbors : int, default=-1
+        Neighbors of the target graph; -1 uses `n_neighbors`.
+    target_metric : str, default='categorical'
+        Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. One of: "categorical", "l2", "euclidean".
+    target_weight : float, default=0.5
+        Weight of the target in the graph, in [0, 1].
+    densmap : bool, default=False
+        densMAP is not implemented; only False is accepted.
+    output_metric : str, default='euclidean'
+        Metric of the embedding space; only 'euclidean' (or 'l2'). One of: "euclidean", "l2".
+    neighbors : str, default='exact'
+        'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of: "ivf", "exact".
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist
+        for: identical, fast; the loaded library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    embedding_ : array of shape [n,c]
+        The embedding of the training rows.
+    a_ : scalar
+        Curve parameter a the layout used (given, or derived from min_dist and spread).
+    b_ : scalar
+        Curve parameter b the layout used (given, or derived from min_dist and spread).
+    _n_neighbors : scalar
+        The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is
+        smaller; after a fit of one row, n_neighbors.
+    n_features_in_ : scalar
+        Number of features seen during `fit`.
+    input_copied_ : scalar
+        Whether X had to be copied to C-order float32.
+    graph_ : list of arrays
+        The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
+    """
+
+    _NAME = 'UMAP'
+    _PARAMS = ('n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', 'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', 'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', 'neighbors', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'init': 'str|array', 'metric_kwds': 'dict|None'}
+    _ATTRIBUTE_NAMES = ('embedding_', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_')
+    _FIT = _M_UMAP_fit
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-umap-1'
+
+    def __init__(self, n_neighbors=15, n_components=2, *, min_dist=0.1, spread=1.0, n_epochs=None, random_state=0, set_op_mix_ratio=1.0, local_connectivity=1.0, metric='euclidean', init='spectral', learning_rate=1.0, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, metric_kwds=None, target_n_neighbors=-1, target_metric='categorical', target_weight=0.5, densmap=False, output_metric='euclidean', neighbors='exact', numeric_mode=None, device=None):
+        self._construct((n_neighbors, n_components, min_dist, spread, n_epochs, random_state, set_op_mix_ratio, local_connectivity, metric, init, learning_rate, repulsion_strength, negative_sample_rate, a, b, metric_kwds, target_n_neighbors, target_metric, target_weight, densmap, output_metric, neighbors, numeric_mode, device))
+
+    def fit(self, X, y=None, *, graph=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_UMAP_fit, X, y, None, _with_arrays(None, (('graph', graph),)))
+
+    def fit_transform(self, X, y=None, *, graph=None):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._fit(_M_UMAP_fit_transform, X, y, None, _with_arrays(None, (('graph', graph),)))
+
+    def transform(self, X):
+        """The rows of `X` transformed by the fitted estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_UMAP_transform, X, None, None, None)
+
+    def get_feature_names_out(self, *, input_features=_D_M_UMAP_get_feature_names_out[0]):
+        """The fitted estimator's `get_feature_names_out`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        input_features : list or None, default=None
+            Accepted for scikit-learn compatibility: checked against the fitted features, never used.
+
+        Returns
+        -------
+        ndarray of str
+            The output feature names.
+        """
+        return self._named(_M_UMAP_get_feature_names_out, None, None, None, _given(_D_M_UMAP_get_feature_names_out, (input_features,), _K_M_UMAP_get_feature_names_out))
+
+    embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
+    a_ = _Attribute('a_', 0, -1, 'Curve parameter a the layout used (given, or derived from min_dist and spread).')
+    b_ = _Attribute('b_', 0, -1, 'Curve parameter b the layout used (given, or derived from min_dist and spread).')
+    _n_neighbors = _Attribute('_n_neighbors', 0, 3, "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors.")
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether X had to be copied to C-order float32.')
+    graph_ = _Attribute('graph_', -1, -1, 'The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).')
 
 
 # ---- GEE
@@ -25723,13 +26163,15 @@ class Mamba1DecodeSession(_Estimator):
 
     Attributes
     ----------
+    state : scalar
+        The Mamba1State this session decodes from (its C handle).
     is_open : scalar
         Whether the session is open.
     """
 
     _NAME = 'Mamba1DecodeSession'
     _PARAMS = ('block', 'state')
-    _ATTRIBUTE_NAMES = ('is_open',)
+    _ATTRIBUTE_NAMES = ('state', 'is_open')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba1DecodeSession')
     load = _Unavailable('the core writes no model file for Mamba1DecodeSession')
@@ -25795,6 +26237,7 @@ class Mamba1DecodeSession(_Estimator):
         self._named(_M_Mamba1DecodeSession_load_state, None, None, None, None)
         return self
 
+    state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba1State this session decodes from (its C handle).'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
 
 
@@ -25818,13 +26261,15 @@ class Mamba2DecodeSession(_Estimator):
 
     Attributes
     ----------
+    state : scalar
+        The Mamba2State this session decodes from.
     is_open : scalar
         Whether the session is open.
     """
 
     _NAME = 'Mamba2DecodeSession'
     _PARAMS = ('block', 'state')
-    _ATTRIBUTE_NAMES = ('is_open',)
+    _ATTRIBUTE_NAMES = ('state', 'is_open')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba2DecodeSession')
     load = _Unavailable('the core writes no model file for Mamba2DecodeSession')
@@ -25890,6 +26335,7 @@ class Mamba2DecodeSession(_Estimator):
         self._named(_M_Mamba2DecodeSession_load_state, None, None, None, None)
         return self
 
+    state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba2State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
 
 
@@ -25913,13 +26359,15 @@ class Mamba3DecodeSession(_Estimator):
 
     Attributes
     ----------
+    state : scalar
+        The Mamba3State this session decodes from.
     is_open : scalar
         Whether the session is open.
     """
 
     _NAME = 'Mamba3DecodeSession'
     _PARAMS = ('block', 'state')
-    _ATTRIBUTE_NAMES = ('is_open',)
+    _ATTRIBUTE_NAMES = ('state', 'is_open')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba3DecodeSession')
     load = _Unavailable('the core writes no model file for Mamba3DecodeSession')
@@ -25985,6 +26433,7 @@ class Mamba3DecodeSession(_Estimator):
         self._named(_M_Mamba3DecodeSession_load_state, None, None, None, None)
         return self
 
+    state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba3State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
 
 
@@ -26010,13 +26459,15 @@ class TransformerDecodeSession(_Estimator):
 
     Attributes
     ----------
+    state : scalar
+        The TransformerState this session decodes.
     is_open : scalar
         Whether the session is still open.
     """
 
     _NAME = 'TransformerDecodeSession'
     _PARAMS = ('block', 'state')
-    _ATTRIBUTE_NAMES = ('is_open',)
+    _ATTRIBUTE_NAMES = ('state', 'is_open')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TransformerDecodeSession')
     load = _Unavailable('the core writes no model file for TransformerDecodeSession')
@@ -26110,6 +26561,7 @@ class TransformerDecodeSession(_Estimator):
         self._named(_M_TransformerDecodeSession_discard, None, None, None, None)
         return self
 
+    state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The TransformerState this session decodes.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is still open.')
 
 
@@ -26136,12 +26588,23 @@ class Mamba1State(_Estimator):
         The affine profile's piece.
     affine_b : array or None, default=None
         The affine profile's piece.
+
+    Attributes
+    ----------
+    conv_window : array of shape [n]
+        The last four convolution inputs, oldest first.
+    h : array of shape [n]
+        SSM state.
+    profile_id : scalar
+        The state profile.
+    absolute_position : scalar
+        Tokens consumed.
     """
 
     _NAME = 'Mamba1State'
     _PARAMS = ('conv_window', 'h', 'profile_id', 'absolute_position', 'affine_boundary', 'affine_a', 'affine_b')
     _VALUE_TYPES = {'conv_window': 'array', 'h': 'array', 'affine_boundary': 'array|None', 'affine_a': 'array|None', 'affine_b': 'array|None'}
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('conv_window', 'h', 'profile_id', 'absolute_position')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba1State')
     load = _Unavailable('the core writes no model file for Mamba1State')
@@ -26150,6 +26613,11 @@ class Mamba1State(_Estimator):
 
     def __init__(self, conv_window, h, *, profile_id=1, absolute_position=0, affine_boundary=None, affine_a=None, affine_b=None):
         self._construct((conv_window, h, profile_id, absolute_position, affine_boundary, affine_a, affine_b))
+
+    conv_window = _LiveAttribute('conv_window', _Attribute('conv_window', 1, -1, 'The last four convolution inputs, oldest first.'))
+    h = _LiveAttribute('h', _Attribute('h', 1, -1, 'SSM state.'))
+    profile_id = _LiveAttribute('profile_id', _Attribute('profile_id', 0, 3, 'The state profile.'))
+    absolute_position = _LiveAttribute('absolute_position', _Attribute('absolute_position', 0, 3, 'Tokens consumed.'))
 
 
 # ---- Mamba2State
@@ -26171,12 +26639,25 @@ class Mamba2State(_Estimator):
         (B, 256, H) float32.
     buffered_tokens : int, default=0
         Valid rows of the open chunk, in [0, 256).
+
+    Attributes
+    ----------
+    conv_window : array of shape [n]
+        (B, CD, 4).
+    h : array of shape [n]
+        (B, H, 64, 128).
+    buffer_xbc : array of shape [n]
+        (B, 256, CD).
+    buffer_dtraw : array of shape [n]
+        (B, 256, H).
+    buffered_tokens : scalar
+        Valid rows of the open chunk.
     """
 
     _NAME = 'Mamba2State'
     _PARAMS = ('conv_window', 'h', 'buffer_xbc', 'buffer_dtraw', 'buffered_tokens')
     _VALUE_TYPES = {'conv_window': 'array', 'h': 'array', 'buffer_xbc': 'array', 'buffer_dtraw': 'array'}
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('conv_window', 'h', 'buffer_xbc', 'buffer_dtraw', 'buffered_tokens')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba2State')
     load = _Unavailable('the core writes no model file for Mamba2State')
@@ -26185,6 +26666,12 @@ class Mamba2State(_Estimator):
 
     def __init__(self, conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens=0):
         self._construct((conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens))
+
+    conv_window = _LiveAttribute('conv_window', _Attribute('conv_window', 1, -1, '(B, CD, 4).'))
+    h = _LiveAttribute('h', _Attribute('h', 1, -1, '(B, H, 64, 128).'))
+    buffer_xbc = _LiveAttribute('buffer_xbc', _Attribute('buffer_xbc', 1, -1, '(B, 256, CD).'))
+    buffer_dtraw = _LiveAttribute('buffer_dtraw', _Attribute('buffer_dtraw', 1, -1, '(B, 256, H).'))
+    buffered_tokens = _LiveAttribute('buffered_tokens', _Attribute('buffered_tokens', 0, 3, 'Valid rows of the open chunk.'))
 
 
 # ---- Mamba3State
@@ -26221,12 +26708,39 @@ class Mamba3State(_Estimator):
         Valid buffer rows, in [0, 64].
     pending : bool, default=False
         True when set_input_states supplied the state.
+
+    Attributes
+    ----------
+    theta : array of shape [n]
+        (B, H, 32).
+    h : array of shape [n]
+        (B, H, 64, 128).
+    buffer_qrot : array of shape [n]
+        (B, 64, H, 128).
+    buffer_krot : array of shape [n]
+        (B, 64, H, 128).
+    buffer_v : array of shape [n]
+        (B, 64, H, 64).
+    buffer_dt : array of shape [n]
+        (B, 64, H).
+    buffer_sig : array of shape [n]
+        (B, 64, H).
+    buffer_adt : array of shape [n]
+        (B, 64, H).
+    pending_k : array of shape [n]
+        (B, H, 128).
+    pending_v : array of shape [n]
+        (B, H, 64).
+    buffered_tokens : scalar
+        Valid buffer rows.
+    pending : scalar
+        Whether set_input_states supplied the state.
     """
 
     _NAME = 'Mamba3State'
     _PARAMS = ('theta', 'h', 'buffer_qrot', 'buffer_krot', 'buffer_v', 'buffer_dt', 'buffer_sig', 'buffer_adt', 'pending_k', 'pending_v', 'buffered_tokens', 'pending')
     _VALUE_TYPES = {'theta': 'array', 'h': 'array', 'buffer_qrot': 'array', 'buffer_krot': 'array', 'buffer_v': 'array', 'buffer_dt': 'array', 'buffer_sig': 'array', 'buffer_adt': 'array', 'pending_k': 'array', 'pending_v': 'array'}
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('theta', 'h', 'buffer_qrot', 'buffer_krot', 'buffer_v', 'buffer_dt', 'buffer_sig', 'buffer_adt', 'pending_k', 'pending_v', 'buffered_tokens', 'pending')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba3State')
     load = _Unavailable('the core writes no model file for Mamba3State')
@@ -26247,6 +26761,19 @@ class Mamba3State(_Estimator):
         v : array (F32)
         """
         return self._arrays_call(_M_Mamba3State_set_input_states, (theta, h, k, v), None)
+
+    theta = _LiveAttribute('theta', _Attribute('theta', 1, -1, '(B, H, 32).'))
+    h = _LiveAttribute('h', _Attribute('h', 1, -1, '(B, H, 64, 128).'))
+    buffer_qrot = _LiveAttribute('buffer_qrot', _Attribute('buffer_qrot', 1, -1, '(B, 64, H, 128).'))
+    buffer_krot = _LiveAttribute('buffer_krot', _Attribute('buffer_krot', 1, -1, '(B, 64, H, 128).'))
+    buffer_v = _LiveAttribute('buffer_v', _Attribute('buffer_v', 1, -1, '(B, 64, H, 64).'))
+    buffer_dt = _LiveAttribute('buffer_dt', _Attribute('buffer_dt', 1, -1, '(B, 64, H).'))
+    buffer_sig = _LiveAttribute('buffer_sig', _Attribute('buffer_sig', 1, -1, '(B, 64, H).'))
+    buffer_adt = _LiveAttribute('buffer_adt', _Attribute('buffer_adt', 1, -1, '(B, 64, H).'))
+    pending_k = _LiveAttribute('pending_k', _Attribute('pending_k', 1, -1, '(B, H, 128).'))
+    pending_v = _LiveAttribute('pending_v', _Attribute('pending_v', 1, -1, '(B, H, 64).'))
+    buffered_tokens = _LiveAttribute('buffered_tokens', _Attribute('buffered_tokens', 0, 3, 'Valid buffer rows.'))
+    pending = _LiveAttribute('pending', _Attribute('pending', 0, -1, 'Whether set_input_states supplied the state.'))
 
 
 # ---- TransformerState
@@ -26279,6 +26806,22 @@ class TransformerState(_Estimator):
 
     Attributes
     ----------
+    k_cache : array of shape [n]
+        The key cache.
+    v_cache : array of shape [n]
+        The value cache.
+    batch_size : scalar
+        Number of sequences.
+    cached_tokens : scalar
+        Positions the cache holds.
+    max_tokens : scalar
+        Maximum total positions.
+    n_kv_heads : scalar
+        Key/value heads.
+    head_dim : scalar
+        Head dimension.
+    window : scalar
+        Sliding-window size.
     capacity : scalar
         Slots per (batch, kv head): max_tokens, or window under a sliding window.
     """
@@ -26286,7 +26829,7 @@ class TransformerState(_Estimator):
     _NAME = 'TransformerState'
     _PARAMS = ('batch_size', 'n_kv_heads', 'head_dim', 'max_tokens', 'k_cache', 'v_cache', 'cached_tokens', 'window')
     _VALUE_TYPES = {'k_cache': 'array', 'v_cache': 'array'}
-    _ATTRIBUTE_NAMES = ('capacity',)
+    _ATTRIBUTE_NAMES = ('k_cache', 'v_cache', 'batch_size', 'cached_tokens', 'max_tokens', 'n_kv_heads', 'head_dim', 'window', 'capacity')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TransformerState')
     load = _Unavailable('the core writes no model file for TransformerState')
@@ -26320,52 +26863,60 @@ class TransformerState(_Estimator):
         """
         return self._named(_M_TransformerState_values, None, None, None, None)
 
+    k_cache = _LiveAttribute('k_cache', _Attribute('k_cache', 1, -1, 'The key cache.'))
+    v_cache = _LiveAttribute('v_cache', _Attribute('v_cache', 1, -1, 'The value cache.'))
+    batch_size = _LiveAttribute('batch_size', _Attribute('batch_size', 0, 3, 'Number of sequences.'))
+    cached_tokens = _LiveAttribute('cached_tokens', _Attribute('cached_tokens', 0, 3, 'Positions the cache holds.'))
+    max_tokens = _LiveAttribute('max_tokens', _Attribute('max_tokens', 0, 3, 'Maximum total positions.'))
+    n_kv_heads = _LiveAttribute('n_kv_heads', _Attribute('n_kv_heads', 0, 3, 'Key/value heads.'))
+    head_dim = _LiveAttribute('head_dim', _Attribute('head_dim', 0, 3, 'Head dimension.'))
+    window = _LiveAttribute('window', _Attribute('window', 0, 3, 'Sliding-window size.'))
     capacity = _Attribute('capacity', 0, 3, 'Slots per (batch, kv head): max_tokens, or window under a sliding window.')
 
 
 # ---- Conv2d
 
-_M_Conv2d_forward = _Method('Conv2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Conv2d_forward = _Method('Conv2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_Conv2d_forward = ()
 _K_M_Conv2d_forward = ()
 _S_M_Conv2d_forward = ()
-_M_Conv2d_backward = _Method('Conv2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
+_M_Conv2d_backward = _Method('Conv2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
 _D_M_Conv2d_backward = ()
 _K_M_Conv2d_backward = ()
 _S_M_Conv2d_backward = ()
-_M_Conv2d_transform = _Method('Conv2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Conv2d_transform = _Method('Conv2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_Conv2d_transform = ()
 _K_M_Conv2d_transform = ()
 _S_M_Conv2d_transform = ()
-_M_Conv2d_fit = _Method('Conv2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Conv2d_fit = _Method('Conv2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Conv2d_fit = ()
 _K_M_Conv2d_fit = ()
 _S_M_Conv2d_fit = ()
-_M_Conv2d_set_weights = _Method('Conv2d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
+_M_Conv2d_set_weights = _Method('Conv2d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
 _D_M_Conv2d_set_weights = ()
 _K_M_Conv2d_set_weights = ()
 _S_M_Conv2d_set_weights = ()
-_M_Conv2d_state_dict = _Method('Conv2d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None),))
+_M_Conv2d_state_dict = _Method('Conv2d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
 _D_M_Conv2d_state_dict = ()
 _K_M_Conv2d_state_dict = ()
 _S_M_Conv2d_state_dict = ()
-_M_Conv2d_parameters = _Method('Conv2d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_Conv2d_parameters = _Method('Conv2d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_Conv2d_parameters = ()
 _K_M_Conv2d_parameters = ()
 _S_M_Conv2d_parameters = ()
-_M_Conv2d_named_parameters = _Method('Conv2d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_Conv2d_named_parameters = _Method('Conv2d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_Conv2d_named_parameters = ()
 _K_M_Conv2d_named_parameters = ()
 _S_M_Conv2d_named_parameters = ()
-_M_Conv2d_load_state_dict = _Method('Conv2d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv2d_load_state_dict = _Method('Conv2d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv2d_load_state_dict = ()
 _K_M_Conv2d_load_state_dict = ()
 _S_M_Conv2d_load_state_dict = ()
-_M_Conv2d_pin_weights = _Method('Conv2d', 'pin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv2d_pin_weights = _Method('Conv2d', 'pin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv2d_pin_weights = ()
 _K_M_Conv2d_pin_weights = ()
 _S_M_Conv2d_pin_weights = ()
-_M_Conv2d_unpin_weights = _Method('Conv2d', 'unpin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv2d_unpin_weights = _Method('Conv2d', 'unpin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv2d_unpin_weights = ()
 _K_M_Conv2d_unpin_weights = ()
 _S_M_Conv2d_unpin_weights = ()
@@ -26415,6 +26966,12 @@ class Conv2d(_Estimator):
         Gradient of the weights from the last backward; None before one.
     grad_bias_ : array of shape [out_channels]
         Gradient of the bias from the last backward; None before one.
+    in_channels : scalar
+        Channels of the input.
+    out_channels : scalar
+        Channels of the output.
+    groups : scalar
+        Channel groups.
     n_features_in_ : scalar
         Features of the rows fit saw (-1: not fitted).
     """
@@ -26422,7 +26979,7 @@ class Conv2d(_Estimator):
     _NAME = 'Conv2d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple', 'padding': 'int|tuple|str', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'grad_weight_', 'grad_bias_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'grad_weight_', 'grad_bias_', 'in_channels', 'out_channels', 'groups', 'n_features_in_')
     _FIT = _M_Conv2d_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Conv2d')
@@ -26519,52 +27076,55 @@ class Conv2d(_Estimator):
     bias_ = _Attribute('bias_', 1, -1, 'The bias (zeros without one).')
     grad_weight_ = _Attribute('grad_weight_', 2, -1, 'Gradient of the weights from the last backward; None before one.')
     grad_bias_ = _Attribute('grad_bias_', 1, -1, 'Gradient of the bias from the last backward; None before one.')
+    in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Channels of the input.'))
+    out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Channels of the output.'))
+    groups = _LiveAttribute('groups', _Attribute('groups', 0, -1, 'Channel groups.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw (-1: not fitted).')
 
 
 # ---- Conv1d
 
-_M_Conv1d_forward = _Method('Conv1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Conv1d_forward = _Method('Conv1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_Conv1d_forward = ()
 _K_M_Conv1d_forward = ()
 _S_M_Conv1d_forward = ()
-_M_Conv1d_backward = _Method('Conv1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
+_M_Conv1d_backward = _Method('Conv1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
 _D_M_Conv1d_backward = ()
 _K_M_Conv1d_backward = ()
 _S_M_Conv1d_backward = ()
-_M_Conv1d_transform = _Method('Conv1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Conv1d_transform = _Method('Conv1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_Conv1d_transform = ()
 _K_M_Conv1d_transform = ()
 _S_M_Conv1d_transform = ()
-_M_Conv1d_fit = _Method('Conv1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Conv1d_fit = _Method('Conv1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Conv1d_fit = ()
 _K_M_Conv1d_fit = ()
 _S_M_Conv1d_fit = ()
-_M_Conv1d_set_weights = _Method('Conv1d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
+_M_Conv1d_set_weights = _Method('Conv1d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
 _D_M_Conv1d_set_weights = ()
 _K_M_Conv1d_set_weights = ()
 _S_M_Conv1d_set_weights = ()
-_M_Conv1d_state_dict = _Method('Conv1d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None),))
+_M_Conv1d_state_dict = _Method('Conv1d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
 _D_M_Conv1d_state_dict = ()
 _K_M_Conv1d_state_dict = ()
 _S_M_Conv1d_state_dict = ()
-_M_Conv1d_parameters = _Method('Conv1d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_Conv1d_parameters = _Method('Conv1d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_Conv1d_parameters = ()
 _K_M_Conv1d_parameters = ()
 _S_M_Conv1d_parameters = ()
-_M_Conv1d_named_parameters = _Method('Conv1d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_Conv1d_named_parameters = _Method('Conv1d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_Conv1d_named_parameters = ()
 _K_M_Conv1d_named_parameters = ()
 _S_M_Conv1d_named_parameters = ()
-_M_Conv1d_load_state_dict = _Method('Conv1d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv1d_load_state_dict = _Method('Conv1d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv1d_load_state_dict = ()
 _K_M_Conv1d_load_state_dict = ()
 _S_M_Conv1d_load_state_dict = ()
-_M_Conv1d_pin_weights = _Method('Conv1d', 'pin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv1d_pin_weights = _Method('Conv1d', 'pin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv1d_pin_weights = ()
 _K_M_Conv1d_pin_weights = ()
 _S_M_Conv1d_pin_weights = ()
-_M_Conv1d_unpin_weights = _Method('Conv1d', 'unpin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Conv1d_unpin_weights = _Method('Conv1d', 'unpin_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Conv1d_unpin_weights = ()
 _K_M_Conv1d_unpin_weights = ()
 _S_M_Conv1d_unpin_weights = ()
@@ -26616,6 +27176,12 @@ class Conv1d(_Estimator):
         Gradient of the weights from the last backward; None before one.
     grad_bias_ : array of shape [out_channels]
         Gradient of the bias from the last backward; None before one.
+    in_channels : scalar
+        Channels of the input.
+    out_channels : scalar
+        Channels of the output.
+    groups : scalar
+        Channel groups.
     n_features_in_ : scalar
         Features of the rows fit saw (-1: not fitted).
     """
@@ -26623,7 +27189,7 @@ class Conv1d(_Estimator):
     _NAME = 'Conv1d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple', 'padding': 'int|tuple|str', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('weight_', 'weight1d_', 'bias_', 'grad_weight_', 'grad_bias_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('weight_', 'weight1d_', 'bias_', 'grad_weight_', 'grad_bias_', 'in_channels', 'out_channels', 'groups', 'n_features_in_')
     _FIT = _M_Conv1d_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Conv1d')
@@ -26721,24 +27287,27 @@ class Conv1d(_Estimator):
     bias_ = _Attribute('bias_', 1, -1, 'The bias (zeros without one).')
     grad_weight_ = _Attribute('grad_weight_', 2, -1, 'Gradient of the weights from the last backward; None before one.')
     grad_bias_ = _Attribute('grad_bias_', 1, -1, 'Gradient of the bias from the last backward; None before one.')
+    in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Channels of the input.'))
+    out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Channels of the output.'))
+    groups = _LiveAttribute('groups', _Attribute('groups', 0, -1, 'Channel groups.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw (-1: not fitted).')
 
 
 # ---- MaxPool2d
 
-_M_MaxPool2d_forward = _Method('MaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_MaxPool2d_forward = _Method('MaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_MaxPool2d_forward = ()
 _K_M_MaxPool2d_forward = ()
 _S_M_MaxPool2d_forward = ()
-_M_MaxPool2d_backward = _Method('MaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_MaxPool2d_backward = _Method('MaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_MaxPool2d_backward = ()
 _K_M_MaxPool2d_backward = ()
 _S_M_MaxPool2d_backward = ()
-_M_MaxPool2d_transform = _Method('MaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_MaxPool2d_transform = _Method('MaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_MaxPool2d_transform = ()
 _K_M_MaxPool2d_transform = ()
 _S_M_MaxPool2d_transform = ()
-_M_MaxPool2d_fit = _Method('MaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_MaxPool2d_fit = _Method('MaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_MaxPool2d_fit = ()
 _K_M_MaxPool2d_fit = ()
 _S_M_MaxPool2d_fit = ()
@@ -26833,19 +27402,19 @@ class MaxPool2d(_Estimator):
 
 # ---- AvgPool2d
 
-_M_AvgPool2d_forward = _Method('AvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AvgPool2d_forward = _Method('AvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_AvgPool2d_forward = ()
 _K_M_AvgPool2d_forward = ()
 _S_M_AvgPool2d_forward = ()
-_M_AvgPool2d_backward = _Method('AvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AvgPool2d_backward = _Method('AvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_AvgPool2d_backward = ()
 _K_M_AvgPool2d_backward = ()
 _S_M_AvgPool2d_backward = ()
-_M_AvgPool2d_transform = _Method('AvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AvgPool2d_transform = _Method('AvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_AvgPool2d_transform = ()
 _K_M_AvgPool2d_transform = ()
 _S_M_AvgPool2d_transform = ()
-_M_AvgPool2d_fit = _Method('AvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AvgPool2d_fit = _Method('AvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AvgPool2d_fit = ()
 _K_M_AvgPool2d_fit = ()
 _S_M_AvgPool2d_fit = ()
@@ -26933,19 +27502,19 @@ class AvgPool2d(_Estimator):
 
 # ---- MaxPool1d
 
-_M_MaxPool1d_forward = _Method('MaxPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_MaxPool1d_forward = _Method('MaxPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_MaxPool1d_forward = ()
 _K_M_MaxPool1d_forward = ()
 _S_M_MaxPool1d_forward = ()
-_M_MaxPool1d_backward = _Method('MaxPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_MaxPool1d_backward = _Method('MaxPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_MaxPool1d_backward = ()
 _K_M_MaxPool1d_backward = ()
 _S_M_MaxPool1d_backward = ()
-_M_MaxPool1d_transform = _Method('MaxPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_MaxPool1d_transform = _Method('MaxPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_MaxPool1d_transform = ()
 _K_M_MaxPool1d_transform = ()
 _S_M_MaxPool1d_transform = ()
-_M_MaxPool1d_fit = _Method('MaxPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_MaxPool1d_fit = _Method('MaxPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_MaxPool1d_fit = ()
 _K_M_MaxPool1d_fit = ()
 _S_M_MaxPool1d_fit = ()
@@ -27038,19 +27607,19 @@ class MaxPool1d(_Estimator):
 
 # ---- AvgPool1d
 
-_M_AvgPool1d_forward = _Method('AvgPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AvgPool1d_forward = _Method('AvgPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_AvgPool1d_forward = ()
 _K_M_AvgPool1d_forward = ()
 _S_M_AvgPool1d_forward = ()
-_M_AvgPool1d_backward = _Method('AvgPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AvgPool1d_backward = _Method('AvgPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_AvgPool1d_backward = ()
 _K_M_AvgPool1d_backward = ()
 _S_M_AvgPool1d_backward = ()
-_M_AvgPool1d_transform = _Method('AvgPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AvgPool1d_transform = _Method('AvgPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_AvgPool1d_transform = ()
 _K_M_AvgPool1d_transform = ()
 _S_M_AvgPool1d_transform = ()
-_M_AvgPool1d_fit = _Method('AvgPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AvgPool1d_fit = _Method('AvgPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AvgPool1d_fit = ()
 _K_M_AvgPool1d_fit = ()
 _S_M_AvgPool1d_fit = ()
@@ -27136,43 +27705,43 @@ class AvgPool1d(_Estimator):
 
 # ---- BatchNorm2d
 
-_M_BatchNorm2d_train = _Method('BatchNorm2d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm2d_train = _Method('BatchNorm2d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm2d_train = (True,)
 _K_M_BatchNorm2d_train = ((b'mode', ''),)
 _S_M_BatchNorm2d_train = ((b'mode', '', None),)
-_M_BatchNorm2d_eval = _Method('BatchNorm2d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm2d_eval = _Method('BatchNorm2d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm2d_eval = ()
 _K_M_BatchNorm2d_eval = ()
 _S_M_BatchNorm2d_eval = ()
-_M_BatchNorm2d_forward = _Method('BatchNorm2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BatchNorm2d_forward = _Method('BatchNorm2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_BatchNorm2d_forward = ()
 _K_M_BatchNorm2d_forward = ()
 _S_M_BatchNorm2d_forward = ()
-_M_BatchNorm2d_backward = _Method('BatchNorm2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BatchNorm2d_backward = _Method('BatchNorm2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_BatchNorm2d_backward = ()
 _K_M_BatchNorm2d_backward = ()
 _S_M_BatchNorm2d_backward = ()
-_M_BatchNorm2d_transform = _Method('BatchNorm2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BatchNorm2d_transform = _Method('BatchNorm2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_BatchNorm2d_transform = ()
 _K_M_BatchNorm2d_transform = ()
 _S_M_BatchNorm2d_transform = ()
-_M_BatchNorm2d_fit = _Method('BatchNorm2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BatchNorm2d_fit = _Method('BatchNorm2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BatchNorm2d_fit = ()
 _K_M_BatchNorm2d_fit = ()
 _S_M_BatchNorm2d_fit = ()
-_M_BatchNorm2d_state_dict = _Method('BatchNorm2d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None),))
+_M_BatchNorm2d_state_dict = _Method('BatchNorm2d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm2d_state_dict = ()
 _K_M_BatchNorm2d_state_dict = ()
 _S_M_BatchNorm2d_state_dict = ()
-_M_BatchNorm2d_parameters = _Method('BatchNorm2d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BatchNorm2d_parameters = _Method('BatchNorm2d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm2d_parameters = ()
 _K_M_BatchNorm2d_parameters = ()
 _S_M_BatchNorm2d_parameters = ()
-_M_BatchNorm2d_named_parameters = _Method('BatchNorm2d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BatchNorm2d_named_parameters = _Method('BatchNorm2d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm2d_named_parameters = ()
 _K_M_BatchNorm2d_named_parameters = ()
 _S_M_BatchNorm2d_named_parameters = ()
-_M_BatchNorm2d_load_state_dict = _Method('BatchNorm2d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm2d_load_state_dict = _Method('BatchNorm2d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm2d_load_state_dict = ()
 _K_M_BatchNorm2d_load_state_dict = ()
 _S_M_BatchNorm2d_load_state_dict = ()
@@ -27216,6 +27785,8 @@ class BatchNorm2d(_Estimator):
         Gradient of the scale from the last backward; None before one.
     grad_bias_ : array of shape [num_features]
         Gradient of the shift from the last backward; None before one.
+    num_features : scalar
+        Channels.
     num_batches_tracked_ : scalar
         Training batches counted into the running statistics.
     training : scalar
@@ -27225,7 +27796,7 @@ class BatchNorm2d(_Estimator):
     _NAME = 'BatchNorm2d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_batches_tracked_', 'training')
+    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_features', 'num_batches_tracked_', 'training')
     _FIT = _M_BatchNorm2d_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BatchNorm2d')
@@ -27318,49 +27889,50 @@ class BatchNorm2d(_Estimator):
     running_var_ = _Attribute('running_var_', 1, -1, 'Running (unbiased) variance; None without track_running_stats.')
     grad_weight_ = _Attribute('grad_weight_', 1, -1, 'Gradient of the scale from the last backward; None before one.')
     grad_bias_ = _Attribute('grad_bias_', 1, -1, 'Gradient of the shift from the last backward; None before one.')
+    num_features = _LiveAttribute('num_features', _Attribute('num_features', 0, -1, 'Channels.'))
     num_batches_tracked_ = _Attribute('num_batches_tracked_', 0, -1, 'Training batches counted into the running statistics.')
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
 
 
 # ---- BatchNorm1d
 
-_M_BatchNorm1d_train = _Method('BatchNorm1d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm1d_train = _Method('BatchNorm1d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm1d_train = (True,)
 _K_M_BatchNorm1d_train = ((b'mode', ''),)
 _S_M_BatchNorm1d_train = ((b'mode', '', None),)
-_M_BatchNorm1d_eval = _Method('BatchNorm1d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm1d_eval = _Method('BatchNorm1d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm1d_eval = ()
 _K_M_BatchNorm1d_eval = ()
 _S_M_BatchNorm1d_eval = ()
-_M_BatchNorm1d_forward = _Method('BatchNorm1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BatchNorm1d_forward = _Method('BatchNorm1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_BatchNorm1d_forward = ()
 _K_M_BatchNorm1d_forward = ()
 _S_M_BatchNorm1d_forward = ()
-_M_BatchNorm1d_backward = _Method('BatchNorm1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BatchNorm1d_backward = _Method('BatchNorm1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_BatchNorm1d_backward = ()
 _K_M_BatchNorm1d_backward = ()
 _S_M_BatchNorm1d_backward = ()
-_M_BatchNorm1d_transform = _Method('BatchNorm1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BatchNorm1d_transform = _Method('BatchNorm1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_BatchNorm1d_transform = ()
 _K_M_BatchNorm1d_transform = ()
 _S_M_BatchNorm1d_transform = ()
-_M_BatchNorm1d_fit = _Method('BatchNorm1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BatchNorm1d_fit = _Method('BatchNorm1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BatchNorm1d_fit = ()
 _K_M_BatchNorm1d_fit = ()
 _S_M_BatchNorm1d_fit = ()
-_M_BatchNorm1d_state_dict = _Method('BatchNorm1d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None),))
+_M_BatchNorm1d_state_dict = _Method('BatchNorm1d', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm1d_state_dict = ()
 _K_M_BatchNorm1d_state_dict = ()
 _S_M_BatchNorm1d_state_dict = ()
-_M_BatchNorm1d_parameters = _Method('BatchNorm1d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BatchNorm1d_parameters = _Method('BatchNorm1d', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm1d_parameters = ()
 _K_M_BatchNorm1d_parameters = ()
 _S_M_BatchNorm1d_parameters = ()
-_M_BatchNorm1d_named_parameters = _Method('BatchNorm1d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BatchNorm1d_named_parameters = _Method('BatchNorm1d', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BatchNorm1d_named_parameters = ()
 _K_M_BatchNorm1d_named_parameters = ()
 _S_M_BatchNorm1d_named_parameters = ()
-_M_BatchNorm1d_load_state_dict = _Method('BatchNorm1d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BatchNorm1d_load_state_dict = _Method('BatchNorm1d', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BatchNorm1d_load_state_dict = ()
 _K_M_BatchNorm1d_load_state_dict = ()
 _S_M_BatchNorm1d_load_state_dict = ()
@@ -27404,6 +27976,8 @@ class BatchNorm1d(_Estimator):
         Gradient of the scale from the last backward; None before one.
     grad_bias_ : array of shape [num_features]
         Gradient of the shift from the last backward; None before one.
+    num_features : scalar
+        Channels.
     num_batches_tracked_ : scalar
         Training batches counted into the running statistics.
     training : scalar
@@ -27413,7 +27987,7 @@ class BatchNorm1d(_Estimator):
     _NAME = 'BatchNorm1d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_batches_tracked_', 'training')
+    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_features', 'num_batches_tracked_', 'training')
     _FIT = _M_BatchNorm1d_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BatchNorm1d')
@@ -27506,33 +28080,34 @@ class BatchNorm1d(_Estimator):
     running_var_ = _Attribute('running_var_', 1, -1, 'Running (unbiased) variance; None without track_running_stats.')
     grad_weight_ = _Attribute('grad_weight_', 1, -1, 'Gradient of the scale from the last backward; None before one.')
     grad_bias_ = _Attribute('grad_bias_', 1, -1, 'Gradient of the shift from the last backward; None before one.')
+    num_features = _LiveAttribute('num_features', _Attribute('num_features', 0, -1, 'Channels.'))
     num_batches_tracked_ = _Attribute('num_batches_tracked_', 0, -1, 'Training batches counted into the running statistics.')
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
 
 
 # ---- Dropout2d
 
-_M_Dropout2d_train = _Method('Dropout2d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Dropout2d_train = _Method('Dropout2d', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Dropout2d_train = (True,)
 _K_M_Dropout2d_train = ((b'mode', ''),)
 _S_M_Dropout2d_train = ((b'mode', '', None),)
-_M_Dropout2d_eval = _Method('Dropout2d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Dropout2d_eval = _Method('Dropout2d', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Dropout2d_eval = ()
 _K_M_Dropout2d_eval = ()
 _S_M_Dropout2d_eval = ()
-_M_Dropout2d_forward = _Method('Dropout2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Dropout2d_forward = _Method('Dropout2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_Dropout2d_forward = ()
 _K_M_Dropout2d_forward = ()
 _S_M_Dropout2d_forward = ()
-_M_Dropout2d_backward = _Method('Dropout2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_Dropout2d_backward = _Method('Dropout2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_Dropout2d_backward = ()
 _K_M_Dropout2d_backward = ()
 _S_M_Dropout2d_backward = ()
-_M_Dropout2d_transform = _Method('Dropout2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Dropout2d_transform = _Method('Dropout2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_Dropout2d_transform = ()
 _K_M_Dropout2d_transform = ()
 _S_M_Dropout2d_transform = ()
-_M_Dropout2d_fit = _Method('Dropout2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Dropout2d_fit = _Method('Dropout2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Dropout2d_fit = ()
 _K_M_Dropout2d_fit = ()
 _S_M_Dropout2d_fit = ()
@@ -27560,6 +28135,8 @@ class Dropout2d(_Estimator):
     ----------
     mask_ : array of shape [n,c*h*w]
         The scale of every element in the last training forward; None otherwise.
+    p : scalar
+        Probability that a channel is zeroed.
     calls_ : scalar
         Training forwards so far (the mask stream's counter).
     training : scalar
@@ -27569,7 +28146,7 @@ class Dropout2d(_Estimator):
     _NAME = 'Dropout2d'
     _PARAMS = ('p', 'random_state', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('mask_', 'calls_', 'training')
+    _ATTRIBUTE_NAMES = ('mask_', 'p', 'calls_', 'training')
     _FIT = _M_Dropout2d_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Dropout2d')
@@ -27634,25 +28211,26 @@ class Dropout2d(_Estimator):
         return self._admit(_M_Dropout2d_fit, (), _D_M_Dropout2d_fit, _S_M_Dropout2d_fit, (X, y))
 
     mask_ = _Attribute('mask_', 2, -1, 'The scale of every element in the last training forward; None otherwise.')
+    p = _LiveAttribute('p', _Attribute('p', 0, -1, 'Probability that a channel is zeroed.'))
     calls_ = _Attribute('calls_', 0, -1, "Training forwards so far (the mask stream's counter).")
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
 
 
 # ---- AdaptiveAvgPool2d
 
-_M_AdaptiveAvgPool2d_forward = _Method('AdaptiveAvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_forward = _Method('AdaptiveAvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_AdaptiveAvgPool2d_forward = ()
 _K_M_AdaptiveAvgPool2d_forward = ()
 _S_M_AdaptiveAvgPool2d_forward = ()
-_M_AdaptiveAvgPool2d_backward = _Method('AdaptiveAvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_backward = _Method('AdaptiveAvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_AdaptiveAvgPool2d_backward = ()
 _K_M_AdaptiveAvgPool2d_backward = ()
 _S_M_AdaptiveAvgPool2d_backward = ()
-_M_AdaptiveAvgPool2d_transform = _Method('AdaptiveAvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_transform = _Method('AdaptiveAvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_AdaptiveAvgPool2d_transform = ()
 _K_M_AdaptiveAvgPool2d_transform = ()
 _S_M_AdaptiveAvgPool2d_transform = ()
-_M_AdaptiveAvgPool2d_fit = _Method('AdaptiveAvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AdaptiveAvgPool2d_fit = _Method('AdaptiveAvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AdaptiveAvgPool2d_fit = ()
 _K_M_AdaptiveAvgPool2d_fit = ()
 _S_M_AdaptiveAvgPool2d_fit = ()
@@ -27730,19 +28308,19 @@ class AdaptiveAvgPool2d(_Estimator):
 
 # ---- AdaptiveMaxPool2d
 
-_M_AdaptiveMaxPool2d_forward = _Method('AdaptiveMaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_forward = _Method('AdaptiveMaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_AdaptiveMaxPool2d_forward = ()
 _K_M_AdaptiveMaxPool2d_forward = ()
 _S_M_AdaptiveMaxPool2d_forward = ()
-_M_AdaptiveMaxPool2d_backward = _Method('AdaptiveMaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_backward = _Method('AdaptiveMaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_AdaptiveMaxPool2d_backward = ()
 _K_M_AdaptiveMaxPool2d_backward = ()
 _S_M_AdaptiveMaxPool2d_backward = ()
-_M_AdaptiveMaxPool2d_transform = _Method('AdaptiveMaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_transform = _Method('AdaptiveMaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_AdaptiveMaxPool2d_transform = ()
 _K_M_AdaptiveMaxPool2d_transform = ()
 _S_M_AdaptiveMaxPool2d_transform = ()
-_M_AdaptiveMaxPool2d_fit = _Method('AdaptiveMaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AdaptiveMaxPool2d_fit = _Method('AdaptiveMaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AdaptiveMaxPool2d_fit = ()
 _K_M_AdaptiveMaxPool2d_fit = ()
 _S_M_AdaptiveMaxPool2d_fit = ()
@@ -27827,43 +28405,43 @@ class AdaptiveMaxPool2d(_Estimator):
 
 # ---- BasicBlock
 
-_M_BasicBlock_train = _Method('BasicBlock', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BasicBlock_train = _Method('BasicBlock', 'train', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BasicBlock_train = (True,)
 _K_M_BasicBlock_train = ((b'mode', ''),)
 _S_M_BasicBlock_train = ((b'mode', '', None),)
-_M_BasicBlock_eval = _Method('BasicBlock', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BasicBlock_eval = _Method('BasicBlock', 'eval', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BasicBlock_eval = ()
 _K_M_BasicBlock_eval = ()
 _S_M_BasicBlock_eval = ()
-_M_BasicBlock_forward = _Method('BasicBlock', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BasicBlock_forward = _Method('BasicBlock', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
 _D_M_BasicBlock_forward = ()
 _K_M_BasicBlock_forward = ()
 _S_M_BasicBlock_forward = ()
-_M_BasicBlock_backward = _Method('BasicBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BasicBlock_backward = _Method('BasicBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_BasicBlock_backward = ()
 _K_M_BasicBlock_backward = ()
 _S_M_BasicBlock_backward = ()
-_M_BasicBlock_parameters = _Method('BasicBlock', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BasicBlock_parameters = _Method('BasicBlock', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BasicBlock_parameters = ()
 _K_M_BasicBlock_parameters = ()
 _S_M_BasicBlock_parameters = ()
-_M_BasicBlock_named_parameters = _Method('BasicBlock', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None),))
+_M_BasicBlock_named_parameters = _Method('BasicBlock', 'named_parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, True, None, False),))
 _D_M_BasicBlock_named_parameters = ()
 _K_M_BasicBlock_named_parameters = ()
 _S_M_BasicBlock_named_parameters = ()
-_M_BasicBlock_state_dict = _Method('BasicBlock', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None),))
+_M_BasicBlock_state_dict = _Method('BasicBlock', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
 _D_M_BasicBlock_state_dict = ()
 _K_M_BasicBlock_state_dict = ()
 _S_M_BasicBlock_state_dict = ()
-_M_BasicBlock_load_state_dict = _Method('BasicBlock', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_BasicBlock_load_state_dict = _Method('BasicBlock', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_BasicBlock_load_state_dict = ()
 _K_M_BasicBlock_load_state_dict = ()
 _S_M_BasicBlock_load_state_dict = ()
-_M_BasicBlock_transform = _Method('BasicBlock', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BasicBlock_transform = _Method('BasicBlock', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
 _D_M_BasicBlock_transform = ()
 _K_M_BasicBlock_transform = ()
 _S_M_BasicBlock_transform = ()
-_M_BasicBlock_fit = _Method('BasicBlock', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BasicBlock_fit = _Method('BasicBlock', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BasicBlock_fit = ()
 _K_M_BasicBlock_fit = ()
 _S_M_BasicBlock_fit = ()
@@ -27895,6 +28473,10 @@ class BasicBlock(_Estimator):
 
     Attributes
     ----------
+    inplanes : scalar
+        Channels of the input.
+    planes : scalar
+        Channels of the output.
     training : scalar
         1 in training mode, 0 after eval().
     """
@@ -27902,7 +28484,7 @@ class BasicBlock(_Estimator):
     _NAME = 'BasicBlock'
     _PARAMS = ('inplanes', 'planes', 'stride', 'downsample', 'random_state', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('training',)
+    _ATTRIBUTE_NAMES = ('inplanes', 'planes', 'training')
     _FIT = _M_BasicBlock_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BasicBlock')
@@ -27989,6 +28571,8 @@ class BasicBlock(_Estimator):
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
+    inplanes = _LiveAttribute('inplanes', _Attribute('inplanes', 0, -1, 'Channels of the input.'))
+    planes = _LiveAttribute('planes', _Attribute('planes', 0, -1, 'Channels of the output.'))
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
 
 
@@ -28254,31 +28838,31 @@ class Generator(_Estimator):
 
 # ---- GCNConv
 
-_M_GCNConv_forward = _Method('GCNConv', 'forward', 0, outputs=('out',), admit=True, out_specs=(('out', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False), ('edge_index', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False), ('edge_weight', 0, ('F32',), True, False)))
+_M_GCNConv_forward = _Method('GCNConv', 'forward', 0, outputs=('out',), admit=True, out_specs=(('out', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False), ('edge_index', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False), ('edge_weight', 0, ('F32',), True, False)))
 _D_M_GCNConv_forward = ()
 _K_M_GCNConv_forward = ()
 _S_M_GCNConv_forward = ()
-_M_GCNConv_backward = _Method('GCNConv', 'backward', 0, outputs=('grad_x',), admit=True, out_specs=(('grad_x', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_GCNConv_backward = _Method('GCNConv', 'backward', 0, outputs=('grad_x',), admit=True, out_specs=(('grad_x', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_GCNConv_backward = ()
 _K_M_GCNConv_backward = ()
 _S_M_GCNConv_backward = ()
-_M_GCNConv_state_dict = _Method('GCNConv', 'state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, False, None),))
+_M_GCNConv_state_dict = _Method('GCNConv', 'state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, False, None, False),))
 _D_M_GCNConv_state_dict = ()
 _K_M_GCNConv_state_dict = ()
 _S_M_GCNConv_state_dict = ()
-_M_GCNConv_parameters = _Method('GCNConv', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None),))
+_M_GCNConv_parameters = _Method('GCNConv', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None, False),))
 _D_M_GCNConv_parameters = ()
 _K_M_GCNConv_parameters = ()
 _S_M_GCNConv_parameters = ()
-_M_GCNConv_named_parameters = _Method('GCNConv', 'named_parameters', 0, outputs=('named_parameters',), admit=True, out_specs=(('named_parameters', 'data', None, None, False, False, None),))
+_M_GCNConv_named_parameters = _Method('GCNConv', 'named_parameters', 0, outputs=('named_parameters',), admit=True, out_specs=(('named_parameters', 'data', None, None, False, False, None, False),))
 _D_M_GCNConv_named_parameters = ()
 _K_M_GCNConv_named_parameters = ()
 _S_M_GCNConv_named_parameters = ()
-_M_GCNConv_load_state_dict = _Method('GCNConv', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_GCNConv_load_state_dict = _Method('GCNConv', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_GCNConv_load_state_dict = ()
 _K_M_GCNConv_load_state_dict = ()
 _S_M_GCNConv_load_state_dict = ()
-_M_GCNConv_set_cached = _Method('GCNConv', 'set_cached', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_GCNConv_set_cached = _Method('GCNConv', 'set_cached', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_GCNConv_set_cached = (_REQUIRED,)
 _K_M_GCNConv_set_cached = ((b'value', ''),)
 _S_M_GCNConv_set_cached = ((b'value', '', None),)
@@ -28322,11 +28906,17 @@ class GCNConv(_Estimator):
         Weight gradient of the last backward.
     grad_bias_ : array of shape [f]
         Bias gradient of the last backward.
+    in_channels : scalar
+        Features per input node.
+    out_channels : scalar
+        Features per output node.
+    cached : scalar
+        Whether the graph is keyed by identity only.
     """
 
     _NAME = 'GCNConv'
     _PARAMS = ('in_channels', 'out_channels', 'improved', 'add_self_loops', 'normalize', 'bias', 'random_state', 'numeric_mode', 'cached', 'device')
-    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'grad_weight_', 'grad_bias_')
+    _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'grad_weight_', 'grad_bias_', 'in_channels', 'out_channels', 'cached')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for GCNConv')
     load = _Unavailable('the core writes no model file for GCNConv')
@@ -28394,35 +28984,38 @@ class GCNConv(_Estimator):
     bias_ = _Attribute('bias_', 1, -1, 'Bias (zeros without bias).')
     grad_weight_ = _Attribute('grad_weight_', 2, -1, 'Weight gradient of the last backward.')
     grad_bias_ = _Attribute('grad_bias_', 1, -1, 'Bias gradient of the last backward.')
+    in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Features per input node.'))
+    out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Features per output node.'))
+    cached = _LiveAttribute('cached', _Attribute('cached', 0, -1, 'Whether the graph is keyed by identity only.'))
 
 
 # ---- SAGEConv
 
-_M_SAGEConv_forward = _Method('SAGEConv', 'forward', 0, outputs=('out',), admit=True, out_specs=(('out', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32',), False, False), ('edge_index', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False)))
+_M_SAGEConv_forward = _Method('SAGEConv', 'forward', 0, outputs=('out',), admit=True, out_specs=(('out', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False), ('edge_index', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False)))
 _D_M_SAGEConv_forward = ()
 _K_M_SAGEConv_forward = ()
 _S_M_SAGEConv_forward = ()
-_M_SAGEConv_backward = _Method('SAGEConv', 'backward', 0, outputs=('grad_x',), admit=True, out_specs=(('grad_x', 'data', None, None, False, False, None),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_SAGEConv_backward = _Method('SAGEConv', 'backward', 0, outputs=('grad_x',), admit=True, out_specs=(('grad_x', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
 _D_M_SAGEConv_backward = ()
 _K_M_SAGEConv_backward = ()
 _S_M_SAGEConv_backward = ()
-_M_SAGEConv_state_dict = _Method('SAGEConv', 'state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, False, None),))
+_M_SAGEConv_state_dict = _Method('SAGEConv', 'state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, False, None, False),))
 _D_M_SAGEConv_state_dict = ()
 _K_M_SAGEConv_state_dict = ()
 _S_M_SAGEConv_state_dict = ()
-_M_SAGEConv_parameters = _Method('SAGEConv', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None),))
+_M_SAGEConv_parameters = _Method('SAGEConv', 'parameters', 0, outputs=('parameters',), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None, False),))
 _D_M_SAGEConv_parameters = ()
 _K_M_SAGEConv_parameters = ()
 _S_M_SAGEConv_parameters = ()
-_M_SAGEConv_named_parameters = _Method('SAGEConv', 'named_parameters', 0, outputs=('named_parameters',), admit=True, out_specs=(('named_parameters', 'data', None, None, False, False, None),))
+_M_SAGEConv_named_parameters = _Method('SAGEConv', 'named_parameters', 0, outputs=('named_parameters',), admit=True, out_specs=(('named_parameters', 'data', None, None, False, False, None, False),))
 _D_M_SAGEConv_named_parameters = ()
 _K_M_SAGEConv_named_parameters = ()
 _S_M_SAGEConv_named_parameters = ()
-_M_SAGEConv_load_state_dict = _Method('SAGEConv', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_SAGEConv_load_state_dict = _Method('SAGEConv', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_SAGEConv_load_state_dict = ()
 _K_M_SAGEConv_load_state_dict = ()
 _S_M_SAGEConv_load_state_dict = ()
-_M_SAGEConv_set_cached = _Method('SAGEConv', 'set_cached', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_SAGEConv_set_cached = _Method('SAGEConv', 'set_cached', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SAGEConv_set_cached = (_REQUIRED,)
 _K_M_SAGEConv_set_cached = ((b'value', ''),)
 _S_M_SAGEConv_set_cached = ((b'value', '', None),)
@@ -28464,11 +29057,17 @@ class SAGEConv(_Estimator):
         Root weight; None without root_weight.
     grad_weight_r_ : array of shape [f,d]
         Root weight gradient of the last backward.
+    in_channels : scalar
+        Features per input node.
+    out_channels : scalar
+        Features per output node.
+    cached : scalar
+        Whether the graph is keyed by identity only.
     """
 
     _NAME = 'SAGEConv'
     _PARAMS = ('in_channels', 'out_channels', 'aggr', 'normalize', 'root_weight', 'bias', 'project', 'random_state', 'numeric_mode', 'cached', 'device')
-    _ATTRIBUTE_NAMES = ('weight_r_', 'grad_weight_r_')
+    _ATTRIBUTE_NAMES = ('weight_r_', 'grad_weight_r_', 'in_channels', 'out_channels', 'cached')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SAGEConv')
     load = _Unavailable('the core writes no model file for SAGEConv')
@@ -28533,24 +29132,27 @@ class SAGEConv(_Estimator):
 
     weight_r_ = _Attribute('weight_r_', 2, -1, 'Root weight; None without root_weight.')
     grad_weight_r_ = _Attribute('grad_weight_r_', 2, -1, 'Root weight gradient of the last backward.')
+    in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Features per input node.'))
+    out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Features per output node.'))
+    cached = _LiveAttribute('cached', _Attribute('cached', 0, -1, 'Whether the graph is keyed by identity only.'))
 
 
 # ---- MoEBlock
 
 _M_MoEBlock_forward = _Method('MoEBlock', 'forward', 2)
-_M_MoEBlock_backward = _Method('MoEBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None),), arrays=(('x', 0, ('F32', 'F16', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False), ('dy', 0, ('F32', 'F16', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False)))
+_M_MoEBlock_backward = _Method('MoEBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F16', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False), ('dy', 0, ('F32', 'F16', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False)))
 _D_M_MoEBlock_backward = ()
 _K_M_MoEBlock_backward = ()
 _S_M_MoEBlock_backward = ()
-_M_MoEBlock_load_state_dict = _Method('MoEBlock', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_MoEBlock_load_state_dict = _Method('MoEBlock', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_MoEBlock_load_state_dict = ()
 _K_M_MoEBlock_load_state_dict = ()
 _S_M_MoEBlock_load_state_dict = ()
-_M_MoEBlock_set_weights = _Method('MoEBlock', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('router', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False), ('gate_up_proj', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False), ('down_proj', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)), arrays_named=True)
+_M_MoEBlock_set_weights = _Method('MoEBlock', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('router', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False), ('gate_up_proj', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False), ('down_proj', 0, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)), arrays_named=True)
 _D_M_MoEBlock_set_weights = ()
 _K_M_MoEBlock_set_weights = ()
 _S_M_MoEBlock_set_weights = ()
-_M_MoEBlock_to_device = _Method('MoEBlock', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
+_M_MoEBlock_to_device = _Method('MoEBlock', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None, False),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
 _D_M_MoEBlock_to_device = (None,)
 _K_M_MoEBlock_to_device = ((b'session', ''),)
 _S_M_MoEBlock_to_device = ((b'session', '', 'estimator'),)
@@ -28699,19 +29301,19 @@ class MoEBlock(_Estimator):
 
 # ---- Embedding
 
-_M_Embedding_forward = _Method('Embedding', 'forward', 0, outputs=('y', 'tensor'), admit=True, out_specs=(('y', 'data', None, None, False, False, None), ('tensor', 'tensor', None, None, False, False, None)), arrays=(('ids', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False),))
+_M_Embedding_forward = _Method('Embedding', 'forward', 0, outputs=('y', 'tensor'), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False), ('tensor', 'tensor', None, None, False, False, None, False)), arrays=(('ids', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False),))
 _D_M_Embedding_forward = (False, None)
 _K_M_Embedding_forward = ((b'device', ''), (b'session', ''))
 _S_M_Embedding_forward = ((b'device', '', None), (b'session', '', 'estimator'))
-_M_Embedding_backward = _Method('Embedding', 'backward', 0, outputs=('dW', 'tensor'), admit=True, out_specs=(('dW', 'data', None, None, False, False, None), ('tensor', 'tensor', None, None, False, False, None)), arrays=(('ids', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False), ('dy', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), True, False), ('grad', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), True, False)))
+_M_Embedding_backward = _Method('Embedding', 'backward', 0, outputs=('dW', 'tensor'), admit=True, out_specs=(('dW', 'data', None, None, False, False, None, False), ('tensor', 'tensor', None, None, False, False, None, False)), arrays=(('ids', 0, ('I64', 'I32', 'I8', 'U8', 'U32', 'F32', 'F64'), False, False), ('dy', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), True, False), ('grad', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), True, False)))
 _D_M_Embedding_backward = (None, None, None)
 _K_M_Embedding_backward = ((b'dy_tensor', ''), (b'grad_tensor', ''), (b'session', ''))
 _S_M_Embedding_backward = ((b'dy_tensor', '', 'tensor'), (b'grad_tensor', '', 'tensor'), (b'session', '', 'estimator'))
-_M_Embedding_set_weights = _Method('Embedding', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('weight', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
+_M_Embedding_set_weights = _Method('Embedding', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
 _D_M_Embedding_set_weights = ()
 _K_M_Embedding_set_weights = ()
 _S_M_Embedding_set_weights = ()
-_M_Embedding_to_device = _Method('Embedding', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
+_M_Embedding_to_device = _Method('Embedding', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None, False),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
 _D_M_Embedding_to_device = (None,)
 _K_M_Embedding_to_device = ((b'session', ''),)
 _S_M_Embedding_to_device = ((b'session', '', 'estimator'),)
@@ -28749,12 +29351,23 @@ class Embedding(_Estimator):
     device : str or None, default=None
         Where the computation runs; None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
         cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    weight : array of shape [v,d]
+        The table.
+    num_embeddings : scalar
+        Number of rows V.
+    embedding_dim : scalar
+        Row width d.
+    padding_idx : scalar
+        The padding row (normalized to [0, V)); -1 for None.
     """
 
     _NAME = 'Embedding'
     _PARAMS = ('num_embeddings', 'embedding_dim', 'padding_idx', 'max_norm', 'norm_type', 'scale_grad_by_freq', 'sparse', 'weight', 'plan', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weight': 'array'}
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('weight', 'num_embeddings', 'embedding_dim', 'padding_idx')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-embedding-1'
 
@@ -28783,7 +29396,7 @@ class Embedding(_Estimator):
         """
         return self._admit(_M_Embedding_forward, (device, session), _D_M_Embedding_forward, _S_M_Embedding_forward, (ids,))
 
-    def backward(self, ids, dy=None, grad=None, *, dy_tensor=_D_M_Embedding_backward[0], grad_tensor=_D_M_Embedding_backward[1], session=_D_M_Embedding_backward[2]):
+    def backward(self, ids, dy=None, grad=None, *, session=_D_M_Embedding_backward[2]):
         """The fitted estimator's `backward`: the core runs it and returns its output.
 
         Parameters
@@ -28799,7 +29412,7 @@ class Embedding(_Estimator):
         session : estimator or None, default=None
             The ops.Session of dy_tensor / grad_tensor.
         """
-        return self._admit(_M_Embedding_backward, (dy_tensor, grad_tensor, session), _D_M_Embedding_backward, _S_M_Embedding_backward, (ids, dy, grad))
+        return self._admit(_M_Embedding_backward, ((dy if _is_tensor_id(dy) else _D_M_Embedding_backward[0]), (grad if _is_tensor_id(grad) else _D_M_Embedding_backward[1]), session), _D_M_Embedding_backward, _S_M_Embedding_backward, (ids, (None if _is_tensor_id(dy) else dy), (None if _is_tensor_id(grad) else grad)))
 
     def set_weights(self, weight):
         """The fitted estimator's `set_weights`: the core runs it and returns its output.
@@ -28829,6 +29442,11 @@ class Embedding(_Estimator):
             super().__setattr__(name, value)
         else:
             getattr(self, method)(**{name: value})
+
+    weight = _LiveAttribute('weight', _Attribute('weight', 2, -1, 'The table.'))
+    num_embeddings = _LiveAttribute('num_embeddings', _Attribute('num_embeddings', 0, -1, 'Number of rows V.'))
+    embedding_dim = _LiveAttribute('embedding_dim', _Attribute('embedding_dim', 0, -1, 'Row width d.'))
+    padding_idx = _LiveAttribute('padding_idx', _Attribute('padding_idx', 0, -1, 'The padding row (normalized to [0, V)); -1 for None.'))
 
 
 # ---- Conv3d
@@ -29036,55 +29654,67 @@ class AFNO2D(_Estimator):
 
 # ---- SGD
 
-_M_SGD_zero_grad = _Method('SGD', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_SGD_step = _Method('SGD', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
+_D_M_SGD_step = (None,)
+_K_M_SGD_step = ((b'max_norm', ''),)
+_S_M_SGD_step = ((b'max_norm', '', None),)
+_M_SGD_step_accumulated = _Method('SGD', 'step_accumulated', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('microbatch_grads', 2, ('F32',), False, True)))
+_D_M_SGD_step_accumulated = (_REQUIRED, None)
+_K_M_SGD_step_accumulated = ((b'tokens', ''), (b'max_norm', ''))
+_S_M_SGD_step_accumulated = ((b'tokens', '', None), (b'max_norm', '', None))
+_M_SGD_zero_grad = _Method('SGD', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_SGD_zero_grad = ()
 _K_M_SGD_zero_grad = ()
 _S_M_SGD_zero_grad = ()
-_M_SGD_state_dict = _Method('SGD', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_SGD_state_dict = _Method('SGD', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_SGD_state_dict = ()
 _K_M_SGD_state_dict = ()
 _S_M_SGD_state_dict = ()
-_M_SGD_load_state_dict = _Method('SGD', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_SGD_load_state_dict = _Method('SGD', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SGD_load_state_dict = (_REQUIRED,)
 _K_M_SGD_load_state_dict = ((b'state', 'dict'),)
 _S_M_SGD_load_state_dict = ((b'state', 'dict', None),)
-_M_SGD_params_resident_available = _Method('SGD', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None),))
+_M_SGD_params_resident_available = _Method('SGD', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_SGD_params_resident_available = ()
 _K_M_SGD_params_resident_available = ()
 _S_M_SGD_params_resident_available = ()
-_M_SGD_params_to_device = _Method('SGD', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_SGD_params_to_device = _Method('SGD', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_SGD_params_to_device = ()
 _K_M_SGD_params_to_device = ()
 _S_M_SGD_params_to_device = ()
-_M_SGD_params_to_host = _Method('SGD', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_SGD_params_to_host = _Method('SGD', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_SGD_params_to_host = ()
 _K_M_SGD_params_to_host = ()
 _S_M_SGD_params_to_host = ()
-_M_SGD_grads_to_device = _Method('SGD', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('grads', 0, ('F32',), False, True),))
+_M_SGD_grads_to_device = _Method('SGD', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('grads', 0, ('F32',), False, True),))
 _D_M_SGD_grads_to_device = ()
 _K_M_SGD_grads_to_device = ()
 _S_M_SGD_grads_to_device = ()
-_M_SGD_grads_to_host = _Method('SGD', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_SGD_grads_to_host = _Method('SGD', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_SGD_grads_to_host = ()
 _K_M_SGD_grads_to_host = ()
 _S_M_SGD_grads_to_host = ()
-_M_SGD_set_lr = _Method('SGD', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_SGD_step_device = _Method('SGD', 'step_device', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32',), True, True)))
+_D_M_SGD_step_device = (None,)
+_K_M_SGD_step_device = ((b'max_norm', ''),)
+_S_M_SGD_step_device = ((b'max_norm', '', None),)
+_M_SGD_set_lr = _Method('SGD', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SGD_set_lr = (_REQUIRED,)
 _K_M_SGD_set_lr = ((b'value', ''),)
 _S_M_SGD_set_lr = ((b'value', '', None),)
-_M_SGD_set_lr_schedule = _Method('SGD', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_SGD_set_lr_schedule = _Method('SGD', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SGD_set_lr_schedule = (None,)
 _K_M_SGD_set_lr_schedule = ((b'value', ''),)
 _S_M_SGD_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_SGD_set_t = _Method('SGD', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_SGD_set_t = _Method('SGD', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SGD_set_t = (_REQUIRED,)
 _K_M_SGD_set_t = ((b'value', ''),)
 _S_M_SGD_set_t = ((b'value', '', None),)
-_M_SGD_set_exp_avg = _Method('SGD', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_SGD_set_exp_avg = _Method('SGD', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_SGD_set_exp_avg = (1,)
 _K_M_SGD_set_exp_avg = ((b'which', ''),)
 _S_M_SGD_set_exp_avg = ((b'which', '', None),)
-_M_SGD_set_exp_avg_sq = _Method('SGD', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_SGD_set_exp_avg_sq = _Method('SGD', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_SGD_set_exp_avg_sq = (2,)
 _K_M_SGD_set_exp_avg_sq = ((b'which', ''),)
 _S_M_SGD_set_exp_avg_sq = ((b'which', '', None),)
@@ -29129,6 +29759,8 @@ class SGD(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate read at every step.
     lr_ : scalar
         The learning rate the last step used; None before a step.
     total_norm_ : scalar
@@ -29147,12 +29779,14 @@ class SGD(_Estimator):
         Second moment, flat over all parameters.
     buf_initialized : array of shape [j]
         Per tensor: whether its momentum buffer was initialized.
+    lr_schedule : scalar
+        The schedule given, or None.
     """
 
     _NAME = 'SGD'
     _PARAMS = ('params', 'lr', 'momentum', 'dampening', 'weight_decay', 'nesterov', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SGD')
     load = _Unavailable('the core writes no model file for SGD')
@@ -29161,6 +29795,29 @@ class SGD(_Estimator):
 
     def __init__(self, params, lr=0.001, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, momentum, dampening, weight_decay, nesterov, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+
+    def step(self, grads, *, max_norm=_D_M_SGD_step[0]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/F16/BF16/I32/I64/U8)
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_SGD_step, (max_norm,), _D_M_SGD_step, _S_M_SGD_step, (self.__dict__.get('_held', ()), grads))
+
+    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_SGD_step_accumulated[1]):
+        """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *microbatch_grads : array (F32)
+        tokens : int or None
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_SGD_step_accumulated, (tokens, max_norm), _D_M_SGD_step_accumulated, _S_M_SGD_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
     def zero_grad(self, grads):
         """The fitted estimator's `zero_grad`: the core runs it and returns its output.
@@ -29229,6 +29886,17 @@ class SGD(_Estimator):
         """
         return self._admit(_M_SGD_grads_to_host, (), _D_M_SGD_grads_to_host, _S_M_SGD_grads_to_host, (grads,))
 
+    def step_device(self, max_norm=_D_M_SGD_step_device[0], *grads):
+        """The fitted estimator's `step_device`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32), optional
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_SGD_step_device, (max_norm,), _D_M_SGD_step_device, _S_M_SGD_step_device, (self.__dict__.get('_held', ()), grads))
+
     def set_lr(self, value):
         """The fitted estimator's `set_lr`: the core runs it and returns its output.
 
@@ -29290,6 +29958,7 @@ class SGD(_Estimator):
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate read at every step.'))
     lr_ = _Attribute('lr_', 0, -1, 'The learning rate the last step used; None before a step.')
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step; None without a clip.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step; None without a clip.')
@@ -29299,59 +29968,72 @@ class SGD(_Estimator):
     exp_avg = _Attribute('exp_avg', 1, -1, "First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).")
     exp_avg_sq = _Attribute('exp_avg_sq', 1, -1, 'Second moment, flat over all parameters.')
     buf_initialized = _Attribute('buf_initialized', 1, -1, 'Per tensor: whether its momentum buffer was initialized.')
+    lr_schedule = _LiveAttribute('lr_schedule', _Attribute('lr_schedule', 0, -1, 'The schedule given, or None.'))
 
 
 # ---- Adam
 
-_M_Adam_zero_grad = _Method('Adam', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_Adam_step = _Method('Adam', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
+_D_M_Adam_step = (None,)
+_K_M_Adam_step = ((b'max_norm', ''),)
+_S_M_Adam_step = ((b'max_norm', '', None),)
+_M_Adam_step_accumulated = _Method('Adam', 'step_accumulated', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('microbatch_grads', 2, ('F32',), False, True)))
+_D_M_Adam_step_accumulated = (_REQUIRED, None)
+_K_M_Adam_step_accumulated = ((b'tokens', ''), (b'max_norm', ''))
+_S_M_Adam_step_accumulated = ((b'tokens', '', None), (b'max_norm', '', None))
+_M_Adam_zero_grad = _Method('Adam', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_Adam_zero_grad = ()
 _K_M_Adam_zero_grad = ()
 _S_M_Adam_zero_grad = ()
-_M_Adam_state_dict = _Method('Adam', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_Adam_state_dict = _Method('Adam', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_Adam_state_dict = ()
 _K_M_Adam_state_dict = ()
 _S_M_Adam_state_dict = ()
-_M_Adam_load_state_dict = _Method('Adam', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adam_load_state_dict = _Method('Adam', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adam_load_state_dict = (_REQUIRED,)
 _K_M_Adam_load_state_dict = ((b'state', 'dict'),)
 _S_M_Adam_load_state_dict = ((b'state', 'dict', None),)
-_M_Adam_params_resident_available = _Method('Adam', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None),))
+_M_Adam_params_resident_available = _Method('Adam', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_Adam_params_resident_available = ()
 _K_M_Adam_params_resident_available = ()
 _S_M_Adam_params_resident_available = ()
-_M_Adam_params_to_device = _Method('Adam', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_Adam_params_to_device = _Method('Adam', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adam_params_to_device = ()
 _K_M_Adam_params_to_device = ()
 _S_M_Adam_params_to_device = ()
-_M_Adam_params_to_host = _Method('Adam', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_Adam_params_to_host = _Method('Adam', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adam_params_to_host = ()
 _K_M_Adam_params_to_host = ()
 _S_M_Adam_params_to_host = ()
-_M_Adam_grads_to_device = _Method('Adam', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('grads', 0, ('F32',), False, True),))
+_M_Adam_grads_to_device = _Method('Adam', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('grads', 0, ('F32',), False, True),))
 _D_M_Adam_grads_to_device = ()
 _K_M_Adam_grads_to_device = ()
 _S_M_Adam_grads_to_device = ()
-_M_Adam_grads_to_host = _Method('Adam', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_Adam_grads_to_host = _Method('Adam', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_Adam_grads_to_host = ()
 _K_M_Adam_grads_to_host = ()
 _S_M_Adam_grads_to_host = ()
-_M_Adam_set_lr = _Method('Adam', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adam_step_device = _Method('Adam', 'step_device', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32',), True, True)))
+_D_M_Adam_step_device = (None,)
+_K_M_Adam_step_device = ((b'max_norm', ''),)
+_S_M_Adam_step_device = ((b'max_norm', '', None),)
+_M_Adam_set_lr = _Method('Adam', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adam_set_lr = (_REQUIRED,)
 _K_M_Adam_set_lr = ((b'value', ''),)
 _S_M_Adam_set_lr = ((b'value', '', None),)
-_M_Adam_set_lr_schedule = _Method('Adam', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adam_set_lr_schedule = _Method('Adam', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adam_set_lr_schedule = (None,)
 _K_M_Adam_set_lr_schedule = ((b'value', ''),)
 _S_M_Adam_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_Adam_set_t = _Method('Adam', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adam_set_t = _Method('Adam', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adam_set_t = (_REQUIRED,)
 _K_M_Adam_set_t = ((b'value', ''),)
 _S_M_Adam_set_t = ((b'value', '', None),)
-_M_Adam_set_exp_avg = _Method('Adam', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_Adam_set_exp_avg = _Method('Adam', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_Adam_set_exp_avg = (1,)
 _K_M_Adam_set_exp_avg = ((b'which', ''),)
 _S_M_Adam_set_exp_avg = ((b'which', '', None),)
-_M_Adam_set_exp_avg_sq = _Method('Adam', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_Adam_set_exp_avg_sq = _Method('Adam', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_Adam_set_exp_avg_sq = (2,)
 _K_M_Adam_set_exp_avg_sq = ((b'which', ''),)
 _S_M_Adam_set_exp_avg_sq = ((b'which', '', None),)
@@ -29392,6 +30074,8 @@ class Adam(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate read at every step.
     lr_ : scalar
         The learning rate the last step used.
     total_norm_ : scalar
@@ -29410,12 +30094,14 @@ class Adam(_Estimator):
         Second moment.
     buf_initialized : array of shape [j]
         Per-tensor init words.
+    lr_schedule : scalar
+        The schedule given, or None.
     """
 
     _NAME = 'Adam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adam')
     load = _Unavailable('the core writes no model file for Adam')
@@ -29424,6 +30110,29 @@ class Adam(_Estimator):
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+
+    def step(self, grads, *, max_norm=_D_M_Adam_step[0]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/F16/BF16/I32/I64/U8)
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_Adam_step, (max_norm,), _D_M_Adam_step, _S_M_Adam_step, (self.__dict__.get('_held', ()), grads))
+
+    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_Adam_step_accumulated[1]):
+        """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *microbatch_grads : array (F32)
+        tokens : int or None
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_Adam_step_accumulated, (tokens, max_norm), _D_M_Adam_step_accumulated, _S_M_Adam_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
     def zero_grad(self, grads):
         """The fitted estimator's `zero_grad`: the core runs it and returns its output.
@@ -29492,6 +30201,17 @@ class Adam(_Estimator):
         """
         return self._admit(_M_Adam_grads_to_host, (), _D_M_Adam_grads_to_host, _S_M_Adam_grads_to_host, (grads,))
 
+    def step_device(self, max_norm=_D_M_Adam_step_device[0], *grads):
+        """The fitted estimator's `step_device`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32), optional
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_Adam_step_device, (max_norm,), _D_M_Adam_step_device, _S_M_Adam_step_device, (self.__dict__.get('_held', ()), grads))
+
     def set_lr(self, value):
         """The fitted estimator's `set_lr`: the core runs it and returns its output.
 
@@ -29553,6 +30273,7 @@ class Adam(_Estimator):
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate read at every step.'))
     lr_ = _Attribute('lr_', 0, -1, 'The learning rate the last step used.')
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step.')
@@ -29562,59 +30283,72 @@ class Adam(_Estimator):
     exp_avg = _Attribute('exp_avg', 1, -1, 'First moment.')
     exp_avg_sq = _Attribute('exp_avg_sq', 1, -1, 'Second moment.')
     buf_initialized = _Attribute('buf_initialized', 1, -1, 'Per-tensor init words.')
+    lr_schedule = _LiveAttribute('lr_schedule', _Attribute('lr_schedule', 0, -1, 'The schedule given, or None.'))
 
 
 # ---- AdamW
 
-_M_AdamW_zero_grad = _Method('AdamW', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_AdamW_step = _Method('AdamW', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
+_D_M_AdamW_step = (None,)
+_K_M_AdamW_step = ((b'max_norm', ''),)
+_S_M_AdamW_step = ((b'max_norm', '', None),)
+_M_AdamW_step_accumulated = _Method('AdamW', 'step_accumulated', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('microbatch_grads', 2, ('F32',), False, True)))
+_D_M_AdamW_step_accumulated = (_REQUIRED, None)
+_K_M_AdamW_step_accumulated = ((b'tokens', ''), (b'max_norm', ''))
+_S_M_AdamW_step_accumulated = ((b'tokens', '', None), (b'max_norm', '', None))
+_M_AdamW_zero_grad = _Method('AdamW', 'zero_grad', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_AdamW_zero_grad = ()
 _K_M_AdamW_zero_grad = ()
 _S_M_AdamW_zero_grad = ()
-_M_AdamW_state_dict = _Method('AdamW', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_AdamW_state_dict = _Method('AdamW', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_AdamW_state_dict = ()
 _K_M_AdamW_state_dict = ()
 _S_M_AdamW_state_dict = ()
-_M_AdamW_load_state_dict = _Method('AdamW', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_AdamW_load_state_dict = _Method('AdamW', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_AdamW_load_state_dict = (_REQUIRED,)
 _K_M_AdamW_load_state_dict = ((b'state', 'dict'),)
 _S_M_AdamW_load_state_dict = ((b'state', 'dict', None),)
-_M_AdamW_params_resident_available = _Method('AdamW', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None),))
+_M_AdamW_params_resident_available = _Method('AdamW', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_AdamW_params_resident_available = ()
 _K_M_AdamW_params_resident_available = ()
 _S_M_AdamW_params_resident_available = ()
-_M_AdamW_params_to_device = _Method('AdamW', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_AdamW_params_to_device = _Method('AdamW', 'params_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_AdamW_params_to_device = ()
 _K_M_AdamW_params_to_device = ()
 _S_M_AdamW_params_to_device = ()
-_M_AdamW_params_to_host = _Method('AdamW', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None),), arrays=(('params', 2, ('F32',), False, True),))
+_M_AdamW_params_to_host = _Method('AdamW', 'params_to_host', 0, outputs=('params',), admit=True, out_specs=(('params', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_AdamW_params_to_host = ()
 _K_M_AdamW_params_to_host = ()
 _S_M_AdamW_params_to_host = ()
-_M_AdamW_grads_to_device = _Method('AdamW', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),), arrays=(('grads', 0, ('F32',), False, True),))
+_M_AdamW_grads_to_device = _Method('AdamW', 'grads_to_device', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('grads', 0, ('F32',), False, True),))
 _D_M_AdamW_grads_to_device = ()
 _K_M_AdamW_grads_to_device = ()
 _S_M_AdamW_grads_to_device = ()
-_M_AdamW_grads_to_host = _Method('AdamW', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None),), arrays=(('grads', 2, ('F32',), False, True),))
+_M_AdamW_grads_to_host = _Method('AdamW', 'grads_to_host', 0, outputs=('grads',), admit=True, out_specs=(('grads', 'none', None, None, False, False, None, False),), arrays=(('grads', 2, ('F32',), False, True),))
 _D_M_AdamW_grads_to_host = ()
 _K_M_AdamW_grads_to_host = ()
 _S_M_AdamW_grads_to_host = ()
-_M_AdamW_set_lr = _Method('AdamW', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_AdamW_step_device = _Method('AdamW', 'step_device', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32',), True, True)))
+_D_M_AdamW_step_device = (None,)
+_K_M_AdamW_step_device = ((b'max_norm', ''),)
+_S_M_AdamW_step_device = ((b'max_norm', '', None),)
+_M_AdamW_set_lr = _Method('AdamW', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_AdamW_set_lr = (_REQUIRED,)
 _K_M_AdamW_set_lr = ((b'value', ''),)
 _S_M_AdamW_set_lr = ((b'value', '', None),)
-_M_AdamW_set_lr_schedule = _Method('AdamW', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_AdamW_set_lr_schedule = _Method('AdamW', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_AdamW_set_lr_schedule = (None,)
 _K_M_AdamW_set_lr_schedule = ((b'value', ''),)
 _S_M_AdamW_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_AdamW_set_t = _Method('AdamW', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_AdamW_set_t = _Method('AdamW', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_AdamW_set_t = (_REQUIRED,)
 _K_M_AdamW_set_t = ((b'value', ''),)
 _S_M_AdamW_set_t = ((b'value', '', None),)
-_M_AdamW_set_exp_avg = _Method('AdamW', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_AdamW_set_exp_avg = _Method('AdamW', 'set_exp_avg', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_AdamW_set_exp_avg = (1,)
 _K_M_AdamW_set_exp_avg = ((b'which', ''),)
 _S_M_AdamW_set_exp_avg = ((b'which', '', None),)
-_M_AdamW_set_exp_avg_sq = _Method('AdamW', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),), arrays=(('value', 0, ('F32',), False, False),))
+_M_AdamW_set_exp_avg_sq = _Method('AdamW', 'set_exp_avg_sq', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('value', 0, ('F32',), False, False),))
 _D_M_AdamW_set_exp_avg_sq = (2,)
 _K_M_AdamW_set_exp_avg_sq = ((b'which', ''),)
 _S_M_AdamW_set_exp_avg_sq = ((b'which', '', None),)
@@ -29654,6 +30388,8 @@ class AdamW(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate read at every step.
     lr_ : scalar
         The learning rate the last step used.
     total_norm_ : scalar
@@ -29672,12 +30408,14 @@ class AdamW(_Estimator):
         Second moment.
     buf_initialized : array of shape [j]
         Per-tensor init words.
+    lr_schedule : scalar
+        The schedule given, or None.
     """
 
     _NAME = 'AdamW'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AdamW')
     load = _Unavailable('the core writes no model file for AdamW')
@@ -29686,6 +30424,29 @@ class AdamW(_Estimator):
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+
+    def step(self, grads, *, max_norm=_D_M_AdamW_step[0]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/F16/BF16/I32/I64/U8)
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_AdamW_step, (max_norm,), _D_M_AdamW_step, _S_M_AdamW_step, (self.__dict__.get('_held', ()), grads))
+
+    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_AdamW_step_accumulated[1]):
+        """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *microbatch_grads : array (F32)
+        tokens : int or None
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_AdamW_step_accumulated, (tokens, max_norm), _D_M_AdamW_step_accumulated, _S_M_AdamW_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
     def zero_grad(self, grads):
         """The fitted estimator's `zero_grad`: the core runs it and returns its output.
@@ -29754,6 +30515,17 @@ class AdamW(_Estimator):
         """
         return self._admit(_M_AdamW_grads_to_host, (), _D_M_AdamW_grads_to_host, _S_M_AdamW_grads_to_host, (grads,))
 
+    def step_device(self, max_norm=_D_M_AdamW_step_device[0], *grads):
+        """The fitted estimator's `step_device`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32), optional
+        max_norm : float or None, default=None
+        """
+        return self._admit(_M_AdamW_step_device, (max_norm,), _D_M_AdamW_step_device, _S_M_AdamW_step_device, (self.__dict__.get('_held', ()), grads))
+
     def set_lr(self, value):
         """The fitted estimator's `set_lr`: the core runs it and returns its output.
 
@@ -29815,6 +30587,7 @@ class AdamW(_Estimator):
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate read at every step.'))
     lr_ = _Attribute('lr_', 0, -1, 'The learning rate the last step used.')
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step.')
@@ -29824,31 +30597,36 @@ class AdamW(_Estimator):
     exp_avg = _Attribute('exp_avg', 1, -1, 'First moment.')
     exp_avg_sq = _Attribute('exp_avg_sq', 1, -1, 'Second moment.')
     buf_initialized = _Attribute('buf_initialized', 1, -1, 'Per-tensor init words.')
+    lr_schedule = _LiveAttribute('lr_schedule', _Attribute('lr_schedule', 0, -1, 'The schedule given, or None.'))
 
 
 # ---- RMSprop
 
-_M_RMSprop_state_dict = _Method('RMSprop', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_RMSprop_step = _Method('RMSprop', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_RMSprop_step = ()
+_K_M_RMSprop_step = ()
+_S_M_RMSprop_step = ()
+_M_RMSprop_state_dict = _Method('RMSprop', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_RMSprop_state_dict = ()
 _K_M_RMSprop_state_dict = ()
 _S_M_RMSprop_state_dict = ()
-_M_RMSprop_load_state_dict = _Method('RMSprop', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_RMSprop_load_state_dict = _Method('RMSprop', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_RMSprop_load_state_dict = (_REQUIRED,)
 _K_M_RMSprop_load_state_dict = ((b'sd', 'dict'),)
 _S_M_RMSprop_load_state_dict = ((b'sd', 'dict', None),)
-_M_RMSprop_set_lr = _Method('RMSprop', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_RMSprop_set_lr = _Method('RMSprop', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_RMSprop_set_lr = (_REQUIRED,)
 _K_M_RMSprop_set_lr = ((b'value', ''),)
 _S_M_RMSprop_set_lr = ((b'value', '', None),)
-_M_RMSprop_set_lr_schedule = _Method('RMSprop', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_RMSprop_set_lr_schedule = _Method('RMSprop', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_RMSprop_set_lr_schedule = (_REQUIRED,)
 _K_M_RMSprop_set_lr_schedule = ((b'value', ''),)
 _S_M_RMSprop_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_RMSprop_set_t = _Method('RMSprop', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_RMSprop_set_t = _Method('RMSprop', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_RMSprop_set_t = (_REQUIRED,)
 _K_M_RMSprop_set_t = ((b'value', ''),)
 _S_M_RMSprop_set_t = ((b'value', '', None),)
-_M_RMSprop_set_state = _Method('RMSprop', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_RMSprop_set_state = _Method('RMSprop', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_RMSprop_set_state = (0,)
 _K_M_RMSprop_set_state = ((b'which', ''),)
 _S_M_RMSprop_set_state = ((b'which', '', None),)
@@ -29884,6 +30662,8 @@ class RMSprop(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate read at every step.
     resident_ : scalar
         Whether the state is resident on the device.
     square_avg : array of shape [n]
@@ -29899,7 +30679,7 @@ class RMSprop(_Estimator):
     _NAME = 'RMSprop'
     _PARAMS = ('params', 'lr', 'alpha', 'eps', 'weight_decay', 'momentum', 'centered', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'square_avg', 'state', 'lr_schedule', 'n_total')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'square_avg', 'state', 'lr_schedule', 'n_total')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RMSprop')
     load = _Unavailable('the core writes no model file for RMSprop')
@@ -29908,6 +30688,16 @@ class RMSprop(_Estimator):
 
     def __init__(self, params, lr=0.01, alpha=0.99, eps=1e-08, weight_decay=0.0, momentum=0.0, centered=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, alpha, eps, weight_decay, momentum, centered, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_RMSprop_step, (), _D_M_RMSprop_step, _S_M_RMSprop_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -29976,6 +30766,7 @@ class RMSprop(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate read at every step.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     square_avg = _Attribute('square_avg', 1, -1, 'Running average of squared gradients.')
     state = _Attribute('state', -1, -1, 'The state buffers, synchronized from the device.')
@@ -29985,27 +30776,31 @@ class RMSprop(_Estimator):
 
 # ---- Adagrad
 
-_M_Adagrad_state_dict = _Method('Adagrad', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_Adagrad_step = _Method('Adagrad', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_Adagrad_step = ()
+_K_M_Adagrad_step = ()
+_S_M_Adagrad_step = ()
+_M_Adagrad_state_dict = _Method('Adagrad', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_Adagrad_state_dict = ()
 _K_M_Adagrad_state_dict = ()
 _S_M_Adagrad_state_dict = ()
-_M_Adagrad_load_state_dict = _Method('Adagrad', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Adagrad_load_state_dict = _Method('Adagrad', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Adagrad_load_state_dict = (_REQUIRED,)
 _K_M_Adagrad_load_state_dict = ((b'sd', 'dict'),)
 _S_M_Adagrad_load_state_dict = ((b'sd', 'dict', None),)
-_M_Adagrad_set_lr = _Method('Adagrad', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adagrad_set_lr = _Method('Adagrad', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adagrad_set_lr = (_REQUIRED,)
 _K_M_Adagrad_set_lr = ((b'value', ''),)
 _S_M_Adagrad_set_lr = ((b'value', '', None),)
-_M_Adagrad_set_lr_schedule = _Method('Adagrad', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adagrad_set_lr_schedule = _Method('Adagrad', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adagrad_set_lr_schedule = (_REQUIRED,)
 _K_M_Adagrad_set_lr_schedule = ((b'value', ''),)
 _S_M_Adagrad_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_Adagrad_set_t = _Method('Adagrad', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adagrad_set_t = _Method('Adagrad', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adagrad_set_t = (_REQUIRED,)
 _K_M_Adagrad_set_t = ((b'value', ''),)
 _S_M_Adagrad_set_t = ((b'value', '', None),)
-_M_Adagrad_set_state = _Method('Adagrad', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adagrad_set_state = _Method('Adagrad', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adagrad_set_state = (0,)
 _K_M_Adagrad_set_state = ((b'which', ''),)
 _S_M_Adagrad_set_state = ((b'which', '', None),)
@@ -30039,6 +30834,8 @@ class Adagrad(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     sum : array of shape [n]
@@ -30052,7 +30849,7 @@ class Adagrad(_Estimator):
     _NAME = 'Adagrad'
     _PARAMS = ('params', 'lr', 'lr_decay', 'weight_decay', 'initial_accumulator_value', 'eps', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'sum', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'sum', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adagrad')
     load = _Unavailable('the core writes no model file for Adagrad')
@@ -30061,6 +30858,16 @@ class Adagrad(_Estimator):
 
     def __init__(self, params, lr=0.01, lr_decay=0.0, weight_decay=0.0, initial_accumulator_value=0.0, eps=1e-10, numeric_mode=None, *, device=None):
         self._construct((params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_Adagrad_step, (), _D_M_Adagrad_step, _S_M_Adagrad_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -30129,6 +30936,7 @@ class Adagrad(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     sum = _Attribute('sum', 1, -1, 'Accumulated squared gradients.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -30137,27 +30945,31 @@ class Adagrad(_Estimator):
 
 # ---- Lion
 
-_M_Lion_state_dict = _Method('Lion', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_Lion_step = _Method('Lion', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_Lion_step = ()
+_K_M_Lion_step = ()
+_S_M_Lion_step = ()
+_M_Lion_state_dict = _Method('Lion', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_Lion_state_dict = ()
 _K_M_Lion_state_dict = ()
 _S_M_Lion_state_dict = ()
-_M_Lion_load_state_dict = _Method('Lion', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Lion_load_state_dict = _Method('Lion', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Lion_load_state_dict = (_REQUIRED,)
 _K_M_Lion_load_state_dict = ((b'sd', 'dict'),)
 _S_M_Lion_load_state_dict = ((b'sd', 'dict', None),)
-_M_Lion_set_lr = _Method('Lion', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Lion_set_lr = _Method('Lion', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Lion_set_lr = (_REQUIRED,)
 _K_M_Lion_set_lr = ((b'value', ''),)
 _S_M_Lion_set_lr = ((b'value', '', None),)
-_M_Lion_set_lr_schedule = _Method('Lion', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Lion_set_lr_schedule = _Method('Lion', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Lion_set_lr_schedule = (_REQUIRED,)
 _K_M_Lion_set_lr_schedule = ((b'value', ''),)
 _S_M_Lion_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_Lion_set_t = _Method('Lion', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Lion_set_t = _Method('Lion', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Lion_set_t = (_REQUIRED,)
 _K_M_Lion_set_t = ((b'value', ''),)
 _S_M_Lion_set_t = ((b'value', '', None),)
-_M_Lion_set_state = _Method('Lion', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Lion_set_state = _Method('Lion', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Lion_set_state = (0,)
 _K_M_Lion_set_state = ((b'which', ''),)
 _S_M_Lion_set_state = ((b'which', '', None),)
@@ -30187,6 +30999,8 @@ class Lion(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     exp_avg : array of shape [n]
@@ -30200,7 +31014,7 @@ class Lion(_Estimator):
     _NAME = 'Lion'
     _PARAMS = ('params', 'lr', 'betas', 'weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'exp_avg', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'exp_avg', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Lion')
     load = _Unavailable('the core writes no model file for Lion')
@@ -30209,6 +31023,16 @@ class Lion(_Estimator):
 
     def __init__(self, params, lr=0.0001, betas=[0.9, 0.99], weight_decay=0.0, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, weight_decay, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_Lion_step, (), _D_M_Lion_step, _S_M_Lion_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -30277,6 +31101,7 @@ class Lion(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     exp_avg = _Attribute('exp_avg', 1, -1, 'Momentum buffer.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -30285,15 +31110,19 @@ class Lion(_Estimator):
 
 # ---- Adafactor
 
-_M_Adafactor_set_lr = _Method('Adafactor', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adafactor_step = _Method('Adafactor', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_Adafactor_step = ()
+_K_M_Adafactor_step = ()
+_S_M_Adafactor_step = ()
+_M_Adafactor_set_lr = _Method('Adafactor', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adafactor_set_lr = (_REQUIRED,)
 _K_M_Adafactor_set_lr = ((b'value', ''),)
 _S_M_Adafactor_set_lr = ((b'value', '', None),)
-_M_Adafactor_set_lr_schedule = _Method('Adafactor', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adafactor_set_lr_schedule = _Method('Adafactor', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adafactor_set_lr_schedule = (_REQUIRED,)
 _K_M_Adafactor_set_lr_schedule = ((b'value', ''),)
 _S_M_Adafactor_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_Adafactor_set_t = _Method('Adafactor', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adafactor_set_t = _Method('Adafactor', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adafactor_set_t = (_REQUIRED,)
 _K_M_Adafactor_set_t = ((b'value', ''),)
 _S_M_Adafactor_set_t = ((b'value', '', None),)
@@ -30334,6 +31163,8 @@ class Adafactor(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     lr_schedule : scalar
@@ -30343,7 +31174,7 @@ class Adafactor(_Estimator):
     _NAME = 'Adafactor'
     _PARAMS = ('params', 'lr', 'beta2_decay', 'eps', 'd', 'weight_decay', 'maximize', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'eps': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adafactor')
     load = _Unavailable('the core writes no model file for Adafactor')
@@ -30352,6 +31183,16 @@ class Adafactor(_Estimator):
 
     def __init__(self, params, lr=0.01, beta2_decay=-0.8, eps=None, d=1.0, weight_decay=0.0, maximize=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, beta2_decay, eps, d, weight_decay, maximize, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_Adafactor_step, (), _D_M_Adafactor_step, _S_M_Adafactor_step, (self.__dict__.get('_held', ()), grads))
 
     def set_lr(self, value):
         """The fitted estimator's `set_lr`: the core runs it and returns its output.
@@ -30392,33 +31233,38 @@ class Adafactor(_Estimator):
     t = _PropertySetter('t', 'set_t')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
 
 
 # ---- LAMB
 
-_M_LAMB_state_dict = _Method('LAMB', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_LAMB_step = _Method('LAMB', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_LAMB_step = ()
+_K_M_LAMB_step = ()
+_S_M_LAMB_step = ()
+_M_LAMB_state_dict = _Method('LAMB', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_LAMB_state_dict = ()
 _K_M_LAMB_state_dict = ()
 _S_M_LAMB_state_dict = ()
-_M_LAMB_load_state_dict = _Method('LAMB', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_LAMB_load_state_dict = _Method('LAMB', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_LAMB_load_state_dict = (_REQUIRED,)
 _K_M_LAMB_load_state_dict = ((b'sd', 'dict'),)
 _S_M_LAMB_load_state_dict = ((b'sd', 'dict', None),)
-_M_LAMB_set_lr = _Method('LAMB', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_LAMB_set_lr = _Method('LAMB', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_LAMB_set_lr = (_REQUIRED,)
 _K_M_LAMB_set_lr = ((b'value', ''),)
 _S_M_LAMB_set_lr = ((b'value', '', None),)
-_M_LAMB_set_lr_schedule = _Method('LAMB', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_LAMB_set_lr_schedule = _Method('LAMB', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_LAMB_set_lr_schedule = (_REQUIRED,)
 _K_M_LAMB_set_lr_schedule = ((b'value', ''),)
 _S_M_LAMB_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_LAMB_set_t = _Method('LAMB', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_LAMB_set_t = _Method('LAMB', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_LAMB_set_t = (_REQUIRED,)
 _K_M_LAMB_set_t = ((b'value', ''),)
 _S_M_LAMB_set_t = ((b'value', '', None),)
-_M_LAMB_set_state = _Method('LAMB', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_LAMB_set_state = _Method('LAMB', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_LAMB_set_state = (0,)
 _K_M_LAMB_set_state = ((b'which', ''),)
 _S_M_LAMB_set_state = ((b'which', '', None),)
@@ -30460,6 +31306,8 @@ class LAMB(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     flags : scalar
@@ -30474,7 +31322,7 @@ class LAMB(_Estimator):
     _NAME = 'LAMB'
     _PARAMS = ('params', 'lr', 'bias_correction', 'betas', 'eps', 'weight_decay', 'grad_averaging', 'max_grad_norm', 'trust_clip', 'always_adapt', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'flags', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'flags', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LAMB')
     load = _Unavailable('the core writes no model file for LAMB')
@@ -30483,6 +31331,16 @@ class LAMB(_Estimator):
 
     def __init__(self, params, lr=0.001, bias_correction=True, betas=[0.9, 0.999], eps=1e-06, weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_LAMB_step, (), _D_M_LAMB_step, _S_M_LAMB_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -30551,6 +31409,7 @@ class LAMB(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     flags = _Attribute('flags', 0, -1, 'bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -30559,27 +31418,31 @@ class LAMB(_Estimator):
 
 # ---- Adamax
 
-_M_Adamax_state_dict = _Method('Adamax', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_Adamax_step = _Method('Adamax', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_Adamax_step = ()
+_K_M_Adamax_step = ()
+_S_M_Adamax_step = ()
+_M_Adamax_state_dict = _Method('Adamax', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_Adamax_state_dict = ()
 _K_M_Adamax_state_dict = ()
 _S_M_Adamax_state_dict = ()
-_M_Adamax_load_state_dict = _Method('Adamax', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_Adamax_load_state_dict = _Method('Adamax', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Adamax_load_state_dict = (_REQUIRED,)
 _K_M_Adamax_load_state_dict = ((b'sd', 'dict'),)
 _S_M_Adamax_load_state_dict = ((b'sd', 'dict', None),)
-_M_Adamax_set_lr = _Method('Adamax', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adamax_set_lr = _Method('Adamax', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adamax_set_lr = (_REQUIRED,)
 _K_M_Adamax_set_lr = ((b'value', ''),)
 _S_M_Adamax_set_lr = ((b'value', '', None),)
-_M_Adamax_set_lr_schedule = _Method('Adamax', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adamax_set_lr_schedule = _Method('Adamax', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adamax_set_lr_schedule = (_REQUIRED,)
 _K_M_Adamax_set_lr_schedule = ((b'value', ''),)
 _S_M_Adamax_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_Adamax_set_t = _Method('Adamax', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adamax_set_t = _Method('Adamax', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adamax_set_t = (_REQUIRED,)
 _K_M_Adamax_set_t = ((b'value', ''),)
 _S_M_Adamax_set_t = ((b'value', '', None),)
-_M_Adamax_set_state = _Method('Adamax', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Adamax_set_state = _Method('Adamax', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adamax_set_state = (0,)
 _K_M_Adamax_set_state = ((b'which', ''),)
 _S_M_Adamax_set_state = ((b'which', '', None),)
@@ -30611,6 +31474,8 @@ class Adamax(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     state : list of arrays
@@ -30622,7 +31487,7 @@ class Adamax(_Estimator):
     _NAME = 'Adamax'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adamax')
     load = _Unavailable('the core writes no model file for Adamax')
@@ -30631,6 +31496,16 @@ class Adamax(_Estimator):
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, eps, weight_decay, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_Adamax_step, (), _D_M_Adamax_step, _S_M_Adamax_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -30699,6 +31574,7 @@ class Adamax(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
@@ -30706,27 +31582,31 @@ class Adamax(_Estimator):
 
 # ---- NAdam
 
-_M_NAdam_state_dict = _Method('NAdam', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict'),))
+_M_NAdam_step = _Method('NAdam', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_D_M_NAdam_step = ()
+_K_M_NAdam_step = ()
+_S_M_NAdam_step = ()
+_M_NAdam_state_dict = _Method('NAdam', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_NAdam_state_dict = ()
 _K_M_NAdam_state_dict = ()
 _S_M_NAdam_state_dict = ()
-_M_NAdam_load_state_dict = _Method('NAdam', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None),))
+_M_NAdam_load_state_dict = _Method('NAdam', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_NAdam_load_state_dict = (_REQUIRED,)
 _K_M_NAdam_load_state_dict = ((b'sd', 'dict'),)
 _S_M_NAdam_load_state_dict = ((b'sd', 'dict', None),)
-_M_NAdam_set_lr = _Method('NAdam', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_NAdam_set_lr = _Method('NAdam', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_NAdam_set_lr = (_REQUIRED,)
 _K_M_NAdam_set_lr = ((b'value', ''),)
 _S_M_NAdam_set_lr = ((b'value', '', None),)
-_M_NAdam_set_lr_schedule = _Method('NAdam', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_NAdam_set_lr_schedule = _Method('NAdam', 'set_lr_schedule', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_NAdam_set_lr_schedule = (_REQUIRED,)
 _K_M_NAdam_set_lr_schedule = ((b'value', ''),)
 _S_M_NAdam_set_lr_schedule = ((b'value', '', 'estimator'),)
-_M_NAdam_set_t = _Method('NAdam', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_NAdam_set_t = _Method('NAdam', 'set_t', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_NAdam_set_t = (_REQUIRED,)
 _K_M_NAdam_set_t = ((b'value', ''),)
 _S_M_NAdam_set_t = ((b'value', '', None),)
-_M_NAdam_set_state = _Method('NAdam', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_NAdam_set_state = _Method('NAdam', 'set_state', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_NAdam_set_state = (0,)
 _K_M_NAdam_set_state = ((b'which', ''),)
 _S_M_NAdam_set_state = ((b'which', '', None),)
@@ -30762,6 +31642,8 @@ class NAdam(_Estimator):
     ----------
     t : scalar
         Number of steps taken.
+    lr : scalar
+        The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
     state : list of arrays
@@ -30773,7 +31655,7 @@ class NAdam(_Estimator):
     _NAME = 'NAdam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'momentum_decay', 'decoupled_weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'resident_', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for NAdam')
     load = _Unavailable('the core writes no model file for NAdam')
@@ -30782,6 +31664,16 @@ class NAdam(_Estimator):
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, momentum_decay=0.004, decoupled_weight_decay=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device))
+
+    def step(self, grads):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        *grads : array (F32/F64/I32/I64/U8)
+        """
+        return self._admit(_M_NAdam_step, (), _D_M_NAdam_step, _S_M_NAdam_step, (self.__dict__.get('_held', ()), grads))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -30850,6 +31742,7 @@ class NAdam(_Estimator):
     state = _PropertySetter('state', 'set_state')
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
+    lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
@@ -30943,11 +31836,20 @@ class StepLR(_Estimator):
     device : str or None, default=None
         Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Kernels exist
         for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    base_lr : scalar
+        The rate of steps 1 .. step_size, as stored (float32-rounded).
+    step_size : scalar
+        Steps between decays.
+    gamma : scalar
+        Decay factor, as stored.
     """
 
     _NAME = 'StepLR'
     _PARAMS = ('base_lr', 'step_size', 'gamma', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('base_lr', 'step_size', 'gamma')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for StepLR')
     load = _Unavailable('the core writes no model file for StepLR')
@@ -31013,6 +31915,10 @@ class StepLR(_Estimator):
         """
         return self._named(_M_StepLR_lrs, None, None, None, _given(_D_M_StepLR_lrs, (n,), _K_M_StepLR_lrs))
 
+    base_lr = _LiveAttribute('base_lr', _Attribute('base_lr', 0, -1, 'The rate of steps 1 .. step_size, as stored (float32-rounded).'))
+    step_size = _LiveAttribute('step_size', _Attribute('step_size', 0, 3, 'Steps between decays.'))
+    gamma = _LiveAttribute('gamma', _Attribute('gamma', 0, -1, 'Decay factor, as stored.'))
+
 
 # ---- ExponentialLR
 
@@ -31043,11 +31949,18 @@ class ExponentialLR(_Estimator):
     device : str or None, default=None
         Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Kernels exist
         for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    base_lr : scalar
+        The rate of step 1, as stored (float32-rounded).
+    gamma : scalar
+        Decay per step, as stored.
     """
 
     _NAME = 'ExponentialLR'
     _PARAMS = ('base_lr', 'gamma', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('base_lr', 'gamma')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ExponentialLR')
     load = _Unavailable('the core writes no model file for ExponentialLR')
@@ -31113,6 +32026,9 @@ class ExponentialLR(_Estimator):
         """
         return self._named(_M_ExponentialLR_lrs, None, None, None, _given(_D_M_ExponentialLR_lrs, (n,), _K_M_ExponentialLR_lrs))
 
+    base_lr = _LiveAttribute('base_lr', _Attribute('base_lr', 0, -1, 'The rate of step 1, as stored (float32-rounded).'))
+    gamma = _LiveAttribute('gamma', _Attribute('gamma', 0, -1, 'Decay per step, as stored.'))
+
 
 # ---- OneCycleLR
 
@@ -31153,11 +32069,28 @@ class OneCycleLR(_Estimator):
     device : str or None, default=None
         Where the schedule's owner runs; every device returns the same rates. One of: "gpu", "cpu". Kernels exist
         for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    max_lr : scalar
+        Peak rate, as stored.
+    total_steps : scalar
+        Steps of the cycle.
+    pct_start : scalar
+        Fraction of the cycle spent rising.
+    anneal_strategy : scalar
+        'cos' or 'linear'.
+    div_factor : scalar
+        Initial rate = max_lr / div_factor.
+    final_div_factor : scalar
+        Final rate = initial / final_div_factor.
+    three_phase : scalar
+        As given.
     """
 
     _NAME = 'OneCycleLR'
     _PARAMS = ('max_lr', 'total_steps', 'pct_start', 'anneal_strategy', 'div_factor', 'final_div_factor', 'three_phase', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('max_lr', 'total_steps', 'pct_start', 'anneal_strategy', 'div_factor', 'final_div_factor', 'three_phase')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OneCycleLR')
     load = _Unavailable('the core writes no model file for OneCycleLR')
@@ -31223,6 +32156,14 @@ class OneCycleLR(_Estimator):
         """
         return self._named(_M_OneCycleLR_lrs, None, None, None, _given(_D_M_OneCycleLR_lrs, (n,), _K_M_OneCycleLR_lrs))
 
+    max_lr = _LiveAttribute('max_lr', _Attribute('max_lr', 0, -1, 'Peak rate, as stored.'))
+    total_steps = _LiveAttribute('total_steps', _Attribute('total_steps', 0, 3, 'Steps of the cycle.'))
+    pct_start = _LiveAttribute('pct_start', _Attribute('pct_start', 0, -1, 'Fraction of the cycle spent rising.'))
+    anneal_strategy = _LiveAttribute('anneal_strategy', _Attribute('anneal_strategy', 0, -1, "'cos' or 'linear'."))
+    div_factor = _LiveAttribute('div_factor', _Attribute('div_factor', 0, -1, 'Initial rate = max_lr / div_factor.'))
+    final_div_factor = _LiveAttribute('final_div_factor', _Attribute('final_div_factor', 0, -1, 'Final rate = initial / final_div_factor.'))
+    three_phase = _LiveAttribute('three_phase', _Attribute('three_phase', 0, -1, 'As given.'))
+
 
 # ---- ConstantLR
 
@@ -31260,13 +32201,21 @@ class ConstantLR(_Estimator):
 
     Attributes
     ----------
+    peak_lr : scalar
+        As stored (float32-rounded).
+    warmup_steps : scalar
+        Warmup steps.
+    total_steps : scalar
+        None (ConstantLR does not use it).
+    min_lr : scalar
+        0.0 (ConstantLR does not use it).
     kind : scalar
         'constant' (the config's kind).
     """
 
     _NAME = 'ConstantLR'
     _PARAMS = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device')
-    _ATTRIBUTE_NAMES = ('kind',)
+    _ATTRIBUTE_NAMES = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'kind')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ConstantLR')
     load = _Unavailable('the core writes no model file for ConstantLR')
@@ -31340,6 +32289,10 @@ class ConstantLR(_Estimator):
         """
         return self._named(_M_ConstantLR_config, None, None, None, None)
 
+    peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
+    warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
+    total_steps = _LiveAttribute('total_steps', _Attribute('total_steps', 0, 3, 'None (ConstantLR does not use it).'))
+    min_lr = _LiveAttribute('min_lr', _Attribute('min_lr', 0, -1, '0.0 (ConstantLR does not use it).'))
     kind = 'constant'
 
 
@@ -31379,13 +32332,21 @@ class WarmupLinearLR(_Estimator):
 
     Attributes
     ----------
+    peak_lr : scalar
+        As stored (float32-rounded).
+    warmup_steps : scalar
+        Warmup steps.
+    total_steps : scalar
+        Last step of the decay, or None.
+    min_lr : scalar
+        As stored (float32-rounded).
     kind : scalar
         'linear' (the config's kind).
     """
 
     _NAME = 'WarmupLinearLR'
     _PARAMS = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device')
-    _ATTRIBUTE_NAMES = ('kind',)
+    _ATTRIBUTE_NAMES = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'kind')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for WarmupLinearLR')
     load = _Unavailable('the core writes no model file for WarmupLinearLR')
@@ -31458,6 +32419,10 @@ class WarmupLinearLR(_Estimator):
         """
         return self._named(_M_WarmupLinearLR_config, None, None, None, None)
 
+    peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
+    warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
+    total_steps = _LiveAttribute('total_steps', _Attribute('total_steps', 0, 3, 'Last step of the decay, or None.'))
+    min_lr = _LiveAttribute('min_lr', _Attribute('min_lr', 0, -1, 'As stored (float32-rounded).'))
     kind = 'linear'
 
 
@@ -31497,13 +32462,21 @@ class WarmupCosineLR(_Estimator):
 
     Attributes
     ----------
+    peak_lr : scalar
+        As stored (float32-rounded).
+    warmup_steps : scalar
+        Warmup steps.
+    total_steps : scalar
+        Last step of the decay, or None.
+    min_lr : scalar
+        As stored (float32-rounded).
     kind : scalar
         'cosine' (the config's kind).
     """
 
     _NAME = 'WarmupCosineLR'
     _PARAMS = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device')
-    _ATTRIBUTE_NAMES = ('kind',)
+    _ATTRIBUTE_NAMES = ('peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'kind')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for WarmupCosineLR')
     load = _Unavailable('the core writes no model file for WarmupCosineLR')
@@ -31576,7 +32549,3279 @@ class WarmupCosineLR(_Estimator):
         """
         return self._named(_M_WarmupCosineLR_config, None, None, None, None)
 
+    peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
+    warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
+    total_steps = _LiveAttribute('total_steps', _Attribute('total_steps', 0, 3, 'Last step of the decay, or None.'))
+    min_lr = _LiveAttribute('min_lr', _Attribute('min_lr', 0, -1, 'As stored (float32-rounded).'))
     kind = 'cosine'
+
+
+# ---- SCVI
+
+_M_SCVI_fit = _Method('SCVI', 'fit', 0, arrays=(('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)), array_kw={'batch': 0, 'labels': 0})
+_M_SCVI_fit_transform = _Method('SCVI', 'fit_transform', 2, arrays=(('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)), array_kw={'batch': 0, 'labels': 0})
+_M_SCVI_get_latent_representation = _Method('SCVI', 'get_latent_representation', 0, outputs=('latent', 'mean', 'variance'), admit=True, out_specs=(('latent', 'data', None, None, False, False, None, False), ('mean', 'data', None, None, False, False, None, False), ('variance', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)))
+_D_M_SCVI_get_latent_representation = (None, True, 5000, None, False, None)
+_K_M_SCVI_get_latent_representation = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'give_mean', 'int|float|bool|str|None|tuple|list|array|dict'), (b'mc_samples', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_dist', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_get_latent_representation = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'give_mean', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'mc_samples', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_dist', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_get_normalized_expression = _Method('SCVI', 'get_normalized_expression', 0, outputs=('expression',), admit=True, out_specs=(('expression', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('gene_list', 0, ('I32', 'I64', 'I8', 'U32', 'U8', 'F32', 'F64'), True, False)))
+_D_M_SCVI_get_normalized_expression = (None, None, 1, 1, None, None, None, True, None, True, None)
+_K_M_SCVI_get_normalized_expression = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'transform_batch', 'int|float|bool|str|None|tuple|list|array|dict'), (b'library_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_samples', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_samples_overall', 'int|float|bool|str|None|tuple|list|array|dict'), (b'weights', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_numpy', 'int|float|bool|str|None|tuple|list|array|dict'), (b'silent', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_get_normalized_expression = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'transform_batch', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'library_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_samples', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_samples_overall', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'weights', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_numpy', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'silent', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_posterior_predictive_sample = _Method('SCVI', 'posterior_predictive_sample', 0, outputs=('samples',), admit=True, out_specs=(('samples', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('gene_list', 0, ('I32', 'I64', 'I8', 'U32', 'U8', 'F32', 'F64'), True, False)))
+_D_M_SCVI_posterior_predictive_sample = (None, 1, None, None)
+_K_M_SCVI_posterior_predictive_sample = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_samples', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_posterior_predictive_sample = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_samples', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_get_elbo = _Method('SCVI', 'get_elbo', 0, outputs=('elbo', 'elbo'), admit=True, out_specs=(('elbo', 'scalar', None, None, False, False, None, False), ('elbo', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)))
+_D_M_SCVI_get_elbo = (None, None, True, None)
+_K_M_SCVI_get_elbo = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_get_elbo = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_get_reconstruction_error = _Method('SCVI', 'get_reconstruction_error', 0, outputs=('reconstruction_loss',), admit=True, out_specs=(('reconstruction_loss', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)))
+_D_M_SCVI_get_reconstruction_error = (None, None, True, None)
+_K_M_SCVI_get_reconstruction_error = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_get_reconstruction_error = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_get_marginal_ll = _Method('SCVI', 'get_marginal_ll', 0, outputs=('marginal_ll', 'marginal_ll'), admit=True, out_specs=(('marginal_ll', 'scalar', None, None, False, False, None, False), ('marginal_ll', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32', 'SPARSE'), False, False), ('batch', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False), ('labels', 0, ('I32', 'I64', 'I8', 'U8', 'U32', 'F32', 'F64'), True, False)))
+_D_M_SCVI_get_marginal_ll = (None, 1000, None, True, 1, None)
+_K_M_SCVI_get_marginal_ll = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_mc_samples', 'int|float|bool|str|None|tuple|list|array|dict'), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict'), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_mc_samples_per_pass', 'int|float|bool|str|None|tuple|list|array|dict'), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_get_marginal_ll = ((b'indices', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_mc_samples', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'batch_size', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'return_mean', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_mc_samples_per_pass', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'dataloader', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_M_SCVI_get_state = _Method('SCVI', 'get_state', 0, outputs=('params', 'n_genes', 'n_batch', 'n_labels', 'n_epochs', 'loss_curve', 'validation_curve'), admit=True, out_specs=(('params', 'data', None, None, False, False, None, False), ('n_genes', 'data', None, None, False, False, None, False), ('n_batch', 'data', None, None, False, False, None, False), ('n_labels', 'data', None, None, False, False, None, False), ('n_epochs', 'data', None, None, False, False, None, False), ('loss_curve', 'data', None, None, False, False, None, False), ('validation_curve', 'data', None, None, False, False, None, False)))
+_D_M_SCVI_get_state = ()
+_K_M_SCVI_get_state = ()
+_S_M_SCVI_get_state = ()
+_M_SCVI_save = _Method('SCVI', 'save', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
+_D_M_SCVI_save = (_REQUIRED, None, False, False)
+_K_M_SCVI_save = ((b'dir_path', ''), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict'), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict'), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_save = ((b'dir_path', '', 'path'), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict', None))
+_C_SCVI_loadD = (_REQUIRED, None, None, None)
+_C_SCVI_loadS = ((b'dir_path', '', 'path'), (b'adata', '', None), (b'prefix', '', None), (b'device', '', None))
+
+
+class SCVI(_Estimator):
+    """scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
+
+    Parameters
+    ----------
+    n_hidden : int, default=128
+        Nodes in each hidden layer.
+    n_latent : int, default=10
+        Dimensionality of the latent space.
+    n_layers : int, default=1
+        Hidden layers in the encoder and the decoder.
+    dropout_rate : float, default=0.1
+        Dropout rate of the encoder's layers, in [0, 1) (checked by the model: 'SCVI: dropout_rate must be in [0,
+        1)').
+    dispersion : str, default='gene'
+        Inverse dispersion per gene, gene and batch, gene and label, or gene and cell. One of: "gene", "gene-batch",
+        "gene-label", "gene-cell".
+    gene_likelihood : str, default='zinb'
+        The count distribution. One of: "zinb", "nb", "poisson".
+    latent_distribution : str, default='normal'
+        A normal latent space, or a logistic normal one. One of: "normal", "ln".
+    use_observed_lib_size : bool, default=True
+        Use each cell's observed log total count as its library size.
+    encode_covariates : bool, default=False
+        Give the batch to the encoder as well as the decoder.
+    deeply_inject_covariates : bool, default=True
+        Give the batch to every hidden layer, not only the first.
+    use_batch_norm : str, default='both'
+        Where batch normalization is used. One of: "none", "encoder", "decoder", "both".
+    use_layer_norm : str, default='none'
+        Where layer normalization is used. One of: "none", "encoder", "decoder", "both".
+    max_epochs : int or None, default=None
+        Training epochs; None is min(round(20000 / n_cells * 400), 400).
+    batch_size : int, default=128
+        Cells per minibatch.
+    train_size : float or None, default=None
+        Fraction of the cells used for training (None: 0.9).
+    validation_size : float or None, default=None
+        Fraction of the cells used for validation; None holds out every cell not trained on.
+    shuffle_set_split : bool, default=True
+        Draw the training and validation cells at random rather than in order.
+    early_stopping : bool, default=False
+        Stop when the validation ELBO stops improving.
+    early_stopping_patience : int, default=45
+        Epochs without improvement before stopping.
+    early_stopping_min_delta : float, default=0.0
+        The improvement that counts.
+    check_val_every_n_epoch : int or None, default=None
+        Evaluate the validation ELBO every this many epochs.
+    lr : float, default=0.001
+        Adam's learning rate.
+    weight_decay : float, default=1e-06
+        Adam's (L2) weight decay.
+    eps : float, default=0.01
+        Adam's epsilon.
+    n_epochs_kl_warmup : int or None, default=400
+        Epochs over which the KL weight rises linearly.
+    n_steps_kl_warmup : int or None, default=None
+        Minibatch steps of the warm-up, used when n_epochs_kl_warmup is None or 0.
+    max_kl_weight : float, default=1.0
+        The KL weight after the warm-up.
+    min_kl_weight : float, default=0.0
+        The KL weight at the start of the warm-up.
+    warm_start : bool, default=False
+        Continue from the fitted parameters on the next fit.
+    random_state : int, default=0
+        Seed of the initialization, the split, the dropout masks and the samples.
+    device : str or None, default=None
+        None runs on this library's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    params_ : array of shape [n_params]
+        Every fitted parameter and running statistic, in one float32 vector.
+    n_genes_ : scalar
+        Genes of the fitted model.
+    n_batch_ : scalar
+        Batches of the fitted model.
+    n_labels_ : scalar
+        Labels of the fitted model.
+    n_epochs_ : scalar
+        Epochs the last fit ran.
+    n_features_in_ : scalar
+        Genes seen in fit.
+    loss_curve_ : array of shape [n_epochs]
+        Each epoch's mean training loss.
+    validation_curve_ : array of shape [n_epochs]
+        Each epoch's validation ELBO, or None without validation.
+    """
+
+    _NAME = 'SCVI'
+    _PARAMS = ('n_hidden', 'n_latent', 'n_layers', 'dropout_rate', 'dispersion', 'gene_likelihood', 'latent_distribution', 'use_observed_lib_size', 'encode_covariates', 'deeply_inject_covariates', 'use_batch_norm', 'use_layer_norm', 'max_epochs', 'batch_size', 'train_size', 'validation_size', 'shuffle_set_split', 'early_stopping', 'early_stopping_patience', 'early_stopping_min_delta', 'check_val_every_n_epoch', 'lr', 'weight_decay', 'eps', 'n_epochs_kl_warmup', 'n_steps_kl_warmup', 'max_kl_weight', 'min_kl_weight', 'warm_start', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ('params_', 'n_genes_', 'n_batch_', 'n_labels_', 'n_epochs_', 'n_features_in_', 'loss_curve_', 'validation_curve_')
+    _FIT = _M_SCVI_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for SCVI')
+    load = _Unavailable('the core writes no model file for SCVI')
+    save_bytes = _Unavailable('the core writes no model file for SCVI')
+    load_bytes = _Unavailable('the core writes no model file for SCVI')
+
+    def __init__(self, n_hidden=128, n_latent=10, n_layers=1, dropout_rate=0.1, dispersion='gene', gene_likelihood='zinb', latent_distribution='normal', use_observed_lib_size=True, encode_covariates=False, deeply_inject_covariates=True, use_batch_norm='both', use_layer_norm='none', max_epochs=None, batch_size=128, train_size=None, validation_size=None, shuffle_set_split=True, early_stopping=False, early_stopping_patience=45, early_stopping_min_delta=0.0, check_val_every_n_epoch=None, lr=0.001, weight_decay=1e-06, eps=0.01, n_epochs_kl_warmup=400, n_steps_kl_warmup=None, max_kl_weight=1.0, min_kl_weight=0.0, warm_start=False, random_state=0, device=None):
+        self._construct((n_hidden, n_latent, n_layers, dropout_rate, dispersion, gene_likelihood, latent_distribution, use_observed_lib_size, encode_covariates, deeply_inject_covariates, use_batch_norm, use_layer_norm, max_epochs, batch_size, train_size, validation_size, shuffle_set_split, early_stopping, early_stopping_patience, early_stopping_min_delta, check_val_every_n_epoch, lr, weight_decay, eps, n_epochs_kl_warmup, n_steps_kl_warmup, max_kl_weight, min_kl_weight, warm_start, random_state, device))
+
+    @classmethod
+    def load(cls, dir_path, adata=_C_SCVI_loadD[1], *, prefix=_C_SCVI_loadD[2], device=_C_SCVI_loadD[3]):
+        """Load a model written by SCVI.save, as scvi-tools' SCVI.load.
+
+        Returns a SCVI.
+        """
+        return cls._construct_named(b'SCVI.load', (dir_path, adata, prefix, device), _C_SCVI_loadD, _C_SCVI_loadS)
+
+    def fit(self, X, y=None, *, batch=None, labels=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_SCVI_fit, X, None, None, _with_arrays(None, (('batch', batch), ('labels', labels),)))
+
+    def fit_transform(self, X, y=None, *, batch=None, labels=None):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._fit(_M_SCVI_fit_transform, X, None, None, _with_arrays(None, (('batch', batch), ('labels', labels),)))
+
+    def get_latent_representation(self, X, batch=None, indices=_D_M_SCVI_get_latent_representation[0], give_mean=_D_M_SCVI_get_latent_representation[1], mc_samples=_D_M_SCVI_get_latent_representation[2], batch_size=_D_M_SCVI_get_latent_representation[3], return_dist=_D_M_SCVI_get_latent_representation[4], dataloader=_D_M_SCVI_get_latent_representation[5]):
+        """The fitted estimator's `get_latent_representation`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered: pass the cells' rows as X.
+        give_mean : int or float or bool or str or None or tuple or list or array or dict, default=True
+            The posterior mean; otherwise one sample.
+        mc_samples : int or float or bool or str or None or tuple or list or array or dict, default=5000
+            Draws averaged for the mean of a logistic-normal latent space.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        return_dist : int or float or bool or str or None or tuple or list or array or dict, default=False
+            Return the posterior's mean and variance instead.
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered: pass X.
+        """
+        return self._admit(_M_SCVI_get_latent_representation, (indices, give_mean, mc_samples, batch_size, return_dist, dataloader), _D_M_SCVI_get_latent_representation, _S_M_SCVI_get_latent_representation, (X, batch))
+
+    def get_normalized_expression(self, X, batch=None, labels=None, gene_list=None, indices=_D_M_SCVI_get_normalized_expression[0], transform_batch=_D_M_SCVI_get_normalized_expression[1], library_size=_D_M_SCVI_get_normalized_expression[2], n_samples=_D_M_SCVI_get_normalized_expression[3], n_samples_overall=_D_M_SCVI_get_normalized_expression[4], weights=_D_M_SCVI_get_normalized_expression[5], batch_size=_D_M_SCVI_get_normalized_expression[6], return_mean=_D_M_SCVI_get_normalized_expression[7], return_numpy=_D_M_SCVI_get_normalized_expression[8], silent=_D_M_SCVI_get_normalized_expression[9], dataloader=_D_M_SCVI_get_normalized_expression[10]):
+        """The fitted estimator's `get_normalized_expression`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        labels : array (I32/I64/I8/U8/U32/F32/F64), optional
+        gene_list : array (I32/I64/I8/U32/U8/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        transform_batch : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Decode every cell as this batch code, or average over these codes.
+        library_size : int or float or bool or str or None or tuple or list or array or dict, default=1
+            Scale to this library size, or 'latent'.
+        n_samples : int or float or bool or str or None or tuple or list or array or dict, default=1
+            Posterior samples.
+        n_samples_overall : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        weights : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        return_mean : int or float or bool or str or None or tuple or list or array or dict, default=True
+            Average the samples.
+        return_numpy : int or float or bool or str or None or tuple or list or array or dict, default=None
+            False is not offered.
+        silent : int or float or bool or str or None or tuple or list or array or dict, default=True
+            There is no progress bar.
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        """
+        return self._admit(_M_SCVI_get_normalized_expression, (indices, transform_batch, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader), _D_M_SCVI_get_normalized_expression, _S_M_SCVI_get_normalized_expression, (X, batch, labels, gene_list))
+
+    def posterior_predictive_sample(self, X, batch=None, labels=None, gene_list=None, indices=_D_M_SCVI_posterior_predictive_sample[0], n_samples=_D_M_SCVI_posterior_predictive_sample[1], batch_size=_D_M_SCVI_posterior_predictive_sample[2], dataloader=_D_M_SCVI_posterior_predictive_sample[3]):
+        """The fitted estimator's `posterior_predictive_sample`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        labels : array (I32/I64/I8/U8/U32/F32/F64), optional
+        gene_list : array (I32/I64/I8/U32/U8/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        n_samples : int or float or bool or str or None or tuple or list or array or dict, default=1
+            Samples per cell.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        """
+        return self._admit(_M_SCVI_posterior_predictive_sample, (indices, n_samples, batch_size, dataloader), _D_M_SCVI_posterior_predictive_sample, _S_M_SCVI_posterior_predictive_sample, (X, batch, labels, gene_list))
+
+    def get_elbo(self, X, batch=None, labels=None, indices=_D_M_SCVI_get_elbo[0], batch_size=_D_M_SCVI_get_elbo[1], return_mean=_D_M_SCVI_get_elbo[2], dataloader=_D_M_SCVI_get_elbo[3]):
+        """The fitted estimator's `get_elbo`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        labels : array (I32/I64/I8/U8/U32/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        return_mean : int or float or bool or str or None or tuple or list or array or dict, default=True
+            The mean over cells; otherwise each cell's.
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        """
+        return self._admit(_M_SCVI_get_elbo, (indices, batch_size, return_mean, dataloader), _D_M_SCVI_get_elbo, _S_M_SCVI_get_elbo, (X, batch, labels))
+
+    def get_reconstruction_error(self, X, batch=None, labels=None, indices=_D_M_SCVI_get_reconstruction_error[0], batch_size=_D_M_SCVI_get_reconstruction_error[1], return_mean=_D_M_SCVI_get_reconstruction_error[2], dataloader=_D_M_SCVI_get_reconstruction_error[3]):
+        """The fitted estimator's `get_reconstruction_error`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        labels : array (I32/I64/I8/U8/U32/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        return_mean : int or float or bool or str or None or tuple or list or array or dict, default=True
+            The mean over cells; otherwise each cell's.
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        """
+        return self._admit(_M_SCVI_get_reconstruction_error, (indices, batch_size, return_mean, dataloader), _D_M_SCVI_get_reconstruction_error, _S_M_SCVI_get_reconstruction_error, (X, batch, labels))
+
+    def get_marginal_ll(self, X, batch=None, labels=None, indices=_D_M_SCVI_get_marginal_ll[0], n_mc_samples=_D_M_SCVI_get_marginal_ll[1], batch_size=_D_M_SCVI_get_marginal_ll[2], return_mean=_D_M_SCVI_get_marginal_ll[3], n_mc_samples_per_pass=_D_M_SCVI_get_marginal_ll[4], dataloader=_D_M_SCVI_get_marginal_ll[5]):
+        """The fitted estimator's `get_marginal_ll`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32/SPARSE)
+        batch : array (I32/I64/I8/U8/U32/F32/F64), optional
+        labels : array (I32/I64/I8/U8/U32/F32/F64), optional
+        indices : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        n_mc_samples : int or float or bool or str or None or tuple or list or array or dict, default=1000
+            Posterior samples per cell.
+        batch_size : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Cells per pass (None: 1024).
+        return_mean : int or float or bool or str or None or tuple or list or array or dict, default=True
+            The mean over cells; otherwise each cell's.
+        n_mc_samples_per_pass : int or float or bool or str or None or tuple or list or array or dict, default=1
+            Samples drawn together in one pass.
+        dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Not offered.
+        """
+        return self._admit(_M_SCVI_get_marginal_ll, (indices, n_mc_samples, batch_size, return_mean, n_mc_samples_per_pass, dataloader), _D_M_SCVI_get_marginal_ll, _S_M_SCVI_get_marginal_ll, (X, batch, labels))
+
+    def get_state(self):
+        """The fitted estimator's `get_state`: the core runs it and returns its output.
+        """
+        return self._admit(_M_SCVI_get_state, (), _D_M_SCVI_get_state, _S_M_SCVI_get_state, ())
+
+    def save(self, dir_path, prefix=_D_M_SCVI_save[1], overwrite=_D_M_SCVI_save[2], save_anndata=_D_M_SCVI_save[3]):
+        """The fitted estimator's `save`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dir_path : str
+            The directory to save into.
+        prefix : int or float or bool or str or None or tuple or list or array or dict, default=None
+            Prefix of the file name.
+        overwrite : int or float or bool or str or None or tuple or list or array or dict, default=False
+            Replace an existing file.
+        save_anndata : int or float or bool or str or None or tuple or list or array or dict, default=False
+            Must be False.
+        """
+        return self._admit(_M_SCVI_save, (dir_path, prefix, overwrite, save_anndata), _D_M_SCVI_save, _S_M_SCVI_save, ())
+
+    params_ = _Attribute('params_', 1, -1, 'Every fitted parameter and running statistic, in one float32 vector.')
+    n_genes_ = _Attribute('n_genes_', 0, 3, 'Genes of the fitted model.')
+    n_batch_ = _Attribute('n_batch_', 0, 3, 'Batches of the fitted model.')
+    n_labels_ = _Attribute('n_labels_', 0, 3, 'Labels of the fitted model.')
+    n_epochs_ = _Attribute('n_epochs_', 0, 3, 'Epochs the last fit ran.')
+    n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Genes seen in fit.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, "Each epoch's mean training loss.")
+    validation_curve_ = _Attribute('validation_curve_', 1, -1, "Each epoch's validation ELBO, or None without validation.")
+
+
+# ---- Sequential
+
+_M_Sequential_linear = _Method('Sequential', 'linear', 0)
+_D_M_Sequential_linear = (_REQUIRED, True)
+_K_M_Sequential_linear = ((b'units', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_relu = _Method('Sequential', 'relu', 0)
+_M_Sequential_sigmoid = _Method('Sequential', 'sigmoid', 0)
+_M_Sequential_tanh = _Method('Sequential', 'tanh', 0)
+_M_Sequential_softmax = _Method('Sequential', 'softmax', 0)
+_M_Sequential_log_softmax = _Method('Sequential', 'log_softmax', 0)
+_D_M_Sequential_log_softmax = (-1,)
+_K_M_Sequential_log_softmax = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_layer_norm = _Method('Sequential', 'layer_norm', 0)
+_D_M_Sequential_layer_norm = (1e-05,)
+_K_M_Sequential_layer_norm = ((b'eps', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_dropout = _Method('Sequential', 'dropout', 0)
+_D_M_Sequential_dropout = (_REQUIRED,)
+_K_M_Sequential_dropout = ((b'p', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_residual = _Method('Sequential', 'residual', 0)
+_D_M_Sequential_residual = (-1,)
+_K_M_Sequential_residual = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_reshape = _Method('Sequential', 'reshape', 0)
+_D_M_Sequential_reshape = (_REQUIRED,)
+_K_M_Sequential_reshape = ((b'shape', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_permute = _Method('Sequential', 'permute', 0)
+_D_M_Sequential_permute = (_REQUIRED,)
+_K_M_Sequential_permute = ((b'axes', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_flatten = _Method('Sequential', 'flatten', 0)
+_M_Sequential_conv2d = _Method('Sequential', 'conv2d', 0)
+_D_M_Sequential_conv2d = (_REQUIRED, _REQUIRED, 1, 0, True, 1)
+_K_M_Sequential_conv2d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_max_pool2d = _Method('Sequential', 'max_pool2d', 0)
+_D_M_Sequential_max_pool2d = (_REQUIRED, None)
+_K_M_Sequential_max_pool2d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_avg_pool2d = _Method('Sequential', 'avg_pool2d', 0)
+_D_M_Sequential_avg_pool2d = (_REQUIRED, None)
+_K_M_Sequential_avg_pool2d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_conv1d = _Method('Sequential', 'conv1d', 0)
+_D_M_Sequential_conv1d = (_REQUIRED, _REQUIRED, 1, 0, True, 1)
+_K_M_Sequential_conv1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_max_pool1d = _Method('Sequential', 'max_pool1d', 0)
+_D_M_Sequential_max_pool1d = (_REQUIRED, None, 0)
+_K_M_Sequential_max_pool1d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_avg_pool1d = _Method('Sequential', 'avg_pool1d', 0)
+_D_M_Sequential_avg_pool1d = (_REQUIRED, None, 0)
+_K_M_Sequential_avg_pool1d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_adaptive_avg_pool1d = _Method('Sequential', 'adaptive_avg_pool1d', 0)
+_D_M_Sequential_adaptive_avg_pool1d = (1,)
+_K_M_Sequential_adaptive_avg_pool1d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_conv3d = _Method('Sequential', 'conv3d', 0)
+_D_M_Sequential_conv3d = (_REQUIRED, _REQUIRED, 1, 0, 1, 1, True)
+_K_M_Sequential_conv3d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_max_pool3d = _Method('Sequential', 'max_pool3d', 0)
+_D_M_Sequential_max_pool3d = (_REQUIRED, None, 0, 1, False, False)
+_K_M_Sequential_max_pool3d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'), (b'return_indices', 'int|float|bool|str|None|tuple|list'), (b'ceil_mode', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_avg_pool3d = _Method('Sequential', 'avg_pool3d', 0)
+_D_M_Sequential_avg_pool3d = (_REQUIRED, None, 0, False, True, None)
+_K_M_Sequential_avg_pool3d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'ceil_mode', 'int|float|bool|str|None|tuple|list'), (b'count_include_pad', 'int|float|bool|str|None|tuple|list'), (b'divisor_override', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_adaptive_avg_pool3d = _Method('Sequential', 'adaptive_avg_pool3d', 0)
+_D_M_Sequential_adaptive_avg_pool3d = (_REQUIRED,)
+_K_M_Sequential_adaptive_avg_pool3d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_conv_transpose3d = _Method('Sequential', 'conv_transpose3d', 0)
+_D_M_Sequential_conv_transpose3d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
+_K_M_Sequential_conv_transpose3d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_upsample3d = _Method('Sequential', 'upsample3d', 0)
+_D_M_Sequential_upsample3d = (None, None, 'nearest', None)
+_K_M_Sequential_upsample3d = ((b'size', 'int|float|bool|str|None|tuple|list'), (b'scale_factor', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'align_corners', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_batch_norm3d = _Method('Sequential', 'batch_norm3d', 0)
+_D_M_Sequential_batch_norm3d = (_REQUIRED, 1e-05, 0.1, True, True)
+_K_M_Sequential_batch_norm3d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_instance_norm3d = _Method('Sequential', 'instance_norm3d', 0)
+_D_M_Sequential_instance_norm3d = (_REQUIRED, 1e-05, 0.1, False, False)
+_K_M_Sequential_instance_norm3d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_branch = _Method('Sequential', 'branch', 0)
+_D_M_Sequential_branch = (-1,)
+_K_M_Sequential_branch = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_concat = _Method('Sequential', 'concat', 0)
+_D_M_Sequential_concat = (_REQUIRED, 0)
+_K_M_Sequential_concat = ((b'sources', 'int|float|bool|str|None|tuple|list'), (b'axis', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_residual_block = _Method('Sequential', 'residual_block', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_residual_block = (_REQUIRED, None)
+_K_M_Sequential_residual_block = ((b'body', ''), (b'shortcut', ''))
+_S_M_Sequential_residual_block = ((b'body', '', 'estimator'), (b'shortcut', '', 'estimator'))
+_M_Sequential_parallel = _Method('Sequential', 'parallel', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_parallel = (_REQUIRED,)
+_K_M_Sequential_parallel = ((b'branches', ''),)
+_S_M_Sequential_parallel = ((b'branches', '', 'estimator_list'),)
+_M_Sequential_silu = _Method('Sequential', 'silu', 0)
+_M_Sequential_gelu = _Method('Sequential', 'gelu', 0)
+_D_M_Sequential_gelu = ('none',)
+_K_M_Sequential_gelu = ((b'approximate', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_softplus = _Method('Sequential', 'softplus', 0)
+_M_Sequential_identity = _Method('Sequential', 'identity', 0)
+_M_Sequential_leaky_relu = _Method('Sequential', 'leaky_relu', 0)
+_D_M_Sequential_leaky_relu = (0.01,)
+_K_M_Sequential_leaky_relu = ((b'negative_slope', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_elu = _Method('Sequential', 'elu', 0)
+_D_M_Sequential_elu = (1.0,)
+_K_M_Sequential_elu = ((b'alpha', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_prelu = _Method('Sequential', 'prelu', 0)
+_D_M_Sequential_prelu = (1, 0.25)
+_K_M_Sequential_prelu = ((b'num_parameters', 'int|float|bool|str|None|tuple|list'), (b'init', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_mish = _Method('Sequential', 'mish', 0)
+_M_Sequential_hardswish = _Method('Sequential', 'hardswish', 0)
+_M_Sequential_hardsigmoid = _Method('Sequential', 'hardsigmoid', 0)
+_M_Sequential_relu6 = _Method('Sequential', 'relu6', 0)
+_M_Sequential_hardtanh = _Method('Sequential', 'hardtanh', 0)
+_D_M_Sequential_hardtanh = (-1.0, 1.0)
+_K_M_Sequential_hardtanh = ((b'min_val', 'int|float|bool|str|None|tuple|list'), (b'max_val', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_selu = _Method('Sequential', 'selu', 0)
+_M_Sequential_celu = _Method('Sequential', 'celu', 0)
+_D_M_Sequential_celu = (1.0,)
+_K_M_Sequential_celu = ((b'alpha', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_softsign = _Method('Sequential', 'softsign', 0)
+_M_Sequential_tanhshrink = _Method('Sequential', 'tanhshrink', 0)
+_M_Sequential_logsigmoid = _Method('Sequential', 'logsigmoid', 0)
+_M_Sequential_hardshrink = _Method('Sequential', 'hardshrink', 0)
+_D_M_Sequential_hardshrink = (0.5,)
+_K_M_Sequential_hardshrink = ((b'lambd', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_softshrink = _Method('Sequential', 'softshrink', 0)
+_D_M_Sequential_softshrink = (0.5,)
+_K_M_Sequential_softshrink = ((b'lambd', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_threshold = _Method('Sequential', 'threshold', 0)
+_D_M_Sequential_threshold = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_threshold = ((b'threshold', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_softmin = _Method('Sequential', 'softmin', 0)
+_D_M_Sequential_softmin = (-1,)
+_K_M_Sequential_softmin = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_glu = _Method('Sequential', 'glu', 0)
+_D_M_Sequential_glu = (-1,)
+_K_M_Sequential_glu = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_rms_norm = _Method('Sequential', 'rms_norm', 0)
+_D_M_Sequential_rms_norm = (1e-06,)
+_K_M_Sequential_rms_norm = ((b'eps', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_rotary = _Method('Sequential', 'rotary', 0)
+_D_M_Sequential_rotary = (_REQUIRED, 10000.0)
+_K_M_Sequential_rotary = ((b'head_dim', 'int|float|bool|str|None|tuple|list'), (b'theta', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_multiply = _Method('Sequential', 'multiply', 0)
+_D_M_Sequential_multiply = (-1,)
+_K_M_Sequential_multiply = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_narrow = _Method('Sequential', 'narrow', 0)
+_D_M_Sequential_narrow = (_REQUIRED, _REQUIRED, _REQUIRED)
+_K_M_Sequential_narrow = ((b'axis', 'int|float|bool|str|None|tuple|list'), (b'start', 'int|float|bool|str|None|tuple|list'), (b'length', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_embedding = _Method('Sequential', 'embedding', 0)
+_D_M_Sequential_embedding = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_embedding = ((b'num_embeddings', 'int|float|bool|str|None|tuple|list'), (b'embedding_dim', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_attention = _Method('Sequential', 'attention', 0)
+_D_M_Sequential_attention = (_REQUIRED, None, True, 10000.0, 0, True)
+_K_M_Sequential_attention = ((b'heads', 'int|float|bool|str|None|tuple|list'), (b'kv_heads', 'int|float|bool|str|None|tuple|list'), (b'rotary', 'int|float|bool|str|None|tuple|list'), (b'theta', 'int|float|bool|str|None|tuple|list'), (b'window', 'int|float|bool|str|None|tuple|list'), (b'causal', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_lstm = _Method('Sequential', 'lstm', 0)
+_D_M_Sequential_lstm = (_REQUIRED, 1, False, 0.0, 'sequence', 0)
+_K_M_Sequential_lstm = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'), (b'proj_size', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_gru = _Method('Sequential', 'gru', 0)
+_D_M_Sequential_gru = (_REQUIRED, 1, False, 0.0, 'sequence')
+_K_M_Sequential_gru = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_rnn = _Method('Sequential', 'rnn', 0)
+_D_M_Sequential_rnn = (_REQUIRED, 1, False, 0.0, 'sequence')
+_K_M_Sequential_rnn = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_batch_norm1d = _Method('Sequential', 'batch_norm1d', 0)
+_D_M_Sequential_batch_norm1d = (_REQUIRED, 1e-05, 0.1, True, True)
+_K_M_Sequential_batch_norm1d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_batch_norm2d = _Method('Sequential', 'batch_norm2d', 0)
+_D_M_Sequential_batch_norm2d = (_REQUIRED, 1e-05, 0.1, True, True)
+_K_M_Sequential_batch_norm2d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_group_norm = _Method('Sequential', 'group_norm', 0)
+_D_M_Sequential_group_norm = (_REQUIRED, _REQUIRED, 1e-05, True)
+_K_M_Sequential_group_norm = ((b'num_groups', 'int|float|bool|str|None|tuple|list'), (b'num_channels', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_instance_norm1d = _Method('Sequential', 'instance_norm1d', 0)
+_D_M_Sequential_instance_norm1d = (_REQUIRED, 1e-05, 0.1, False, False)
+_K_M_Sequential_instance_norm1d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_instance_norm2d = _Method('Sequential', 'instance_norm2d', 0)
+_D_M_Sequential_instance_norm2d = (_REQUIRED, 1e-05, 0.1, False, False)
+_K_M_Sequential_instance_norm2d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_flip = _Method('Sequential', 'flip', 0)
+_D_M_Sequential_flip = (_REQUIRED,)
+_K_M_Sequential_flip = ((b'dims', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_afno2d = _Method('Sequential', 'afno2d', 0)
+_D_M_Sequential_afno2d = (_REQUIRED, 8, 0.01, 1, 1)
+_K_M_Sequential_afno2d = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_blocks', 'int|float|bool|str|None|tuple|list'), (b'sparsity_threshold', 'int|float|bool|str|None|tuple|list'), (b'hard_thresholding_fraction', 'int|float|bool|str|None|tuple|list'), (b'hidden_size_factor', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_selective_scan = _Method('Sequential', 'selective_scan', 0)
+_D_M_Sequential_selective_scan = (16,)
+_K_M_Sequential_selective_scan = ((b'd_state', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_ssd_scan = _Method('Sequential', 'ssd_scan', 0)
+_D_M_Sequential_ssd_scan = (_REQUIRED,)
+_K_M_Sequential_ssd_scan = ((b'heads', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_trapezoid_scan = _Method('Sequential', 'trapezoid_scan', 0)
+_D_M_Sequential_trapezoid_scan = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_trapezoid_scan = ((b'heads', 'int|float|bool|str|None|tuple|list'), (b'd_state', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_lm_head = _Method('Sequential', 'lm_head', 0)
+_D_M_Sequential_lm_head = (None, None)
+_K_M_Sequential_lm_head = ((b'vocab', 'int|float|bool|str|None|tuple|list'), (b'tie', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_mamba1_block = _Method('Sequential', 'mamba1_block', 0)
+_M_Sequential_mamba2_block = _Method('Sequential', 'mamba2_block', 0)
+_D_M_Sequential_mamba2_block = ([0.0, 1e+308],)
+_K_M_Sequential_mamba2_block = ((b'dt_limit', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_mamba3_block = _Method('Sequential', 'mamba3_block', 0)
+_M_Sequential_transformer_block = _Method('Sequential', 'transformer_block', 0)
+_D_M_Sequential_transformer_block = (_REQUIRED, _REQUIRED, None, 0, 10000.0, None, None, False, False, 'rmsnorm', 1e-06, False, 'swiglu', False, False, None)
+_K_M_Sequential_transformer_block = ((b'n_heads', 'int|float|bool|str|None|tuple|list'), (b'intermediate_size', 'int|float|bool|str|None|tuple|list'), (b'n_kv_heads', 'int|float|bool|str|None|tuple|list'), (b'window', 'int|float|bool|str|None|tuple|list'), (b'rope_theta', 'int|float|bool|str|None|tuple|list'), (b'rope_dim', 'int|float|bool|str|None|tuple|list'), (b'rope_scaling', 'int|float|bool|str|None|tuple|list'), (b'qkv_bias', 'int|float|bool|str|None|tuple|list'), (b'o_bias', 'int|float|bool|str|None|tuple|list'), (b'norm', 'int|float|bool|str|None|tuple|list'), (b'norm_eps', 'int|float|bool|str|None|tuple|list'), (b'norm_bias', 'int|float|bool|str|None|tuple|list'), (b'mlp', 'int|float|bool|str|None|tuple|list'), (b'mlp_bias', 'int|float|bool|str|None|tuple|list'), (b'qk_norm', 'int|float|bool|str|None|tuple|list'), (b'attn_softcap', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_moe = _Method('Sequential', 'moe', 0)
+_D_M_Sequential_moe = (_REQUIRED, 8, 2, True, 'silu')
+_K_M_Sequential_moe = ((b'intermediate_size', 'int|float|bool|str|None|tuple|list'), (b'num_experts', 'int|float|bool|str|None|tuple|list'), (b'top_k', 'int|float|bool|str|None|tuple|list'), (b'norm_topk_prob', 'int|float|bool|str|None|tuple|list'), (b'hidden_act', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_gcn_conv = _Method('Sequential', 'gcn_conv', 0)
+_D_M_Sequential_gcn_conv = (_REQUIRED, False, True, True, True)
+_K_M_Sequential_gcn_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'improved', 'int|float|bool|str|None|tuple|list'), (b'add_self_loops', 'int|float|bool|str|None|tuple|list'), (b'normalize', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_sage_conv = _Method('Sequential', 'sage_conv', 0)
+_D_M_Sequential_sage_conv = (_REQUIRED, True)
+_K_M_Sequential_sage_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_gat_conv = _Method('Sequential', 'gat_conv', 0)
+_D_M_Sequential_gat_conv = (_REQUIRED, 1, True, 0.2, True, True)
+_K_M_Sequential_gat_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'heads', 'int|float|bool|str|None|tuple|list'), (b'concat', 'int|float|bool|str|None|tuple|list'), (b'negative_slope', 'int|float|bool|str|None|tuple|list'), (b'add_self_loops', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_gin_conv = _Method('Sequential', 'gin_conv', 0)
+_D_M_Sequential_gin_conv = (_REQUIRED, _REQUIRED, 0.0)
+_K_M_Sequential_gin_conv = ((b'hidden_channels', 'int|float|bool|str|None|tuple|list'), (b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_spectral_conv1d = _Method('Sequential', 'spectral_conv1d', 0)
+_D_M_Sequential_spectral_conv1d = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_spectral_conv1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'modes', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_gated = _Method('Sequential', 'gated', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_gated = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_gated = ((b'gate', ''), (b'up', ''))
+_S_M_Sequential_gated = ((b'gate', '', 'estimator'), (b'up', '', 'estimator'))
+_M_Sequential_multihead_attention = _Method('Sequential', 'multihead_attention', 0)
+_D_M_Sequential_multihead_attention = (_REQUIRED, _REQUIRED, 0.0, True, False, False, None, None, True, None, False, None, False)
+_K_M_Sequential_multihead_attention = ((b'embed_dim', 'int|float|bool|str|None|tuple|list'), (b'num_heads', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'add_bias_kv', 'int|float|bool|str|None|tuple|list'), (b'add_zero_attn', 'int|float|bool|str|None|tuple|list'), (b'kdim', 'int|float|bool|str|None|tuple|list'), (b'vdim', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'source', 'int|float|bool|str|None|tuple|list'), (b'is_causal', 'int|float|bool|str|None|tuple|list'), (b'attn_mask', 'int|float|bool|str|None|tuple|list'), (b'key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_positional_encoding = _Method('Sequential', 'positional_encoding', 0)
+_D_M_Sequential_positional_encoding = (_REQUIRED, 0.1, 5000)
+_K_M_Sequential_positional_encoding = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'max_len', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_transformer_encoder_layer = _Method('Sequential', 'transformer_encoder_layer', 0)
+_D_M_Sequential_transformer_encoder_layer = (_REQUIRED, _REQUIRED, 2048, 0.1, 'relu', 1e-05, True, False, True, False, False)
+_K_M_Sequential_transformer_encoder_layer = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'nhead', 'int|float|bool|str|None|tuple|list'), (b'dim_feedforward', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'activation', 'int|float|bool|str|None|tuple|list'), (b'layer_norm_eps', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'norm_first', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'is_causal', 'int|float|bool|str|None|tuple|list'), (b'key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_transformer_decoder_layer = _Method('Sequential', 'transformer_decoder_layer', 0)
+_D_M_Sequential_transformer_decoder_layer = (_REQUIRED, _REQUIRED, 2048, 0.1, 'relu', 1e-05, True, False, True, None, False, False, False)
+_K_M_Sequential_transformer_decoder_layer = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'nhead', 'int|float|bool|str|None|tuple|list'), (b'dim_feedforward', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'activation', 'int|float|bool|str|None|tuple|list'), (b'layer_norm_eps', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'norm_first', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'memory', 'int|float|bool|str|None|tuple|list'), (b'tgt_is_causal', 'int|float|bool|str|None|tuple|list'), (b'tgt_key_padding_mask', 'int|float|bool|str|None|tuple|list'), (b'memory_key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_transformer_encoder = _Method('Sequential', 'transformer_encoder', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_transformer_encoder = (_REQUIRED, _REQUIRED, None)
+_K_M_Sequential_transformer_encoder = ((b'encoder_layer', ''), (b'num_layers', ''), (b'norm', ''))
+_S_M_Sequential_transformer_encoder = ((b'encoder_layer', '', 'estimator'), (b'num_layers', '', None), (b'norm', '', 'estimator'))
+_M_Sequential_transformer_decoder = _Method('Sequential', 'transformer_decoder', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_transformer_decoder = (_REQUIRED, _REQUIRED, _REQUIRED, None)
+_K_M_Sequential_transformer_decoder = ((b'decoder_layer', ''), (b'num_layers', ''), (b'memory', ''), (b'norm', ''))
+_S_M_Sequential_transformer_decoder = ((b'decoder_layer', '', 'estimator'), (b'num_layers', '', None), (b'memory', '', None), (b'norm', '', 'estimator'))
+_M_Sequential_conv_transpose1d = _Method('Sequential', 'conv_transpose1d', 0)
+_D_M_Sequential_conv_transpose1d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
+_K_M_Sequential_conv_transpose1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_conv_transpose2d = _Method('Sequential', 'conv_transpose2d', 0)
+_D_M_Sequential_conv_transpose2d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
+_K_M_Sequential_conv_transpose2d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_adaptive_avg_pool2d = _Method('Sequential', 'adaptive_avg_pool2d', 0)
+_D_M_Sequential_adaptive_avg_pool2d = (_REQUIRED,)
+_K_M_Sequential_adaptive_avg_pool2d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_adaptive_max_pool2d = _Method('Sequential', 'adaptive_max_pool2d', 0)
+_D_M_Sequential_adaptive_max_pool2d = (_REQUIRED,)
+_K_M_Sequential_adaptive_max_pool2d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_adaptive_max_pool1d = _Method('Sequential', 'adaptive_max_pool1d', 0)
+_D_M_Sequential_adaptive_max_pool1d = (_REQUIRED,)
+_K_M_Sequential_adaptive_max_pool1d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_global_max_pool = _Method('Sequential', 'global_max_pool', 0)
+_M_Sequential_zero_pad1d = _Method('Sequential', 'zero_pad1d', 0)
+_D_M_Sequential_zero_pad1d = (_REQUIRED,)
+_K_M_Sequential_zero_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_zero_pad2d = _Method('Sequential', 'zero_pad2d', 0)
+_D_M_Sequential_zero_pad2d = (_REQUIRED,)
+_K_M_Sequential_zero_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_constant_pad1d = _Method('Sequential', 'constant_pad1d', 0)
+_D_M_Sequential_constant_pad1d = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_constant_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_constant_pad2d = _Method('Sequential', 'constant_pad2d', 0)
+_D_M_Sequential_constant_pad2d = (_REQUIRED, _REQUIRED)
+_K_M_Sequential_constant_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_reflection_pad1d = _Method('Sequential', 'reflection_pad1d', 0)
+_D_M_Sequential_reflection_pad1d = (_REQUIRED,)
+_K_M_Sequential_reflection_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_reflection_pad2d = _Method('Sequential', 'reflection_pad2d', 0)
+_D_M_Sequential_reflection_pad2d = (_REQUIRED,)
+_K_M_Sequential_reflection_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_replication_pad1d = _Method('Sequential', 'replication_pad1d', 0)
+_D_M_Sequential_replication_pad1d = (_REQUIRED,)
+_K_M_Sequential_replication_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_replication_pad2d = _Method('Sequential', 'replication_pad2d', 0)
+_D_M_Sequential_replication_pad2d = (_REQUIRED,)
+_K_M_Sequential_replication_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_upsample = _Method('Sequential', 'upsample', 0)
+_D_M_Sequential_upsample = (None, None, 'nearest', None)
+_K_M_Sequential_upsample = ((b'size', 'int|float|bool|str|None|tuple|list'), (b'scale_factor', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'align_corners', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_pixel_shuffle = _Method('Sequential', 'pixel_shuffle', 0)
+_D_M_Sequential_pixel_shuffle = (_REQUIRED,)
+_K_M_Sequential_pixel_shuffle = ((b'upscale_factor', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_pixel_unshuffle = _Method('Sequential', 'pixel_unshuffle', 0)
+_D_M_Sequential_pixel_unshuffle = (_REQUIRED,)
+_K_M_Sequential_pixel_unshuffle = ((b'downscale_factor', 'int|float|bool|str|None|tuple|list'),)
+_M_Sequential_layers = _Method('Sequential', 'layers', 0, outputs=('records',))
+_M_Sequential_compile = _Method('Sequential', 'compile', 0)
+_D_M_Sequential_compile = ('mse', 'adam', 0.001, None, False, 0.9, 0.999, None, None, 'constant', 1, None, 1.0, 0.0001, 0, 'mean', 1.0, 1.0, 0, False, 0.99, False, 0.0, 0.0, 'auto', False, False, None, None, 0.0, None, 1, 0, None, 0.3, 'cos', 25.0, 10000.0, False, None, 10, 0.0001, 0, 0.0, True, None, None, 0.3333333333333333, 1.0, 5, 1.0, None, None, 2000, None, 'triangular', None, 'cycle', 0.004, False, 0.9, None, 1, True, False, 1.0, None, 1)
+_K_M_Sequential_compile = ((b'loss', 'int|float|bool|str|None|tuple|list'), (b'optimizer', 'int|float|bool|str|None|tuple|list'), (b'lr', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'nesterov', 'int|float|bool|str|None|tuple|list'), (b'beta1', 'int|float|bool|str|None|tuple|list'), (b'beta2', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'weight_decay', 'int|float|bool|str|None|tuple|list'), (b'schedule', 'int|float|bool|str|None|tuple|list'), (b'step_size', 'int|float|bool|str|None|tuple|list'), (b'gamma', 'int|float|bool|str|None|tuple|list'), (b'huber_delta', 'int|float|bool|str|None|tuple|list'), (b'tol', 'int|float|bool|str|None|tuple|list'), (b'n_iter_no_change', 'int|float|bool|str|None|tuple|list'), (b'reduction', 'int|float|bool|str|None|tuple|list'), (b'pos_weight', 'int|float|bool|str|None|tuple|list'), (b'beta', 'int|float|bool|str|None|tuple|list'), (b'blank', 'int|float|bool|str|None|tuple|list'), (b'zero_infinity', 'int|float|bool|str|None|tuple|list'), (b'alpha', 'int|float|bool|str|None|tuple|list'), (b'centered', 'int|float|bool|str|None|tuple|list'), (b'lr_decay', 'int|float|bool|str|None|tuple|list'), (b'initial_accumulator_value', 'int|float|bool|str|None|tuple|list'), (b'max_grad_norm', 'int|float|bool|str|None|tuple|list'), (b'trust_clip', 'int|float|bool|str|None|tuple|list'), (b'always_adapt', 'int|float|bool|str|None|tuple|list'), (b'milestones', 'int|float|bool|str|None|tuple|list'), (b'T_max', 'int|float|bool|str|None|tuple|list'), (b'eta_min', 'int|float|bool|str|None|tuple|list'), (b'T_0', 'int|float|bool|str|None|tuple|list'), (b'T_mult', 'int|float|bool|str|None|tuple|list'), (b'warmup_steps', 'int|float|bool|str|None|tuple|list'), (b'total_steps', 'int|float|bool|str|None|tuple|list'), (b'pct_start', 'int|float|bool|str|None|tuple|list'), (b'anneal_strategy', 'int|float|bool|str|None|tuple|list'), (b'div_factor', 'int|float|bool|str|None|tuple|list'), (b'final_div_factor', 'int|float|bool|str|None|tuple|list'), (b'three_phase', 'int|float|bool|str|None|tuple|list'), (b'factor', 'int|float|bool|str|None|tuple|list'), (b'patience', 'int|float|bool|str|None|tuple|list'), (b'threshold', 'int|float|bool|str|None|tuple|list'), (b'cooldown', 'int|float|bool|str|None|tuple|list'), (b'min_lr', 'int|float|bool|str|None|tuple|list'), (b'cycle_momentum', 'int|float|bool|str|None|tuple|list'), (b'param_groups', 'list|None'), (b'no_decay', 'str|list|None'), (b'start_factor', 'int|float|bool|str|None|tuple|list'), (b'end_factor', 'int|float|bool|str|None|tuple|list'), (b'total_iters', 'int|float|bool|str|None|tuple|list'), (b'power', 'int|float|bool|str|None|tuple|list'), (b'base_lr', 'int|float|bool|str|None|tuple|list'), (b'max_lr', 'int|float|bool|str|None|tuple|list'), (b'step_size_up', 'int|float|bool|str|None|tuple|list'), (b'step_size_down', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'scale_fn', 'int|float|bool|str|None|tuple|list'), (b'scale_mode', 'int|float|bool|str|None|tuple|list'), (b'momentum_decay', 'int|float|bool|str|None|tuple|list'), (b'decoupled_weight_decay', 'int|float|bool|str|None|tuple|list'), (b'rho', 'int|float|bool|str|None|tuple|list'), (b'clip_grad_value', 'int|float|bool|str|None|tuple|list'), (b'accumulation_steps', 'int|float|bool|str|None|tuple|list'), (b'log_input', 'int|float|bool|str|None|tuple|list'), (b'full', 'int|float|bool|str|None|tuple|list'), (b'margin', 'int|float|bool|str|None|tuple|list'), (b'ignore_index', 'int|float|bool|str|None|tuple|list'), (b'p', 'int|float|bool|str|None|tuple|list'))
+_M_Sequential_fit = _Method('Sequential', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, True)), array_kw={'lengths': 0, 'target_lengths': 0, 'graph': 0, 'graph_weight': 0, 'validation_data': 1})
+_D_M_Sequential_fit = (10, None, None, 0, False, False, None, None)
+_K_M_Sequential_fit = ((b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'resume', ''), (b'restore_best_weights', ''), (b'source', ''), (b'steps', ''))
+_M_Sequential_add = _Method('Sequential', 'add', 0)
+_D_M_Sequential_add = (_REQUIRED,)
+_K_M_Sequential_add = ((b'kind', 'str|estimator|int|float|bool|None|tuple|list'),)
+_M_Sequential_train_step = _Method('Sequential', 'train_step', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_train_step = (0,)
+_K_M_Sequential_train_step = ((b'seed', ''),)
+_S_M_Sequential_train_step = ((b'seed', '', None),)
+_M_Sequential_train_steps = _Method('Sequential', 'train_steps', 0, outputs=('losses',), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_train_steps = (0,)
+_K_M_Sequential_train_steps = ((b'seed', ''),)
+_S_M_Sequential_train_steps = ((b'seed', '', None),)
+_M_Sequential_loss_and_grads = _Method('Sequential', 'loss_and_grads', 0, outputs=('loss', 'grads'), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False), ('grads', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_loss_and_grads = (0,)
+_K_M_Sequential_loss_and_grads = ((b'seed', ''),)
+_S_M_Sequential_loss_and_grads = ((b'seed', '', None),)
+_M_Sequential_apply_gradients = _Method('Sequential', 'apply_gradients', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('grads', 0, ('F32', 'F64', 'F16'), False, False),))
+_D_M_Sequential_apply_gradients = ()
+_K_M_Sequential_apply_gradients = ()
+_S_M_Sequential_apply_gradients = ()
+_M_Sequential_forward = _Method('Sequential', 'forward', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_forward = ()
+_K_M_Sequential_forward = ()
+_S_M_Sequential_forward = ()
+_M_Sequential_evaluate = _Method('Sequential', 'evaluate', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_evaluate = ()
+_K_M_Sequential_evaluate = ()
+_S_M_Sequential_evaluate = ()
+_M_Sequential_next_tokens = _Method('Sequential', 'next_tokens', 0, outputs=('tokens',), admit=True, out_specs=(('tokens', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
+_D_M_Sequential_next_tokens = ()
+_K_M_Sequential_next_tokens = ()
+_S_M_Sequential_next_tokens = ()
+_M_Sequential_state_dict = _Method('Sequential', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'dict', False),))
+_D_M_Sequential_state_dict = ()
+_K_M_Sequential_state_dict = ()
+_S_M_Sequential_state_dict = ()
+_M_Sequential_load_state_dict = _Method('Sequential', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('state', 0, ('F32', 'F64', 'F16', 'BF16'), True, True),), arrays_named=True)
+_D_M_Sequential_load_state_dict = (None, None, None, '', True)
+_K_M_Sequential_load_state_dict = ((b'state', ''), (b'source', ''), (b'names', 'dict|None'), (b'prefix', ''), (b'strict', ''))
+_S_M_Sequential_load_state_dict = ((b'state', '', 'path'), (b'source', '', None), (b'names', 'dict|None', None), (b'prefix', '', None), (b'strict', '', None))
+_M_Sequential_parameters = _Method('Sequential', 'parameters', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'iter_values', False),))
+_D_M_Sequential_parameters = ()
+_K_M_Sequential_parameters = ()
+_S_M_Sequential_parameters = ()
+_M_Sequential_named_parameters = _Method('Sequential', 'named_parameters', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, 'iter_items', False),))
+_D_M_Sequential_named_parameters = ()
+_K_M_Sequential_named_parameters = ()
+_S_M_Sequential_named_parameters = ()
+_M_Sequential_to = _Method('Sequential', 'to', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
+_D_M_Sequential_to = (None, None)
+_K_M_Sequential_to = ((b'device', ''), (b'dtype', ''))
+_S_M_Sequential_to = ((b'device', '', None), (b'dtype', '', None))
+_M_Sequential_save_checkpoint = _Method('Sequential', 'save_checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
+_D_M_Sequential_save_checkpoint = (_REQUIRED,)
+_K_M_Sequential_save_checkpoint = ((b'path', ''),)
+_S_M_Sequential_save_checkpoint = ((b'path', '', 'path'),)
+_M_Sequential_export = _Method('Sequential', 'export', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
+_D_M_Sequential_export = (_REQUIRED,)
+_K_M_Sequential_export = ((b'path', ''),)
+_S_M_Sequential_export = ((b'path', '', 'path'),)
+_M_Sequential_sliding_window_inference = _Method('Sequential', 'sliding_window_inference', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('roi_weight_map', 0, ('F32', 'F64', 'F16'), True, False)))
+_D_M_Sequential_sliding_window_inference = (None, 4, 0.25, 'constant', 0.125, 'constant', 0.0, None, 'float32', False, None, None, False, None, None, -1)
+_K_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None'), (b'sw_batch_size', ''), (b'overlap', 'float|tuple'), (b'mode', ''), (b'sigma_scale', 'float|tuple'), (b'padding_mode', ''), (b'cval', ''), (b'mirror_axes', 'int|tuple|None'), (b'dtype', ''), (b'progress', ''), (b'process_fn', ''), (b'buffer_steps', ''), (b'with_coord', ''), (b'sw_device', ''), (b'device', ''), (b'buffer_dim', ''))
+_S_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None', None), (b'sw_batch_size', '', None), (b'overlap', 'float|tuple', None), (b'mode', '', None), (b'sigma_scale', 'float|tuple', None), (b'padding_mode', '', None), (b'cval', '', None), (b'mirror_axes', 'int|tuple|None', None), (b'dtype', '', None), (b'progress', '', None), (b'process_fn', '', None), (b'buffer_steps', '', None), (b'with_coord', '', None), (b'sw_device', '', None), (b'device', '', None), (b'buffer_dim', '', None))
+_C_Sequential_from_checkpointD = (_REQUIRED, None, None)
+_C_Sequential_from_checkpointS = ((b'path', '', 'path'), (b'numeric_mode', '', None), (b'device', '', None))
+_C_UNetD = (_REQUIRED, _REQUIRED, _REQUIRED, 4, 64, 'transposed', 'batch', 8, None, None)
+_C_UNetS = ((b'in_channels', 'int|float|bool|str|None|tuple|list', None), (b'out_channels', 'int|float|bool|str|None|tuple|list', None), (b'size', 'int|float|bool|str|None|tuple|list', None), (b'depth', 'int|float|bool|str|None|tuple|list', None), (b'base_channels', 'int|float|bool|str|None|tuple|list', None), (b'upsampling', 'int|float|bool|str|None|tuple|list', None), (b'norm', 'int|float|bool|str|None|tuple|list', None), (b'num_groups', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None))
+_C_LanguageModelD = (None, None, 0.001, [0.9, 0.999], 1e-08, 0.01, None, None, None)
+_C_LanguageModelS = ((b'config', 'estimator|None|int|float|bool|str|tuple|list', 'hook'), (b'parameters', 'array|dict|None', None), (b'lr', 'int|float|bool|str|None|tuple|list', None), (b'betas', 'tuple|list', None), (b'eps', 'int|float|bool|str|None|tuple|list', None), (b'weight_decay', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None), (b'ignore_index', 'int|float|bool|str|None|tuple|list', None))
+
+
+class Sequential(_Estimator):
+    """A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with
+    compile, then fit.
+
+    Parameters
+    ----------
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    input_shape : tuple or list or None or int or float or bool or str, default=None
+        The shape of one sample, for example (channels, height, width); None takes it from X at fit.
+    device : str or None, default=None
+        None runs on this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs
+        on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    params_ : array of shape [p]
+        All trained parameters as one flat vector, layers in order.
+    loss_curve_ : array of shape [k]
+        Mean training loss of every epoch.
+    optimizer_m_ : array of shape [p]
+        The optimizer's first-moment state, laid out as params_.
+    optimizer_v_ : array of shape [p]
+        The optimizer's second-moment state, laid out as params_.
+    optimizer_w_ : array of shape [p]
+        The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
+    classes_ : array of shape [c]
+        Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).
+    fit_loop_ : array of shape [2]
+        The epochs the last fit ran and the milliseconds of its epoch loop.
+    n_iter_ : scalar
+        Number of epochs run.
+    n_features_in_ : scalar
+        Number of input features.
+    n_outputs_ : scalar
+        Number of model outputs.
+    epochs_run_ : scalar
+        Epochs executed by the last fit (with validation_data and restore_best_weights it can exceed n_iter_).
+    best_epoch_ : scalar
+        The best absolute epoch of the last validated fit (-1: none).
+    validation_loss_curve_ : array of shape [k]
+        Every validation loss of the last validated fit.
+    """
+
+    _NAME = 'Sequential'
+    _PARAMS = ('numeric_mode', 'input_shape', 'device')
+    _VALUE_TYPES = {'input_shape': 'tuple|list|None|int|float|bool|str'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('params_', 'loss_curve_', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'classes_', 'fit_loop_', 'n_iter_', 'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_')
+    _FIT = _M_Sequential_fit
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'MLCKPT01'
+
+    def __init__(self, numeric_mode=None, *, input_shape=None, device=None):
+        self._construct((numeric_mode, input_shape, device))
+
+    @classmethod
+    def from_checkpoint(cls, path, numeric_mode=_C_Sequential_from_checkpointD[1], device=_C_Sequential_from_checkpointD[2]):
+        """Load a model saved with save_checkpoint or export.
+
+        Returns a Sequential.
+        """
+        return cls._construct_named(b'Sequential.from_checkpoint', (path, numeric_mode, device), _C_Sequential_from_checkpointD, _C_Sequential_from_checkpointS)
+
+    def linear(self, *, units, bias=_D_M_Sequential_linear[1]):
+        """The fitted estimator's `linear`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        units : int or float or bool or str or None or tuple or list
+            The number of outputs.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_linear, None, None, None, _given(_D_M_Sequential_linear, (units, bias), _K_M_Sequential_linear))
+        return self
+
+    def relu(self):
+        """The fitted estimator's `relu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_relu, None, None, None, None)
+        return self
+
+    def sigmoid(self):
+        """The fitted estimator's `sigmoid`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_sigmoid, None, None, None, None)
+        return self
+
+    def tanh(self):
+        """The fitted estimator's `tanh`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_tanh, None, None, None, None)
+        return self
+
+    def softmax(self):
+        """The fitted estimator's `softmax`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_softmax, None, None, None, None)
+        return self
+
+    def log_softmax(self, *, dim=_D_M_Sequential_log_softmax[0]):
+        """The fitted estimator's `log_softmax`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dim : int or float or bool or str or None or tuple or list, default=-1
+            The axis, counted with the batch axis (PyTorch's dim).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_log_softmax, None, None, None, _given(_D_M_Sequential_log_softmax, (dim,), _K_M_Sequential_log_softmax))
+        return self
+
+    def layer_norm(self, *, eps=_D_M_Sequential_layer_norm[0]):
+        """The fitted estimator's `layer_norm`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_layer_norm, None, None, None, _given(_D_M_Sequential_layer_norm, (eps,), _K_M_Sequential_layer_norm))
+        return self
+
+    def dropout(self, *, p):
+        """The fitted estimator's `dropout`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        p : int or float or bool or str or None or tuple or list
+            The probability of zeroing an element during fit, in [0, 1).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_dropout, None, None, None, _given(_D_M_Sequential_dropout, (p,), _K_M_Sequential_dropout))
+        return self
+
+    def residual(self, *, source=_D_M_Sequential_residual[0]):
+        """The fitted estimator's `residual`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        source : int or float or bool or str or None or tuple or list, default=-1
+            The earlier layer whose output is added (-1: the model input).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_residual, None, None, None, _given(_D_M_Sequential_residual, (source,), _K_M_Sequential_residual))
+        return self
+
+    def reshape(self, *, shape):
+        """The fitted estimator's `reshape`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        shape : int or float or bool or str or None or tuple or list
+            The new sample shape: 1 to 6 positive integers, one of them may be -1.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_reshape, None, None, None, _given(_D_M_Sequential_reshape, (shape,), _K_M_Sequential_reshape))
+        return self
+
+    def permute(self, *, axes):
+        """The fitted estimator's `permute`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        axes : int or float or bool or str or None or tuple or list
+            The order of the sample axes.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_permute, None, None, None, _given(_D_M_Sequential_permute, (axes,), _K_M_Sequential_permute))
+        return self
+
+    def flatten(self):
+        """The fitted estimator's `flatten`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_flatten, None, None, None, None)
+        return self
+
+    def conv2d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv2d[2], padding=_D_M_Sequential_conv2d[3], bias=_D_M_Sequential_conv2d[4], groups=_D_M_Sequential_conv2d[5]):
+        """The fitted estimator's `conv2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The square window.
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step between windows.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Zeros added on each side.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv2d, None, None, None, _given(_D_M_Sequential_conv2d, (out_channels, kernel_size, stride, padding, bias, groups), _K_M_Sequential_conv2d))
+        return self
+
+    def max_pool2d(self, *, kernel_size, stride=_D_M_Sequential_max_pool2d[1]):
+        """The fitted estimator's `max_pool2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The square window.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step between windows; None is kernel_size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_max_pool2d, None, None, None, _given(_D_M_Sequential_max_pool2d, (kernel_size, stride), _K_M_Sequential_max_pool2d))
+        return self
+
+    def avg_pool2d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool2d[1]):
+        """The fitted estimator's `avg_pool2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The square window.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step between windows; None is kernel_size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_avg_pool2d, None, None, None, _given(_D_M_Sequential_avg_pool2d, (kernel_size, stride), _K_M_Sequential_avg_pool2d))
+        return self
+
+    def conv1d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv1d[2], padding=_D_M_Sequential_conv1d[3], bias=_D_M_Sequential_conv1d[4], groups=_D_M_Sequential_conv1d[5]):
+        """The fitted estimator's `conv1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window.
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step between windows.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Zeros added at both ends.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv1d, None, None, None, _given(_D_M_Sequential_conv1d, (out_channels, kernel_size, stride, padding, bias, groups), _K_M_Sequential_conv1d))
+        return self
+
+    def max_pool1d(self, *, kernel_size, stride=_D_M_Sequential_max_pool1d[1], padding=_D_M_Sequential_max_pool1d[2]):
+        """The fitted estimator's `max_pool1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step between windows; None is kernel_size.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Implicit padding at both ends, at most half of kernel_size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_max_pool1d, None, None, None, _given(_D_M_Sequential_max_pool1d, (kernel_size, stride, padding), _K_M_Sequential_max_pool1d))
+        return self
+
+    def avg_pool1d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool1d[1], padding=_D_M_Sequential_avg_pool1d[2]):
+        """The fitted estimator's `avg_pool1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step between windows; None is kernel_size.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Implicit zero padding at both ends, at most half of kernel_size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_avg_pool1d, None, None, None, _given(_D_M_Sequential_avg_pool1d, (kernel_size, stride, padding), _K_M_Sequential_avg_pool1d))
+        return self
+
+    def adaptive_avg_pool1d(self, *, output_size=_D_M_Sequential_adaptive_avg_pool1d[0]):
+        """The fitted estimator's `adaptive_avg_pool1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        output_size : int or float or bool or str or None or tuple or list, default=1
+            The output length.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_adaptive_avg_pool1d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool1d, (output_size,), _K_M_Sequential_adaptive_avg_pool1d))
+        return self
+
+    def conv3d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv3d[2], padding=_D_M_Sequential_conv3d[3], dilation=_D_M_Sequential_conv3d[4], groups=_D_M_Sequential_conv3d[5], bias=_D_M_Sequential_conv3d[6]):
+        """The fitted estimator's `conv3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window: an integer or (depth, height, width).
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step: an integer or a triple.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            An integer, a triple, 'valid' or 'same'.
+        dilation : int or float or bool or str or None or tuple or list, default=1
+            The spacing between kernel taps.
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv3d, None, None, None, _given(_D_M_Sequential_conv3d, (out_channels, kernel_size, stride, padding, dilation, groups, bias), _K_M_Sequential_conv3d))
+        return self
+
+    def max_pool3d(self, *, kernel_size, stride=_D_M_Sequential_max_pool3d[1], padding=_D_M_Sequential_max_pool3d[2], dilation=_D_M_Sequential_max_pool3d[3], return_indices=_D_M_Sequential_max_pool3d[4], ceil_mode=_D_M_Sequential_max_pool3d[5]):
+        """The fitted estimator's `max_pool3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window: an integer or a triple.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step; None is kernel_size.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Implicit padding, at most half of the window.
+        dilation : int or float or bool or str or None or tuple or list, default=1
+            The spacing between window taps.
+        return_indices : int or float or bool or str or None or tuple or list, default=False
+            Must be False: the pooled values only.
+        ceil_mode : int or float or bool or str or None or tuple or list, default=False
+            Round the output size up.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_max_pool3d, None, None, None, _given(_D_M_Sequential_max_pool3d, (kernel_size, stride, padding, dilation, return_indices, ceil_mode), _K_M_Sequential_max_pool3d))
+        return self
+
+    def avg_pool3d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool3d[1], padding=_D_M_Sequential_avg_pool3d[2], ceil_mode=_D_M_Sequential_avg_pool3d[3], count_include_pad=_D_M_Sequential_avg_pool3d[4], divisor_override=_D_M_Sequential_avg_pool3d[5]):
+        """The fitted estimator's `avg_pool3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window: an integer or a triple.
+        stride : int or float or bool or str or None or tuple or list, default=None
+            The step; None is kernel_size.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Implicit zero padding, at most half of the window.
+        ceil_mode : int or float or bool or str or None or tuple or list, default=False
+            Round the output size up.
+        count_include_pad : int or float or bool or str or None or tuple or list, default=True
+            Count the padding in the average.
+        divisor_override : int or float or bool or str or None or tuple or list, default=None
+            The divisor instead of the window size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_avg_pool3d, None, None, None, _given(_D_M_Sequential_avg_pool3d, (kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override), _K_M_Sequential_avg_pool3d))
+        return self
+
+    def adaptive_avg_pool3d(self, *, output_size):
+        """The fitted estimator's `adaptive_avg_pool3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        output_size : int or float or bool or str or None or tuple or list
+            The output size: an integer or (depth, height, width).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_adaptive_avg_pool3d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool3d, (output_size,), _K_M_Sequential_adaptive_avg_pool3d))
+        return self
+
+    def conv_transpose3d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose3d[2], padding=_D_M_Sequential_conv_transpose3d[3], output_padding=_D_M_Sequential_conv_transpose3d[4], groups=_D_M_Sequential_conv_transpose3d[5], bias=_D_M_Sequential_conv_transpose3d[6], dilation=_D_M_Sequential_conv_transpose3d[7]):
+        """The fitted estimator's `conv_transpose3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window: an integer or a triple.
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step between the input positions in the output.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Positions removed at both ends of each output axis.
+        output_padding : int or float or bool or str or None or tuple or list, default=0
+            Positions added at the end of each output axis, smaller than the stride (at most 127).
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+        dilation : int or float or bool or str or None or tuple or list, default=1
+            The spacing between kernel taps (at most 127).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv_transpose3d, None, None, None, _given(_D_M_Sequential_conv_transpose3d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose3d))
+        return self
+
+    def upsample3d(self, *, size=_D_M_Sequential_upsample3d[0], scale_factor=_D_M_Sequential_upsample3d[1], mode=_D_M_Sequential_upsample3d[2], align_corners=_D_M_Sequential_upsample3d[3]):
+        """The fitted estimator's `upsample3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        size : int or float or bool or str or None or tuple or list, default=None
+            The output size: an integer or (depth, height, width).
+        scale_factor : int or float or bool or str or None or tuple or list, default=None
+            One factor for every axis; give either size or scale_factor.
+        mode : int or float or bool or str or None or tuple or list, default='nearest'
+            'nearest' or 'trilinear'.
+        align_corners : int or float or bool or str or None or tuple or list, default=None
+            With 'trilinear': align the corner positions.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_upsample3d, None, None, None, _given(_D_M_Sequential_upsample3d, (size, scale_factor, mode, align_corners), _K_M_Sequential_upsample3d))
+        return self
+
+    def batch_norm3d(self, *, num_features, eps=_D_M_Sequential_batch_norm3d[1], momentum=_D_M_Sequential_batch_norm3d[2], affine=_D_M_Sequential_batch_norm3d[3], track_running_stats=_D_M_Sequential_batch_norm3d[4]):
+        """The fitted estimator's `batch_norm3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Channels of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=True
+            Must be True: a learned scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=True
+            Must be True: predict normalizes with the running statistics.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_batch_norm3d, None, None, None, _given(_D_M_Sequential_batch_norm3d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm3d))
+        return self
+
+    def instance_norm3d(self, *, num_features, eps=_D_M_Sequential_instance_norm3d[1], momentum=_D_M_Sequential_instance_norm3d[2], affine=_D_M_Sequential_instance_norm3d[3], track_running_stats=_D_M_Sequential_instance_norm3d[4]):
+        """The fitted estimator's `instance_norm3d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Channels of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=False
+            Learn a scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=False
+            Keep running statistics for predict.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_instance_norm3d, None, None, None, _given(_D_M_Sequential_instance_norm3d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm3d))
+        return self
+
+    def branch(self, *, source=_D_M_Sequential_branch[0]):
+        """The fitted estimator's `branch`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        source : int or float or bool or str or None or tuple or list, default=-1
+            The earlier layer whose output the next layer reads (-1: the model input).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_branch, None, None, None, _given(_D_M_Sequential_branch, (source,), _K_M_Sequential_branch))
+        return self
+
+    def concat(self, *, sources, axis=_D_M_Sequential_concat[1]):
+        """The fitted estimator's `concat`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        sources : int or float or bool or str or None or tuple or list
+            1 to 6 earlier layers (-1: the model input).
+        axis : int or float or bool or str or None or tuple or list, default=0
+            The sample axis to join on.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_concat, None, None, None, _given(_D_M_Sequential_concat, (sources, axis), _K_M_Sequential_concat))
+        return self
+
+    def residual_block(self, body, shortcut=_D_M_Sequential_residual_block[1]):
+        """The fitted estimator's `residual_block`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        body : estimator
+            The block's layers (a Sequential).
+        shortcut : estimator or None, default=None
+            The shortcut's layers; None adds the block's input.
+        """
+        return self._admit(_M_Sequential_residual_block, (body, shortcut), _D_M_Sequential_residual_block, _S_M_Sequential_residual_block, ())
+
+    def parallel(self, branches):
+        """The fitted estimator's `parallel`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        branches : estimator_list
+            The branches, each a Sequential reading the block's input; their outputs are concatenated.
+        """
+        return self._admit(_M_Sequential_parallel, (branches,), _D_M_Sequential_parallel, _S_M_Sequential_parallel, ())
+
+    def silu(self):
+        """The fitted estimator's `silu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_silu, None, None, None, None)
+        return self
+
+    def gelu(self, *, approximate=_D_M_Sequential_gelu[0]):
+        """The fitted estimator's `gelu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        approximate : int or float or bool or str or None or tuple or list, default='none'
+            'none' or 'tanh'.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_gelu, None, None, None, _given(_D_M_Sequential_gelu, (approximate,), _K_M_Sequential_gelu))
+        return self
+
+    def softplus(self):
+        """The fitted estimator's `softplus`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_softplus, None, None, None, None)
+        return self
+
+    def identity(self):
+        """The fitted estimator's `identity`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_identity, None, None, None, None)
+        return self
+
+    def leaky_relu(self, *, negative_slope=_D_M_Sequential_leaky_relu[0]):
+        """The fitted estimator's `leaky_relu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        negative_slope : int or float or bool or str or None or tuple or list, default=0.01
+            The slope below zero; finite.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_leaky_relu, None, None, None, _given(_D_M_Sequential_leaky_relu, (negative_slope,), _K_M_Sequential_leaky_relu))
+        return self
+
+    def elu(self, *, alpha=_D_M_Sequential_elu[0]):
+        """The fitted estimator's `elu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        alpha : int or float or bool or str or None or tuple or list, default=1.0
+            The saturation value; finite.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_elu, None, None, None, _given(_D_M_Sequential_elu, (alpha,), _K_M_Sequential_elu))
+        return self
+
+    def prelu(self, *, num_parameters=_D_M_Sequential_prelu[0], init=_D_M_Sequential_prelu[1]):
+        """The fitted estimator's `prelu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_parameters : int or float or bool or str or None or tuple or list, default=1
+            1, or one slope per channel.
+        init : int or float or bool or str or None or tuple or list, default=0.25
+            The initial slope, greater than -1.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_prelu, None, None, None, _given(_D_M_Sequential_prelu, (num_parameters, init), _K_M_Sequential_prelu))
+        return self
+
+    def mish(self):
+        """The fitted estimator's `mish`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_mish, None, None, None, None)
+        return self
+
+    def hardswish(self):
+        """The fitted estimator's `hardswish`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_hardswish, None, None, None, None)
+        return self
+
+    def hardsigmoid(self):
+        """The fitted estimator's `hardsigmoid`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_hardsigmoid, None, None, None, None)
+        return self
+
+    def relu6(self):
+        """The fitted estimator's `relu6`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_relu6, None, None, None, None)
+        return self
+
+    def hardtanh(self, *, min_val=_D_M_Sequential_hardtanh[0], max_val=_D_M_Sequential_hardtanh[1]):
+        """The fitted estimator's `hardtanh`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        min_val : int or float or bool or str or None or tuple or list, default=-1.0
+            The lower bound.
+        max_val : int or float or bool or str or None or tuple or list, default=1.0
+            The upper bound, greater than min_val.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_hardtanh, None, None, None, _given(_D_M_Sequential_hardtanh, (min_val, max_val), _K_M_Sequential_hardtanh))
+        return self
+
+    def selu(self):
+        """The fitted estimator's `selu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_selu, None, None, None, None)
+        return self
+
+    def celu(self, *, alpha=_D_M_Sequential_celu[0]):
+        """The fitted estimator's `celu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        alpha : int or float or bool or str or None or tuple or list, default=1.0
+            The scale; finite and not 0.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_celu, None, None, None, _given(_D_M_Sequential_celu, (alpha,), _K_M_Sequential_celu))
+        return self
+
+    def softsign(self):
+        """The fitted estimator's `softsign`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_softsign, None, None, None, None)
+        return self
+
+    def tanhshrink(self):
+        """The fitted estimator's `tanhshrink`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_tanhshrink, None, None, None, None)
+        return self
+
+    def logsigmoid(self):
+        """The fitted estimator's `logsigmoid`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_logsigmoid, None, None, None, None)
+        return self
+
+    def hardshrink(self, *, lambd=_D_M_Sequential_hardshrink[0]):
+        """The fitted estimator's `hardshrink`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        lambd : int or float or bool or str or None or tuple or list, default=0.5
+            The threshold; finite.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_hardshrink, None, None, None, _given(_D_M_Sequential_hardshrink, (lambd,), _K_M_Sequential_hardshrink))
+        return self
+
+    def softshrink(self, *, lambd=_D_M_Sequential_softshrink[0]):
+        """The fitted estimator's `softshrink`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        lambd : int or float or bool or str or None or tuple or list, default=0.5
+            The threshold; finite, 0 or greater.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_softshrink, None, None, None, _given(_D_M_Sequential_softshrink, (lambd,), _K_M_Sequential_softshrink))
+        return self
+
+    def threshold(self, *, threshold, value):
+        """The fitted estimator's `threshold`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        threshold : int or float or bool or str or None or tuple or list
+            The threshold.
+        value : int or float or bool or str or None or tuple or list
+            The value written at or below the threshold.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_threshold, None, None, None, _given(_D_M_Sequential_threshold, (threshold, value), _K_M_Sequential_threshold))
+        return self
+
+    def softmin(self, *, dim=_D_M_Sequential_softmin[0]):
+        """The fitted estimator's `softmin`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dim : int or float or bool or str or None or tuple or list, default=-1
+            The axis, counted with the batch axis.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_softmin, None, None, None, _given(_D_M_Sequential_softmin, (dim,), _K_M_Sequential_softmin))
+        return self
+
+    def glu(self, *, dim=_D_M_Sequential_glu[0]):
+        """The fitted estimator's `glu`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dim : int or float or bool or str or None or tuple or list, default=-1
+            The axis split in two, counted with the batch axis.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_glu, None, None, None, _given(_D_M_Sequential_glu, (dim,), _K_M_Sequential_glu))
+        return self
+
+    def rms_norm(self, *, eps=_D_M_Sequential_rms_norm[0]):
+        """The fitted estimator's `rms_norm`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        eps : int or float or bool or str or None or tuple or list, default=1e-06
+            Added to the mean square; positive.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_rms_norm, None, None, None, _given(_D_M_Sequential_rms_norm, (eps,), _K_M_Sequential_rms_norm))
+        return self
+
+    def rotary(self, *, head_dim, theta=_D_M_Sequential_rotary[1]):
+        """The fitted estimator's `rotary`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        head_dim : int or float or bool or str or None or tuple or list
+            The size of one head, at least 2.
+        theta : int or float or bool or str or None or tuple or list, default=10000.0
+            The base of the rotation frequencies; positive.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_rotary, None, None, None, _given(_D_M_Sequential_rotary, (head_dim, theta), _K_M_Sequential_rotary))
+        return self
+
+    def multiply(self, *, source=_D_M_Sequential_multiply[0]):
+        """The fitted estimator's `multiply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        source : int or float or bool or str or None or tuple or list, default=-1
+            The earlier layer whose output multiplies the current one (-1: the model input).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_multiply, None, None, None, _given(_D_M_Sequential_multiply, (source,), _K_M_Sequential_multiply))
+        return self
+
+    def narrow(self, *, axis, start, length):
+        """The fitted estimator's `narrow`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        axis : int or float or bool or str or None or tuple or list
+            The sample axis.
+        start : int or float or bool or str or None or tuple or list
+            The first position kept.
+        length : int or float or bool or str or None or tuple or list
+            The positions kept.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_narrow, None, None, None, _given(_D_M_Sequential_narrow, (axis, start, length), _K_M_Sequential_narrow))
+        return self
+
+    def embedding(self, *, num_embeddings, embedding_dim):
+        """The fitted estimator's `embedding`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_embeddings : int or float or bool or str or None or tuple or list
+            The vocabulary size.
+        embedding_dim : int or float or bool or str or None or tuple or list
+            The size of one embedding vector.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_embedding, None, None, None, _given(_D_M_Sequential_embedding, (num_embeddings, embedding_dim), _K_M_Sequential_embedding))
+        return self
+
+    def attention(self, *, heads, kv_heads=_D_M_Sequential_attention[1], rotary=_D_M_Sequential_attention[2], theta=_D_M_Sequential_attention[3], window=_D_M_Sequential_attention[4], causal=_D_M_Sequential_attention[5]):
+        """The fitted estimator's `attention`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        heads : int or float or bool or str or None or tuple or list
+            The query heads.
+        kv_heads : int or float or bool or str or None or tuple or list, default=None
+            The key / value heads; None is heads.
+        rotary : int or float or bool or str or None or tuple or list, default=True
+            Apply rotary position embeddings.
+        theta : int or float or bool or str or None or tuple or list, default=10000.0
+            The rotary base; positive.
+        window : int or float or bool or str or None or tuple or list, default=0
+            A sliding window length (0: none).
+        causal : int or float or bool or str or None or tuple or list, default=True
+            Mask the future positions.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_attention, None, None, None, _given(_D_M_Sequential_attention, (heads, kv_heads, rotary, theta, window, causal), _K_M_Sequential_attention))
+        return self
+
+    def lstm(self, *, hidden_size, num_layers=_D_M_Sequential_lstm[1], bidirectional=_D_M_Sequential_lstm[2], dropout=_D_M_Sequential_lstm[3], output=_D_M_Sequential_lstm[4], proj_size=_D_M_Sequential_lstm[5]):
+        """The fitted estimator's `lstm`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        hidden_size : int or float or bool or str or None or tuple or list
+            The size of the hidden state.
+        num_layers : int or float or bool or str or None or tuple or list, default=1
+            Stacked recurrent layers.
+        bidirectional : int or float or bool or str or None or tuple or list, default=False
+            Also run each layer backwards and join the two.
+        dropout : int or float or bool or str or None or tuple or list, default=0.0
+            Dropout after every layer but the last, in [0, 1).
+        output : int or float or bool or str or None or tuple or list, default='sequence'
+            'sequence' (every step's state) or 'final'.
+        proj_size : int or float or bool or str or None or tuple or list, default=0
+            A projected LSTM's output size (0: none).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_lstm, None, None, None, _given(_D_M_Sequential_lstm, (hidden_size, num_layers, bidirectional, dropout, output, proj_size), _K_M_Sequential_lstm))
+        return self
+
+    def gru(self, *, hidden_size, num_layers=_D_M_Sequential_gru[1], bidirectional=_D_M_Sequential_gru[2], dropout=_D_M_Sequential_gru[3], output=_D_M_Sequential_gru[4]):
+        """The fitted estimator's `gru`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        hidden_size : int or float or bool or str or None or tuple or list
+            The size of the hidden state.
+        num_layers : int or float or bool or str or None or tuple or list, default=1
+            Stacked recurrent layers.
+        bidirectional : int or float or bool or str or None or tuple or list, default=False
+            Also run each layer backwards and join the two.
+        dropout : int or float or bool or str or None or tuple or list, default=0.0
+            Dropout after every layer but the last, in [0, 1).
+        output : int or float or bool or str or None or tuple or list, default='sequence'
+            'sequence' (every step's state) or 'final'.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_gru, None, None, None, _given(_D_M_Sequential_gru, (hidden_size, num_layers, bidirectional, dropout, output), _K_M_Sequential_gru))
+        return self
+
+    def rnn(self, *, hidden_size, num_layers=_D_M_Sequential_rnn[1], bidirectional=_D_M_Sequential_rnn[2], dropout=_D_M_Sequential_rnn[3], output=_D_M_Sequential_rnn[4]):
+        """The fitted estimator's `rnn`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        hidden_size : int or float or bool or str or None or tuple or list
+            The size of the hidden state.
+        num_layers : int or float or bool or str or None or tuple or list, default=1
+            Stacked recurrent layers.
+        bidirectional : int or float or bool or str or None or tuple or list, default=False
+            Also run each layer backwards and join the two.
+        dropout : int or float or bool or str or None or tuple or list, default=0.0
+            Dropout after every layer but the last, in [0, 1).
+        output : int or float or bool or str or None or tuple or list, default='sequence'
+            'sequence' (every step's state) or 'final'.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_rnn, None, None, None, _given(_D_M_Sequential_rnn, (hidden_size, num_layers, bidirectional, dropout, output), _K_M_Sequential_rnn))
+        return self
+
+    def batch_norm1d(self, *, num_features, eps=_D_M_Sequential_batch_norm1d[1], momentum=_D_M_Sequential_batch_norm1d[2], affine=_D_M_Sequential_batch_norm1d[3], track_running_stats=_D_M_Sequential_batch_norm1d[4]):
+        """The fitted estimator's `batch_norm1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Features (channels) of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=True
+            Must be True: a learned scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=True
+            Must be True: predict normalizes with the running statistics.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_batch_norm1d, None, None, None, _given(_D_M_Sequential_batch_norm1d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm1d))
+        return self
+
+    def batch_norm2d(self, *, num_features, eps=_D_M_Sequential_batch_norm2d[1], momentum=_D_M_Sequential_batch_norm2d[2], affine=_D_M_Sequential_batch_norm2d[3], track_running_stats=_D_M_Sequential_batch_norm2d[4]):
+        """The fitted estimator's `batch_norm2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Channels of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=True
+            Must be True: a learned scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=True
+            Must be True: predict normalizes with the running statistics.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_batch_norm2d, None, None, None, _given(_D_M_Sequential_batch_norm2d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm2d))
+        return self
+
+    def group_norm(self, *, num_groups, num_channels, eps=_D_M_Sequential_group_norm[2], affine=_D_M_Sequential_group_norm[3]):
+        """The fitted estimator's `group_norm`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_groups : int or float or bool or str or None or tuple or list
+            The channel groups.
+        num_channels : int or float or bool or str or None or tuple or list
+            Channels of the input, divisible by num_groups.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        affine : int or float or bool or str or None or tuple or list, default=True
+            Learn a scale and shift per channel.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_group_norm, None, None, None, _given(_D_M_Sequential_group_norm, (num_groups, num_channels, eps, affine), _K_M_Sequential_group_norm))
+        return self
+
+    def instance_norm1d(self, *, num_features, eps=_D_M_Sequential_instance_norm1d[1], momentum=_D_M_Sequential_instance_norm1d[2], affine=_D_M_Sequential_instance_norm1d[3], track_running_stats=_D_M_Sequential_instance_norm1d[4]):
+        """The fitted estimator's `instance_norm1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Channels of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=False
+            Learn a scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=False
+            Keep running statistics for predict.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_instance_norm1d, None, None, None, _given(_D_M_Sequential_instance_norm1d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm1d))
+        return self
+
+    def instance_norm2d(self, *, num_features, eps=_D_M_Sequential_instance_norm2d[1], momentum=_D_M_Sequential_instance_norm2d[2], affine=_D_M_Sequential_instance_norm2d[3], track_running_stats=_D_M_Sequential_instance_norm2d[4]):
+        """The fitted estimator's `instance_norm2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        num_features : int or float or bool or str or None or tuple or list
+            Channels of the input.
+        eps : int or float or bool or str or None or tuple or list, default=1e-05
+            Added to the variance; positive.
+        momentum : int or float or bool or str or None or tuple or list, default=0.1
+            The running statistics' update weight, in [0, 1].
+        affine : int or float or bool or str or None or tuple or list, default=False
+            Learn a scale and shift.
+        track_running_stats : int or float or bool or str or None or tuple or list, default=False
+            Keep running statistics for predict.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_instance_norm2d, None, None, None, _given(_D_M_Sequential_instance_norm2d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm2d))
+        return self
+
+    def flip(self, *, dims):
+        """The fitted estimator's `flip`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dims : int or float or bool or str or None or tuple or list
+            The axes to reverse, counted with the batch axis (torch.flip's dims).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_flip, None, None, None, _given(_D_M_Sequential_flip, (dims,), _K_M_Sequential_flip))
+        return self
+
+    def afno2d(self, *, hidden_size, num_blocks=_D_M_Sequential_afno2d[1], sparsity_threshold=_D_M_Sequential_afno2d[2], hard_thresholding_fraction=_D_M_Sequential_afno2d[3], hidden_size_factor=_D_M_Sequential_afno2d[4]):
+        """The fitted estimator's `afno2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        hidden_size : int or float or bool or str or None or tuple or list
+            Channels of the input (its last axis).
+        num_blocks : int or float or bool or str or None or tuple or list, default=8
+            Diagonal blocks of the MLP; divides hidden_size.
+        sparsity_threshold : int or float or bool or str or None or tuple or list, default=0.01
+            The soft shrinkage threshold.
+        hard_thresholding_fraction : int or float or bool or str or None or tuple or list, default=1
+            The fraction of modes kept, in [0, 1].
+        hidden_size_factor : int or float or bool or str or None or tuple or list, default=1
+            The MLP's hidden width per block, as a multiple of the block size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_afno2d, None, None, None, _given(_D_M_Sequential_afno2d, (hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor), _K_M_Sequential_afno2d))
+        return self
+
+    def selective_scan(self, *, d_state=_D_M_Sequential_selective_scan[0]):
+        """The fitted estimator's `selective_scan`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        d_state : int or float or bool or str or None or tuple or list, default=16
+            The state size: 4, 8 or 16.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_selective_scan, None, None, None, _given(_D_M_Sequential_selective_scan, (d_state,), _K_M_Sequential_selective_scan))
+        return self
+
+    def ssd_scan(self, *, heads):
+        """The fitted estimator's `ssd_scan`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        heads : int or float or bool or str or None or tuple or list
+            The SSD heads.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_ssd_scan, None, None, None, _given(_D_M_Sequential_ssd_scan, (heads,), _K_M_Sequential_ssd_scan))
+        return self
+
+    def trapezoid_scan(self, *, heads, d_state):
+        """The fitted estimator's `trapezoid_scan`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        heads : int or float or bool or str or None or tuple or list
+            The heads.
+        d_state : int or float or bool or str or None or tuple or list
+            The state size.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_trapezoid_scan, None, None, None, _given(_D_M_Sequential_trapezoid_scan, (heads, d_state), _K_M_Sequential_trapezoid_scan))
+        return self
+
+    def lm_head(self, *, vocab=_D_M_Sequential_lm_head[0], tie=_D_M_Sequential_lm_head[1]):
+        """The fitted estimator's `lm_head`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        vocab : int or float or bool or str or None or tuple or list, default=None
+            The vocabulary size; None with tie takes the embedding's.
+        tie : int or float or bool or str or None or tuple or list, default=None
+            The index of an earlier embedding layer whose table the head reads.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_lm_head, None, None, None, _given(_D_M_Sequential_lm_head, (vocab, tie), _K_M_Sequential_lm_head))
+        return self
+
+    def mamba1_block(self):
+        """The fitted estimator's `mamba1_block`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_mamba1_block, None, None, None, None)
+        return self
+
+    def mamba2_block(self, *, dt_limit=_D_M_Sequential_mamba2_block[0]):
+        """The fitted estimator's `mamba2_block`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        dt_limit : int or float or bool or str or None or tuple or list, default=[0.0, 1e+308]
+            The (lo, hi) clamp of the step size; hi may be inf.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_mamba2_block, None, None, None, _given(_D_M_Sequential_mamba2_block, (dt_limit,), _K_M_Sequential_mamba2_block))
+        return self
+
+    def mamba3_block(self):
+        """The fitted estimator's `mamba3_block`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_mamba3_block, None, None, None, None)
+        return self
+
+    def transformer_block(self, *, n_heads, intermediate_size, n_kv_heads=_D_M_Sequential_transformer_block[2], window=_D_M_Sequential_transformer_block[3], rope_theta=_D_M_Sequential_transformer_block[4], rope_dim=_D_M_Sequential_transformer_block[5], rope_scaling=_D_M_Sequential_transformer_block[6], qkv_bias=_D_M_Sequential_transformer_block[7], o_bias=_D_M_Sequential_transformer_block[8], norm=_D_M_Sequential_transformer_block[9], norm_eps=_D_M_Sequential_transformer_block[10], norm_bias=_D_M_Sequential_transformer_block[11], mlp=_D_M_Sequential_transformer_block[12], mlp_bias=_D_M_Sequential_transformer_block[13], qk_norm=_D_M_Sequential_transformer_block[14], attn_softcap=_D_M_Sequential_transformer_block[15]):
+        """The fitted estimator's `transformer_block`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        n_heads : int or float or bool or str or None or tuple or list
+            The query heads.
+        intermediate_size : int or float or bool or str or None or tuple or list
+            The MLP's hidden width.
+        n_kv_heads : int or float or bool or str or None or tuple or list, default=None
+            The key / value heads; None is n_heads.
+        window : int or float or bool or str or None or tuple or list, default=0
+            A sliding attention window (0: none).
+        rope_theta : int or float or bool or str or None or tuple or list, default=10000.0
+            The rotary base.
+        rope_dim : int or float or bool or str or None or tuple or list, default=None
+            The rotated dimensions of a head; None: all.
+        rope_scaling : int or float or bool or str or None or tuple or list, default=None
+            Must be None (TransformerBlock takes it).
+        qkv_bias : int or float or bool or str or None or tuple or list, default=False
+            A bias on the query, key and value projections.
+        o_bias : int or float or bool or str or None or tuple or list, default=False
+            A bias on the output projection.
+        norm : int or float or bool or str or None or tuple or list, default='rmsnorm'
+            'rmsnorm', 'layernorm' or 'rmsnorm_offset'.
+        norm_eps : int or float or bool or str or None or tuple or list, default=1e-06
+            The norm's epsilon.
+        norm_bias : int or float or bool or str or None or tuple or list, default=False
+            A bias in the norms.
+        mlp : int or float or bool or str or None or tuple or list, default='swiglu'
+            'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'.
+        mlp_bias : int or float or bool or str or None or tuple or list, default=False
+            Biases in the MLP.
+        qk_norm : int or float or bool or str or None or tuple or list, default=False
+            Normalize the queries and keys.
+        attn_softcap : int or float or bool or str or None or tuple or list, default=None
+            Must be None (TransformerBlock takes it).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_transformer_block, None, None, None, _given(_D_M_Sequential_transformer_block, (n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap), _K_M_Sequential_transformer_block))
+        return self
+
+    def moe(self, *, intermediate_size, num_experts=_D_M_Sequential_moe[1], top_k=_D_M_Sequential_moe[2], norm_topk_prob=_D_M_Sequential_moe[3], hidden_act=_D_M_Sequential_moe[4]):
+        """The fitted estimator's `moe`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        intermediate_size : int or float or bool or str or None or tuple or list
+            Each expert's hidden width.
+        num_experts : int or float or bool or str or None or tuple or list, default=8
+            The experts.
+        top_k : int or float or bool or str or None or tuple or list, default=2
+            Experts per token.
+        norm_topk_prob : int or float or bool or str or None or tuple or list, default=True
+            Renormalize the chosen experts' weights.
+        hidden_act : int or float or bool or str or None or tuple or list, default='silu'
+            'silu' only.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_moe, None, None, None, _given(_D_M_Sequential_moe, (intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act), _K_M_Sequential_moe))
+        return self
+
+    def gcn_conv(self, *, out_channels, improved=_D_M_Sequential_gcn_conv[1], add_self_loops=_D_M_Sequential_gcn_conv[2], normalize=_D_M_Sequential_gcn_conv[3], bias=_D_M_Sequential_gcn_conv[4]):
+        """The fitted estimator's `gcn_conv`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        improved : int or float or bool or str or None or tuple or list, default=False
+            Self loops of weight 2.
+        add_self_loops : int or float or bool or str or None or tuple or list, default=True
+            Add self loops.
+        normalize : int or float or bool or str or None or tuple or list, default=True
+            Symmetric degree normalization.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_gcn_conv, None, None, None, _given(_D_M_Sequential_gcn_conv, (out_channels, improved, add_self_loops, normalize, bias), _K_M_Sequential_gcn_conv))
+        return self
+
+    def sage_conv(self, *, out_channels, bias=_D_M_Sequential_sage_conv[1]):
+        """The fitted estimator's `sage_conv`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_sage_conv, None, None, None, _given(_D_M_Sequential_sage_conv, (out_channels, bias), _K_M_Sequential_sage_conv))
+        return self
+
+    def gat_conv(self, *, out_channels, heads=_D_M_Sequential_gat_conv[1], concat=_D_M_Sequential_gat_conv[2], negative_slope=_D_M_Sequential_gat_conv[3], add_self_loops=_D_M_Sequential_gat_conv[4], bias=_D_M_Sequential_gat_conv[5]):
+        """The fitted estimator's `gat_conv`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output per head.
+        heads : int or float or bool or str or None or tuple or list, default=1
+            Attention heads.
+        concat : int or float or bool or str or None or tuple or list, default=True
+            Join the heads (else average them).
+        negative_slope : int or float or bool or str or None or tuple or list, default=0.2
+            The leaky ReLU slope of the attention scores.
+        add_self_loops : int or float or bool or str or None or tuple or list, default=True
+            Add self loops.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_gat_conv, None, None, None, _given(_D_M_Sequential_gat_conv, (out_channels, heads, concat, negative_slope, add_self_loops, bias), _K_M_Sequential_gat_conv))
+        return self
+
+    def gin_conv(self, *, hidden_channels, out_channels, eps=_D_M_Sequential_gin_conv[2]):
+        """The fitted estimator's `gin_conv`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        hidden_channels : int or float or bool or str or None or tuple or list
+            The MLP's hidden width.
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        eps : int or float or bool or str or None or tuple or list, default=0.0
+            The weight of the node's own features beyond 1.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_gin_conv, None, None, None, _given(_D_M_Sequential_gin_conv, (hidden_channels, out_channels, eps), _K_M_Sequential_gin_conv))
+        return self
+
+    def spectral_conv1d(self, *, out_channels, modes):
+        """The fitted estimator's `spectral_conv1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        modes : int or float or bool or str or None or tuple or list
+            The Fourier modes kept.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_spectral_conv1d, None, None, None, _given(_D_M_Sequential_spectral_conv1d, (out_channels, modes), _K_M_Sequential_spectral_conv1d))
+        return self
+
+    def gated(self, gate, up):
+        """The fitted estimator's `gated`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        gate : estimator
+            The gate's layers.
+        up : estimator
+            The up path's layers.
+        """
+        return self._admit(_M_Sequential_gated, (gate, up), _D_M_Sequential_gated, _S_M_Sequential_gated, ())
+
+    def multihead_attention(self, *, embed_dim, num_heads, dropout=_D_M_Sequential_multihead_attention[2], bias=_D_M_Sequential_multihead_attention[3], add_bias_kv=_D_M_Sequential_multihead_attention[4], add_zero_attn=_D_M_Sequential_multihead_attention[5], kdim=_D_M_Sequential_multihead_attention[6], vdim=_D_M_Sequential_multihead_attention[7], batch_first=_D_M_Sequential_multihead_attention[8], source=_D_M_Sequential_multihead_attention[9], is_causal=_D_M_Sequential_multihead_attention[10], attn_mask=_D_M_Sequential_multihead_attention[11], key_padding_mask=_D_M_Sequential_multihead_attention[12]):
+        """The fitted estimator's `multihead_attention`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        embed_dim : int or float or bool or str or None or tuple or list
+            The model width.
+        num_heads : int or float or bool or str or None or tuple or list
+            The heads; divides embed_dim.
+        dropout : int or float or bool or str or None or tuple or list, default=0.0
+            Dropout on the attention weights.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Biases on the projections.
+        add_bias_kv : int or float or bool or str or None or tuple or list, default=False
+            Must be False.
+        add_zero_attn : int or float or bool or str or None or tuple or list, default=False
+            Must be False.
+        kdim : int or float or bool or str or None or tuple or list, default=None
+            The keys' width (with source).
+        vdim : int or float or bool or str or None or tuple or list, default=None
+            The values' width, equal to kdim.
+        batch_first : int or float or bool or str or None or tuple or list, default=True
+            Must be True.
+        source : int or float or bool or str or None or tuple or list, default=None
+            The earlier layer the keys and values read (None: self-attention).
+        is_causal : int or float or bool or str or None or tuple or list, default=False
+            Mask the future positions.
+        attn_mask : int or float or bool or str or None or tuple or list, default=None
+            None or 'causal'.
+        key_padding_mask : int or float or bool or str or None or tuple or list, default=False
+            Mask the padded keys (the fit's lengths).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_multihead_attention, None, None, None, _given(_D_M_Sequential_multihead_attention, (embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask), _K_M_Sequential_multihead_attention))
+        return self
+
+    def positional_encoding(self, *, d_model, dropout=_D_M_Sequential_positional_encoding[1], max_len=_D_M_Sequential_positional_encoding[2]):
+        """The fitted estimator's `positional_encoding`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        d_model : int or float or bool or str or None or tuple or list
+            The model width; even.
+        dropout : int or float or bool or str or None or tuple or list, default=0.1
+            Dropout after the encoding.
+        max_len : int or float or bool or str or None or tuple or list, default=5000
+            The longest sequence, at most 8192.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_positional_encoding, None, None, None, _given(_D_M_Sequential_positional_encoding, (d_model, dropout, max_len), _K_M_Sequential_positional_encoding))
+        return self
+
+    def transformer_encoder_layer(self, *, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_encoder_layer[2], dropout=_D_M_Sequential_transformer_encoder_layer[3], activation=_D_M_Sequential_transformer_encoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_encoder_layer[5], batch_first=_D_M_Sequential_transformer_encoder_layer[6], norm_first=_D_M_Sequential_transformer_encoder_layer[7], bias=_D_M_Sequential_transformer_encoder_layer[8], is_causal=_D_M_Sequential_transformer_encoder_layer[9], key_padding_mask=_D_M_Sequential_transformer_encoder_layer[10]):
+        """The fitted estimator's `transformer_encoder_layer`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        d_model : int or float or bool or str or None or tuple or list
+            The model width.
+        nhead : int or float or bool or str or None or tuple or list
+            The heads; divides d_model.
+        dim_feedforward : int or float or bool or str or None or tuple or list, default=2048
+            The feed-forward width.
+        dropout : int or float or bool or str or None or tuple or list, default=0.1
+            Dropout.
+        activation : int or float or bool or str or None or tuple or list, default='relu'
+            'relu' or 'gelu'.
+        layer_norm_eps : int or float or bool or str or None or tuple or list, default=1e-05
+            The norms' epsilon.
+        batch_first : int or float or bool or str or None or tuple or list, default=True
+            Must be True.
+        norm_first : int or float or bool or str or None or tuple or list, default=False
+            Normalize before each block (pre-norm).
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Must be True.
+        is_causal : int or float or bool or str or None or tuple or list, default=False
+            Mask the future positions.
+        key_padding_mask : int or float or bool or str or None or tuple or list, default=False
+            Mask the padded keys.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_transformer_encoder_layer, None, None, None, _given(_D_M_Sequential_transformer_encoder_layer, (d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask), _K_M_Sequential_transformer_encoder_layer))
+        return self
+
+    def transformer_decoder_layer(self, *, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_decoder_layer[2], dropout=_D_M_Sequential_transformer_decoder_layer[3], activation=_D_M_Sequential_transformer_decoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_decoder_layer[5], batch_first=_D_M_Sequential_transformer_decoder_layer[6], norm_first=_D_M_Sequential_transformer_decoder_layer[7], bias=_D_M_Sequential_transformer_decoder_layer[8], memory=_D_M_Sequential_transformer_decoder_layer[9], tgt_is_causal=_D_M_Sequential_transformer_decoder_layer[10], tgt_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[11], memory_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[12]):
+        """The fitted estimator's `transformer_decoder_layer`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        d_model : int or float or bool or str or None or tuple or list
+            The model width.
+        nhead : int or float or bool or str or None or tuple or list
+            The heads; divides d_model.
+        dim_feedforward : int or float or bool or str or None or tuple or list, default=2048
+            The feed-forward width.
+        dropout : int or float or bool or str or None or tuple or list, default=0.1
+            Dropout.
+        activation : int or float or bool or str or None or tuple or list, default='relu'
+            'relu' or 'gelu'.
+        layer_norm_eps : int or float or bool or str or None or tuple or list, default=1e-05
+            The norms' epsilon.
+        batch_first : int or float or bool or str or None or tuple or list, default=True
+            Must be True.
+        norm_first : int or float or bool or str or None or tuple or list, default=False
+            Normalize before each block (pre-norm).
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Must be True.
+        memory : int or float or bool or str or None or tuple or list, default=None
+            The earlier layer the cross-attention reads (None: set by transformer_decoder).
+        tgt_is_causal : int or float or bool or str or None or tuple or list, default=False
+            Mask the future positions of the self-attention.
+        tgt_key_padding_mask : int or float or bool or str or None or tuple or list, default=False
+            Mask the padded keys of the self-attention.
+        memory_key_padding_mask : int or float or bool or str or None or tuple or list, default=False
+            Mask the padded keys of the cross-attention.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_transformer_decoder_layer, None, None, None, _given(_D_M_Sequential_transformer_decoder_layer, (d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, memory, tgt_is_causal, tgt_key_padding_mask, memory_key_padding_mask), _K_M_Sequential_transformer_decoder_layer))
+        return self
+
+    def transformer_encoder(self, encoder_layer, num_layers, norm=_D_M_Sequential_transformer_encoder[2]):
+        """The fitted estimator's `transformer_encoder`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        encoder_layer : estimator
+            A Sequential holding one transformer_encoder_layer.
+        num_layers : int
+            How many copies to stack.
+        norm : estimator or None, default=None
+            Layers added after the stack (a final layer_norm).
+        """
+        return self._admit(_M_Sequential_transformer_encoder, (encoder_layer, num_layers, norm), _D_M_Sequential_transformer_encoder, _S_M_Sequential_transformer_encoder, ())
+
+    def transformer_decoder(self, decoder_layer, num_layers, memory, norm=_D_M_Sequential_transformer_decoder[3]):
+        """The fitted estimator's `transformer_decoder`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        decoder_layer : estimator
+            A Sequential holding one transformer_decoder_layer built without memory.
+        num_layers : int
+            How many copies to stack.
+        memory : int or None
+            The layer index (or -1, the model input) the cross-attention reads.
+        norm : estimator or None, default=None
+            Layers added after the stack.
+        """
+        return self._admit(_M_Sequential_transformer_decoder, (decoder_layer, num_layers, memory, norm), _D_M_Sequential_transformer_decoder, _S_M_Sequential_transformer_decoder, ())
+
+    def conv_transpose1d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose1d[2], padding=_D_M_Sequential_conv_transpose1d[3], output_padding=_D_M_Sequential_conv_transpose1d[4], groups=_D_M_Sequential_conv_transpose1d[5], bias=_D_M_Sequential_conv_transpose1d[6], dilation=_D_M_Sequential_conv_transpose1d[7]):
+        """The fitted estimator's `conv_transpose1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The window.
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step between the input positions in the output.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Positions removed at both ends of the output.
+        output_padding : int or float or bool or str or None or tuple or list, default=0
+            Positions added at the end, smaller than the stride.
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups; divides out_channels.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+        dilation : int or float or bool or str or None or tuple or list, default=1
+            The spacing between kernel taps.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv_transpose1d, None, None, None, _given(_D_M_Sequential_conv_transpose1d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose1d))
+        return self
+
+    def conv_transpose2d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose2d[2], padding=_D_M_Sequential_conv_transpose2d[3], output_padding=_D_M_Sequential_conv_transpose2d[4], groups=_D_M_Sequential_conv_transpose2d[5], bias=_D_M_Sequential_conv_transpose2d[6], dilation=_D_M_Sequential_conv_transpose2d[7]):
+        """The fitted estimator's `conv_transpose2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        out_channels : int or float or bool or str or None or tuple or list
+            Channels of the output.
+        kernel_size : int or float or bool or str or None or tuple or list
+            The square window.
+        stride : int or float or bool or str or None or tuple or list, default=1
+            The step between the input positions in the output.
+        padding : int or float or bool or str or None or tuple or list, default=0
+            Positions removed at both ends of each output axis.
+        output_padding : int or float or bool or str or None or tuple or list, default=0
+            Positions added at the end of each axis, smaller than the stride.
+        groups : int or float or bool or str or None or tuple or list, default=1
+            Channel groups; divides out_channels.
+        bias : int or float or bool or str or None or tuple or list, default=True
+            Add a learned bias per output channel.
+        dilation : int or float or bool or str or None or tuple or list, default=1
+            The spacing between kernel taps.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_conv_transpose2d, None, None, None, _given(_D_M_Sequential_conv_transpose2d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose2d))
+        return self
+
+    def adaptive_avg_pool2d(self, *, output_size):
+        """The fitted estimator's `adaptive_avg_pool2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        output_size : int or float or bool or str or None or tuple or list
+            The output size: an integer or (height, width).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_adaptive_avg_pool2d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool2d, (output_size,), _K_M_Sequential_adaptive_avg_pool2d))
+        return self
+
+    def adaptive_max_pool2d(self, *, output_size):
+        """The fitted estimator's `adaptive_max_pool2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        output_size : int or float or bool or str or None or tuple or list
+            The output size: an integer or (height, width).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_adaptive_max_pool2d, None, None, None, _given(_D_M_Sequential_adaptive_max_pool2d, (output_size,), _K_M_Sequential_adaptive_max_pool2d))
+        return self
+
+    def adaptive_max_pool1d(self, *, output_size):
+        """The fitted estimator's `adaptive_max_pool1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        output_size : int or float or bool or str or None or tuple or list
+            The output length.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_adaptive_max_pool1d, None, None, None, _given(_D_M_Sequential_adaptive_max_pool1d, (output_size,), _K_M_Sequential_adaptive_max_pool1d))
+        return self
+
+    def global_max_pool(self):
+        """The fitted estimator's `global_max_pool`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_global_max_pool, None, None, None, None)
+        return self
+
+    def zero_pad1d(self, *, padding):
+        """The fitted estimator's `zero_pad1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right); negative crops.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_zero_pad1d, None, None, None, _given(_D_M_Sequential_zero_pad1d, (padding,), _K_M_Sequential_zero_pad1d))
+        return self
+
+    def zero_pad2d(self, *, padding):
+        """The fitted estimator's `zero_pad2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right, top, bottom); negative crops.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_zero_pad2d, None, None, None, _given(_D_M_Sequential_zero_pad2d, (padding,), _K_M_Sequential_zero_pad2d))
+        return self
+
+    def constant_pad1d(self, *, padding, value):
+        """The fitted estimator's `constant_pad1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right); negative crops.
+        value : int or float or bool or str or None or tuple or list
+            The padding's value.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_constant_pad1d, None, None, None, _given(_D_M_Sequential_constant_pad1d, (padding, value), _K_M_Sequential_constant_pad1d))
+        return self
+
+    def constant_pad2d(self, *, padding, value):
+        """The fitted estimator's `constant_pad2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right, top, bottom); negative crops.
+        value : int or float or bool or str or None or tuple or list
+            The padding's value.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_constant_pad2d, None, None, None, _given(_D_M_Sequential_constant_pad2d, (padding, value), _K_M_Sequential_constant_pad2d))
+        return self
+
+    def reflection_pad1d(self, *, padding):
+        """The fitted estimator's `reflection_pad1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_reflection_pad1d, None, None, None, _given(_D_M_Sequential_reflection_pad1d, (padding,), _K_M_Sequential_reflection_pad1d))
+        return self
+
+    def reflection_pad2d(self, *, padding):
+        """The fitted estimator's `reflection_pad2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right, top, bottom).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_reflection_pad2d, None, None, None, _given(_D_M_Sequential_reflection_pad2d, (padding,), _K_M_Sequential_reflection_pad2d))
+        return self
+
+    def replication_pad1d(self, *, padding):
+        """The fitted estimator's `replication_pad1d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_replication_pad1d, None, None, None, _given(_D_M_Sequential_replication_pad1d, (padding,), _K_M_Sequential_replication_pad1d))
+        return self
+
+    def replication_pad2d(self, *, padding):
+        """The fitted estimator's `replication_pad2d`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        padding : int or float or bool or str or None or tuple or list
+            An integer or (left, right, top, bottom).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_replication_pad2d, None, None, None, _given(_D_M_Sequential_replication_pad2d, (padding,), _K_M_Sequential_replication_pad2d))
+        return self
+
+    def upsample(self, *, size=_D_M_Sequential_upsample[0], scale_factor=_D_M_Sequential_upsample[1], mode=_D_M_Sequential_upsample[2], align_corners=_D_M_Sequential_upsample[3]):
+        """The fitted estimator's `upsample`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        size : int or float or bool or str or None or tuple or list, default=None
+            The output size: an integer or (height, width) (or (length,)).
+        scale_factor : int or float or bool or str or None or tuple or list, default=None
+            One factor for every axis; give either size or scale_factor.
+        mode : int or float or bool or str or None or tuple or list, default='nearest'
+            'nearest', 'linear', 'bilinear' or 'trilinear'.
+        align_corners : int or float or bool or str or None or tuple or list, default=None
+            With a linear mode: align the corner positions.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_upsample, None, None, None, _given(_D_M_Sequential_upsample, (size, scale_factor, mode, align_corners), _K_M_Sequential_upsample))
+        return self
+
+    def pixel_shuffle(self, *, upscale_factor):
+        """The fitted estimator's `pixel_shuffle`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        upscale_factor : int or float or bool or str or None or tuple or list
+            The factor of each spatial axis.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_pixel_shuffle, None, None, None, _given(_D_M_Sequential_pixel_shuffle, (upscale_factor,), _K_M_Sequential_pixel_shuffle))
+        return self
+
+    def pixel_unshuffle(self, *, downscale_factor):
+        """The fitted estimator's `pixel_unshuffle`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        downscale_factor : int or float or bool or str or None or tuple or list
+            The factor of each spatial axis.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_pixel_unshuffle, None, None, None, _given(_D_M_Sequential_pixel_unshuffle, (downscale_factor,), _K_M_Sequential_pixel_unshuffle))
+        return self
+
+    def layers(self):
+        """The fitted estimator's `layers`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        records
+        """
+        return self._named(_M_Sequential_layers, None, None, None, None)
+
+    def compile(self, *, loss=_D_M_Sequential_compile[0], optimizer=_D_M_Sequential_compile[1], lr=_D_M_Sequential_compile[2], momentum=_D_M_Sequential_compile[3], nesterov=_D_M_Sequential_compile[4], beta1=_D_M_Sequential_compile[5], beta2=_D_M_Sequential_compile[6], eps=_D_M_Sequential_compile[7], weight_decay=_D_M_Sequential_compile[8], schedule=_D_M_Sequential_compile[9], step_size=_D_M_Sequential_compile[10], gamma=_D_M_Sequential_compile[11], huber_delta=_D_M_Sequential_compile[12], tol=_D_M_Sequential_compile[13], n_iter_no_change=_D_M_Sequential_compile[14], reduction=_D_M_Sequential_compile[15], pos_weight=_D_M_Sequential_compile[16], beta=_D_M_Sequential_compile[17], blank=_D_M_Sequential_compile[18], zero_infinity=_D_M_Sequential_compile[19], alpha=_D_M_Sequential_compile[20], centered=_D_M_Sequential_compile[21], lr_decay=_D_M_Sequential_compile[22], initial_accumulator_value=_D_M_Sequential_compile[23], max_grad_norm=_D_M_Sequential_compile[24], trust_clip=_D_M_Sequential_compile[25], always_adapt=_D_M_Sequential_compile[26], milestones=_D_M_Sequential_compile[27], T_max=_D_M_Sequential_compile[28], eta_min=_D_M_Sequential_compile[29], T_0=_D_M_Sequential_compile[30], T_mult=_D_M_Sequential_compile[31], warmup_steps=_D_M_Sequential_compile[32], total_steps=_D_M_Sequential_compile[33], pct_start=_D_M_Sequential_compile[34], anneal_strategy=_D_M_Sequential_compile[35], div_factor=_D_M_Sequential_compile[36], final_div_factor=_D_M_Sequential_compile[37], three_phase=_D_M_Sequential_compile[38], factor=_D_M_Sequential_compile[39], patience=_D_M_Sequential_compile[40], threshold=_D_M_Sequential_compile[41], cooldown=_D_M_Sequential_compile[42], min_lr=_D_M_Sequential_compile[43], cycle_momentum=_D_M_Sequential_compile[44], param_groups=_D_M_Sequential_compile[45], no_decay=_D_M_Sequential_compile[46], start_factor=_D_M_Sequential_compile[47], end_factor=_D_M_Sequential_compile[48], total_iters=_D_M_Sequential_compile[49], power=_D_M_Sequential_compile[50], base_lr=_D_M_Sequential_compile[51], max_lr=_D_M_Sequential_compile[52], step_size_up=_D_M_Sequential_compile[53], step_size_down=_D_M_Sequential_compile[54], mode=_D_M_Sequential_compile[55], scale_fn=_D_M_Sequential_compile[56], scale_mode=_D_M_Sequential_compile[57], momentum_decay=_D_M_Sequential_compile[58], decoupled_weight_decay=_D_M_Sequential_compile[59], rho=_D_M_Sequential_compile[60], clip_grad_value=_D_M_Sequential_compile[61], accumulation_steps=_D_M_Sequential_compile[62], log_input=_D_M_Sequential_compile[63], full=_D_M_Sequential_compile[64], margin=_D_M_Sequential_compile[65], ignore_index=_D_M_Sequential_compile[66], p=_D_M_Sequential_compile[67]):
+        """The fitted estimator's `compile`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        loss : int or float or bool or str or None or tuple or list, default='mse'
+            The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1',
+            'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin',
+            'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'.
+        optimizer : int or float or bool or str or None or tuple or list, default='adam'
+            'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam',
+            'radam' or 'adadelta'.
+        lr : int or float or bool or str or None or tuple or list, default=0.001
+            The learning rate.
+        momentum : int or float or bool or str or None or tuple or list, default=None
+            'momentum' and 'rmsprop': the momentum (None: 0.9 and 0).
+        nesterov : int or float or bool or str or None or tuple or list, default=False
+            'momentum': Nesterov momentum.
+        beta1 : int or float or bool or str or None or tuple or list, default=0.9
+            Adam's first-moment decay.
+        beta2 : int or float or bool or str or None or tuple or list, default=0.999
+            Adam's second-moment decay.
+        eps : int or float or bool or str or None or tuple or list, default=None
+            The optimizer's epsilon; None is its PyTorch default.
+        weight_decay : int or float or bool or str or None or tuple or list, default=None
+            Weight decay; None is the optimizer's default.
+        schedule : int or float or bool or str or None or tuple or list, default='constant'
+            The learning-rate schedule.
+        step_size : int or float or bool or str or None or tuple or list, default=1
+            'step': epochs between decays.
+        gamma : int or float or bool or str or None or tuple or list, default=None
+            The decay factor (None: 0.1).
+        huber_delta : int or float or bool or str or None or tuple or list, default=1.0
+            'huber': the delta.
+        tol : int or float or bool or str or None or tuple or list, default=0.0001
+            Early stopping's improvement threshold.
+        n_iter_no_change : int or float or bool or str or None or tuple or list, default=0
+            Epochs without improvement before stopping (0: never).
+        reduction : int or float or bool or str or None or tuple or list, default='mean'
+            'mean', 'sum' or 'batchmean'.
+        pos_weight : int or float or bool or str or None or tuple or list, default=1.0
+            'bce_with_logits': the positive class weight.
+        beta : int or float or bool or str or None or tuple or list, default=1.0
+            'smooth_l1': the beta.
+        blank : int or float or bool or str or None or tuple or list, default=0
+            'ctc': the blank class.
+        zero_infinity : int or float or bool or str or None or tuple or list, default=False
+            'ctc': zero the infinite losses.
+        alpha : int or float or bool or str or None or tuple or list, default=0.99
+            'rmsprop': the smoothing constant.
+        centered : int or float or bool or str or None or tuple or list, default=False
+            'rmsprop': centered.
+        lr_decay : int or float or bool or str or None or tuple or list, default=0.0
+            'adagrad': the learning-rate decay.
+        initial_accumulator_value : int or float or bool or str or None or tuple or list, default=0.0
+            'adagrad': the accumulators' start.
+        max_grad_norm : int or float or bool or str or None or tuple or list, default='auto'
+            The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise.
+        trust_clip : int or float or bool or str or None or tuple or list, default=False
+            'lamb': clip the trust ratio.
+        always_adapt : int or float or bool or str or None or tuple or list, default=False
+            'lamb': adapt every parameter.
+        milestones : int or float or bool or str or None or tuple or list, default=None
+            'multi_step': 1 to 8 rising epochs.
+        T_max : int or float or bool or str or None or tuple or list, default=None
+            'cosine': the epochs of one half cycle.
+        eta_min : int or float or bool or str or None or tuple or list, default=0.0
+            The schedule's lowest rate.
+        T_0 : int or float or bool or str or None or tuple or list, default=None
+            'cosine_warm_restarts': the first cycle's epochs.
+        T_mult : int or float or bool or str or None or tuple or list, default=1
+            'cosine_warm_restarts': the cycle growth.
+        warmup_steps : int or float or bool or str or None or tuple or list, default=0
+            The warmup's optimizer steps.
+        total_steps : int or float or bool or str or None or tuple or list, default=None
+            The schedule's optimizer steps.
+        pct_start : int or float or bool or str or None or tuple or list, default=0.3
+            'one_cycle': the rising fraction.
+        anneal_strategy : int or float or bool or str or None or tuple or list, default='cos'
+            'one_cycle': 'cos' or 'linear'.
+        div_factor : int or float or bool or str or None or tuple or list, default=25.0
+            'one_cycle': the initial rate's divisor.
+        final_div_factor : int or float or bool or str or None or tuple or list, default=10000.0
+            'one_cycle': the final rate's divisor.
+        three_phase : int or float or bool or str or None or tuple or list, default=False
+            'one_cycle': three phases.
+        factor : int or float or bool or str or None or tuple or list, default=None
+            'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3).
+        patience : int or float or bool or str or None or tuple or list, default=10
+            'reduce_on_plateau': epochs without improvement.
+        threshold : int or float or bool or str or None or tuple or list, default=0.0001
+            'reduce_on_plateau': the improvement threshold.
+        cooldown : int or float or bool or str or None or tuple or list, default=0
+            'reduce_on_plateau': epochs after a reduction.
+        min_lr : int or float or bool or str or None or tuple or list, default=0.0
+            'reduce_on_plateau': the lowest rate.
+        cycle_momentum : int or float or bool or str or None or tuple or list, default=True
+            'one_cycle' and 'cyclic': must be False (the rate only cycles).
+        param_groups : list or None, default=None
+            Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with
+            'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's
+            own settings.
+        no_decay : str or list or None, default=None
+            Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.
+        start_factor : int or float or bool or str or None or tuple or list, default=0.3333333333333333
+            'linear': the first factor.
+        end_factor : int or float or bool or str or None or tuple or list, default=1.0
+            'linear': the last factor.
+        total_iters : int or float or bool or str or None or tuple or list, default=5
+            'linear', 'constant_factor', 'polynomial': the epochs.
+        power : int or float or bool or str or None or tuple or list, default=1.0
+            'polynomial': the exponent.
+        base_lr : int or float or bool or str or None or tuple or list, default=None
+            'cyclic': the lower rate (None: lr).
+        max_lr : int or float or bool or str or None or tuple or list, default=None
+            'cyclic': the upper rate.
+        step_size_up : int or float or bool or str or None or tuple or list, default=2000
+            'cyclic': optimizer steps up.
+        step_size_down : int or float or bool or str or None or tuple or list, default=None
+            'cyclic': optimizer steps down (None: step_size_up).
+        mode : int or float or bool or str or None or tuple or list, default='triangular'
+            'cyclic': 'triangular', 'triangular2' or 'exp_range'.
+        scale_fn : int or float or bool or str or None or tuple or list, default=None
+            'cyclic': must be None (a Python function cannot run in a fit).
+        scale_mode : int or float or bool or str or None or tuple or list, default='cycle'
+            'cyclic': 'cycle' or 'iterations'.
+        momentum_decay : int or float or bool or str or None or tuple or list, default=0.004
+            'nadam': the momentum decay.
+        decoupled_weight_decay : int or float or bool or str or None or tuple or list, default=False
+            'nadam' and 'radam': AdamW-style weight decay.
+        rho : int or float or bool or str or None or tuple or list, default=0.9
+            'adadelta': the running averages' decay.
+        clip_grad_value : int or float or bool or str or None or tuple or list, default=None
+            Clip every gradient value to this bound.
+        accumulation_steps : int or float or bool or str or None or tuple or list, default=1
+            Batches whose gradients are summed per optimizer step.
+        log_input : int or float or bool or str or None or tuple or list, default=True
+            'poisson_nll': the input is a log rate.
+        full : int or float or bool or str or None or tuple or list, default=False
+            'poisson_nll': add the Stirling term.
+        margin : int or float or bool or str or None or tuple or list, default=1.0
+            'hinge_embedding' and 'multi_margin': the margin.
+        ignore_index : int or float or bool or str or None or tuple or list, default=None
+            'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing.
+        p : int or float or bool or str or None or tuple or list, default=1
+            'multi_margin': 1 or 2.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_compile, None, None, None, _given(_D_M_Sequential_compile, (loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p), _K_M_Sequential_compile))
+        return self
+
+    def fit(self, X=None, y=None, *, lengths=None, target_lengths=None, graph=None, graph_weight=None, validation_data=None, epochs=_D_M_Sequential_fit[0], batch_size=_D_M_Sequential_fit[1], shuffle=_D_M_Sequential_fit[2], seed=_D_M_Sequential_fit[3], resume=_D_M_Sequential_fit[4], restore_best_weights=_D_M_Sequential_fit[5], source=_D_M_Sequential_fit[6], steps=_D_M_Sequential_fit[7]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        epochs : int, default=10
+            Passes over the training data.
+        batch_size : int or None, default=None
+            Samples per optimizer step (None: 32, or the earlier fit's with resume).
+        shuffle : bool or None, default=None
+            Shuffle every epoch (None: True, or the earlier fit's with resume).
+        seed : int, default=0
+            The seed of the initial weights, the shuffles and dropout.
+        resume : bool, default=False
+            Continue the earlier fit (its parameters, optimizer state and schedule position).
+        restore_best_weights : bool, default=False
+            Keep the parameters of the best validation epoch (needs validation_data).
+        source : estimator or None, default=None
+            A BatchSource streaming the training data (X and y None).
+        steps : int or None, default=None
+            With source: train at most this many batches in this call.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_Sequential_fit, X, y, None, _with_arrays(_given(_D_M_Sequential_fit, (epochs, batch_size, shuffle, seed, resume, restore_best_weights, source, steps), _K_M_Sequential_fit), (('lengths', lengths), ('target_lengths', target_lengths), ('graph', graph), ('graph_weight', graph_weight), ('validation_data', validation_data),)))
+
+    def add(self, *, kind):
+        """The fitted estimator's `add`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        kind : str or estimator or int or float or bool or None or tuple or list
+            A layer name or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_Sequential_add, None, None, None, _given(_D_M_Sequential_add, (kind,), _K_M_Sequential_add))
+        return self
+
+    def train_step(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_step[0]):
+        """The fitted estimator's `train_step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        y : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        seed : int, default=0
+            Seed of the initialization and the dropout masks when the model has no training state yet.
+        """
+        return self._admit(_M_Sequential_train_step, (seed,), _D_M_Sequential_train_step, _S_M_Sequential_train_step, (X, y, lengths, target_lengths))
+
+    def train_steps(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_steps[0]):
+        """The fitted estimator's `train_steps`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        y : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        seed : int, default=0
+            As train_step.
+        """
+        return self._admit(_M_Sequential_train_steps, (seed,), _D_M_Sequential_train_steps, _S_M_Sequential_train_steps, (X, y, lengths, target_lengths))
+
+    def loss_and_grads(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_loss_and_grads[0]):
+        """The fitted estimator's `loss_and_grads`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        y : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        seed : int, default=0
+            As train_step.
+        """
+        return self._admit(_M_Sequential_loss_and_grads, (seed,), _D_M_Sequential_loss_and_grads, _S_M_Sequential_loss_and_grads, (X, y, lengths, target_lengths))
+
+    def apply_gradients(self, grads):
+        """The fitted estimator's `apply_gradients`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        grads : array (F32/F64/F16)
+        """
+        return self._admit(_M_Sequential_apply_gradients, (), _D_M_Sequential_apply_gradients, _S_M_Sequential_apply_gradients, (grads,))
+
+    def forward(self, X, lengths=None):
+        """The fitted estimator's `forward`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        """
+        return self._admit(_M_Sequential_forward, (), _D_M_Sequential_forward, _S_M_Sequential_forward, (X, lengths))
+
+    def evaluate(self, X, y, lengths=None, target_lengths=None):
+        """The fitted estimator's `evaluate`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        y : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        """
+        return self._admit(_M_Sequential_evaluate, (), _D_M_Sequential_evaluate, _S_M_Sequential_evaluate, (X, y, lengths, target_lengths))
+
+    def next_tokens(self, X, lengths=None):
+        """The fitted estimator's `next_tokens`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
+        """
+        return self._admit(_M_Sequential_next_tokens, (), _D_M_Sequential_next_tokens, _S_M_Sequential_next_tokens, (X, lengths))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+        """
+        return self._admit(_M_Sequential_state_dict, (), _D_M_Sequential_state_dict, _S_M_Sequential_state_dict, ())
+
+    def load_state_dict(self, state_dict, state=_D_M_Sequential_load_state_dict[0], *, source=_D_M_Sequential_load_state_dict[1], names=_D_M_Sequential_load_state_dict[2], prefix=_D_M_Sequential_load_state_dict[3], strict=_D_M_Sequential_load_state_dict[4]):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state_dict : dict of arrays
+            The arrays by name (state).
+        state : str or None, default=None
+            The path of a .safetensors file or checkpoint directory; None when the tensors are the call's named
+            arrays.
+        source : str or None, default=None
+            'torch' for a mapping, 'safetensors' for a path; None takes it from state.
+        names : dict or None, default=None
+            Layers whose tensors are named differently. The C form maps each name to its layer index ({name: index}:
+            a C dict maps texts to numbers); the Python adapter inverts Python's {index: name}.
+        prefix : str, default=''
+            Put in front of every name.
+        strict : bool, default=True
+            Refuse a source holding tensors the model does not use.
+        """
+        return self._admit(_M_Sequential_load_state_dict, (state, source, names, prefix, strict), _D_M_Sequential_load_state_dict, _S_M_Sequential_load_state_dict, state_dict)
+
+    def parameters(self):
+        """The fitted estimator's `parameters`: the core runs it and returns its output.
+        """
+        return self._admit(_M_Sequential_parameters, (), _D_M_Sequential_parameters, _S_M_Sequential_parameters, ())
+
+    def named_parameters(self):
+        """The fitted estimator's `named_parameters`: the core runs it and returns its output.
+        """
+        return self._admit(_M_Sequential_named_parameters, (), _D_M_Sequential_named_parameters, _S_M_Sequential_named_parameters, ())
+
+    def to(self, device=_D_M_Sequential_to[0], dtype=_D_M_Sequential_to[1]):
+        """The fitted estimator's `to`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        device : str or None, default=None
+            The library's own device (or None) keeps the model; another column's is refused naming the library that
+            serves it.
+        dtype : str or None, default=None
+            float32 only.
+        """
+        return self._admit(_M_Sequential_to, (device, dtype), _D_M_Sequential_to, _S_M_Sequential_to, ())
+
+    def save_checkpoint(self, path):
+        """The fitted estimator's `save_checkpoint`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+            Destination file.
+        """
+        return self._admit(_M_Sequential_save_checkpoint, (path,), _D_M_Sequential_save_checkpoint, _S_M_Sequential_save_checkpoint, ())
+
+    def export(self, path):
+        """The fitted estimator's `export`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+            Destination file.
+        """
+        return self._admit(_M_Sequential_export, (path,), _D_M_Sequential_export, _S_M_Sequential_export, ())
+
+    def sliding_window_inference(self, X, roi_size=_D_M_Sequential_sliding_window_inference[0], sw_batch_size=_D_M_Sequential_sliding_window_inference[1], overlap=_D_M_Sequential_sliding_window_inference[2], mode=_D_M_Sequential_sliding_window_inference[3], sigma_scale=_D_M_Sequential_sliding_window_inference[4], padding_mode=_D_M_Sequential_sliding_window_inference[5], cval=_D_M_Sequential_sliding_window_inference[6], roi_weight_map=None, mirror_axes=_D_M_Sequential_sliding_window_inference[7], dtype=_D_M_Sequential_sliding_window_inference[8], *, progress=_D_M_Sequential_sliding_window_inference[9], process_fn=_D_M_Sequential_sliding_window_inference[10], buffer_steps=_D_M_Sequential_sliding_window_inference[11], with_coord=_D_M_Sequential_sliding_window_inference[12], sw_device=_D_M_Sequential_sliding_window_inference[13], device=_D_M_Sequential_sliding_window_inference[14], buffer_dim=_D_M_Sequential_sliding_window_inference[15]):
+        """The fitted estimator's `sliding_window_inference`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array (F32/F64/I32/I64/U8/U32/I8/F16)
+        roi_weight_map : array (F32/F64/F16), optional
+        roi_size : int or tuple or None, default=None
+            The window (it must equal the model's); None takes it.
+        sw_batch_size : int, default=4
+            The windows predicted together.
+        overlap : float or tuple, default=0.25
+            The fraction of a window shared with the next one, per axis.
+        mode : str, default='constant'
+            'constant' or 'gaussian' importance.
+        sigma_scale : float or tuple, default=0.125
+            The Gaussian's standard deviation as a fraction of the window.
+        padding_mode : str, default='constant'
+            'constant', 'reflect', 'replicate' or 'circular'.
+        cval : float, default=0.0
+            The value of 'constant' padding.
+        mirror_axes : int or tuple or None, default=None
+            Spatial axes to mirror for test-time augmentation.
+        dtype : str, default='float32'
+            'float32', 'float16' or 'half'.
+        progress : bool, default=False
+            Only False.
+        process_fn : None, default=None
+            Only None (no Python runs inside the call).
+        buffer_steps : None, default=None
+            Only None.
+        with_coord : bool, default=False
+            Only False.
+        sw_device : None, default=None
+            Only None.
+        device : None, default=None
+            Only None.
+        buffer_dim : int, default=-1
+            Read only with buffer_steps.
+        """
+        return self._admit(_M_Sequential_sliding_window_inference, (roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim), _D_M_Sequential_sliding_window_inference, _S_M_Sequential_sliding_window_inference, (X, roi_weight_map))
+
+    params_ = _Attribute('params_', 1, -1, 'All trained parameters as one flat vector, layers in order.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Mean training loss of every epoch.')
+    optimizer_m_ = _Attribute('optimizer_m_', 1, -1, "The optimizer's first-moment state, laid out as params_.")
+    optimizer_v_ = _Attribute('optimizer_v_', 1, -1, "The optimizer's second-moment state, laid out as params_.")
+    optimizer_w_ = _Attribute('optimizer_w_', 1, -1, "The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).")
+    classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The epochs the last fit ran and the milliseconds of its epoch loop.')
+    n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of epochs run.')
+    n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of input features.')
+    n_outputs_ = _Attribute('n_outputs_', 0, 3, 'Number of model outputs.')
+    epochs_run_ = _Attribute('epochs_run_', 0, 3, 'Epochs executed by the last fit (with validation_data and restore_best_weights it can exceed n_iter_).')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'The best absolute epoch of the last validated fit (-1: none).')
+    validation_loss_curve_ = _Attribute('validation_loss_curve_', 1, -1, 'Every validation loss of the last validated fit.')
+
+
+
+def UNet(in_channels, out_channels, size, *, depth=_C_UNetD[3], base_channels=_C_UNetD[4], upsampling=_C_UNetD[5], norm=_C_UNetD[6], num_groups=_C_UNetD[7], numeric_mode=_C_UNetD[8], device=_C_UNetD[9]):
+    """Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential.
+
+    Returns a Sequential.
+    """
+    return Sequential._construct_named(b'UNet', (in_channels, out_channels, size, depth, base_channels, upsampling, norm, num_groups, numeric_mode, device), _C_UNetD, _C_UNetS)
+
+
+
+def LanguageModel(config=_C_LanguageModelD[0], *, parameters=_C_LanguageModelD[1], lr=_C_LanguageModelD[2], betas=_C_LanguageModelD[3], eps=_C_LanguageModelD[4], weight_decay=_C_LanguageModelD[5], numeric_mode=_C_LanguageModelD[6], device=_C_LanguageModelD[7], ignore_index=_C_LanguageModelD[8]):
+    """Build a decoder language model as a compiled Sequential.
+
+    Returns a Sequential.
+    """
+    return Sequential._construct_named(b'LanguageModel', (config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index), _C_LanguageModelD, _C_LanguageModelS)
 
 
 # ---- Session
@@ -31589,7 +35834,7 @@ _M_Session_free = _Method('Session', 'free', 0, outputs=(), admit=True, out_spec
 _D_M_Session_free = (_REQUIRED,)
 _K_M_Session_free = ((b'h', ''),)
 _S_M_Session_free = ((b'h', '', 'tensor'),)
-_M_Session_gradient_report = _Method('Session', 'gradient_report', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'json', None, False, False, None),))
+_M_Session_gradient_report = _Method('Session', 'gradient_report', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'json', None, False, False, None, False),))
 _D_M_Session_gradient_report = (_REQUIRED, True)
 _K_M_Session_gradient_report = ((b'handles', 'list'), (b'values', ''))
 _S_M_Session_gradient_report = ((b'handles', 'list', 'tensor'), (b'values', '', None))
@@ -31597,7 +35842,7 @@ _M_Session_execution_profile_begin = _Method('Session', 'execution_profile_begin
 _D_M_Session_execution_profile_begin = ()
 _K_M_Session_execution_profile_begin = ()
 _S_M_Session_execution_profile_begin = ()
-_M_Session_execution_profile_end = _Method('Session', 'execution_profile_end', 0, outputs=('profile',), admit=True, out_specs=(('profile', 'data', 'json', None, False, False, None),))
+_M_Session_execution_profile_end = _Method('Session', 'execution_profile_end', 0, outputs=('profile',), admit=True, out_specs=(('profile', 'data', 'json', None, False, False, None, False),))
 _D_M_Session_execution_profile_end = ()
 _K_M_Session_execution_profile_end = ()
 _S_M_Session_execution_profile_end = ()
@@ -31605,427 +35850,427 @@ _M_Session_profile_reset = _Method('Session', 'profile_reset', 0, outputs=(), ad
 _D_M_Session_profile_reset = ()
 _K_M_Session_profile_reset = ()
 _S_M_Session_profile_reset = ()
-_M_Session_profile_report = _Method('Session', 'profile_report', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'utf8', None, False, False, None),))
+_M_Session_profile_report = _Method('Session', 'profile_report', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'utf8', None, False, False, None, False),))
 _D_M_Session_profile_report = ()
 _K_M_Session_profile_report = ()
 _S_M_Session_profile_report = ()
-_M_Session_tensor = _Method('Session', 'tensor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
+_M_Session_tensor = _Method('Session', 'tensor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
 _D_M_Session_tensor = (False,)
 _K_M_Session_tensor = ((b'requires_grad', ''),)
 _S_M_Session_tensor = ((b'requires_grad', '', None),)
-_M_Session_ids = _Method('Session', 'ids', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),), arrays=(('x', 0, ('I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
+_M_Session_ids = _Method('Session', 'ids', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),), arrays=(('x', 0, ('I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
 _D_M_Session_ids = ()
 _K_M_Session_ids = ()
 _S_M_Session_ids = ()
-_M_Session_state = _Method('Session', 'state', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
+_M_Session_state = _Method('Session', 'state', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, False),))
 _D_M_Session_state = (False,)
 _K_M_Session_state = ((b'ids', ''),)
 _S_M_Session_state = ((b'ids', '', None),)
-_M_Session_shape = _Method('Session', 'shape', 0, outputs=('shape',), admit=True, out_specs=(('shape', 'data', None, None, False, False, None),))
+_M_Session_shape = _Method('Session', 'shape', 0, outputs=('shape',), admit=True, out_specs=(('shape', 'data', None, None, False, False, None, False),))
 _D_M_Session_shape = (_REQUIRED,)
 _K_M_Session_shape = ((b'h', ''),)
 _S_M_Session_shape = ((b'h', '', 'tensor'),)
-_M_Session_numpy = _Method('Session', 'numpy', 0, outputs=('array',), admit=True, out_specs=(('array', 'data', None, None, False, False, None),))
+_M_Session_numpy = _Method('Session', 'numpy', 0, outputs=('array',), admit=True, out_specs=(('array', 'data', None, None, False, False, None, False),))
 _D_M_Session_numpy = (_REQUIRED,)
 _K_M_Session_numpy = ((b'h', ''),)
 _S_M_Session_numpy = ((b'h', '', 'tensor'),)
-_M_Session_scalar = _Method('Session', 'scalar', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None),))
+_M_Session_scalar = _Method('Session', 'scalar', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None, False),))
 _D_M_Session_scalar = (_REQUIRED,)
 _K_M_Session_scalar = ((b'h', ''),)
 _S_M_Session_scalar = ((b'h', '', 'tensor'),)
-_M_Session_full = _Method('Session', 'full', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_full = _Method('Session', 'full', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_full = (_REQUIRED, _REQUIRED)
 _K_M_Session_full = ((b'shape', 'int|list'), (b'value', ''))
 _S_M_Session_full = ((b'shape', 'int|list', None), (b'value', '', None))
-_M_Session_copy = _Method('Session', 'copy', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_copy = _Method('Session', 'copy', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_copy = (_REQUIRED,)
 _K_M_Session_copy = ((b'x', ''),)
 _S_M_Session_copy = ((b'x', '', 'tensor'),)
-_M_Session_detach = _Method('Session', 'detach', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_detach = _Method('Session', 'detach', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_detach = (_REQUIRED,)
 _K_M_Session_detach = ((b'x', ''),)
 _S_M_Session_detach = ((b'x', '', 'tensor'),)
-_M_Session_matmul = _Method('Session', 'matmul', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_matmul = _Method('Session', 'matmul', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_matmul = (_REQUIRED, _REQUIRED)
 _K_M_Session_matmul = ((b'a', ''), (b'b', ''))
 _S_M_Session_matmul = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_add = _Method('Session', 'add', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_add = _Method('Session', 'add', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_add = (_REQUIRED, _REQUIRED)
 _K_M_Session_add = ((b'a', ''), (b'b', ''))
 _S_M_Session_add = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_sub = _Method('Session', 'sub', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sub = _Method('Session', 'sub', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sub = (_REQUIRED, _REQUIRED)
 _K_M_Session_sub = ((b'a', ''), (b'b', ''))
 _S_M_Session_sub = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_mul = _Method('Session', 'mul', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mul = _Method('Session', 'mul', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mul = (_REQUIRED, _REQUIRED)
 _K_M_Session_mul = ((b'a', ''), (b'b', ''))
 _S_M_Session_mul = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_div = _Method('Session', 'div', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_div = _Method('Session', 'div', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_div = (_REQUIRED, _REQUIRED)
 _K_M_Session_div = ((b'a', ''), (b'b', ''))
 _S_M_Session_div = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_relu = _Method('Session', 'relu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_relu = _Method('Session', 'relu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_relu = (_REQUIRED,)
 _K_M_Session_relu = ((b'x', ''),)
 _S_M_Session_relu = ((b'x', '', 'tensor'),)
-_M_Session_sigmoid = _Method('Session', 'sigmoid', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sigmoid = _Method('Session', 'sigmoid', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sigmoid = (_REQUIRED,)
 _K_M_Session_sigmoid = ((b'x', ''),)
 _S_M_Session_sigmoid = ((b'x', '', 'tensor'),)
-_M_Session_tanh = _Method('Session', 'tanh', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_tanh = _Method('Session', 'tanh', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_tanh = (_REQUIRED,)
 _K_M_Session_tanh = ((b'x', ''),)
 _S_M_Session_tanh = ((b'x', '', 'tensor'),)
-_M_Session_exp = _Method('Session', 'exp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_exp = _Method('Session', 'exp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_exp = (_REQUIRED,)
 _K_M_Session_exp = ((b'x', ''),)
 _S_M_Session_exp = ((b'x', '', 'tensor'),)
-_M_Session_log = _Method('Session', 'log', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_log = _Method('Session', 'log', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_log = (_REQUIRED,)
 _K_M_Session_log = ((b'x', ''),)
 _S_M_Session_log = ((b'x', '', 'tensor'),)
-_M_Session_sqrt = _Method('Session', 'sqrt', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sqrt = _Method('Session', 'sqrt', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sqrt = (_REQUIRED,)
 _K_M_Session_sqrt = ((b'x', ''),)
 _S_M_Session_sqrt = ((b'x', '', 'tensor'),)
-_M_Session_scale = _Method('Session', 'scale', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_scale = _Method('Session', 'scale', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scale = (_REQUIRED, _REQUIRED)
 _K_M_Session_scale = ((b'x', ''), (b'factor', ''))
 _S_M_Session_scale = ((b'x', '', 'tensor'), (b'factor', '', None))
-_M_Session_transpose = _Method('Session', 'transpose', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_transpose = _Method('Session', 'transpose', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_transpose = (_REQUIRED, -2, -1)
 _K_M_Session_transpose = ((b'x', ''), (b'a', ''), (b'b', ''))
 _S_M_Session_transpose = ((b'x', '', 'tensor'), (b'a', '', None), (b'b', '', None))
-_M_Session_permute = _Method('Session', 'permute', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_permute = _Method('Session', 'permute', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_permute = (_REQUIRED, _REQUIRED)
 _K_M_Session_permute = ((b'x', ''), (b'axes', 'list'))
 _S_M_Session_permute = ((b'x', '', 'tensor'), (b'axes', 'list', None))
-_M_Session_reshape = _Method('Session', 'reshape', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_reshape = _Method('Session', 'reshape', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_reshape = (_REQUIRED, _REQUIRED)
 _K_M_Session_reshape = ((b'x', ''), (b'shape', 'list'))
 _S_M_Session_reshape = ((b'x', '', 'tensor'), (b'shape', 'list', None))
-_M_Session_flatten = _Method('Session', 'flatten', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_flatten = _Method('Session', 'flatten', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_flatten = (_REQUIRED, 1, -1)
 _K_M_Session_flatten = ((b'x', ''), (b'start', ''), (b'end', ''))
 _S_M_Session_flatten = ((b'x', '', 'tensor'), (b'start', '', None), (b'end', '', None))
-_M_Session_squeeze = _Method('Session', 'squeeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_squeeze = _Method('Session', 'squeeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_squeeze = (_REQUIRED, None)
 _K_M_Session_squeeze = ((b'x', ''), (b'axis', 'int|list|None'))
 _S_M_Session_squeeze = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None))
-_M_Session_unsqueeze = _Method('Session', 'unsqueeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_unsqueeze = _Method('Session', 'unsqueeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_unsqueeze = (_REQUIRED, _REQUIRED)
 _K_M_Session_unsqueeze = ((b'x', ''), (b'axis', ''))
 _S_M_Session_unsqueeze = ((b'x', '', 'tensor'), (b'axis', '', None))
-_M_Session_sum = _Method('Session', 'sum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sum = _Method('Session', 'sum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sum = (_REQUIRED, None, None)
 _K_M_Session_sum = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_sum = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_mean = _Method('Session', 'mean', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mean = _Method('Session', 'mean', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mean = (_REQUIRED, None, None)
 _K_M_Session_mean = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_mean = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_max = _Method('Session', 'max', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_max = _Method('Session', 'max', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max = (_REQUIRED, None, None)
 _K_M_Session_max = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_max = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_softmax = _Method('Session', 'softmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_softmax = _Method('Session', 'softmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_softmax = (_REQUIRED, -1)
 _K_M_Session_softmax = ((b'x', ''), (b'axis', ''))
 _S_M_Session_softmax = ((b'x', '', 'tensor'), (b'axis', '', None))
-_M_Session_log_softmax = _Method('Session', 'log_softmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_log_softmax = _Method('Session', 'log_softmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_log_softmax = (_REQUIRED, -1)
 _K_M_Session_log_softmax = ((b'x', ''), (b'axis', ''))
 _S_M_Session_log_softmax = ((b'x', '', 'tensor'), (b'axis', '', None))
-_M_Session_concat = _Method('Session', 'concat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_concat = _Method('Session', 'concat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_concat = (_REQUIRED, 0)
 _K_M_Session_concat = ((b'xs', 'list'), (b'axis', ''))
 _S_M_Session_concat = ((b'xs', 'list', 'tensor'), (b'axis', '', None))
-_M_Session_split = _Method('Session', 'split', 0, outputs=('views',), admit=True, out_specs=(('views', 'tensors', None, None, False, False, None),))
+_M_Session_split = _Method('Session', 'split', 0, outputs=('views',), admit=True, out_specs=(('views', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_split = (_REQUIRED, _REQUIRED, 0)
 _K_M_Session_split = ((b'x', ''), (b'sizes_or_sections', 'int|list'), (b'axis', ''))
 _S_M_Session_split = ((b'x', '', 'tensor'), (b'sizes_or_sections', 'int|list', None), (b'axis', '', None))
-_M_Session_conv2d = _Method('Session', 'conv2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv2d = _Method('Session', 'conv2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv2d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
 _K_M_Session_conv2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
 _S_M_Session_conv2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
-_M_Session_max_pool2d = _Method('Session', 'max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_max_pool2d = _Method('Session', 'max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool2d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
 _K_M_Session_max_pool2d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
 _S_M_Session_max_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
-_M_Session_avg_pool2d = _Method('Session', 'avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_avg_pool2d = _Method('Session', 'avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool2d = (_REQUIRED, _REQUIRED, None, 0, False, True, None)
 _K_M_Session_avg_pool2d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
 _S_M_Session_avg_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
-_M_Session_erf = _Method('Session', 'erf', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_erf = _Method('Session', 'erf', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_erf = (_REQUIRED,)
 _K_M_Session_erf = ((b'x', ''),)
 _S_M_Session_erf = ((b'x', '', 'tensor'),)
-_M_Session_gelu = _Method('Session', 'gelu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_gelu = _Method('Session', 'gelu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_gelu = (_REQUIRED, 'none')
 _K_M_Session_gelu = ((b'x', ''), (b'approximate', ''))
 _S_M_Session_gelu = ((b'x', '', 'tensor'), (b'approximate', '', None))
-_M_Session_softplus = _Method('Session', 'softplus', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_softplus = _Method('Session', 'softplus', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_softplus = (_REQUIRED,)
 _K_M_Session_softplus = ((b'x', ''),)
 _S_M_Session_softplus = ((b'x', '', 'tensor'),)
-_M_Session_silu = _Method('Session', 'silu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_silu = _Method('Session', 'silu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_silu = (_REQUIRED,)
 _K_M_Session_silu = ((b'x', ''),)
 _S_M_Session_silu = ((b'x', '', 'tensor'),)
-_M_Session_leaky_relu = _Method('Session', 'leaky_relu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_leaky_relu = _Method('Session', 'leaky_relu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_leaky_relu = (_REQUIRED, 0.01)
 _K_M_Session_leaky_relu = ((b'x', ''), (b'alpha', ''))
 _S_M_Session_leaky_relu = ((b'x', '', 'tensor'), (b'alpha', '', None))
-_M_Session_elu = _Method('Session', 'elu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_elu = _Method('Session', 'elu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_elu = (_REQUIRED, 1.0)
 _K_M_Session_elu = ((b'x', ''), (b'alpha', ''))
 _S_M_Session_elu = ((b'x', '', 'tensor'), (b'alpha', '', None))
-_M_Session_hard_sigmoid = _Method('Session', 'hard_sigmoid', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_hard_sigmoid = _Method('Session', 'hard_sigmoid', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_hard_sigmoid = (_REQUIRED, 0.2, 0.5)
 _K_M_Session_hard_sigmoid = ((b'x', ''), (b'alpha', ''), (b'beta', ''))
 _S_M_Session_hard_sigmoid = ((b'x', '', 'tensor'), (b'alpha', '', None), (b'beta', '', None))
-_M_Session_hard_swish = _Method('Session', 'hard_swish', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_hard_swish = _Method('Session', 'hard_swish', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_hard_swish = (_REQUIRED,)
 _K_M_Session_hard_swish = ((b'x', ''),)
 _S_M_Session_hard_swish = ((b'x', '', 'tensor'),)
-_M_Session_clip = _Method('Session', 'clip', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_clip = _Method('Session', 'clip', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_clip = (_REQUIRED, None, None)
 _K_M_Session_clip = ((b'x', ''), (b'min', ''), (b'max', ''))
 _S_M_Session_clip = ((b'x', '', 'tensor'), (b'min', '', None), (b'max', '', None))
-_M_Session_abs = _Method('Session', 'abs', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_abs = _Method('Session', 'abs', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_abs = (_REQUIRED,)
 _K_M_Session_abs = ((b'x', ''),)
 _S_M_Session_abs = ((b'x', '', 'tensor'),)
-_M_Session_floor = _Method('Session', 'floor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_floor = _Method('Session', 'floor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_floor = (_REQUIRED,)
 _K_M_Session_floor = ((b'x', ''),)
 _S_M_Session_floor = ((b'x', '', 'tensor'),)
-_M_Session_ceil = _Method('Session', 'ceil', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ceil = _Method('Session', 'ceil', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ceil = (_REQUIRED,)
 _K_M_Session_ceil = ((b'x', ''),)
 _S_M_Session_ceil = ((b'x', '', 'tensor'),)
-_M_Session_round = _Method('Session', 'round', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_round = _Method('Session', 'round', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_round = (_REQUIRED,)
 _K_M_Session_round = ((b'x', ''),)
 _S_M_Session_round = ((b'x', '', 'tensor'),)
-_M_Session_sin = _Method('Session', 'sin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sin = _Method('Session', 'sin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sin = (_REQUIRED,)
 _K_M_Session_sin = ((b'x', ''),)
 _S_M_Session_sin = ((b'x', '', 'tensor'),)
-_M_Session_cos = _Method('Session', 'cos', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cos = _Method('Session', 'cos', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cos = (_REQUIRED,)
 _K_M_Session_cos = ((b'x', ''),)
 _S_M_Session_cos = ((b'x', '', 'tensor'),)
-_M_Session_sign = _Method('Session', 'sign', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sign = _Method('Session', 'sign', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sign = (_REQUIRED,)
 _K_M_Session_sign = ((b'x', ''),)
 _S_M_Session_sign = ((b'x', '', 'tensor'),)
-_M_Session_reciprocal = _Method('Session', 'reciprocal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_reciprocal = _Method('Session', 'reciprocal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_reciprocal = (_REQUIRED,)
 _K_M_Session_reciprocal = ((b'x', ''),)
 _S_M_Session_reciprocal = ((b'x', '', 'tensor'),)
-_M_Session_pow = _Method('Session', 'pow', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_pow = _Method('Session', 'pow', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pow = (_REQUIRED, _REQUIRED)
 _K_M_Session_pow = ((b'x', ''), (b'exponent', ''))
 _S_M_Session_pow = ((b'x', '', 'tensor'), (b'exponent', '', 'tensor'))
-_M_Session_pow_scalar = _Method('Session', 'pow_scalar', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_pow_scalar = _Method('Session', 'pow_scalar', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pow_scalar = (_REQUIRED, _REQUIRED)
 _K_M_Session_pow_scalar = ((b'x', ''), (b'exponent', ''))
 _S_M_Session_pow_scalar = ((b'x', '', 'tensor'), (b'exponent', '', None))
-_M_Session_minimum = _Method('Session', 'minimum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_minimum = _Method('Session', 'minimum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_minimum = (_REQUIRED, _REQUIRED)
 _K_M_Session_minimum = ((b'a', ''), (b'b', ''))
 _S_M_Session_minimum = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_maximum = _Method('Session', 'maximum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_maximum = _Method('Session', 'maximum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_maximum = (_REQUIRED, _REQUIRED)
 _K_M_Session_maximum = ((b'a', ''), (b'b', ''))
 _S_M_Session_maximum = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_where = _Method('Session', 'where', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_where = _Method('Session', 'where', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_where = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_where = ((b'condition', ''), (b'a', ''), (b'b', ''))
 _S_M_Session_where = ((b'condition', '', 'tensor'), (b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_equal = _Method('Session', 'equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_equal = _Method('Session', 'equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_equal = (_REQUIRED, _REQUIRED)
 _K_M_Session_equal = ((b'a', ''), (b'b', ''))
 _S_M_Session_equal = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_not_equal = _Method('Session', 'not_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_not_equal = _Method('Session', 'not_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_not_equal = (_REQUIRED, _REQUIRED)
 _K_M_Session_not_equal = ((b'a', ''), (b'b', ''))
 _S_M_Session_not_equal = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_greater = _Method('Session', 'greater', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_greater = _Method('Session', 'greater', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_greater = (_REQUIRED, _REQUIRED)
 _K_M_Session_greater = ((b'a', ''), (b'b', ''))
 _S_M_Session_greater = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_greater_equal = _Method('Session', 'greater_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_greater_equal = _Method('Session', 'greater_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_greater_equal = (_REQUIRED, _REQUIRED)
 _K_M_Session_greater_equal = ((b'a', ''), (b'b', ''))
 _S_M_Session_greater_equal = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_less = _Method('Session', 'less', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_less = _Method('Session', 'less', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_less = (_REQUIRED, _REQUIRED)
 _K_M_Session_less = ((b'a', ''), (b'b', ''))
 _S_M_Session_less = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_less_equal = _Method('Session', 'less_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_less_equal = _Method('Session', 'less_equal', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_less_equal = (_REQUIRED, _REQUIRED)
 _K_M_Session_less_equal = ((b'a', ''), (b'b', ''))
 _S_M_Session_less_equal = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_logical_not = _Method('Session', 'logical_not', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_logical_not = _Method('Session', 'logical_not', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_logical_not = (_REQUIRED,)
 _K_M_Session_logical_not = ((b'x', ''),)
 _S_M_Session_logical_not = ((b'x', '', 'tensor'),)
-_M_Session_logical_and = _Method('Session', 'logical_and', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_logical_and = _Method('Session', 'logical_and', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_logical_and = (_REQUIRED, _REQUIRED)
 _K_M_Session_logical_and = ((b'a', ''), (b'b', ''))
 _S_M_Session_logical_and = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_logical_or = _Method('Session', 'logical_or', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_logical_or = _Method('Session', 'logical_or', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_logical_or = (_REQUIRED, _REQUIRED)
 _K_M_Session_logical_or = ((b'a', ''), (b'b', ''))
 _S_M_Session_logical_or = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_expand = _Method('Session', 'expand', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_expand = _Method('Session', 'expand', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_expand = (_REQUIRED, _REQUIRED)
 _K_M_Session_expand = ((b'x', ''), (b'shape', 'list'))
 _S_M_Session_expand = ((b'x', '', 'tensor'), (b'shape', 'list', None))
-_M_Session_argmax = _Method('Session', 'argmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_argmax = _Method('Session', 'argmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_argmax = (_REQUIRED, -1, False, False)
 _K_M_Session_argmax = ((b'x', ''), (b'axis', ''), (b'keepdims', ''), (b'int32', ''))
 _S_M_Session_argmax = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None), (b'int32', '', None))
-_M_Session_pad = _Method('Session', 'pad', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_pad = _Method('Session', 'pad', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pad = (_REQUIRED, _REQUIRED, 0.0, None)
 _K_M_Session_pad = ((b'x', ''), (b'pads', 'list'), (b'value', ''), (b'mode', ''))
 _S_M_Session_pad = ((b'x', '', 'tensor'), (b'pads', 'list', None), (b'value', '', None), (b'mode', '', None))
-_M_Session_any = _Method('Session', 'any', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_any = _Method('Session', 'any', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_any = (_REQUIRED, None, None)
 _K_M_Session_any = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_any = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_all = _Method('Session', 'all', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_all = _Method('Session', 'all', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_all = (_REQUIRED, None, None)
 _K_M_Session_all = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_all = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_cumsum = _Method('Session', 'cumsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cumsum = _Method('Session', 'cumsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cumsum = (_REQUIRED, _REQUIRED, False, False)
 _K_M_Session_cumsum = ((b'x', ''), (b'axis', ''), (b'exclusive', ''), (b'reverse', ''))
 _S_M_Session_cumsum = ((b'x', '', 'tensor'), (b'axis', '', None), (b'exclusive', '', None), (b'reverse', '', None))
-_M_Session_index = _Method('Session', 'index', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_index = _Method('Session', 'index', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_index = (_REQUIRED, _REQUIRED, None)
 _K_M_Session_index = ((b'x', ''), (b'indices', 'list'), (b'axes', 'list|None'))
 _S_M_Session_index = ((b'x', '', 'tensor'), (b'indices', 'list', 'tensor'), (b'axes', 'list|None', None))
-_M_Session_linear = _Method('Session', 'linear', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_linear = _Method('Session', 'linear', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_linear = (_REQUIRED, _REQUIRED, None, None)
 _K_M_Session_linear = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'activation', ''))
 _S_M_Session_linear = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'activation', '', None))
-_M_Session_layer_norm = _Method('Session', 'layer_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_layer_norm = _Method('Session', 'layer_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_layer_norm = (_REQUIRED, _REQUIRED, _REQUIRED, 1e-05)
 _K_M_Session_layer_norm = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'eps', ''))
 _S_M_Session_layer_norm = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'eps', '', None))
-_M_Session_dropout = _Method('Session', 'dropout', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_dropout = _Method('Session', 'dropout', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_dropout = (_REQUIRED, _REQUIRED, 0, 0)
 _K_M_Session_dropout = ((b'x', ''), (b'p', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_dropout = ((b'x', '', 'tensor'), (b'p', '', None), (b'seed', '', None), (b'counter', '', None))
-_M_Session_rms_norm = _Method('Session', 'rms_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rms_norm = _Method('Session', 'rms_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rms_norm = (_REQUIRED, _REQUIRED, 1e-06)
 _K_M_Session_rms_norm = ((b'x', ''), (b'weight', ''), (b'eps', ''))
 _S_M_Session_rms_norm = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'eps', '', None))
-_M_Session_rotary = _Method('Session', 'rotary', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rotary = _Method('Session', 'rotary', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rotary = (_REQUIRED, _REQUIRED, 0, 10000.0)
 _K_M_Session_rotary = ((b'x', ''), (b'head_dim', ''), (b'offset', ''), (b'theta', ''))
 _S_M_Session_rotary = ((b'x', '', 'tensor'), (b'head_dim', '', None), (b'offset', '', None), (b'theta', '', None))
-_M_Session_mamba_block = _Method('Session', 'mamba_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
+_M_Session_mamba_block = _Method('Session', 'mamba_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None, False),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
 _D_M_Session_mamba_block = (1, 1, None, False)
 _K_M_Session_mamba_block = ((b'version', ''), (b'batch_size', ''), (b'dt_limit', 'tuple'), (b'requires_grad', ''))
 _S_M_Session_mamba_block = ((b'version', '', None), (b'batch_size', '', None), (b'dt_limit', 'tuple', None), (b'requires_grad', '', None))
-_M_Session_mamba_step = _Method('Session', 'mamba_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mamba_step = _Method('Session', 'mamba_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mamba_step = (_REQUIRED, _REQUIRED)
 _K_M_Session_mamba_step = ((b'x', ''), (b'block', 'list'))
 _S_M_Session_mamba_step = ((b'x', '', 'tensor'), (b'block', 'list', None))
-_M_Session_attention_block = _Method('Session', 'attention_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
+_M_Session_attention_block = _Method('Session', 'attention_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None, False),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
 _D_M_Session_attention_block = (_REQUIRED, _REQUIRED, 1, None, 0, False, 10000.0, None, None, False, False, 'rmsnorm', 1e-06, False, 'swiglu', False, False, None)
 _K_M_Session_attention_block = ((b'n_heads', ''), (b'max_positions', ''), (b'batch_size', ''), (b'n_kv_heads', ''), (b'window', ''), (b'requires_grad', ''), (b'rope_theta', ''), (b'rope_scaling', ''), (b'rope_dim', ''), (b'qkv_bias', ''), (b'o_bias', ''), (b'norm', ''), (b'norm_eps', ''), (b'norm_bias', ''), (b'mlp', ''), (b'mlp_bias', ''), (b'qk_norm', ''), (b'attn_softcap', ''))
 _S_M_Session_attention_block = ((b'n_heads', '', None), (b'max_positions', '', None), (b'batch_size', '', None), (b'n_kv_heads', '', None), (b'window', '', None), (b'requires_grad', '', None), (b'rope_theta', '', None), (b'rope_scaling', '', None), (b'rope_dim', '', None), (b'qkv_bias', '', None), (b'o_bias', '', None), (b'norm', '', None), (b'norm_eps', '', None), (b'norm_bias', '', None), (b'mlp', '', None), (b'mlp_bias', '', None), (b'qk_norm', '', None), (b'attn_softcap', '', None))
-_M_Session_attention_step = _Method('Session', 'attention_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_attention_step = _Method('Session', 'attention_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_attention_step = (_REQUIRED, _REQUIRED)
 _K_M_Session_attention_step = ((b'x', ''), (b'block', 'list'))
 _S_M_Session_attention_step = ((b'x', '', 'tensor'), (b'block', 'list', None))
-_M_Session_small_mlp = _Method('Session', 'small_mlp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_small_mlp = _Method('Session', 'small_mlp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_small_mlp = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_small_mlp = ((b'x', ''), (b'weight1', ''), (b'bias1', ''), (b'weight2', ''), (b'bias2', ''))
 _S_M_Session_small_mlp = ((b'x', '', 'tensor'), (b'weight1', '', 'tensor'), (b'bias1', '', 'tensor'), (b'weight2', '', 'tensor'), (b'bias2', '', 'tensor'))
-_M_Session_lm_head_loss = _Method('Session', 'lm_head_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_lm_head_loss = _Method('Session', 'lm_head_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_head_loss = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_lm_head_loss = ((b'hidden', ''), (b'weight', ''), (b'codes', ''))
 _S_M_Session_lm_head_loss = ((b'hidden', '', 'tensor'), (b'weight', '', 'tensor'), (b'codes', '', 'tensor'))
-_M_Session_lstm = _Method('Session', 'lstm', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None), ('state', 'tensors', None, None, False, False, None)))
+_M_Session_lstm = _Method('Session', 'lstm', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None, False), ('state', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_lstm = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, None, False, False, None)
 _K_M_Session_lstm = ((b'x', ''), (b'weight_ih', ''), (b'weight_hh', ''), (b'bias_ih', ''), (b'bias_hh', ''), (b'h_0', ''), (b'c_0', ''), (b'lengths', ''), (b'reverse', ''), (b'return_state', ''), (b'weight_hr', ''))
 _S_M_Session_lstm = ((b'x', '', 'tensor'), (b'weight_ih', '', 'tensor'), (b'weight_hh', '', 'tensor'), (b'bias_ih', '', 'tensor'), (b'bias_hh', '', 'tensor'), (b'h_0', '', 'tensor'), (b'c_0', '', 'tensor'), (b'lengths', '', 'tensor'), (b'reverse', '', None), (b'return_state', '', None), (b'weight_hr', '', 'tensor'))
-_M_Session_gru = _Method('Session', 'gru', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None), ('state', 'tensors', None, None, False, False, None)))
+_M_Session_gru = _Method('Session', 'gru', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None, False), ('state', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_gru = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, False, False)
 _K_M_Session_gru = ((b'x', ''), (b'weight_ih', ''), (b'weight_hh', ''), (b'bias_ih', ''), (b'bias_hh', ''), (b'h_0', ''), (b'lengths', ''), (b'reverse', ''), (b'return_state', ''))
 _S_M_Session_gru = ((b'x', '', 'tensor'), (b'weight_ih', '', 'tensor'), (b'weight_hh', '', 'tensor'), (b'bias_ih', '', 'tensor'), (b'bias_hh', '', 'tensor'), (b'h_0', '', 'tensor'), (b'lengths', '', 'tensor'), (b'reverse', '', None), (b'return_state', '', None))
-_M_Session_rnn = _Method('Session', 'rnn', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None), ('state', 'tensors', None, None, False, False, None)))
+_M_Session_rnn = _Method('Session', 'rnn', 0, outputs=('output', 'state'), admit=True, out_specs=(('output', 'tensor', None, None, False, False, None, False), ('state', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_rnn = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, False, False)
 _K_M_Session_rnn = ((b'x', ''), (b'weight_ih', ''), (b'weight_hh', ''), (b'bias_ih', ''), (b'bias_hh', ''), (b'h_0', ''), (b'lengths', ''), (b'reverse', ''), (b'return_state', ''))
 _S_M_Session_rnn = ((b'x', '', 'tensor'), (b'weight_ih', '', 'tensor'), (b'weight_hh', '', 'tensor'), (b'bias_ih', '', 'tensor'), (b'bias_hh', '', 'tensor'), (b'h_0', '', 'tensor'), (b'lengths', '', 'tensor'), (b'reverse', '', None), (b'return_state', '', None))
-_M_Session_conv_block = _Method('Session', 'conv_block', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv_block = _Method('Session', 'conv_block', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_block = (_REQUIRED, _REQUIRED, _REQUIRED, 0, None)
 _K_M_Session_conv_block = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'padding', ''), (b'pool_size', ''))
 _S_M_Session_conv_block = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'padding', '', None), (b'pool_size', '', None))
-_M_Session_conv_linear = _Method('Session', 'conv_linear', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv_linear = _Method('Session', 'conv_linear', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_linear = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_conv_linear = ((b'x', ''), (b'weight', ''), (b'bias', ''))
 _S_M_Session_conv_linear = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'))
-_M_Session_lm_embedding = _Method('Session', 'lm_embedding', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_lm_embedding = _Method('Session', 'lm_embedding', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_embedding = (_REQUIRED, _REQUIRED, None)
 _K_M_Session_lm_embedding = ((b'table', ''), (b'ids', ''), (b'padding_idx', ''))
 _S_M_Session_lm_embedding = ((b'table', '', 'tensor'), (b'ids', '', 'tensor'), (b'padding_idx', '', None))
-_M_Session_lm_rows = _Method('Session', 'lm_rows', 0, outputs=('rows',), admit=True, out_specs=(('rows', 'tensor', None, None, False, False, None),))
+_M_Session_lm_rows = _Method('Session', 'lm_rows', 0, outputs=('rows',), admit=True, out_specs=(('rows', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_rows = (_REQUIRED, None)
 _K_M_Session_lm_rows = ((b'batch_size', ''), (b'eos_token_id', 'int|list|None'))
 _S_M_Session_lm_rows = ((b'batch_size', '', None), (b'eos_token_id', 'int|list|None', None))
-_M_Session_lm_pick = _Method('Session', 'lm_pick', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_lm_pick = _Method('Session', 'lm_pick', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_pick = (_REQUIRED, _REQUIRED, 0, False, 1.0, 0, 1.0, 0)
 _K_M_Session_lm_pick = ((b'logits', ''), (b'rows', ''), (b'pad_token_id', ''), (b'do_sample', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'seed', ''))
 _S_M_Session_lm_pick = ((b'logits', '', 'tensor'), (b'rows', '', 'tensor'), (b'pad_token_id', '', None), (b'do_sample', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'seed', '', None))
-_M_Session_lm_alive = _Method('Session', 'lm_alive', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_lm_alive = _Method('Session', 'lm_alive', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_alive = (_REQUIRED, _REQUIRED)
 _K_M_Session_lm_alive = ((b'ids', ''), (b'rows', ''))
 _S_M_Session_lm_alive = ((b'ids', '', 'tensor'), (b'rows', '', 'tensor'))
-_M_Session_permutation = _Method('Session', 'permutation', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_permutation = _Method('Session', 'permutation', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_permutation = (_REQUIRED, 0, 0)
 _K_M_Session_permutation = ((b'n', ''), (b'seed', ''), (b'epoch', ''))
 _S_M_Session_permutation = ((b'n', '', None), (b'seed', '', None), (b'epoch', '', None))
-_M_Session_gather_rows = _Method('Session', 'gather_rows', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_gather_rows = _Method('Session', 'gather_rows', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_gather_rows = (_REQUIRED, _REQUIRED, 0, None)
 _K_M_Session_gather_rows = ((b'x', ''), (b'indices', ''), (b'start', ''), (b'count', ''))
 _S_M_Session_gather_rows = ((b'x', '', 'tensor'), (b'indices', '', 'tensor'), (b'start', '', None), (b'count', '', None))
-_M_Session_mse = _Method('Session', 'mse', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mse = _Method('Session', 'mse', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mse = (_REQUIRED, _REQUIRED, 'mean', None)
 _K_M_Session_mse = ((b'prediction', ''), (b'target', ''), (b'reduction', ''), (b'weight', ''))
 _S_M_Session_mse = ((b'prediction', '', 'tensor'), (b'target', '', 'tensor'), (b'reduction', '', None), (b'weight', '', 'tensor'))
-_M_Session_mae = _Method('Session', 'mae', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mae = _Method('Session', 'mae', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mae = (_REQUIRED, _REQUIRED, 'mean', None)
 _K_M_Session_mae = ((b'prediction', ''), (b'target', ''), (b'reduction', ''), (b'weight', ''))
 _S_M_Session_mae = ((b'prediction', '', 'tensor'), (b'target', '', 'tensor'), (b'reduction', '', None), (b'weight', '', 'tensor'))
-_M_Session_huber = _Method('Session', 'huber', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_huber = _Method('Session', 'huber', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_huber = (_REQUIRED, _REQUIRED, 1.0, 'mean', None)
 _K_M_Session_huber = ((b'prediction', ''), (b'target', ''), (b'delta', ''), (b'reduction', ''), (b'weight', ''))
 _S_M_Session_huber = ((b'prediction', '', 'tensor'), (b'target', '', 'tensor'), (b'delta', '', None), (b'reduction', '', None), (b'weight', '', 'tensor'))
-_M_Session_bce_with_logits = _Method('Session', 'bce_with_logits', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_bce_with_logits = _Method('Session', 'bce_with_logits', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_bce_with_logits = (_REQUIRED, _REQUIRED, 'mean', None)
 _K_M_Session_bce_with_logits = ((b'logits', ''), (b'target', ''), (b'reduction', ''), (b'weight', ''))
 _S_M_Session_bce_with_logits = ((b'logits', '', 'tensor'), (b'target', '', 'tensor'), (b'reduction', '', None), (b'weight', '', 'tensor'))
-_M_Session_cross_entropy = _Method('Session', 'cross_entropy', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cross_entropy = _Method('Session', 'cross_entropy', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cross_entropy = (_REQUIRED, _REQUIRED, 'mean', None, False)
 _K_M_Session_cross_entropy = ((b'logits', ''), (b'codes', ''), (b'reduction', ''), (b'weight', ''), (b'probabilities', ''))
 _S_M_Session_cross_entropy = ((b'logits', '', 'tensor'), (b'codes', '', 'tensor'), (b'reduction', '', None), (b'weight', '', 'tensor'), (b'probabilities', '', None))
-_M_Session_accuracy = _Method('Session', 'accuracy', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None),))
+_M_Session_accuracy = _Method('Session', 'accuracy', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None, False),))
 _D_M_Session_accuracy = (_REQUIRED, _REQUIRED)
 _K_M_Session_accuracy = ((b'y_true', ''), (b'prediction', ''))
 _S_M_Session_accuracy = ((b'y_true', '', 'tensor'), (b'prediction', '', 'tensor'))
-_M_Session_log_loss = _Method('Session', 'log_loss', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None),))
+_M_Session_log_loss = _Method('Session', 'log_loss', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None, False),))
 _D_M_Session_log_loss = (_REQUIRED, _REQUIRED)
 _K_M_Session_log_loss = ((b'y_true', ''), (b'probability', ''))
 _S_M_Session_log_loss = ((b'y_true', '', 'tensor'), (b'probability', '', 'tensor'))
-_M_Session_roc_auc = _Method('Session', 'roc_auc', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None),))
+_M_Session_roc_auc = _Method('Session', 'roc_auc', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None, False),))
 _D_M_Session_roc_auc = (_REQUIRED, _REQUIRED)
 _K_M_Session_roc_auc = ((b'y_true', ''), (b'scores', ''))
 _S_M_Session_roc_auc = ((b'y_true', '', 'tensor'), (b'scores', '', 'tensor'))
@@ -32033,59 +36278,59 @@ _M_Session_backward = _Method('Session', 'backward', 0, outputs=(), admit=True, 
 _D_M_Session_backward = (_REQUIRED, False, False)
 _K_M_Session_backward = ((b'loss', ''), (b'accumulate', ''), (b'create_graph', ''))
 _S_M_Session_backward = ((b'loss', '', 'tensor'), (b'accumulate', '', None), (b'create_graph', '', None))
-_M_Session_grad = _Method('Session', 'grad', 0, outputs=('array',), admit=True, out_specs=(('array', 'data', None, None, False, False, None),))
+_M_Session_grad = _Method('Session', 'grad', 0, outputs=('array',), admit=True, out_specs=(('array', 'data', None, None, False, False, None, False),))
 _D_M_Session_grad = (_REQUIRED,)
 _K_M_Session_grad = ((b'h', ''),)
 _S_M_Session_grad = ((b'h', '', 'tensor'),)
-_M_Session_grad_tensor = _Method('Session', 'grad_tensor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_grad_tensor = _Method('Session', 'grad_tensor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_grad_tensor = (_REQUIRED,)
 _K_M_Session_grad_tensor = ((b'h', ''),)
 _S_M_Session_grad_tensor = ((b'h', '', 'tensor'),)
-_M_Session_vjp = _Method('Session', 'vjp', 0, outputs=('gradients',), admit=True, out_specs=(('gradients', 'tensors', None, None, False, False, None),))
+_M_Session_vjp = _Method('Session', 'vjp', 0, outputs=('gradients',), admit=True, out_specs=(('gradients', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_vjp = (_REQUIRED, _REQUIRED, _REQUIRED, False)
 _K_M_Session_vjp = ((b'output', ''), (b'inputs', 'list'), (b'v', ''), (b'create_graph', ''))
 _S_M_Session_vjp = ((b'output', '', 'tensor'), (b'inputs', 'list', 'tensor'), (b'v', '', 'tensor'), (b'create_graph', '', None))
-_M_Session_jvp = _Method('Session', 'jvp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_jvp = _Method('Session', 'jvp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_jvp = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_jvp = ((b'output', ''), (b'inputs', 'list'), (b'u', 'list'))
 _S_M_Session_jvp = ((b'output', '', 'tensor'), (b'inputs', 'list', 'tensor'), (b'u', 'list', 'tensor'))
-_M_Session_hvp = _Method('Session', 'hvp', 0, outputs=('products',), admit=True, out_specs=(('products', 'tensors', None, None, False, False, None),))
+_M_Session_hvp = _Method('Session', 'hvp', 0, outputs=('products',), admit=True, out_specs=(('products', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_hvp = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_hvp = ((b'loss', ''), (b'params', 'list'), (b'v', 'list'))
 _S_M_Session_hvp = ((b'loss', '', 'tensor'), (b'params', 'list', 'tensor'), (b'v', 'list', 'tensor'))
-_M_Session_capture = _Method('Session', 'capture', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None),))
+_M_Session_capture = _Method('Session', 'capture', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None, False),))
 _D_M_Session_capture = (_REQUIRED, _REQUIRED)
 _K_M_Session_capture = ((b'inputs', 'list'), (b'outputs', 'list'))
 _S_M_Session_capture = ((b'inputs', 'list', 'tensor'), (b'outputs', 'list', 'tensor'))
-_M_Session_run = _Method('Session', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Session_run = _Method('Session', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Session_run = (_REQUIRED, False, False)
 _K_M_Session_run = ((b'program', ''), (b'dynamic_shapes', ''), (b'optimize', ''))
 _S_M_Session_run = ((b'program', '', 'estimator'), (b'dynamic_shapes', '', None), (b'optimize', '', None))
-_M_Session_scan = _Method('Session', 'scan', 0, outputs=('ys', 'final_state'), admit=True, out_specs=(('ys', 'tensor', None, None, False, False, None), ('final_state', 'tensors', None, None, False, False, None)))
+_M_Session_scan = _Method('Session', 'scan', 0, outputs=('ys', 'final_state'), admit=True, out_specs=(('ys', 'tensor', None, None, False, False, None, False), ('final_state', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_scan = (_REQUIRED, _REQUIRED, _REQUIRED, None, False, None, 0, None)
 _K_M_Session_scan = ((b'cell', ''), (b'xs', ''), (b'init_state', 'int|list'), (b'params', 'list|None'), (b'reverse', ''), (b'lengths', ''), (b'counter', ''), (b'checkpoint_every', ''))
 _S_M_Session_scan = ((b'cell', '', 'estimator'), (b'xs', '', 'tensor'), (b'init_state', 'int|list', 'tensor'), (b'params', 'list|None', 'tensor'), (b'reverse', '', None), (b'lengths', '', 'tensor'), (b'counter', '', None), (b'checkpoint_every', '', None))
-_M_Session_checkpoint = _Method('Session', 'checkpoint', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None),))
+_M_Session_checkpoint = _Method('Session', 'checkpoint', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_checkpoint = (_REQUIRED, _REQUIRED, None, 0, True)
 _K_M_Session_checkpoint = ((b'segment', ''), (b'inputs', 'list'), (b'params', 'list|None'), (b'counter', ''), (b'recompute', ''))
 _S_M_Session_checkpoint = ((b'segment', '', 'estimator'), (b'inputs', 'list', 'tensor'), (b'params', 'list|None', 'tensor'), (b'counter', '', None), (b'recompute', '', None))
-_M_Session_load_control = _Method('Session', 'load_control', 0, outputs=('body', 'condition', 'otherwise', 'kind', 'max_iterations', 'optimizer', 'seed'), admit=True, out_specs=(('body', 'state', None, 'Program', False, False, None), ('condition', 'state', None, 'Program', False, False, None), ('otherwise', 'state', None, 'Program', False, False, None), ('kind', 'data', 'utf8', None, False, False, None), ('max_iterations', 'data', None, None, False, False, None), ('optimizer', 'data', None, None, False, False, None), ('seed', 'int', None, None, False, False, None)), absent=('max_iterations', 'optimizer'))
+_M_Session_load_control = _Method('Session', 'load_control', 0, outputs=('body', 'condition', 'otherwise', 'kind', 'max_iterations', 'optimizer', 'seed'), admit=True, out_specs=(('body', 'state', None, 'Program', False, False, None, False), ('condition', 'state', None, 'Program', False, False, None, False), ('otherwise', 'state', None, 'Program', False, False, None, False), ('kind', 'data', 'utf8', None, False, False, None, False), ('max_iterations', 'data', None, None, False, False, None, False), ('optimizer', 'data', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False)), absent=('max_iterations', 'optimizer'))
 _D_M_Session_load_control = (_REQUIRED,)
 _K_M_Session_load_control = ((b'path', ''),)
 _S_M_Session_load_control = ((b'path', '', 'path'),)
-_M_Session_load_training = _Method('Session', 'load_training', 0, outputs=('program', 'optimizer', 'parameters'), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None), ('optimizer', 'int', None, None, False, False, None), ('parameters', 'tensors', None, None, False, False, None)))
+_M_Session_load_training = _Method('Session', 'load_training', 0, outputs=('program', 'optimizer', 'parameters'), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None, False), ('optimizer', 'int', None, None, False, False, None, False), ('parameters', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_load_training = (_REQUIRED, None)
 _K_M_Session_load_training = ((b'path', ''), (b'source', ''))
 _S_M_Session_load_training = ((b'path', '', 'path'), (b'source', '', 'estimator'))
-_M_Session_load_program = _Method('Session', 'load_program', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None),))
+_M_Session_load_program = _Method('Session', 'load_program', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None, False),))
 _D_M_Session_load_program = (_REQUIRED,)
 _K_M_Session_load_program = ((b'path', ''),)
 _S_M_Session_load_program = ((b'path', '', 'path'),)
-_M_Session_load_partitioned = _Method('Session', 'load_partitioned', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None),))
+_M_Session_load_partitioned = _Method('Session', 'load_partitioned', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None, False),))
 _D_M_Session_load_partitioned = (_REQUIRED, [0])
 _K_M_Session_load_partitioned = ((b'path', ''), (b'devices', 'list'))
 _S_M_Session_load_partitioned = ((b'path', '', 'path'), (b'devices', 'list', None))
-_M_Session_load_distributed = _Method('Session', 'load_distributed', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None),))
+_M_Session_load_distributed = _Method('Session', 'load_distributed', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None, False),))
 _D_M_Session_load_distributed = (_REQUIRED, [0])
 _K_M_Session_load_distributed = ((b'path', ''), (b'devices', 'list'))
 _S_M_Session_load_distributed = ((b'path', '', 'path'), (b'devices', 'list', None))
@@ -32093,11 +36338,11 @@ _M_Session_save_state = _Method('Session', 'save_state', 0, outputs=(), admit=Tr
 _D_M_Session_save_state = (_REQUIRED, _REQUIRED, None, 0, 0, 0)
 _K_M_Session_save_state = ((b'path', ''), (b'params', 'list'), (b'optimizer', ''), (b'seed', ''), (b'epoch', ''), (b'step', ''))
 _S_M_Session_save_state = ((b'path', '', 'path'), (b'params', 'list', 'tensor'), (b'optimizer', '', None), (b'seed', '', None), (b'epoch', '', None), (b'step', '', None))
-_M_Session_load_state = _Method('Session', 'load_state', 0, outputs=('params', 'seed', 'epoch', 'step'), admit=True, out_specs=(('params', 'tensors', None, None, False, False, None), ('seed', 'int', None, None, False, False, None), ('epoch', 'int', None, None, False, False, None), ('step', 'int', None, None, False, False, None)))
+_M_Session_load_state = _Method('Session', 'load_state', 0, outputs=('params', 'seed', 'epoch', 'step'), admit=True, out_specs=(('params', 'tensors', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('epoch', 'int', None, None, False, False, None, False), ('step', 'int', None, None, False, False, None, False)))
 _D_M_Session_load_state = (_REQUIRED, None, True)
 _K_M_Session_load_state = ((b'path', ''), (b'optimizer', ''), (b'requires_grad', ''))
 _S_M_Session_load_state = ((b'path', '', 'path'), (b'optimizer', '', None), (b'requires_grad', '', None))
-_M_Session_load_weights = _Method('Session', 'load_weights', 0, outputs=('handles',), admit=True, out_specs=(('handles', 'tensors', None, None, False, False, None),))
+_M_Session_load_weights = _Method('Session', 'load_weights', 0, outputs=('handles',), admit=True, out_specs=(('handles', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_load_weights = (_REQUIRED, _REQUIRED, None)
 _K_M_Session_load_weights = ((b'path', ''), (b'names', 'list'), (b'source', ''))
 _S_M_Session_load_weights = ((b'path', '', 'path'), (b'names', 'list', None), (b'source', '', None))
@@ -32105,7 +36350,7 @@ _M_Session_zero_grad = _Method('Session', 'zero_grad', 0, outputs=(), admit=True
 _D_M_Session_zero_grad = ()
 _K_M_Session_zero_grad = ()
 _S_M_Session_zero_grad = ()
-_M_Session_optimizer = _Method('Session', 'optimizer', 0, outputs=('optimizer',), admit=True, out_specs=(('optimizer', 'int', None, None, False, False, None),))
+_M_Session_optimizer = _Method('Session', 'optimizer', 0, outputs=('optimizer',), admit=True, out_specs=(('optimizer', 'int', None, None, False, False, None, False),))
 _D_M_Session_optimizer = ('adam', 0.001, 0.0, False, 0.9, 0.999, 1e-08, 0.0, 'constant', 1, 0.1, 0.99, False, 0.0, 0.0, None, None)
 _K_M_Session_optimizer = ((b'kind', ''), (b'lr', ''), (b'momentum', ''), (b'nesterov', ''), (b'beta1', ''), (b'beta2', ''), (b'eps', ''), (b'weight_decay', ''), (b'schedule', ''), (b'step_size', ''), (b'gamma', ''), (b'alpha', ''), (b'centered', ''), (b'lr_decay', ''), (b'initial_accumulator_value', ''), (b'clip_grad_norm', ''), (b'clip_grad_value', ''))
 _S_M_Session_optimizer = ((b'kind', '', None), (b'lr', '', None), (b'momentum', '', None), (b'nesterov', '', None), (b'beta1', '', None), (b'beta2', '', None), (b'eps', '', None), (b'weight_decay', '', None), (b'schedule', '', None), (b'step_size', '', None), (b'gamma', '', None), (b'alpha', '', None), (b'centered', '', None), (b'lr_decay', '', None), (b'initial_accumulator_value', '', None), (b'clip_grad_norm', '', None), (b'clip_grad_value', '', None))
@@ -32117,11 +36362,11 @@ _M_Session_scheduler_step = _Method('Session', 'scheduler_step', 0, outputs=(), 
 _D_M_Session_scheduler_step = (_REQUIRED,)
 _K_M_Session_scheduler_step = ((b'optimizer', ''),)
 _S_M_Session_scheduler_step = ((b'optimizer', '', None),)
-_M_Session_learning_rate = _Method('Session', 'learning_rate', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None),))
+_M_Session_learning_rate = _Method('Session', 'learning_rate', 0, outputs=('value',), admit=True, out_specs=(('value', 'scalar', None, None, False, False, None, False),))
 _D_M_Session_learning_rate = (_REQUIRED,)
 _K_M_Session_learning_rate = ((b'optimizer', ''),)
 _S_M_Session_learning_rate = ((b'optimizer', '', None),)
-_M_Session_optimizer_state = _Method('Session', 'optimizer_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None),))
+_M_Session_optimizer_state = _Method('Session', 'optimizer_state', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None, False),))
 _D_M_Session_optimizer_state = (_REQUIRED, _REQUIRED)
 _K_M_Session_optimizer_state = ((b'optimizer', ''), (b'param', ''))
 _S_M_Session_optimizer_state = ((b'optimizer', '', None), (b'param', '', 'tensor'))
@@ -32129,423 +36374,423 @@ _M_Session_load_optimizer_state = _Method('Session', 'load_optimizer_state', 0, 
 _D_M_Session_load_optimizer_state = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_load_optimizer_state = ((b'optimizer', ''), (b'param', ''), (b'state', 'dict'))
 _S_M_Session_load_optimizer_state = ((b'optimizer', '', None), (b'param', '', 'tensor'), (b'state', 'dict', None))
-_M_Session_attention = _Method('Session', 'attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_attention = _Method('Session', 'attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_attention = (_REQUIRED, _REQUIRED, _REQUIRED, None, False, None)
 _K_M_Session_attention = ((b'q', ''), (b'k', ''), (b'v', ''), (b'mask', ''), (b'causal', ''), (b'scale', ''))
 _S_M_Session_attention = ((b'q', '', 'tensor'), (b'k', '', 'tensor'), (b'v', '', 'tensor'), (b'mask', '', 'tensor'), (b'causal', '', None), (b'scale', '', None))
-_M_Session_param_group_optimizer = _Method('Session', 'param_group_optimizer', 0, outputs=('optimizer',), admit=True, out_specs=(('optimizer', 'int', None, None, False, False, None),))
+_M_Session_param_group_optimizer = _Method('Session', 'param_group_optimizer', 0, outputs=('optimizer',), admit=True, out_specs=(('optimizer', 'int', None, None, False, False, None, False),))
 _D_M_Session_param_group_optimizer = (_REQUIRED, 'adam', 0.001, 0.0, False, 0.9, 0.999, 1e-08, 0.0, 'constant', 1, 0.1, 0.99, False, 0.0, 0.0, None, None)
 _K_M_Session_param_group_optimizer = ((b'param_groups', ''), (b'kind', ''), (b'lr', ''), (b'momentum', ''), (b'nesterov', ''), (b'beta1', ''), (b'beta2', ''), (b'eps', ''), (b'weight_decay', ''), (b'schedule', ''), (b'step_size', ''), (b'gamma', ''), (b'alpha', ''), (b'centered', ''), (b'lr_decay', ''), (b'initial_accumulator_value', ''), (b'clip_grad_norm', ''), (b'clip_grad_value', ''))
 _S_M_Session_param_group_optimizer = ((b'param_groups', '', 'estimator_list'), (b'kind', '', None), (b'lr', '', None), (b'momentum', '', None), (b'nesterov', '', None), (b'beta1', '', None), (b'beta2', '', None), (b'eps', '', None), (b'weight_decay', '', None), (b'schedule', '', None), (b'step_size', '', None), (b'gamma', '', None), (b'alpha', '', None), (b'centered', '', None), (b'lr_decay', '', None), (b'initial_accumulator_value', '', None), (b'clip_grad_norm', '', None), (b'clip_grad_value', '', None))
-_M_Session_learning_rates = _Method('Session', 'learning_rates', 0, outputs=('learning_rates',), admit=True, out_specs=(('learning_rates', 'data', None, None, False, False, None),))
+_M_Session_learning_rates = _Method('Session', 'learning_rates', 0, outputs=('learning_rates',), admit=True, out_specs=(('learning_rates', 'data', None, None, False, False, None, False),))
 _D_M_Session_learning_rates = (_REQUIRED,)
 _K_M_Session_learning_rates = ((b'optimizer', ''),)
 _S_M_Session_learning_rates = ((b'optimizer', '', None),)
-_M_Session_optimizer_state_dict = _Method('Session', 'optimizer_state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, True, 'flat_dict'),))
+_M_Session_optimizer_state_dict = _Method('Session', 'optimizer_state_dict', 0, outputs=('state_dict',), admit=True, out_specs=(('state_dict', 'data', None, None, False, True, 'flat_dict', False),))
 _D_M_Session_optimizer_state_dict = (_REQUIRED,)
 _K_M_Session_optimizer_state_dict = ((b'optimizer', ''),)
 _S_M_Session_optimizer_state_dict = ((b'optimizer', '', None),)
-_M_Session_load_optimizer_state_dict = _Method('Session', 'load_optimizer_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None),))
+_M_Session_load_optimizer_state_dict = _Method('Session', 'load_optimizer_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Session_load_optimizer_state_dict = (_REQUIRED, _REQUIRED)
 _K_M_Session_load_optimizer_state_dict = ((b'optimizer', ''), (b'state_dict', 'dict'))
 _S_M_Session_load_optimizer_state_dict = ((b'optimizer', '', None), (b'state_dict', 'dict', None))
-_M_Session_scatter_add = _Method('Session', 'scatter_add', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_scatter_add = _Method('Session', 'scatter_add', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scatter_add = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_scatter_add = ((b'x', ''), (b'dim', ''), (b'index', ''), (b'src', ''))
 _S_M_Session_scatter_add = ((b'x', '', 'tensor'), (b'dim', '', None), (b'index', '', None), (b'src', '', 'tensor'))
-_M_Session_segment_sum = _Method('Session', 'segment_sum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_segment_sum = _Method('Session', 'segment_sum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_segment_sum = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_segment_sum = ((b'data', ''), (b'segment_ids', ''), (b'num_segments', ''))
 _S_M_Session_segment_sum = ((b'data', '', 'tensor'), (b'segment_ids', '', None), (b'num_segments', '', None))
-_M_Session_segment_mean = _Method('Session', 'segment_mean', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_segment_mean = _Method('Session', 'segment_mean', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_segment_mean = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_segment_mean = ((b'data', ''), (b'segment_ids', ''), (b'num_segments', ''))
 _S_M_Session_segment_mean = ((b'data', '', 'tensor'), (b'segment_ids', '', None), (b'num_segments', '', None))
-_M_Session_segment_max = _Method('Session', 'segment_max', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_segment_max = _Method('Session', 'segment_max', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_segment_max = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_segment_max = ((b'data', ''), (b'segment_ids', ''), (b'num_segments', ''))
 _S_M_Session_segment_max = ((b'data', '', 'tensor'), (b'segment_ids', '', None), (b'num_segments', '', None))
-_M_Session_custom_op = _Method('Session', 'custom_op', 0, outputs=('op',), admit=True, out_specs=(('op', 'int', None, None, False, False, None),))
+_M_Session_custom_op = _Method('Session', 'custom_op', 0, outputs=('op',), admit=True, out_specs=(('op', 'int', None, None, False, False, None, False),))
 _D_M_Session_custom_op = (_REQUIRED, _REQUIRED, [], None)
 _K_M_Session_custom_op = ((b'forward', ''), (b'backward', ''), (b'saved', 'list'), (b'outputs', ''))
 _S_M_Session_custom_op = ((b'forward', '', 'estimator'), (b'backward', '', 'estimator'), (b'saved', 'list', None), (b'outputs', '', None))
-_M_Session_custom = _Method('Session', 'custom', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None),))
+_M_Session_custom = _Method('Session', 'custom', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_custom = (_REQUIRED, _REQUIRED)
 _K_M_Session_custom = ((b'op', ''), (b'inputs', 'list'))
 _S_M_Session_custom = ((b'op', '', None), (b'inputs', 'list', 'tensor'))
-_M_Session_interpolate = _Method('Session', 'interpolate', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_interpolate = _Method('Session', 'interpolate', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_interpolate = (_REQUIRED, None, None, 'nearest', None, None, False)
 _K_M_Session_interpolate = ((b'x', ''), (b'size', 'int|list|None'), (b'scale_factor', 'float|list|None'), (b'mode', ''), (b'align_corners', ''), (b'recompute_scale_factor', ''), (b'antialias', ''))
 _S_M_Session_interpolate = ((b'x', '', 'tensor'), (b'size', 'int|list|None', None), (b'scale_factor', 'float|list|None', None), (b'mode', '', None), (b'align_corners', '', None), (b'recompute_scale_factor', '', None), (b'antialias', '', None))
-_M_Session_pixel_shuffle = _Method('Session', 'pixel_shuffle', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_pixel_shuffle = _Method('Session', 'pixel_shuffle', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pixel_shuffle = (_REQUIRED, _REQUIRED)
 _K_M_Session_pixel_shuffle = ((b'x', ''), (b'upscale_factor', ''))
 _S_M_Session_pixel_shuffle = ((b'x', '', 'tensor'), (b'upscale_factor', '', None))
-_M_Session_pixel_unshuffle = _Method('Session', 'pixel_unshuffle', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_pixel_unshuffle = _Method('Session', 'pixel_unshuffle', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pixel_unshuffle = (_REQUIRED, _REQUIRED)
 _K_M_Session_pixel_unshuffle = ((b'x', ''), (b'downscale_factor', ''))
 _S_M_Session_pixel_unshuffle = ((b'x', '', 'tensor'), (b'downscale_factor', '', None))
-_M_Session_conv1d = _Method('Session', 'conv1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv1d = _Method('Session', 'conv1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv1d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
 _K_M_Session_conv1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
 _S_M_Session_conv1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
-_M_Session_conv3d = _Method('Session', 'conv3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv3d = _Method('Session', 'conv3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv3d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
 _K_M_Session_conv3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
 _S_M_Session_conv3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
-_M_Session_conv_transpose1d = _Method('Session', 'conv_transpose1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv_transpose1d = _Method('Session', 'conv_transpose1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose1d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
 _K_M_Session_conv_transpose1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
 _S_M_Session_conv_transpose1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
-_M_Session_conv_transpose2d = _Method('Session', 'conv_transpose2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv_transpose2d = _Method('Session', 'conv_transpose2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose2d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
 _K_M_Session_conv_transpose2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
 _S_M_Session_conv_transpose2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
-_M_Session_conv_transpose3d = _Method('Session', 'conv_transpose3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_conv_transpose3d = _Method('Session', 'conv_transpose3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose3d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
 _K_M_Session_conv_transpose3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
 _S_M_Session_conv_transpose3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
-_M_Session_max_pool1d = _Method('Session', 'max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_max_pool1d = _Method('Session', 'max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool1d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
 _K_M_Session_max_pool1d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
 _S_M_Session_max_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
-_M_Session_avg_pool1d = _Method('Session', 'avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_avg_pool1d = _Method('Session', 'avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool1d = (_REQUIRED, _REQUIRED, None, 0, False, True)
 _K_M_Session_avg_pool1d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''))
 _S_M_Session_avg_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None))
-_M_Session_max_pool3d = _Method('Session', 'max_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_max_pool3d = _Method('Session', 'max_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool3d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
 _K_M_Session_max_pool3d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
 _S_M_Session_max_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
-_M_Session_avg_pool3d = _Method('Session', 'avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_avg_pool3d = _Method('Session', 'avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool3d = (_REQUIRED, _REQUIRED, None, 0, False, True, None)
 _K_M_Session_avg_pool3d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
 _S_M_Session_avg_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
-_M_Session_adaptive_avg_pool1d = _Method('Session', 'adaptive_avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_adaptive_avg_pool1d = _Method('Session', 'adaptive_avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool1d = (_REQUIRED, _REQUIRED)
 _K_M_Session_adaptive_avg_pool1d = ((b'x', ''), (b'output_size', 'int|list'))
 _S_M_Session_adaptive_avg_pool1d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
-_M_Session_adaptive_avg_pool2d = _Method('Session', 'adaptive_avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_adaptive_avg_pool2d = _Method('Session', 'adaptive_avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool2d = (_REQUIRED, _REQUIRED)
 _K_M_Session_adaptive_avg_pool2d = ((b'x', ''), (b'output_size', 'int|list'))
 _S_M_Session_adaptive_avg_pool2d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
-_M_Session_adaptive_avg_pool3d = _Method('Session', 'adaptive_avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_adaptive_avg_pool3d = _Method('Session', 'adaptive_avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool3d = (_REQUIRED, _REQUIRED)
 _K_M_Session_adaptive_avg_pool3d = ((b'x', ''), (b'output_size', 'int|list'))
 _S_M_Session_adaptive_avg_pool3d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
-_M_Session_adaptive_max_pool1d = _Method('Session', 'adaptive_max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_adaptive_max_pool1d = _Method('Session', 'adaptive_max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_max_pool1d = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_adaptive_max_pool1d = ((b'x', ''), (b'output_size', 'int|list'), (b'return_indices', ''))
 _S_M_Session_adaptive_max_pool1d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None), (b'return_indices', '', None))
-_M_Session_adaptive_max_pool2d = _Method('Session', 'adaptive_max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_adaptive_max_pool2d = _Method('Session', 'adaptive_max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_max_pool2d = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_adaptive_max_pool2d = ((b'x', ''), (b'output_size', 'int|list'), (b'return_indices', ''))
 _S_M_Session_adaptive_max_pool2d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None), (b'return_indices', '', None))
-_M_Session_sequence_mask = _Method('Session', 'sequence_mask', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_sequence_mask = _Method('Session', 'sequence_mask', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sequence_mask = (_REQUIRED, _REQUIRED)
 _K_M_Session_sequence_mask = ((b'lengths', ''), (b'max_length', ''))
 _S_M_Session_sequence_mask = ((b'lengths', '', 'tensor'), (b'max_length', '', None))
-_M_Session_topk = _Method('Session', 'topk', 0, outputs=('values', 'indices'), admit=True, out_specs=(('values', 'tensor', None, None, False, False, None), ('indices', 'tensor', None, None, False, False, None)))
+_M_Session_topk = _Method('Session', 'topk', 0, outputs=('values', 'indices'), admit=True, out_specs=(('values', 'tensor', None, None, False, False, None, False), ('indices', 'tensor', None, None, False, False, None, False)))
 _D_M_Session_topk = (_REQUIRED, _REQUIRED, -1, True, True)
 _K_M_Session_topk = ((b'x', ''), (b'k', ''), (b'axis', ''), (b'largest', ''), (b'sorted', ''))
 _S_M_Session_topk = ((b'x', '', 'tensor'), (b'k', '', None), (b'axis', '', None), (b'largest', '', None), (b'sorted', '', None))
-_M_Session_gather = _Method('Session', 'gather', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_gather = _Method('Session', 'gather', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_gather = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_gather = ((b'x', ''), (b'axis', ''), (b'index', ''))
 _S_M_Session_gather = ((b'x', '', 'tensor'), (b'axis', '', None), (b'index', '', None))
-_M_Session_logsumexp = _Method('Session', 'logsumexp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_logsumexp = _Method('Session', 'logsumexp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_logsumexp = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_logsumexp = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
 _S_M_Session_logsumexp = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
-_M_Session_flip = _Method('Session', 'flip', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_flip = _Method('Session', 'flip', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_flip = (_REQUIRED, _REQUIRED)
 _K_M_Session_flip = ((b'x', ''), (b'dims', 'int|list'))
 _S_M_Session_flip = ((b'x', '', 'tensor'), (b'dims', 'int|list', None))
-_M_Session_einsum = _Method('Session', 'einsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_einsum = _Method('Session', 'einsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_einsum = (_REQUIRED, _REQUIRED)
 _K_M_Session_einsum = ((b'equation', ''), (b'operands', 'list'))
 _S_M_Session_einsum = ((b'equation', '', None), (b'operands', 'list', 'tensor'))
-_M_Session_stack = _Method('Session', 'stack', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_stack = _Method('Session', 'stack', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_stack = (_REQUIRED, 0)
 _K_M_Session_stack = ((b'tensors', 'list'), (b'axis', ''))
 _S_M_Session_stack = ((b'tensors', 'list', 'tensor'), (b'axis', '', None))
-_M_Session_slice = _Method('Session', 'slice', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_slice = _Method('Session', 'slice', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_slice = (_REQUIRED, _REQUIRED, None, None, 1)
 _K_M_Session_slice = ((b'x', ''), (b'axis', ''), (b'start', ''), (b'stop', ''), (b'step', ''))
 _S_M_Session_slice = ((b'x', '', 'tensor'), (b'axis', '', None), (b'start', '', None), (b'stop', '', None), (b'step', '', None))
-_M_Session_index_select = _Method('Session', 'index_select', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_index_select = _Method('Session', 'index_select', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_index_select = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_index_select = ((b'x', ''), (b'dim', ''), (b'index', ''))
 _S_M_Session_index_select = ((b'x', '', 'tensor'), (b'dim', '', None), (b'index', '', 'tensor'))
-_M_Session_roll = _Method('Session', 'roll', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_roll = _Method('Session', 'roll', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_roll = (_REQUIRED, _REQUIRED, None)
 _K_M_Session_roll = ((b'x', ''), (b'shifts', 'int|list'), (b'dims', 'int|list|None'))
 _S_M_Session_roll = ((b'x', '', 'tensor'), (b'shifts', 'int|list', None), (b'dims', 'int|list|None', None))
-_M_Session_tile = _Method('Session', 'tile', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_tile = _Method('Session', 'tile', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_tile = (_REQUIRED, _REQUIRED)
 _K_M_Session_tile = ((b'x', ''), (b'reps', 'int|list'))
 _S_M_Session_tile = ((b'x', '', 'tensor'), (b'reps', 'int|list', None))
-_M_Session_repeat = _Method('Session', 'repeat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_repeat = _Method('Session', 'repeat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_repeat = (_REQUIRED, _REQUIRED)
 _K_M_Session_repeat = ((b'x', ''), (b'sizes', 'int|list'))
 _S_M_Session_repeat = ((b'x', '', 'tensor'), (b'sizes', 'int|list', None))
-_M_Session_repeat_interleave = _Method('Session', 'repeat_interleave', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_repeat_interleave = _Method('Session', 'repeat_interleave', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_repeat_interleave = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_repeat_interleave = ((b'x', ''), (b'repeats', ''), (b'dim', ''))
 _S_M_Session_repeat_interleave = ((b'x', '', 'tensor'), (b'repeats', '', None), (b'dim', '', None))
-_M_Session_tril = _Method('Session', 'tril', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_tril = _Method('Session', 'tril', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_tril = (_REQUIRED, 0)
 _K_M_Session_tril = ((b'x', ''), (b'diagonal', ''))
 _S_M_Session_tril = ((b'x', '', 'tensor'), (b'diagonal', '', None))
-_M_Session_triu = _Method('Session', 'triu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_triu = _Method('Session', 'triu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_triu = (_REQUIRED, 0)
 _K_M_Session_triu = ((b'x', ''), (b'diagonal', ''))
 _S_M_Session_triu = ((b'x', '', 'tensor'), (b'diagonal', '', None))
-_M_Session_masked_fill = _Method('Session', 'masked_fill', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_masked_fill = _Method('Session', 'masked_fill', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_masked_fill = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_masked_fill = ((b'x', ''), (b'mask', ''), (b'value', ''))
 _S_M_Session_masked_fill = ((b'x', '', 'tensor'), (b'mask', '', 'tensor'), (b'value', '', None))
-_M_Session_clamp = _Method('Session', 'clamp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_clamp = _Method('Session', 'clamp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_clamp = (_REQUIRED, None, None)
 _K_M_Session_clamp = ((b'x', ''), (b'min', ''), (b'max', ''))
 _S_M_Session_clamp = ((b'x', '', 'tensor'), (b'min', '', 'tensor'), (b'max', '', 'tensor'))
-_M_Session_logical_xor = _Method('Session', 'logical_xor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_logical_xor = _Method('Session', 'logical_xor', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_logical_xor = (_REQUIRED, _REQUIRED)
 _K_M_Session_logical_xor = ((b'a', ''), (b'b', ''))
 _S_M_Session_logical_xor = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_one_hot = _Method('Session', 'one_hot', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_one_hot = _Method('Session', 'one_hot', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_one_hot = (_REQUIRED, _REQUIRED)
 _K_M_Session_one_hot = ((b'codes', ''), (b'num_classes', ''))
 _S_M_Session_one_hot = ((b'codes', '', 'tensor'), (b'num_classes', '', None))
-_M_Session_min = _Method('Session', 'min', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_min = _Method('Session', 'min', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_min = (_REQUIRED, None, None)
 _K_M_Session_min = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
 _S_M_Session_min = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
-_M_Session_argmin = _Method('Session', 'argmin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_argmin = _Method('Session', 'argmin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_argmin = (_REQUIRED, -1, False, False)
 _K_M_Session_argmin = ((b'x', ''), (b'axis', ''), (b'keepdims', ''), (b'int32', ''))
 _S_M_Session_argmin = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None), (b'int32', '', None))
-_M_Session_var = _Method('Session', 'var', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_var = _Method('Session', 'var', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_var = (_REQUIRED, None, 1, None)
 _K_M_Session_var = ((b'x', ''), (b'axis', 'int|list|None'), (b'correction', ''), (b'keepdims', ''))
 _S_M_Session_var = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'correction', '', None), (b'keepdims', '', None))
-_M_Session_std = _Method('Session', 'std', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_std = _Method('Session', 'std', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_std = (_REQUIRED, None, 1, None)
 _K_M_Session_std = ((b'x', ''), (b'axis', 'int|list|None'), (b'correction', ''), (b'keepdims', ''))
 _S_M_Session_std = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'correction', '', None), (b'keepdims', '', None))
-_M_Session_sort = _Method('Session', 'sort', 0, outputs=('values', 'indices'), admit=True, out_specs=(('values', 'tensor', None, None, False, False, None), ('indices', 'tensor', None, None, False, False, None)))
+_M_Session_sort = _Method('Session', 'sort', 0, outputs=('values', 'indices'), admit=True, out_specs=(('values', 'tensor', None, None, False, False, None, False), ('indices', 'tensor', None, None, False, False, None, False)))
 _D_M_Session_sort = (_REQUIRED, -1, False)
 _K_M_Session_sort = ((b'x', ''), (b'axis', ''), (b'descending', ''))
 _S_M_Session_sort = ((b'x', '', 'tensor'), (b'axis', '', None), (b'descending', '', None))
-_M_Session_argsort = _Method('Session', 'argsort', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_argsort = _Method('Session', 'argsort', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_argsort = (_REQUIRED, -1, False)
 _K_M_Session_argsort = ((b'x', ''), (b'axis', ''), (b'descending', ''))
 _S_M_Session_argsort = ((b'x', '', 'tensor'), (b'axis', '', None), (b'descending', '', None))
-_M_Session_cumprod = _Method('Session', 'cumprod', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cumprod = _Method('Session', 'cumprod', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cumprod = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_cumprod = ((b'x', ''), (b'axis', ''), (b'reverse', ''))
 _S_M_Session_cumprod = ((b'x', '', 'tensor'), (b'axis', '', None), (b'reverse', '', None))
-_M_Session_cummax = _Method('Session', 'cummax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cummax = _Method('Session', 'cummax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cummax = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_cummax = ((b'x', ''), (b'axis', ''), (b'reverse', ''))
 _S_M_Session_cummax = ((b'x', '', 'tensor'), (b'axis', '', None), (b'reverse', '', None))
-_M_Session_cummin = _Method('Session', 'cummin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_cummin = _Method('Session', 'cummin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cummin = (_REQUIRED, _REQUIRED, False)
 _K_M_Session_cummin = ((b'x', ''), (b'axis', ''), (b'reverse', ''))
 _S_M_Session_cummin = ((b'x', '', 'tensor'), (b'axis', '', None), (b'reverse', '', None))
-_M_Session_scatter = _Method('Session', 'scatter', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_scatter = _Method('Session', 'scatter', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scatter = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None)
 _K_M_Session_scatter = ((b'x', ''), (b'dim', ''), (b'index', ''), (b'src', ''), (b'reduce', ''))
 _S_M_Session_scatter = ((b'x', '', 'tensor'), (b'dim', '', None), (b'index', '', 'tensor'), (b'src', '', 'tensor'), (b'reduce', '', None))
-_M_Session_scatter_reduce = _Method('Session', 'scatter_reduce', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_scatter_reduce = _Method('Session', 'scatter_reduce', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scatter_reduce = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, True)
 _K_M_Session_scatter_reduce = ((b'x', ''), (b'dim', ''), (b'index', ''), (b'src', ''), (b'reduce', ''), (b'include_self', ''))
 _S_M_Session_scatter_reduce = ((b'x', '', 'tensor'), (b'dim', '', None), (b'index', '', 'tensor'), (b'src', '', 'tensor'), (b'reduce', '', None), (b'include_self', '', None))
-_M_Session_neg = _Method('Session', 'neg', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_neg = _Method('Session', 'neg', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_neg = (_REQUIRED,)
 _K_M_Session_neg = ((b'x', ''),)
 _S_M_Session_neg = ((b'x', '', 'tensor'),)
-_M_Session_square = _Method('Session', 'square', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_square = _Method('Session', 'square', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_square = (_REQUIRED,)
 _K_M_Session_square = ((b'x', ''),)
 _S_M_Session_square = ((b'x', '', 'tensor'),)
-_M_Session_rsqrt = _Method('Session', 'rsqrt', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rsqrt = _Method('Session', 'rsqrt', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rsqrt = (_REQUIRED,)
 _K_M_Session_rsqrt = ((b'x', ''),)
 _S_M_Session_rsqrt = ((b'x', '', 'tensor'),)
-_M_Session_outer = _Method('Session', 'outer', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_outer = _Method('Session', 'outer', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_outer = (_REQUIRED, _REQUIRED)
 _K_M_Session_outer = ((b'a', ''), (b'b', ''))
 _S_M_Session_outer = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
-_M_Session_arange = _Method('Session', 'arange', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_arange = _Method('Session', 'arange', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_arange = (_REQUIRED, None, 1.0)
 _K_M_Session_arange = ((b'start', ''), (b'stop', ''), (b'step', ''))
 _S_M_Session_arange = ((b'start', '', None), (b'stop', '', None), (b'step', '', None))
-_M_Session_eye = _Method('Session', 'eye', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_eye = _Method('Session', 'eye', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_eye = (_REQUIRED, None)
 _K_M_Session_eye = ((b'n', ''), (b'm', ''))
 _S_M_Session_eye = ((b'n', '', None), (b'm', '', None))
-_M_Session_scatter_nd = _Method('Session', 'scatter_nd', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_scatter_nd = _Method('Session', 'scatter_nd', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scatter_nd = (_REQUIRED, _REQUIRED, _REQUIRED, 'none')
 _K_M_Session_scatter_nd = ((b'data', ''), (b'indices', ''), (b'updates', ''), (b'reduction', ''))
 _S_M_Session_scatter_nd = ((b'data', '', 'tensor'), (b'indices', '', 'tensor'), (b'updates', '', 'tensor'), (b'reduction', '', None))
-_M_Session_non_max_suppression = _Method('Session', 'non_max_suppression', 0, outputs=('selected', 'count'), admit=True, out_specs=(('selected', 'tensor', None, None, False, False, None), ('count', 'tensor', None, None, False, False, None)))
+_M_Session_non_max_suppression = _Method('Session', 'non_max_suppression', 0, outputs=('selected', 'count'), admit=True, out_specs=(('selected', 'tensor', None, None, False, False, None, False), ('count', 'tensor', None, None, False, False, None, False)))
 _D_M_Session_non_max_suppression = (_REQUIRED, _REQUIRED, 0, 0.0, None, 0)
 _K_M_Session_non_max_suppression = ((b'boxes', ''), (b'scores', ''), (b'max_output_boxes_per_class', ''), (b'iou_threshold', ''), (b'score_threshold', ''), (b'center_point_box', ''))
 _S_M_Session_non_max_suppression = ((b'boxes', '', 'tensor'), (b'scores', '', 'tensor'), (b'max_output_boxes_per_class', '', None), (b'iou_threshold', '', None), (b'score_threshold', '', None), (b'center_point_box', '', None))
-_M_Session_lgamma = _Method('Session', 'lgamma', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_lgamma = _Method('Session', 'lgamma', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lgamma = (_REQUIRED,)
 _K_M_Session_lgamma = ((b'x', ''),)
 _S_M_Session_lgamma = ((b'x', '', 'tensor'),)
-_M_Session_digamma = _Method('Session', 'digamma', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_digamma = _Method('Session', 'digamma', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_digamma = (_REQUIRED,)
 _K_M_Session_digamma = ((b'x', ''),)
 _S_M_Session_digamma = ((b'x', '', 'tensor'),)
-_M_Session_randn_like = _Method('Session', 'randn_like', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_randn_like = _Method('Session', 'randn_like', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_randn_like = (_REQUIRED, 0, 0)
 _K_M_Session_randn_like = ((b'x', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_randn_like = ((b'x', '', 'tensor'), (b'seed', '', None), (b'counter', '', None))
-_M_Session_nb_log_prob = _Method('Session', 'nb_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_nb_log_prob = _Method('Session', 'nb_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_nb_log_prob = (_REQUIRED, _REQUIRED, _REQUIRED, 1e-08)
 _K_M_Session_nb_log_prob = ((b'x', ''), (b'mu', ''), (b'theta', ''), (b'eps', ''))
 _S_M_Session_nb_log_prob = ((b'x', '', 'tensor'), (b'mu', '', 'tensor'), (b'theta', '', 'tensor'), (b'eps', '', None))
-_M_Session_zinb_log_prob = _Method('Session', 'zinb_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_zinb_log_prob = _Method('Session', 'zinb_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_zinb_log_prob = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 1e-08)
 _K_M_Session_zinb_log_prob = ((b'x', ''), (b'mu', ''), (b'theta', ''), (b'pi_logits', ''), (b'eps', ''))
 _S_M_Session_zinb_log_prob = ((b'x', '', 'tensor'), (b'mu', '', 'tensor'), (b'theta', '', 'tensor'), (b'pi_logits', '', 'tensor'), (b'eps', '', None))
-_M_Session_poisson_log_prob = _Method('Session', 'poisson_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_poisson_log_prob = _Method('Session', 'poisson_log_prob', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_poisson_log_prob = (_REQUIRED, _REQUIRED)
 _K_M_Session_poisson_log_prob = ((b'x', ''), (b'rate', ''))
 _S_M_Session_poisson_log_prob = ((b'x', '', 'tensor'), (b'rate', '', 'tensor'))
-_M_Session_gamma_sample = _Method('Session', 'gamma_sample', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_gamma_sample = _Method('Session', 'gamma_sample', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_gamma_sample = (_REQUIRED, _REQUIRED, 0, 0)
 _K_M_Session_gamma_sample = ((b'concentration', ''), (b'rate', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_gamma_sample = ((b'concentration', '', 'tensor'), (b'rate', '', 'tensor'), (b'seed', '', None), (b'counter', '', None))
-_M_Session_poisson_sample = _Method('Session', 'poisson_sample', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_poisson_sample = _Method('Session', 'poisson_sample', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_poisson_sample = (_REQUIRED, 0, 0)
 _K_M_Session_poisson_sample = ((b'rate', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_poisson_sample = ((b'rate', '', 'tensor'), (b'seed', '', None), (b'counter', '', None))
-_M_Session_fft = _Method('Session', 'fft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_fft = _Method('Session', 'fft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_fft = (_REQUIRED, None, -1, None)
 _K_M_Session_fft = ((b'input', ''), (b'n', ''), (b'dim', ''), (b'norm', ''))
 _S_M_Session_fft = ((b'input', '', 'tensor'), (b'n', '', None), (b'dim', '', None), (b'norm', '', None))
-_M_Session_ifft = _Method('Session', 'ifft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ifft = _Method('Session', 'ifft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ifft = (_REQUIRED, None, -1, None)
 _K_M_Session_ifft = ((b'input', ''), (b'n', ''), (b'dim', ''), (b'norm', ''))
 _S_M_Session_ifft = ((b'input', '', 'tensor'), (b'n', '', None), (b'dim', '', None), (b'norm', '', None))
-_M_Session_rfft = _Method('Session', 'rfft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rfft = _Method('Session', 'rfft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rfft = (_REQUIRED, None, -1, None)
 _K_M_Session_rfft = ((b'input', ''), (b'n', ''), (b'dim', ''), (b'norm', ''))
 _S_M_Session_rfft = ((b'input', '', 'tensor'), (b'n', '', None), (b'dim', '', None), (b'norm', '', None))
-_M_Session_irfft = _Method('Session', 'irfft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_irfft = _Method('Session', 'irfft', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_irfft = (_REQUIRED, None, -1, None)
 _K_M_Session_irfft = ((b'input', ''), (b'n', ''), (b'dim', ''), (b'norm', ''))
 _S_M_Session_irfft = ((b'input', '', 'tensor'), (b'n', '', None), (b'dim', '', None), (b'norm', '', None))
-_M_Session_fftn = _Method('Session', 'fftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_fftn = _Method('Session', 'fftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_fftn = (_REQUIRED, None, None, None)
 _K_M_Session_fftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_fftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_ifftn = _Method('Session', 'ifftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ifftn = _Method('Session', 'ifftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ifftn = (_REQUIRED, None, None, None)
 _K_M_Session_ifftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_ifftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_rfftn = _Method('Session', 'rfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rfftn = _Method('Session', 'rfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rfftn = (_REQUIRED, None, None, None)
 _K_M_Session_rfftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_rfftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_irfftn = _Method('Session', 'irfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_irfftn = _Method('Session', 'irfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_irfftn = (_REQUIRED, None, None, None)
 _K_M_Session_irfftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_irfftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_fft2 = _Method('Session', 'fft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_fft2 = _Method('Session', 'fft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_fft2 = (_REQUIRED, None, [-2, -1], None)
 _K_M_Session_fft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_fft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_ifft2 = _Method('Session', 'ifft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ifft2 = _Method('Session', 'ifft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ifft2 = (_REQUIRED, None, [-2, -1], None)
 _K_M_Session_ifft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_ifft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_rfft2 = _Method('Session', 'rfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_rfft2 = _Method('Session', 'rfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rfft2 = (_REQUIRED, None, [-2, -1], None)
 _K_M_Session_rfft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_rfft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_irfft2 = _Method('Session', 'irfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_irfft2 = _Method('Session', 'irfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_irfft2 = (_REQUIRED, None, [-2, -1], None)
 _K_M_Session_irfft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
 _S_M_Session_irfft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
-_M_Session_afno2d = _Method('Session', 'afno2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_afno2d = _Method('Session', 'afno2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_afno2d = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 8, 0.01, 1.0)
 _K_M_Session_afno2d = ((b'x', ''), (b'w1', ''), (b'b1', ''), (b'w2', ''), (b'b2', ''), (b'num_blocks', ''), (b'sparsity_threshold', ''), (b'hard_thresholding_fraction', ''))
 _S_M_Session_afno2d = ((b'x', '', 'tensor'), (b'w1', '', 'tensor'), (b'b1', '', 'tensor'), (b'w2', '', 'tensor'), (b'b2', '', 'tensor'), (b'num_blocks', '', None), (b'sparsity_threshold', '', None), (b'hard_thresholding_fraction', '', None))
-_M_Session_batch_norm = _Method('Session', 'batch_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_batch_norm = _Method('Session', 'batch_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_batch_norm = (_REQUIRED, _REQUIRED, _REQUIRED, None, None, False, 0.1, 1e-05)
 _K_M_Session_batch_norm = ((b'input', ''), (b'running_mean', ''), (b'running_var', ''), (b'weight', ''), (b'bias', ''), (b'training', ''), (b'momentum', ''), (b'eps', ''))
 _S_M_Session_batch_norm = ((b'input', '', 'tensor'), (b'running_mean', '', 'tensor'), (b'running_var', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'training', '', None), (b'momentum', '', None), (b'eps', '', None))
-_M_Session_group_norm = _Method('Session', 'group_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_group_norm = _Method('Session', 'group_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_group_norm = (_REQUIRED, _REQUIRED, None, None, 1e-05)
 _K_M_Session_group_norm = ((b'input', ''), (b'num_groups', ''), (b'weight', ''), (b'bias', ''), (b'eps', ''))
 _S_M_Session_group_norm = ((b'input', '', 'tensor'), (b'num_groups', '', None), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'eps', '', None))
-_M_Session_instance_norm = _Method('Session', 'instance_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_instance_norm = _Method('Session', 'instance_norm', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_instance_norm = (_REQUIRED, None, None, None, None, True, 0.1, 1e-05)
 _K_M_Session_instance_norm = ((b'input', ''), (b'running_mean', ''), (b'running_var', ''), (b'weight', ''), (b'bias', ''), (b'use_input_stats', ''), (b'momentum', ''), (b'eps', ''))
 _S_M_Session_instance_norm = ((b'input', '', 'tensor'), (b'running_mean', '', 'tensor'), (b'running_var', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'use_input_stats', '', None), (b'momentum', '', None), (b'eps', '', None))
-_M_Session_prelu = _Method('Session', 'prelu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_prelu = _Method('Session', 'prelu', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_prelu = (_REQUIRED, _REQUIRED)
 _K_M_Session_prelu = ((b'input', ''), (b'weight', ''))
 _S_M_Session_prelu = ((b'input', '', 'tensor'), (b'weight', '', 'tensor'))
-_M_Session_mish = _Method('Session', 'mish', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mish = _Method('Session', 'mish', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mish = (_REQUIRED,)
 _K_M_Session_mish = ((b'input', ''),)
 _S_M_Session_mish = ((b'input', '', 'tensor'),)
-_M_Session_multi_head_attention = _Method('Session', 'multi_head_attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_multi_head_attention = _Method('Session', 'multi_head_attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_multi_head_attention = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, False, 0.0, True, 0, 0)
 _K_M_Session_multi_head_attention = ((b'query', ''), (b'key', ''), (b'value', ''), (b'num_heads', ''), (b'in_proj_weight', 'int|list'), (b'in_proj_bias', 'int|list|None'), (b'out_proj_weight', ''), (b'out_proj_bias', ''), (b'key_lengths', ''), (b'attn_mask', ''), (b'is_causal', ''), (b'dropout_p', ''), (b'training', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_multi_head_attention = ((b'query', '', 'tensor'), (b'key', '', 'tensor'), (b'value', '', 'tensor'), (b'num_heads', '', None), (b'in_proj_weight', 'int|list', None), (b'in_proj_bias', 'int|list|None', None), (b'out_proj_weight', '', 'tensor'), (b'out_proj_bias', '', 'tensor'), (b'key_lengths', '', 'tensor'), (b'attn_mask', '', None), (b'is_causal', '', None), (b'dropout_p', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None))
-_M_Session_positional_encoding = _Method('Session', 'positional_encoding', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_positional_encoding = _Method('Session', 'positional_encoding', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_positional_encoding = (_REQUIRED, 0.0, True, 0, 0)
 _K_M_Session_positional_encoding = ((b'x', ''), (b'dropout_p', ''), (b'training', ''), (b'seed', ''), (b'counter', ''))
 _S_M_Session_positional_encoding = ((b'x', '', 'tensor'), (b'dropout_p', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None))
-_M_Session_smooth_l1_loss = _Method('Session', 'smooth_l1_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_smooth_l1_loss = _Method('Session', 'smooth_l1_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_smooth_l1_loss = (_REQUIRED, _REQUIRED, 'mean', 1.0)
 _K_M_Session_smooth_l1_loss = ((b'input', ''), (b'target', ''), (b'reduction', ''), (b'beta', ''))
 _S_M_Session_smooth_l1_loss = ((b'input', '', 'tensor'), (b'target', '', 'tensor'), (b'reduction', '', None), (b'beta', '', None))
-_M_Session_nll_loss = _Method('Session', 'nll_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_nll_loss = _Method('Session', 'nll_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_nll_loss = (_REQUIRED, _REQUIRED, None, -100, 'mean')
 _K_M_Session_nll_loss = ((b'input', ''), (b'target', ''), (b'weight', ''), (b'ignore_index', ''), (b'reduction', ''))
 _S_M_Session_nll_loss = ((b'input', '', 'tensor'), (b'target', '', 'tensor'), (b'weight', '', None), (b'ignore_index', '', None), (b'reduction', '', None))
-_M_Session_kl_div = _Method('Session', 'kl_div', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_kl_div = _Method('Session', 'kl_div', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_kl_div = (_REQUIRED, _REQUIRED, 'mean', False)
 _K_M_Session_kl_div = ((b'input', ''), (b'target', ''), (b'reduction', ''), (b'log_target', ''))
 _S_M_Session_kl_div = ((b'input', '', 'tensor'), (b'target', '', 'tensor'), (b'reduction', '', None), (b'log_target', '', None))
-_M_Session_binary_cross_entropy_with_logits = _Method('Session', 'binary_cross_entropy_with_logits', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_binary_cross_entropy_with_logits = _Method('Session', 'binary_cross_entropy_with_logits', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_binary_cross_entropy_with_logits = (_REQUIRED, _REQUIRED, None, 'mean', None)
 _K_M_Session_binary_cross_entropy_with_logits = ((b'input', ''), (b'target', ''), (b'weight', ''), (b'reduction', ''), (b'pos_weight', ''))
 _S_M_Session_binary_cross_entropy_with_logits = ((b'input', '', 'tensor'), (b'target', '', 'tensor'), (b'weight', '', None), (b'reduction', '', None), (b'pos_weight', '', None))
-_M_Session_ctc_loss = _Method('Session', 'ctc_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ctc_loss = _Method('Session', 'ctc_loss', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ctc_loss = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 0, 'mean', False)
 _K_M_Session_ctc_loss = ((b'log_probs', ''), (b'targets', ''), (b'input_lengths', ''), (b'target_lengths', ''), (b'blank', ''), (b'reduction', ''), (b'zero_infinity', ''))
 _S_M_Session_ctc_loss = ((b'log_probs', '', 'tensor'), (b'targets', '', 'tensor'), (b'input_lengths', '', 'tensor'), (b'target_lengths', '', 'tensor'), (b'blank', '', None), (b'reduction', '', None), (b'zero_infinity', '', None))
-_M_Session_selective_scan = _Method('Session', 'selective_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_selective_scan = _Method('Session', 'selective_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_selective_scan = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_selective_scan = ((b'u', ''), (b'delta', ''), (b'A_log', ''), (b'B', ''), (b'C', ''), (b'D', ''))
 _S_M_Session_selective_scan = ((b'u', '', 'tensor'), (b'delta', '', 'tensor'), (b'A_log', '', 'tensor'), (b'B', '', 'tensor'), (b'C', '', 'tensor'), (b'D', '', 'tensor'))
-_M_Session_ssd_scan = _Method('Session', 'ssd_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_ssd_scan = _Method('Session', 'ssd_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ssd_scan = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_ssd_scan = ((b'x', ''), (b'dt', ''), (b'A_log', ''), (b'D', ''))
 _S_M_Session_ssd_scan = ((b'x', '', 'tensor'), (b'dt', '', 'tensor'), (b'A_log', '', 'tensor'), (b'D', '', 'tensor'))
-_M_Session_trapezoid_scan = _Method('Session', 'trapezoid_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_trapezoid_scan = _Method('Session', 'trapezoid_scan', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_trapezoid_scan = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_trapezoid_scan = ((b'v', ''), (b'k', ''), (b'q', ''), (b'dt', ''), (b'A', ''), (b'trap', ''), (b'D', ''), (b'heads', ''))
 _S_M_Session_trapezoid_scan = ((b'v', '', 'tensor'), (b'k', '', 'tensor'), (b'q', '', 'tensor'), (b'dt', '', 'tensor'), (b'A', '', 'tensor'), (b'trap', '', 'tensor'), (b'D', '', 'tensor'), (b'heads', '', None))
-_M_Session_nn_conv = _Method('Session', 'nn_conv', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_nn_conv = _Method('Session', 'nn_conv', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_nn_conv = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 'add', None, None)
 _K_M_Session_nn_conv = ((b'x', 'int|list'), (b'src', ''), (b'dst', ''), (b'weight', ''), (b'aggr', ''), (b'root_weight', ''), (b'bias', ''))
 _S_M_Session_nn_conv = ((b'x', 'int|list', None), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'weight', '', 'tensor'), (b'aggr', '', None), (b'root_weight', '', 'tensor'), (b'bias', '', 'tensor'))
-_M_Session_dmpnn = _Method('Session', 'dmpnn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_dmpnn = _Method('Session', 'dmpnn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_dmpnn = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, 3, 'relu', 'mean', 100.0, False, False, 0.0, False, 0, 0, [], None, None, None, None, None, False, None)
 _K_M_Session_dmpnn = ((b'atom_features', ''), (b'bond_features', ''), (b'src', ''), (b'dst', ''), (b'rev', ''), (b'batch', ''), (b'num_molecules', ''), (b'W_i', ''), (b'W_h', ''), (b'W_o', ''), (b'b_o', ''), (b'b_i', ''), (b'b_h', ''), (b'depth', ''), (b'activation', ''), (b'aggregation', ''), (b'aggregation_norm', ''), (b'atom_messages', ''), (b'undirected', ''), (b'dropout', ''), (b'training', ''), (b'seed', ''), (b'counter', ''), (b'ffn', 'list'), (b'ffn_activation', ''), (b'V_d', ''), (b'W_d', ''), (b'b_d', ''), (b'X_d', ''), (b'batch_norm', ''), (b'ffn_dropout', ''))
 _S_M_Session_dmpnn = ((b'atom_features', '', 'tensor'), (b'bond_features', '', 'tensor'), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'rev', '', 'tensor'), (b'batch', '', 'tensor'), (b'num_molecules', '', None), (b'W_i', '', 'tensor'), (b'W_h', '', 'tensor'), (b'W_o', '', 'tensor'), (b'b_o', '', 'tensor'), (b'b_i', '', 'tensor'), (b'b_h', '', 'tensor'), (b'depth', '', None), (b'activation', '', None), (b'aggregation', '', None), (b'aggregation_norm', '', None), (b'atom_messages', '', None), (b'undirected', '', None), (b'dropout', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None), (b'ffn', 'list', None), (b'ffn_activation', '', None), (b'V_d', '', 'tensor'), (b'W_d', '', 'tensor'), (b'b_d', '', 'tensor'), (b'X_d', '', 'tensor'), (b'batch_norm', '', None), (b'ffn_dropout', '', None))
-_M_Session_mesh_block = _Method('Session', 'mesh_block', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None),))
+_M_Session_mesh_block = _Method('Session', 'mesh_block', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mesh_block = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 'swish', 1e-05, None)
 _K_M_Session_mesh_block = ((b'grid_nodes', ''), (b'mesh_nodes', ''), (b'grid2mesh', 'list'), (b'mesh', 'list'), (b'mesh2grid', 'list'), (b'weights', 'list'), (b'activation', ''), (b'eps', ''), (b'gnn_msg_steps', ''))
 _S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 'tensor'), (b'grid2mesh', 'list', None), (b'mesh', 'list', None), (b'mesh2grid', 'list', None), (b'weights', 'list', 'tensor'), (b'activation', '', None), (b'eps', '', None), (b'gnn_msg_steps', '', None))
@@ -36614,66 +40859,70 @@ class Session(_Estimator):
 
 # ---- Program
 
-_M_Program_run = _Method('Program', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_run = _Method('Program', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_run = (False, False)
 _K_M_Program_run = ((b'dynamic_shapes', ''), (b'optimize', ''))
 _S_M_Program_run = ((b'dynamic_shapes', '', None), (b'optimize', '', None))
-_M_Program_inspect = _Method('Program', 'inspect', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'json', None, False, False, None),))
+_M_Program_inspect = _Method('Program', 'inspect', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'json', None, False, False, None, False),))
 _D_M_Program_inspect = (False,)
 _K_M_Program_inspect = ((b'optimize', ''),)
 _S_M_Program_inspect = ((b'optimize', '', None),)
-_M_Program_profile = _Method('Program', 'profile', 0, outputs=('outputs', 'profile'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('profile', 'data', 'json', None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_profile = _Method('Program', 'profile', 0, outputs=('outputs', 'profile'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('profile', 'data', 'json', None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_profile = (False, False)
 _K_M_Program_profile = ((b'dynamic_shapes', ''), (b'optimize', ''))
 _S_M_Program_profile = ((b'dynamic_shapes', '', None), (b'optimize', '', None))
-_M_Program_run_if = _Method('Program', 'run_if', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_run_if = _Method('Program', 'run_if', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_run_if = (_REQUIRED, _REQUIRED, False)
 _K_M_Program_run_if = ((b'condition', ''), (b'otherwise', ''), (b'optimize', ''))
 _S_M_Program_run_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimize', '', None))
-_M_Program_run_dynamic = _Method('Program', 'run_dynamic', 0, outputs=('outputs', 'profile'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('profile', 'data', 'json', None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_run_dynamic = _Method('Program', 'run_dynamic', 0, outputs=('outputs', 'profile'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('profile', 'data', 'json', None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_run_dynamic = (False, False)
 _K_M_Program_run_dynamic = ((b'optimize', ''), (b'profile', ''))
 _S_M_Program_run_dynamic = ((b'optimize', '', None), (b'profile', '', None))
-_M_Program_vjp_if = _Method('Program', 'vjp_if', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('input_gradients', 'data', None, None, True, False, None), ('parameter_gradients', 'data', None, None, True, False, None), ('iterations', 'int', None, None, False, False, None), ('stopped', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_vjp_if = _Method('Program', 'vjp_if', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_vjp_if = (_REQUIRED, _REQUIRED, None)
 _K_M_Program_vjp_if = ((b'condition', ''), (b'otherwise', ''), (b'parameters', 'list|None'))
 _S_M_Program_vjp_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'parameters', 'list|None', 'tensor'))
-_M_Program_vjp_while = _Method('Program', 'vjp_while', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('input_gradients', 'data', None, None, True, False, None), ('parameter_gradients', 'data', None, None, True, False, None), ('iterations', 'int', None, None, False, False, None), ('stopped', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_vjp_while = _Method('Program', 'vjp_while', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_vjp_while = (_REQUIRED, _REQUIRED, None)
 _K_M_Program_vjp_while = ((b'condition', ''), (b'max_iterations', ''), (b'parameters', 'list|None'))
 _S_M_Program_vjp_while = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'parameters', 'list|None', 'tensor'))
-_M_Program_while_loop = _Method('Program', 'while_loop', 0, outputs=('outputs', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('iterations', 'int', None, None, False, False, None), ('stopped', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_while_loop = _Method('Program', 'while_loop', 0, outputs=('outputs', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_while_loop = (_REQUIRED, _REQUIRED, False, None, False)
 _K_M_Program_while_loop = ((b'condition', ''), (b'max_iterations', ''), (b'optimize', ''), (b'check_every', ''), (b'iteration', ''))
 _S_M_Program_while_loop = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'optimize', '', None), (b'check_every', '', None), (b'iteration', '', None))
-_M_Program_decode = _Method('Program', 'decode', 0, outputs=('outputs', 'tokens', 'iterations'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None), ('tokens', 'data', None, None, False, False, None), ('iterations', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_decode = _Method('Program', 'decode', 0, outputs=('outputs', 'tokens', 'iterations'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('tokens', 'data', None, None, False, False, None, False), ('iterations', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_decode = (_REQUIRED, None, None, False)
 _K_M_Program_decode = ((b'n', ''), (b'state', 'list|None'), (b'unroll', ''), (b'iteration', ''))
 _S_M_Program_decode = ((b'n', '', None), (b'state', 'list|None', 'tensor'), (b'unroll', '', None), (b'iteration', '', None))
-_M_Program_fit = _Method('Program', 'fit', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None), ('loss_curve_', 'data', None, None, False, False, None), ('n_iter_', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_fit = _Method('Program', 'fit', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_fit = (_REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, None, None, None, 0, None, 1, False)
 _K_M_Program_fit = ((b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'source', ''), (b'steps', ''), (b'schedule', 'tuple|None'), (b'validation', ''), (b'validation_program', ''), (b'check_val_every_n_epoch', ''), (b'targets', ''))
 _S_M_Program_fit = ((b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'source', '', 'estimator'), (b'steps', '', None), (b'schedule', 'tuple|None', None), (b'validation', '', None), (b'validation_program', '', 'estimator'), (b'check_val_every_n_epoch', '', None), (b'targets', '', None))
-_M_Program_fit_if = _Method('Program', 'fit_if', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None), ('loss_curve_', 'data', None, None, False, False, None), ('n_iter_', 'int', None, None, False, False, None)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
+_M_Program_fit_if = _Method('Program', 'fit_if', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_fit_if = (_REQUIRED, _REQUIRED, _REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, False)
 _K_M_Program_fit_if = ((b'condition', ''), (b'otherwise', ''), (b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'targets', ''))
 _S_M_Program_fit_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'targets', '', None))
-_M_Program_partition = _Method('Program', 'partition', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None),))
+_M_Program_partition = _Method('Program', 'partition', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None, False),))
 _D_M_Program_partition = ([0], 2, 1, 2, _REQUIRED, [], 0)
 _K_M_Program_partition = ((b'devices', 'list'), (b'stages', ''), (b'tensor_shards', ''), (b'microbatches', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
 _S_M_Program_partition = ((b'devices', 'list', None), (b'stages', '', None), (b'tensor_shards', '', None), (b'microbatches', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
-_M_Program_distribute = _Method('Program', 'distribute', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None),))
+_M_Program_distribute = _Method('Program', 'distribute', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None, False),))
 _D_M_Program_distribute = ([0], 2, _REQUIRED, [], 0)
 _K_M_Program_distribute = ((b'devices', 'list'), (b'logical_shards', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
 _S_M_Program_distribute = ((b'devices', 'list', None), (b'logical_shards', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
-_M_Program_save_control = _Method('Program', 'save_control', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None),))
+_M_Program_save_control = _Method('Program', 'save_control', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
 _D_M_Program_save_control = (_REQUIRED, _REQUIRED, None, None, None, 0)
 _K_M_Program_save_control = ((b'path', ''), (b'condition', ''), (b'otherwise', ''), (b'max_iterations', ''), (b'optimizer', ''), (b'seed', ''))
 _S_M_Program_save_control = ((b'path', '', 'path'), (b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'max_iterations', '', None), (b'optimizer', '', None), (b'seed', '', None))
-_M_Program_save_training = _Method('Program', 'save_training', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None),))
+_M_Program_save_training = _Method('Program', 'save_training', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
 _D_M_Program_save_training = (_REQUIRED, _REQUIRED, None)
 _K_M_Program_save_training = ((b'path', ''), (b'optimizer', ''), (b'source', ''))
 _S_M_Program_save_training = ((b'path', '', 'path'), (b'optimizer', '', None), (b'source', '', 'estimator'))
+_M_Program_save = _Method('Program', 'save', 0, outputs=(), admit=True, out_specs=())
+_D_M_Program_save = (_REQUIRED, True)
+_K_M_Program_save = ((b'path', ''), (b'verify', ''))
+_S_M_Program_save = ((b'path', '', 'path'), (b'verify', '', None))
 _M_Program_free = _Method('Program', 'free', 0, outputs=(), admit=True, out_specs=())
 _D_M_Program_free = ()
 _K_M_Program_free = ()
@@ -37001,6 +41250,20 @@ class Program(_Estimator):
         """
         return self._admit(_M_Program_save_training, (path, optimizer, source), _D_M_Program_save_training, _S_M_Program_save_training, ())
 
+    def save(self, path, *, verify=_D_M_Program_save[1]):
+        """The fitted estimator's `save`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+            Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on
+            any install.
+        verify : bool, default=True
+            Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on
+            any install.
+        """
+        return self._admit(_M_Program_save, (path, verify), _D_M_Program_save, _S_M_Program_save, ())
+
     def free(self):
         """The fitted estimator's `free`: the core runs it and returns its output.
         """
@@ -37012,10 +41275,14 @@ class Program(_Estimator):
 
 # ---- ImportedProgram
 
-_M_ImportedProgram_run = _Method('ImportedProgram', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),), arrays_named=True)
+_M_ImportedProgram_run = _Method('ImportedProgram', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),), arrays_named=True)
 _D_M_ImportedProgram_run = ()
 _K_M_ImportedProgram_run = ()
 _S_M_ImportedProgram_run = ()
+_M_ImportedProgram_save = _Method('ImportedProgram', 'save', 0, outputs=(), admit=True, out_specs=())
+_D_M_ImportedProgram_save = (_REQUIRED, True)
+_K_M_ImportedProgram_save = ((b'path', ''), (b'verify', ''))
+_S_M_ImportedProgram_save = ((b'path', '', 'path'), (b'verify', '', None))
 _M_ImportedProgram_free = _Method('ImportedProgram', 'free', 0, outputs=(), admit=True, out_specs=())
 _D_M_ImportedProgram_free = ()
 _K_M_ImportedProgram_free = ()
@@ -37048,6 +41315,16 @@ class ImportedProgram(_Estimator):
         """
         return self._admit(_M_ImportedProgram_run, (), _D_M_ImportedProgram_run, _S_M_ImportedProgram_run, state_dict)
 
+    def save(self, path, *, verify=_D_M_ImportedProgram_save[1]):
+        """The fitted estimator's `save`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+        verify : bool, default=True
+        """
+        return self._admit(_M_ImportedProgram_save, (path, verify), _D_M_ImportedProgram_save, _S_M_ImportedProgram_save, ())
+
     def free(self):
         """The fitted estimator's `free`: the core runs it and returns its output.
         """
@@ -37056,7 +41333,7 @@ class ImportedProgram(_Estimator):
 
 # ---- GraphIR
 
-_M_GraphIR_data_bytes = _Method('GraphIR', 'data_bytes', 0, outputs=('data',), admit=True, out_specs=(('data', 'data', None, None, False, False, None),))
+_M_GraphIR_data_bytes = _Method('GraphIR', 'data_bytes', 0, outputs=('data',), admit=True, out_specs=(('data', 'data', None, None, False, False, None, False),))
 _D_M_GraphIR_data_bytes = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_GraphIR_data_bytes = ((b'buffer', ''), (b'start', ''), (b'stop', ''))
 _S_M_GraphIR_data_bytes = ((b'buffer', '', None), (b'start', '', None), (b'stop', '', None))
@@ -37115,22 +41392,26 @@ class GraphIR(_Estimator):
 
 # ---- DistributedProgram
 
-_M_DistributedProgram_fit = _Method('DistributedProgram', 'fit', 0, outputs=('loss_curve',), admit=True, out_specs=(('loss_curve', 'data', None, None, False, False, None),), arrays=(('targets', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_M_DistributedProgram_fit = _Method('DistributedProgram', 'fit', 0, outputs=('loss_curve',), admit=True, out_specs=(('loss_curve', 'data', None, None, False, False, None, False),), arrays=(('targets', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_DistributedProgram_fit = ('mse', 10, 32, True, 1.0)
 _K_M_DistributedProgram_fit = ((b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'huber_delta', ''))
 _S_M_DistributedProgram_fit = ((b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'huber_delta', '', None))
-_M_DistributedProgram_run = _Method('DistributedProgram', 'run', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True),))
+_M_DistributedProgram_run = _Method('DistributedProgram', 'run', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True),))
 _D_M_DistributedProgram_run = ()
 _K_M_DistributedProgram_run = ()
 _S_M_DistributedProgram_run = ()
-_M_DistributedProgram_state = _Method('DistributedProgram', 'state', 0, outputs=('parameters_', 'first_moments_', 'second_moments_', 'epoch', 'step', 'seed', 'logical_shards'), admit=True, out_specs=(('parameters_', 'data', None, None, True, False, None), ('first_moments_', 'data', None, None, True, False, None), ('second_moments_', 'data', None, None, True, False, None), ('epoch', 'int', None, None, False, False, None), ('step', 'int', None, None, False, False, None), ('seed', 'int', None, None, False, False, None), ('logical_shards', 'int', None, None, False, False, None)))
+_M_DistributedProgram_state = _Method('DistributedProgram', 'state', 0, outputs=('parameters_', 'first_moments_', 'second_moments_', 'epoch', 'step', 'seed', 'logical_shards'), admit=True, out_specs=(('parameters_', 'data', None, None, True, False, None, False), ('first_moments_', 'data', None, None, True, False, None, False), ('second_moments_', 'data', None, None, True, False, None, False), ('epoch', 'int', None, None, False, False, None, False), ('step', 'int', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('logical_shards', 'int', None, None, False, False, None, False)))
 _D_M_DistributedProgram_state = ()
 _K_M_DistributedProgram_state = ()
 _S_M_DistributedProgram_state = ()
-_M_DistributedProgram_residency = _Method('DistributedProgram', 'residency', 0, outputs=('devices', 'optimizer_elements_per_rank', 'optimizer_ranges', 'n_params', 'parameter_residency', 'optimizer_residency', 'logical_shards', 'transport'), admit=True, out_specs=(('devices', 'data', None, None, False, False, None), ('optimizer_elements_per_rank', 'data', None, None, False, False, None), ('optimizer_ranges', 'data', None, None, False, False, None), ('n_params', 'int', None, None, False, False, None), ('parameter_residency', 'data', None, None, False, False, None), ('optimizer_residency', 'data', None, None, False, False, None), ('logical_shards', 'int', None, None, False, False, None), ('transport', 'data', None, None, False, False, None)))
+_M_DistributedProgram_residency = _Method('DistributedProgram', 'residency', 0, outputs=('devices', 'optimizer_elements_per_rank', 'optimizer_ranges', 'n_params', 'parameter_residency', 'optimizer_residency', 'logical_shards', 'transport'), admit=True, out_specs=(('devices', 'data', None, None, False, False, None, False), ('optimizer_elements_per_rank', 'data', None, None, False, False, None, False), ('optimizer_ranges', 'data', None, None, False, False, None, False), ('n_params', 'int', None, None, False, False, None, False), ('parameter_residency', 'data', None, None, False, False, None, False), ('optimizer_residency', 'data', None, None, False, False, None, False), ('logical_shards', 'int', None, None, False, False, None, False), ('transport', 'data', None, None, False, False, None, False)))
 _D_M_DistributedProgram_residency = ()
 _K_M_DistributedProgram_residency = ()
 _S_M_DistributedProgram_residency = ()
+_M_DistributedProgram_save = _Method('DistributedProgram', 'save', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
+_D_M_DistributedProgram_save = (_REQUIRED,)
+_K_M_DistributedProgram_save = ((b'path', ''),)
+_S_M_DistributedProgram_save = ((b'path', '', 'path'),)
 
 
 class DistributedProgram(_Estimator):
@@ -37192,26 +41473,40 @@ class DistributedProgram(_Estimator):
         """
         return self._admit(_M_DistributedProgram_residency, (), _D_M_DistributedProgram_residency, _S_M_DistributedProgram_residency, ())
 
+    def save(self, path):
+        """The fitted estimator's `save`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+            Save graph, weights, optimizer, schedule and random counters.
+        """
+        return self._admit(_M_DistributedProgram_save, (path,), _D_M_DistributedProgram_save, _S_M_DistributedProgram_save, ())
+
 
 # ---- PartitionedProgram
 
-_M_PartitionedProgram_fit = _Method('PartitionedProgram', 'fit', 0, outputs=('loss_curve',), admit=True, out_specs=(('loss_curve', 'data', None, None, False, False, None),), arrays=(('targets', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
+_M_PartitionedProgram_fit = _Method('PartitionedProgram', 'fit', 0, outputs=('loss_curve',), admit=True, out_specs=(('loss_curve', 'data', None, None, False, False, None, False),), arrays=(('targets', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_PartitionedProgram_fit = ('mse', 10, 32, True, 1.0)
 _K_M_PartitionedProgram_fit = ((b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'huber_delta', ''))
 _S_M_PartitionedProgram_fit = ((b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'huber_delta', '', None))
-_M_PartitionedProgram_run = _Method('PartitionedProgram', 'run', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None),), arrays=(('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True),))
+_M_PartitionedProgram_run = _Method('PartitionedProgram', 'run', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True),))
 _D_M_PartitionedProgram_run = ()
 _K_M_PartitionedProgram_run = ()
 _S_M_PartitionedProgram_run = ()
-_M_PartitionedProgram_state = _Method('PartitionedProgram', 'state', 0, outputs=('parameters_', 'first_moments_', 'second_moments_', 'epoch', 'step', 'seed', 'logical_stages', 'tensor_shards', 'microbatches'), admit=True, out_specs=(('parameters_', 'data', None, None, True, False, None), ('first_moments_', 'data', None, None, True, False, None), ('second_moments_', 'data', None, None, True, False, None), ('epoch', 'int', None, None, False, False, None), ('step', 'int', None, None, False, False, None), ('seed', 'int', None, None, False, False, None), ('logical_stages', 'int', None, None, False, False, None), ('tensor_shards', 'int', None, None, False, False, None), ('microbatches', 'int', None, None, False, False, None)))
+_M_PartitionedProgram_state = _Method('PartitionedProgram', 'state', 0, outputs=('parameters_', 'first_moments_', 'second_moments_', 'epoch', 'step', 'seed', 'logical_stages', 'tensor_shards', 'microbatches'), admit=True, out_specs=(('parameters_', 'data', None, None, True, False, None, False), ('first_moments_', 'data', None, None, True, False, None, False), ('second_moments_', 'data', None, None, True, False, None, False), ('epoch', 'int', None, None, False, False, None, False), ('step', 'int', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('logical_stages', 'int', None, None, False, False, None, False), ('tensor_shards', 'int', None, None, False, False, None, False), ('microbatches', 'int', None, None, False, False, None, False)))
 _D_M_PartitionedProgram_state = ()
 _K_M_PartitionedProgram_state = ()
 _S_M_PartitionedProgram_state = ()
-_M_PartitionedProgram_residency = _Method('PartitionedProgram', 'residency', 0, outputs=('devices', 'parameter_elements_per_rank', 'parameter_owner_devices', 'node_devices', 'parameter_residency', 'optimizer_residency', 'activation_residency', 'logical_stages', 'tensor_shards', 'microbatches', 'partitioned_products'), admit=True, out_specs=(('devices', 'data', None, None, False, False, None), ('parameter_elements_per_rank', 'data', None, None, False, False, None), ('parameter_owner_devices', 'data', None, None, False, False, None), ('node_devices', 'data', None, None, False, False, None), ('parameter_residency', 'data', None, None, False, False, None), ('optimizer_residency', 'data', None, None, False, False, None), ('activation_residency', 'data', None, None, False, False, None), ('logical_stages', 'int', None, None, False, False, None), ('tensor_shards', 'int', None, None, False, False, None), ('microbatches', 'int', None, None, False, False, None), ('partitioned_products', 'int', None, None, False, False, None)))
+_M_PartitionedProgram_residency = _Method('PartitionedProgram', 'residency', 0, outputs=('devices', 'parameter_elements_per_rank', 'parameter_owner_devices', 'node_devices', 'parameter_residency', 'optimizer_residency', 'activation_residency', 'logical_stages', 'tensor_shards', 'microbatches', 'partitioned_products'), admit=True, out_specs=(('devices', 'data', None, None, False, False, None, False), ('parameter_elements_per_rank', 'data', None, None, False, False, None, False), ('parameter_owner_devices', 'data', None, None, False, False, None, False), ('node_devices', 'data', None, None, False, False, None, False), ('parameter_residency', 'data', None, None, False, False, None, False), ('optimizer_residency', 'data', None, None, False, False, None, False), ('activation_residency', 'data', None, None, False, False, None, False), ('logical_stages', 'int', None, None, False, False, None, False), ('tensor_shards', 'int', None, None, False, False, None, False), ('microbatches', 'int', None, None, False, False, None, False), ('partitioned_products', 'int', None, None, False, False, None, False)))
 _D_M_PartitionedProgram_residency = ()
 _K_M_PartitionedProgram_residency = ()
 _S_M_PartitionedProgram_residency = ()
-_M_PartitionedProgram_profile = _Method('PartitionedProgram', 'profile', 0, outputs=('events',), admit=True, out_specs=(('events', 'data', None, None, False, False, None),))
+_M_PartitionedProgram_save = _Method('PartitionedProgram', 'save', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
+_D_M_PartitionedProgram_save = (_REQUIRED,)
+_K_M_PartitionedProgram_save = ((b'path', ''),)
+_S_M_PartitionedProgram_save = ((b'path', '', 'path'),)
+_M_PartitionedProgram_profile = _Method('PartitionedProgram', 'profile', 0, outputs=('events',), admit=True, out_specs=(('events', 'data', None, None, False, False, None, False),))
 _D_M_PartitionedProgram_profile = ()
 _K_M_PartitionedProgram_profile = ()
 _S_M_PartitionedProgram_profile = ()
@@ -37275,6 +41570,16 @@ class PartitionedProgram(_Estimator):
         """
         return self._admit(_M_PartitionedProgram_residency, (), _D_M_PartitionedProgram_residency, _S_M_PartitionedProgram_residency, ())
 
+    def save(self, path):
+        """The fitted estimator's `save`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        path : str
+            Save graph, weights, optimizer, schedule and random counters.
+        """
+        return self._admit(_M_PartitionedProgram_save, (path,), _D_M_PartitionedProgram_save, _S_M_PartitionedProgram_save, ())
+
     def profile(self):
         """The fitted estimator's `profile`: the core runs it and returns its output.
         """
@@ -37283,7 +41588,7 @@ class PartitionedProgram(_Estimator):
 
 # ---- BatchSource
 
-_M_BatchSource_state_dict = _Method('BatchSource', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None),))
+_M_BatchSource_state_dict = _Method('BatchSource', 'state_dict', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None, False),))
 _D_M_BatchSource_state_dict = ()
 _K_M_BatchSource_state_dict = ()
 _S_M_BatchSource_state_dict = ()
@@ -37291,7 +41596,7 @@ _M_BatchSource_load_state_dict = _Method('BatchSource', 'load_state_dict', 0, ou
 _D_M_BatchSource_load_state_dict = (_REQUIRED,)
 _K_M_BatchSource_load_state_dict = ((b'state', ''),)
 _S_M_BatchSource_load_state_dict = ((b'state', '', None),)
-_M_BatchSource_next_records = _Method('BatchSource', 'next_records', 0, outputs=('records',), admit=True, out_specs=(('records', 'tensors', None, None, False, False, None),))
+_M_BatchSource_next_records = _Method('BatchSource', 'next_records', 0, outputs=('records',), admit=True, out_specs=(('records', 'tensors', None, None, False, False, None, False),))
 _D_M_BatchSource_next_records = ()
 _K_M_BatchSource_next_records = ()
 _S_M_BatchSource_next_records = ()
@@ -41079,14 +45384,12 @@ class MultiLabelBinarizer(_Estimator):
     def __init__(self, *, classes=None, sparse_output=False, device=None):
         self._construct((classes, sparse_output, device))
 
-    def fit(self, X, y):
+    def fit(self, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : array-like of shape (n_samples,) or (n_samples, n_targets)
             Targets, or class labels (numbers or str).
 
@@ -41095,15 +45398,14 @@ class MultiLabelBinarizer(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_MultiLabelBinarizer_fit, X, y, None, None)
+        _y_counts, _y_values = _ragged_labels(y)
+        return self._fit(_M_MultiLabelBinarizer_fit, _y_counts, _y_values, None, None)
 
-    def transform(self, X, y):
+    def transform(self, y):
         """The rows of `X` transformed by the fitted estimator.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : array-like of shape (n_samples,) or (n_samples, n_targets)
             Targets, or class labels (numbers or str).
 
@@ -41111,15 +45413,14 @@ class MultiLabelBinarizer(_Estimator):
         -------
         array of shape [n,k]
         """
-        return self._apply(_M_MultiLabelBinarizer_transform, X, y, None, None)
+        _y_counts, _y_values = _ragged_labels(y)
+        return self._apply(_M_MultiLabelBinarizer_transform, _y_counts, _y_values, None, None)
 
-    def fit_transform(self, X, y):
+    def fit_transform(self, y):
         """Fit the estimator as `fit` does and return the transformed training rows from the same call.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : array-like of shape (n_samples,) or (n_samples, n_targets)
             Targets, or class labels (numbers or str).
 
@@ -41127,7 +45428,8 @@ class MultiLabelBinarizer(_Estimator):
         -------
         array of shape [n,k]
         """
-        return self._fit(_M_MultiLabelBinarizer_fit_transform, X, y, None, None)
+        _y_counts, _y_values = _ragged_labels(y)
+        return self._fit(_M_MultiLabelBinarizer_fit_transform, _y_counts, _y_values, None, None)
 
     def inverse_transform(self, yt):
         """Map transformed rows back to the original space.
@@ -41141,7 +45443,7 @@ class MultiLabelBinarizer(_Estimator):
         tuple (labels, counts)
             Also readable by name (`result.labels`).
         """
-        return self._named(_M_MultiLabelBinarizer_inverse_transform, yt, None, None, None)
+        return self._ragged_out(self._named(_M_MultiLabelBinarizer_inverse_transform, yt, None, None, None), 'labels', 'counts')
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels: the sorted union of the labels seen in fit.')
@@ -43126,6 +47428,1620 @@ class UserStateSpace(_Estimator):
         self._construct((transition, observation, mu0, cov0))
 
 
+# ---- LSTMRegressor
+
+_M_LSTMRegressor_fit = _Method('LSTMRegressor', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_LSTMRegressor_fit = (True, None)
+_K_M_LSTMRegressor_fit = ((b'restore_best', ''), (b'source', ''))
+_M_LSTMRegressor_partial_fit = _Method('LSTMRegressor', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_LSTMRegressor_partial_fit = (None, None)
+_K_M_LSTMRegressor_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_LSTMRegressor_predict = _Method('LSTMRegressor', 'predict', 2)
+_D_M_LSTMRegressor_predict = (None, None, None)
+_K_M_LSTMRegressor_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMRegressor_score = _Method('LSTMRegressor', 'score', 0)
+_D_M_LSTMRegressor_score = (None,)
+_K_M_LSTMRegressor_score = ((b'lengths', 'array|None'),)
+_M_LSTMRegressor_hidden_sequence = _Method('LSTMRegressor', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_LSTMRegressor_hidden_sequence = (None, None, None)
+_K_M_LSTMRegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMRegressor_state_dict = _Method('LSTMRegressor', 'state_dict', 0, outputs=('params',))
+
+
+class LSTMRegressor(_Estimator):
+    """LSTM sequence regressor: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Unused by this model; accepted for a common signature.
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``).
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'LSTMRegressor'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_LSTMRegressor_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for LSTMRegressor')
+    load = _Unavailable('the core writes no model file for LSTMRegressor')
+    save_bytes = _Unavailable('the core writes no model file for LSTMRegressor')
+    load_bytes = _Unavailable('the core writes no model file for LSTMRegressor')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_LSTMRegressor_fit[0], source=_D_M_LSTMRegressor_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LSTMRegressor_fit, X, y, sample_weight, _with_arrays(_given(_D_M_LSTMRegressor_fit, (restore_best, source), _K_M_LSTMRegressor_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_LSTMRegressor_partial_fit[0], steps=_D_M_LSTMRegressor_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LSTMRegressor_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_LSTMRegressor_partial_fit, (source, steps), _K_M_LSTMRegressor_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_LSTMRegressor_predict[0], h_0=_D_M_LSTMRegressor_predict[1], c_0=_D_M_LSTMRegressor_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,o]
+        """
+        return self._apply(_M_LSTMRegressor_predict, X, None, None, _given(_D_M_LSTMRegressor_predict, (lengths, h_0, c_0), _K_M_LSTMRegressor_predict))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_LSTMRegressor_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LSTMRegressor_score, X, y, sample_weight, _given(_D_M_LSTMRegressor_score, (lengths,), _K_M_LSTMRegressor_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_LSTMRegressor_hidden_sequence[0], h_0=_D_M_LSTMRegressor_hidden_sequence[1], c_0=_D_M_LSTMRegressor_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_LSTMRegressor_hidden_sequence, X, None, None, _given(_D_M_LSTMRegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_LSTMRegressor_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_LSTMRegressor_state_dict, None, None, None, None)
+
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
+# ---- LSTMClassifier
+
+_M_LSTMClassifier_fit = _Method('LSTMClassifier', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_LSTMClassifier_fit = (True, None)
+_K_M_LSTMClassifier_fit = ((b'restore_best', ''), (b'source', ''))
+_M_LSTMClassifier_partial_fit = _Method('LSTMClassifier', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_LSTMClassifier_partial_fit = (None, None)
+_K_M_LSTMClassifier_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_LSTMClassifier_predict = _Method('LSTMClassifier', 'predict', 1)
+_D_M_LSTMClassifier_predict = (None, None, None)
+_K_M_LSTMClassifier_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMClassifier_predict_proba = _Method('LSTMClassifier', 'predict_proba', 2)
+_D_M_LSTMClassifier_predict_proba = (None, None, None)
+_K_M_LSTMClassifier_predict_proba = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMClassifier_score = _Method('LSTMClassifier', 'score', 0)
+_D_M_LSTMClassifier_score = (None,)
+_K_M_LSTMClassifier_score = ((b'lengths', 'array|None'),)
+_M_LSTMClassifier_hidden_sequence = _Method('LSTMClassifier', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_LSTMClassifier_hidden_sequence = (None, None, None)
+_K_M_LSTMClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMClassifier_state_dict = _Method('LSTMClassifier', 'state_dict', 0, outputs=('params',))
+
+
+class LSTMClassifier(_Estimator):
+    """LSTM sequence classifier: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Unused by this model; accepted for a common signature.
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Sorted class labels.
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'LSTMClassifier'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_LSTMClassifier_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for LSTMClassifier')
+    load = _Unavailable('the core writes no model file for LSTMClassifier')
+    save_bytes = _Unavailable('the core writes no model file for LSTMClassifier')
+    load_bytes = _Unavailable('the core writes no model file for LSTMClassifier')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_LSTMClassifier_fit[0], source=_D_M_LSTMClassifier_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LSTMClassifier_fit, X, y, sample_weight, _with_arrays(_given(_D_M_LSTMClassifier_fit, (restore_best, source), _K_M_LSTMClassifier_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_LSTMClassifier_partial_fit[0], steps=_D_M_LSTMClassifier_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LSTMClassifier_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_LSTMClassifier_partial_fit, (source, steps), _K_M_LSTMClassifier_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_LSTMClassifier_predict[0], h_0=_D_M_LSTMClassifier_predict[1], c_0=_D_M_LSTMClassifier_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_LSTMClassifier_predict, X, None, None, _given(_D_M_LSTMClassifier_predict, (lengths, h_0, c_0), _K_M_LSTMClassifier_predict))
+
+    def predict_proba(self, X, *, lengths=_D_M_LSTMClassifier_predict_proba[0], h_0=_D_M_LSTMClassifier_predict_proba[1], c_0=_D_M_LSTMClassifier_predict_proba[2]):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_LSTMClassifier_predict_proba, X, None, None, _given(_D_M_LSTMClassifier_predict_proba, (lengths, h_0, c_0), _K_M_LSTMClassifier_predict_proba))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_LSTMClassifier_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LSTMClassifier_score, X, y, sample_weight, _given(_D_M_LSTMClassifier_score, (lengths,), _K_M_LSTMClassifier_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_LSTMClassifier_hidden_sequence[0], h_0=_D_M_LSTMClassifier_hidden_sequence[1], c_0=_D_M_LSTMClassifier_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_LSTMClassifier_hidden_sequence, X, None, None, _given(_D_M_LSTMClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_LSTMClassifier_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_LSTMClassifier_state_dict, None, None, None, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
+# ---- GRURegressor
+
+_M_GRURegressor_fit = _Method('GRURegressor', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_GRURegressor_fit = (True, None)
+_K_M_GRURegressor_fit = ((b'restore_best', ''), (b'source', ''))
+_M_GRURegressor_partial_fit = _Method('GRURegressor', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_GRURegressor_partial_fit = (None, None)
+_K_M_GRURegressor_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_GRURegressor_predict = _Method('GRURegressor', 'predict', 2)
+_D_M_GRURegressor_predict = (None, None, None)
+_K_M_GRURegressor_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRURegressor_score = _Method('GRURegressor', 'score', 0)
+_D_M_GRURegressor_score = (None,)
+_K_M_GRURegressor_score = ((b'lengths', 'array|None'),)
+_M_GRURegressor_hidden_sequence = _Method('GRURegressor', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_GRURegressor_hidden_sequence = (None, None, None)
+_K_M_GRURegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRURegressor_state_dict = _Method('GRURegressor', 'state_dict', 0, outputs=('params',))
+
+
+class GRURegressor(_Estimator):
+    """GRU sequence regressor: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Unused by this model; accepted for a common signature.
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``).
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'GRURegressor'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_GRURegressor_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for GRURegressor')
+    load = _Unavailable('the core writes no model file for GRURegressor')
+    save_bytes = _Unavailable('the core writes no model file for GRURegressor')
+    load_bytes = _Unavailable('the core writes no model file for GRURegressor')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_GRURegressor_fit[0], source=_D_M_GRURegressor_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GRURegressor_fit, X, y, sample_weight, _with_arrays(_given(_D_M_GRURegressor_fit, (restore_best, source), _K_M_GRURegressor_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_GRURegressor_partial_fit[0], steps=_D_M_GRURegressor_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GRURegressor_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_GRURegressor_partial_fit, (source, steps), _K_M_GRURegressor_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_GRURegressor_predict[0], h_0=_D_M_GRURegressor_predict[1], c_0=_D_M_GRURegressor_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,o]
+        """
+        return self._apply(_M_GRURegressor_predict, X, None, None, _given(_D_M_GRURegressor_predict, (lengths, h_0, c_0), _K_M_GRURegressor_predict))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_GRURegressor_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GRURegressor_score, X, y, sample_weight, _given(_D_M_GRURegressor_score, (lengths,), _K_M_GRURegressor_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_GRURegressor_hidden_sequence[0], h_0=_D_M_GRURegressor_hidden_sequence[1], c_0=_D_M_GRURegressor_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_GRURegressor_hidden_sequence, X, None, None, _given(_D_M_GRURegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_GRURegressor_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_GRURegressor_state_dict, None, None, None, None)
+
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
+# ---- GRUClassifier
+
+_M_GRUClassifier_fit = _Method('GRUClassifier', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_GRUClassifier_fit = (True, None)
+_K_M_GRUClassifier_fit = ((b'restore_best', ''), (b'source', ''))
+_M_GRUClassifier_partial_fit = _Method('GRUClassifier', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_GRUClassifier_partial_fit = (None, None)
+_K_M_GRUClassifier_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_GRUClassifier_predict = _Method('GRUClassifier', 'predict', 1)
+_D_M_GRUClassifier_predict = (None, None, None)
+_K_M_GRUClassifier_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRUClassifier_predict_proba = _Method('GRUClassifier', 'predict_proba', 2)
+_D_M_GRUClassifier_predict_proba = (None, None, None)
+_K_M_GRUClassifier_predict_proba = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRUClassifier_score = _Method('GRUClassifier', 'score', 0)
+_D_M_GRUClassifier_score = (None,)
+_K_M_GRUClassifier_score = ((b'lengths', 'array|None'),)
+_M_GRUClassifier_hidden_sequence = _Method('GRUClassifier', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_GRUClassifier_hidden_sequence = (None, None, None)
+_K_M_GRUClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRUClassifier_state_dict = _Method('GRUClassifier', 'state_dict', 0, outputs=('params',))
+
+
+class GRUClassifier(_Estimator):
+    """GRU sequence classifier: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Unused by this model; accepted for a common signature.
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Sorted class labels.
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'GRUClassifier'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_GRUClassifier_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for GRUClassifier')
+    load = _Unavailable('the core writes no model file for GRUClassifier')
+    save_bytes = _Unavailable('the core writes no model file for GRUClassifier')
+    load_bytes = _Unavailable('the core writes no model file for GRUClassifier')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_GRUClassifier_fit[0], source=_D_M_GRUClassifier_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GRUClassifier_fit, X, y, sample_weight, _with_arrays(_given(_D_M_GRUClassifier_fit, (restore_best, source), _K_M_GRUClassifier_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_GRUClassifier_partial_fit[0], steps=_D_M_GRUClassifier_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GRUClassifier_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_GRUClassifier_partial_fit, (source, steps), _K_M_GRUClassifier_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_GRUClassifier_predict[0], h_0=_D_M_GRUClassifier_predict[1], c_0=_D_M_GRUClassifier_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_GRUClassifier_predict, X, None, None, _given(_D_M_GRUClassifier_predict, (lengths, h_0, c_0), _K_M_GRUClassifier_predict))
+
+    def predict_proba(self, X, *, lengths=_D_M_GRUClassifier_predict_proba[0], h_0=_D_M_GRUClassifier_predict_proba[1], c_0=_D_M_GRUClassifier_predict_proba[2]):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_GRUClassifier_predict_proba, X, None, None, _given(_D_M_GRUClassifier_predict_proba, (lengths, h_0, c_0), _K_M_GRUClassifier_predict_proba))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_GRUClassifier_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GRUClassifier_score, X, y, sample_weight, _given(_D_M_GRUClassifier_score, (lengths,), _K_M_GRUClassifier_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_GRUClassifier_hidden_sequence[0], h_0=_D_M_GRUClassifier_hidden_sequence[1], c_0=_D_M_GRUClassifier_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_GRUClassifier_hidden_sequence, X, None, None, _given(_D_M_GRUClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_GRUClassifier_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_GRUClassifier_state_dict, None, None, None, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
+# ---- RNNRegressor
+
+_M_RNNRegressor_fit = _Method('RNNRegressor', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_RNNRegressor_fit = (True, None)
+_K_M_RNNRegressor_fit = ((b'restore_best', ''), (b'source', ''))
+_M_RNNRegressor_partial_fit = _Method('RNNRegressor', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_RNNRegressor_partial_fit = (None, None)
+_K_M_RNNRegressor_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_RNNRegressor_predict = _Method('RNNRegressor', 'predict', 2)
+_D_M_RNNRegressor_predict = (None, None, None)
+_K_M_RNNRegressor_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNRegressor_score = _Method('RNNRegressor', 'score', 0)
+_D_M_RNNRegressor_score = (None,)
+_K_M_RNNRegressor_score = ((b'lengths', 'array|None'),)
+_M_RNNRegressor_hidden_sequence = _Method('RNNRegressor', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_RNNRegressor_hidden_sequence = (None, None, None)
+_K_M_RNNRegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNRegressor_state_dict = _Method('RNNRegressor', 'state_dict', 0, outputs=('params',))
+
+
+class RNNRegressor(_Estimator):
+    """Elman RNN sequence regressor: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Activation of the recurrence, as `nn.RNN`. One of: "tanh", "relu".
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``).
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'RNNRegressor'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_RNNRegressor_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for RNNRegressor')
+    load = _Unavailable('the core writes no model file for RNNRegressor')
+    save_bytes = _Unavailable('the core writes no model file for RNNRegressor')
+    load_bytes = _Unavailable('the core writes no model file for RNNRegressor')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_RNNRegressor_fit[0], source=_D_M_RNNRegressor_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RNNRegressor_fit, X, y, sample_weight, _with_arrays(_given(_D_M_RNNRegressor_fit, (restore_best, source), _K_M_RNNRegressor_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_RNNRegressor_partial_fit[0], steps=_D_M_RNNRegressor_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RNNRegressor_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_RNNRegressor_partial_fit, (source, steps), _K_M_RNNRegressor_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_RNNRegressor_predict[0], h_0=_D_M_RNNRegressor_predict[1], c_0=_D_M_RNNRegressor_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,o]
+        """
+        return self._apply(_M_RNNRegressor_predict, X, None, None, _given(_D_M_RNNRegressor_predict, (lengths, h_0, c_0), _K_M_RNNRegressor_predict))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_RNNRegressor_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_RNNRegressor_score, X, y, sample_weight, _given(_D_M_RNNRegressor_score, (lengths,), _K_M_RNNRegressor_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_RNNRegressor_hidden_sequence[0], h_0=_D_M_RNNRegressor_hidden_sequence[1], c_0=_D_M_RNNRegressor_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_RNNRegressor_hidden_sequence, X, None, None, _given(_D_M_RNNRegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_RNNRegressor_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_RNNRegressor_state_dict, None, None, None, None)
+
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
+# ---- RNNClassifier
+
+_M_RNNClassifier_fit = _Method('RNNClassifier', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_RNNClassifier_fit = (True, None)
+_K_M_RNNClassifier_fit = ((b'restore_best', ''), (b'source', ''))
+_M_RNNClassifier_partial_fit = _Method('RNNClassifier', 'partial_fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64'), True, False), ('h_0', 0, ('F32', 'F64'), True, False), ('c_0', 0, ('F32', 'F64'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'TEXT'), False, True)), array_kw={'lengths': 0, 'h_0': 0, 'c_0': 0, 'validation_data': 1})
+_D_M_RNNClassifier_partial_fit = (None, None)
+_K_M_RNNClassifier_partial_fit = ((b'source', ''), (b'steps', ''))
+_M_RNNClassifier_predict = _Method('RNNClassifier', 'predict', 1)
+_D_M_RNNClassifier_predict = (None, None, None)
+_K_M_RNNClassifier_predict = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNClassifier_predict_proba = _Method('RNNClassifier', 'predict_proba', 2)
+_D_M_RNNClassifier_predict_proba = (None, None, None)
+_K_M_RNNClassifier_predict_proba = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNClassifier_score = _Method('RNNClassifier', 'score', 0)
+_D_M_RNNClassifier_score = (None,)
+_K_M_RNNClassifier_score = ((b'lengths', 'array|None'),)
+_M_RNNClassifier_hidden_sequence = _Method('RNNClassifier', 'hidden_sequence', 0, outputs=('hidden',))
+_D_M_RNNClassifier_hidden_sequence = (None, None, None)
+_K_M_RNNClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNClassifier_state_dict = _Method('RNNClassifier', 'state_dict', 0, outputs=('params',))
+
+
+class RNNClassifier(_Estimator):
+    """Elman RNN sequence classifier: recurrent layers under a linear head.
+
+    Parameters
+    ----------
+    hidden_size : int, default=16
+        Size of the hidden state of each recurrent layer.
+    num_layers : int, default=1
+        Number of stacked recurrent layers.
+    optimizer : str, default='adam'
+        Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad",
+        "lion", "adamax", "nadam".
+    learning_rate : float, default=0.001
+        Learning rate, used when `lr_schedule` is None.
+    batch_size : int, default=32
+        Minibatch size (capped at n_samples).
+    max_epochs : int, default=10
+        Number of passes over the data.
+    shuffle : bool, default=True
+        Reshuffle the rows every epoch.
+    random_state : int or None, default=0
+        Seed of the weight initialization and the shuffle.
+    optimizer_options : dict or None, default=None
+        Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay':
+        0.01}``).
+    nonlinearity : str, default='tanh'
+        Activation of the recurrence, as `nn.RNN`. One of: "tanh", "relu".
+    numeric_mode : str or None, default=None
+        Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical,
+        fast; the loaded library runs one of them (mojolearn_capi.column()).
+    predict_chunk : int, default=4096
+        Rows processed per chunk at prediction time.
+    lr_schedule : estimator or None or int or float or bool or str or tuple or list or array or dict, default=None
+        A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or
+        `OneCycleLR`); it sets the learning rate of every optimizer step.
+    output : str, default='final'
+        'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's
+        last valid step). One of: "final", "sequence".
+    bidirectional : bool, default=False
+        Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+    dropout : float, default=0.0
+        Dropout on the output of every layer but the last, during fit only.
+    bias : bool, default=True
+        False: the recurrent layers have no biases (the head keeps its own).
+    clip_grad_norm : float or None, default=None
+        Scale the gradients so their total 2-norm is at most this before every update, as
+        ``torch.nn.utils.clip_grad_norm_``.
+    class_weight : dict or str or None, default=None
+        Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or
+        ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+    early_stopping : bool, default=False
+        Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best
+        epoch.
+    validation_fraction : float, default=0.1
+        Share of the sequences held out by ``early_stopping``.
+    n_iter_no_change : int, default=10
+        Epochs without improvement before ``early_stopping`` stops.
+    tol : float, default=0.0001
+        The improvement of the validation loss that counts for ``early_stopping``.
+    warm_start : bool, default=False
+        Start `fit` from the fitted parameters when the shapes allow.
+    device : str or None, default=None
+        Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Sorted class labels.
+    n_iter_ : scalar
+        Number of optimizer steps taken.
+    n_timesteps_ : scalar
+        Sequence length seen in `fit`.
+    params_ : array of shape [p]
+        All parameters as one flat float32 array.
+    loss_curve_ : array of shape [i]
+        Training loss at every optimizer step.
+    validation_loss_ : array of shape [e]
+        With validation, the validation loss after every epoch.
+    best_epoch_ : scalar
+        With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+    fit_loop_ : array of shape [2]
+        The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of
+        the first epoch to the end of the last.
+    n_outputs_ : scalar
+        Number of head outputs.
+    n_features_in_ : scalar
+        Number of input features.
+    """
+
+    _NAME = 'RNNClassifier'
+    _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
+    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _FIT = _M_RNNClassifier_fit
+    _MODEL_FILE = False
+    save = _Unavailable('the core writes no model file for RNNClassifier')
+    load = _Unavailable('the core writes no model file for RNNClassifier')
+    save_bytes = _Unavailable('the core writes no model file for RNNClassifier')
+    load_bytes = _Unavailable('the core writes no model file for RNNClassifier')
+
+    def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+
+    def fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_RNNClassifier_fit[0], source=_D_M_RNNClassifier_fit[1]):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        restore_best : bool, default=True
+            With validation, end on the best epoch's parameters.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RNNClassifier_fit, X, y, sample_weight, _with_arrays(_given(_D_M_RNNClassifier_fit, (restore_best, source), _K_M_RNNClassifier_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def partial_fit(self, X=None, y=None, sample_weight=None, *, lengths=None, h_0=None, c_0=None, validation_data=None, source=_D_M_RNNClassifier_partial_fit[0], steps=_D_M_RNNClassifier_partial_fit[1]):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        source : estimator or None, default=None
+            Train from a sealed BatchSource instead of X and y.
+        steps : int or None, default=None
+            With source, the number of batches this call trains.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RNNClassifier_partial_fit, X, y, sample_weight, _with_arrays(_given(_D_M_RNNClassifier_partial_fit, (source, steps), _K_M_RNNClassifier_partial_fit), (('lengths', lengths), ('h_0', h_0), ('c_0', c_0), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=_D_M_RNNClassifier_predict[0], h_0=_D_M_RNNClassifier_predict[1], c_0=_D_M_RNNClassifier_predict[2]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_RNNClassifier_predict, X, None, None, _given(_D_M_RNNClassifier_predict, (lengths, h_0, c_0), _K_M_RNNClassifier_predict))
+
+    def predict_proba(self, X, *, lengths=_D_M_RNNClassifier_predict_proba[0], h_0=_D_M_RNNClassifier_predict_proba[1], c_0=_D_M_RNNClassifier_predict_proba[2]):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+        h_0 : array or None, default=None
+            Initial hidden state.
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_RNNClassifier_predict_proba, X, None, None, _given(_D_M_RNNClassifier_predict_proba, (lengths, h_0, c_0), _K_M_RNNClassifier_predict_proba))
+
+    def score(self, X, y, sample_weight=None, *, lengths=_D_M_RNNClassifier_score[0]):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_RNNClassifier_score, X, y, sample_weight, _given(_D_M_RNNClassifier_score, (lengths,), _K_M_RNNClassifier_score))
+
+    def hidden_sequence(self, X, *, lengths=_D_M_RNNClassifier_hidden_sequence[0], h_0=_D_M_RNNClassifier_hidden_sequence[1], c_0=_D_M_RNNClassifier_hidden_sequence[2]):
+        """The fitted estimator's `hidden_sequence`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+
+        Returns
+        -------
+        hidden
+        """
+        return self._named(_M_RNNClassifier_hidden_sequence, X, None, None, _given(_D_M_RNNClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_RNNClassifier_hidden_sequence))
+
+    def state_dict(self):
+        """The fitted estimator's `state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+
+        Returns
+        -------
+        params
+        """
+        return self._named(_M_RNNClassifier_state_dict, None, None, None, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
+    n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
+    params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
+    validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
+    best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
+    n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
+
+
 # ---- SGDClassifier
 
 _M_SGDClassifier_fit = _Method('SGDClassifier', 'fit', 0)
@@ -44211,13 +50127,15 @@ class WaveletPacket(_Estimator):
 
     Attributes
     ----------
+    maxlevel : scalar
+        Depth of the tree (the given maxlevel, or the largest useful one).
     data : array of shape [n,d]
         The data (after reconstruct(update=True): the reconstruction).
     """
 
     _NAME = 'WaveletPacket'
     _PARAMS = ('wavelet', 'mode', 'maxlevel', 'axis', 'device')
-    _ATTRIBUTE_NAMES = ('data',)
+    _ATTRIBUTE_NAMES = ('maxlevel', 'data')
     _FIT = _M_WaveletPacket_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for WaveletPacket')
@@ -44267,6 +50185,7 @@ class WaveletPacket(_Estimator):
         """
         return self._named(_M_WaveletPacket_reconstruct, None, None, None, _given(_D_M_WaveletPacket_reconstruct, (update,), _K_M_WaveletPacket_reconstruct))
 
+    maxlevel = _LiveAttribute('maxlevel', _Attribute('maxlevel', 0, 3, 'Depth of the tree (the given maxlevel, or the largest useful one).'))
     data = _Attribute('data', 2, -1, 'The data (after reconstruct(update=True): the reconstruction).')
 
 
@@ -57210,18 +63129,18 @@ class SVGP(_Estimator):
 
 
 #: the offered estimators, in manifest order
-ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC', 'MultivariateNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'HierarchicalNormalModel', 'UserModel', 'RandomWalkMetropolis', 'HMC', 'NUTS', 'CoxTimeVaryingFitter', 'ComBat', 'LogisticRegressionPropensityModel', 'IPWEstimator', 'DRLearner', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner', 'ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'SplitConformalRegressor', 'SplitConformalClassifier', 'CrossConformalRegressor', 'ConformalizedQuantileRegressor', 'GaussianCopula', 'StudentTCopula', 'ClaytonCopula', 'GumbelCopula', 'FrankCopula', 'EmpiricalCovariance', 'ShrunkCovariance', 'LedoitWolf', 'OAS', 'BatchFeed', 'LearningRateTable', 'Coordinator', 'ParallelByteLanguageModelTrainer', 'Worker', 'CSP', 'SPoC', 'Xdawn', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'BaggingClassifier', 'BaggingRegressor', 'AdaBoostClassifier', 'AdaBoostRegressor', 'GridSearchCV', 'RandomizedSearchCV', 'RFE', 'IterativeImputer', 'VotingClassifier', 'VotingRegressor', 'StackingClassifier', 'StackingRegressor', 'OneVsRestClassifier', 'CalibratedClassifierCV', 'MultiOutputRegressor', 'MultiOutputClassifier', 'TreeExplainer', 'KernelExplainer', 'PermutationExplainer', 'ImportedTreeModel', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'RealSHT', 'InverseRealSHT', 'RealVectorSHT', 'InverseRealVectorSHT', 'ARIMA', 'AutoTheta', 'Theta', 'OptimizedTheta', 'DynamicTheta', 'DynamicOptimizedTheta', 'ETS', 'DampedETS', 'CrostonClassic', 'CrostonOptimized', 'CrostonSBA', 'GARCH', 'VAR', 'STL', 'ExponentialSmoothing', 'AutoARIMA', 'ProphetForecaster', 'RandomForestClassifier', 'RandomForestRegressor', 'GradientBoosting', 'GradientBoostingClassifier', 'GradientBoostingRegressor', 'OrderedRMSE', 'ExperimentalTwoLevelFeatureFreq', 'HostGBDT', 'VariogramModel', 'SimpleKriging', 'OrdinaryKriging', 'UniversalKriging', 'OrdinaryKriging3D', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'ConstantKernel', 'WhiteKernel', 'RBF', 'Matern', 'TanimotoKernel', 'MinMaxKernel', 'Sum', 'Product', 'PageRank', 'Louvain', 'Leiden', 'PAGA', 'PhenoGraph', 'HDBSCAN', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'ByteLanguageModelConfig', 'SmallByteLanguageModelTrainer', 'LanguageModelInference', 'CausalLM', 'ParallelCausalLM', 'CausalLMState', 'GenerationStream', 'SafetensorsFile', 'Tokenizer', 'HFConfig', 'ModelPlan', 'TensorInfo', 'BpeTokenizer', 'BpeVocabularyTrainer', 'TrainedBpeVocabulary', 'TokenizedCorpus', 'TokenBatches', 'LogisticRegression', 'QNRegressor', 'GEE', 'MixedLM', 'MixedGLM', 'Gaussian', 'Binomial', 'Poisson', 'Independence', 'Exchangeable', 'Autoregressive', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'RadiusNeighbors', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor', 'IVFIndex', 'NonlinearMixedEffects', 'Mamba1Block', 'Mamba2Block', 'Mamba3Block', 'TransformerBlock', 'Mamba1DecodeSession', 'Mamba2DecodeSession', 'Mamba3DecodeSession', 'TransformerDecodeSession', 'Mamba1State', 'Mamba2State', 'Mamba3State', 'TransformerState', 'Conv2d', 'Conv1d', 'MaxPool2d', 'AvgPool2d', 'MaxPool1d', 'AvgPool1d', 'BatchNorm2d', 'BatchNorm1d', 'Dropout2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d', 'BasicBlock', 'Generator', 'GCNConv', 'SAGEConv', 'MoEBlock', 'Embedding', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample', 'AFNO2D', 'SGD', 'Adam', 'AdamW', 'RMSprop', 'Adagrad', 'Lion', 'Adafactor', 'LAMB', 'Adamax', 'NAdam', 'ParamGroup', 'StepLR', 'ExponentialLR', 'OneCycleLR', 'ConstantLR', 'WarmupLinearLR', 'WarmupCosineLR', 'Session', 'Program', 'ImportedProgram', 'GraphIR', 'DistributedProgram', 'PartitionedProgram', 'BatchSource', 'UserObjective', 'ParallelForestPredictor', 'ParallelQueries', 'ReferenceShardedNeighbors', 'DistributedIVFIndex', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'TargetEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'LabelEncoder', 'LabelBinarizer', 'MultiLabelBinarizer', 'Scrublet', 'RandomStream', 'Sobol', 'Halton', 'StandardScaler', 'MinMaxScaler', 'make_scorer', 'VarianceThreshold', 'SelectKBest', 'CategoricalHMM', 'GaussianHMM', 'ParticleFilter', 'LinearGauss', 'MVLinearGauss', 'StochVol', 'BearingsOnly', 'UserStateSpace', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'Pelt', 'WaveletPacket', 'SpectralClustering', 'SpectralEmbedding', 'DiffusionMap', 'KFold', 'StratifiedKFold', 'GroupKFold', 'StratifiedGroupKFold', 'TimeSeriesSplit', 'LeaveOneOut', 'LeavePOut', 'LeaveOneGroupOut', 'LeavePGroupsOut', 'PredefinedSplit', 'ShuffleSplit', 'GroupShuffleSplit', 'StratifiedShuffleSplit', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ParameterGrid', 'ParameterSampler', 'PermutationMethod', 'MonteCarloMethod', 'KalmanFilter', 'ExtendedKalmanFilter', 'UnscentedKalmanFilter', 'UnobservedComponents', 'KaplanMeierFitter', 'CoxPHFitter', 'AalenJohansenFitter', 'FineGrayFitter', 'CauseSpecificCoxFitter', 'WeibullAFTFitter', 'ExponentialAFTFitter', 'LogNormalAFTFitter', 'LogLogisticAFTFitter', 'RandomSurvivalForest', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'RandomTreesEmbedding', 'HostForest', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'Harmony', 'SelfOrganizingMap', 'FlowSOM', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'LabelPropagation', 'LabelSpreading', 'KNNImputer', 'SVGP')
+ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC', 'MultivariateNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'HierarchicalNormalModel', 'UserModel', 'RandomWalkMetropolis', 'HMC', 'NUTS', 'CoxTimeVaryingFitter', 'ComBat', 'LogisticRegressionPropensityModel', 'IPWEstimator', 'DRLearner', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner', 'ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'SplitConformalRegressor', 'SplitConformalClassifier', 'CrossConformalRegressor', 'ConformalizedQuantileRegressor', 'GaussianCopula', 'StudentTCopula', 'ClaytonCopula', 'GumbelCopula', 'FrankCopula', 'EmpiricalCovariance', 'ShrunkCovariance', 'LedoitWolf', 'OAS', 'BatchFeed', 'LearningRateTable', 'Coordinator', 'ParallelByteLanguageModelTrainer', 'Worker', 'CSP', 'SPoC', 'Xdawn', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'BaggingClassifier', 'BaggingRegressor', 'AdaBoostClassifier', 'AdaBoostRegressor', 'GridSearchCV', 'RandomizedSearchCV', 'RFE', 'IterativeImputer', 'VotingClassifier', 'VotingRegressor', 'StackingClassifier', 'StackingRegressor', 'OneVsRestClassifier', 'CalibratedClassifierCV', 'MultiOutputRegressor', 'MultiOutputClassifier', 'TreeExplainer', 'KernelExplainer', 'PermutationExplainer', 'ImportedTreeModel', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'RealSHT', 'InverseRealSHT', 'RealVectorSHT', 'InverseRealVectorSHT', 'ARIMA', 'AutoTheta', 'Theta', 'OptimizedTheta', 'DynamicTheta', 'DynamicOptimizedTheta', 'ETS', 'DampedETS', 'CrostonClassic', 'CrostonOptimized', 'CrostonSBA', 'GARCH', 'VAR', 'STL', 'ExponentialSmoothing', 'AutoARIMA', 'ProphetForecaster', 'RandomForestClassifier', 'RandomForestRegressor', 'GradientBoosting', 'GradientBoostingClassifier', 'GradientBoostingRegressor', 'OrderedRMSE', 'ExperimentalTwoLevelFeatureFreq', 'HostGBDT', 'VariogramModel', 'SimpleKriging', 'OrdinaryKriging', 'UniversalKriging', 'OrdinaryKriging3D', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'ConstantKernel', 'WhiteKernel', 'RBF', 'Matern', 'TanimotoKernel', 'MinMaxKernel', 'Sum', 'Product', 'PageRank', 'Louvain', 'Leiden', 'PAGA', 'PhenoGraph', 'HDBSCAN', 'AgglomerativeClustering', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'ByteLanguageModelConfig', 'SmallByteLanguageModelTrainer', 'LanguageModelInference', 'CausalLM', 'ParallelCausalLM', 'CausalLMState', 'GenerationStream', 'SafetensorsFile', 'Tokenizer', 'HFConfig', 'ModelPlan', 'TensorInfo', 'BpeTokenizer', 'BpeVocabularyTrainer', 'TrainedBpeVocabulary', 'TokenizedCorpus', 'TokenBatches', 'LogisticRegression', 'QNRegressor', 'UMAP', 'GEE', 'MixedLM', 'MixedGLM', 'Gaussian', 'Binomial', 'Poisson', 'Independence', 'Exchangeable', 'Autoregressive', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'RadiusNeighbors', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor', 'IVFIndex', 'NonlinearMixedEffects', 'Mamba1Block', 'Mamba2Block', 'Mamba3Block', 'TransformerBlock', 'Mamba1DecodeSession', 'Mamba2DecodeSession', 'Mamba3DecodeSession', 'TransformerDecodeSession', 'Mamba1State', 'Mamba2State', 'Mamba3State', 'TransformerState', 'Conv2d', 'Conv1d', 'MaxPool2d', 'AvgPool2d', 'MaxPool1d', 'AvgPool1d', 'BatchNorm2d', 'BatchNorm1d', 'Dropout2d', 'AdaptiveAvgPool2d', 'AdaptiveMaxPool2d', 'BasicBlock', 'Generator', 'GCNConv', 'SAGEConv', 'MoEBlock', 'Embedding', 'Conv3d', 'ConvTranspose2d', 'ConvTranspose3d', 'Upsample', 'AFNO2D', 'SGD', 'Adam', 'AdamW', 'RMSprop', 'Adagrad', 'Lion', 'Adafactor', 'LAMB', 'Adamax', 'NAdam', 'ParamGroup', 'StepLR', 'ExponentialLR', 'OneCycleLR', 'ConstantLR', 'WarmupLinearLR', 'WarmupCosineLR', 'SCVI', 'Sequential', 'Session', 'Program', 'ImportedProgram', 'GraphIR', 'DistributedProgram', 'PartitionedProgram', 'BatchSource', 'UserObjective', 'ParallelForestPredictor', 'ParallelQueries', 'ReferenceShardedNeighbors', 'DistributedIVFIndex', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'TargetEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'LabelEncoder', 'LabelBinarizer', 'MultiLabelBinarizer', 'Scrublet', 'RandomStream', 'Sobol', 'Halton', 'StandardScaler', 'MinMaxScaler', 'make_scorer', 'VarianceThreshold', 'SelectKBest', 'CategoricalHMM', 'GaussianHMM', 'ParticleFilter', 'LinearGauss', 'MVLinearGauss', 'StochVol', 'BearingsOnly', 'UserStateSpace', 'LSTMRegressor', 'LSTMClassifier', 'GRURegressor', 'GRUClassifier', 'RNNRegressor', 'RNNClassifier', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'Pelt', 'WaveletPacket', 'SpectralClustering', 'SpectralEmbedding', 'DiffusionMap', 'KFold', 'StratifiedKFold', 'GroupKFold', 'StratifiedGroupKFold', 'TimeSeriesSplit', 'LeaveOneOut', 'LeavePOut', 'LeaveOneGroupOut', 'LeavePGroupsOut', 'PredefinedSplit', 'ShuffleSplit', 'GroupShuffleSplit', 'StratifiedShuffleSplit', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ParameterGrid', 'ParameterSampler', 'PermutationMethod', 'MonteCarloMethod', 'KalmanFilter', 'ExtendedKalmanFilter', 'UnscentedKalmanFilter', 'UnobservedComponents', 'KaplanMeierFitter', 'CoxPHFitter', 'AalenJohansenFitter', 'FineGrayFitter', 'CauseSpecificCoxFitter', 'WeibullAFTFitter', 'ExponentialAFTFitter', 'LogNormalAFTFitter', 'LogLogisticAFTFitter', 'RandomSurvivalForest', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'RandomTreesEmbedding', 'HostForest', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'Harmony', 'SelfOrganizingMap', 'FlowSOM', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'LabelPropagation', 'LabelSpreading', 'KNNImputer', 'SVGP')
 #: the maker functions of estimators made by a module-level function (the manifest's python_def)
-PUBLIC_DEFS = ()
+PUBLIC_DEFS = ('UNet', 'LanguageModel')
 #: every method slot, resolved once at import
-_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_ParallelByteLanguageModelTrainer_train_step, _M_ParallelByteLanguageModelTrainer_train_step_from, _M_ParallelByteLanguageModelTrainer_state_dict, _M_ParallelByteLanguageModelTrainer_export_raw, _M_ParallelByteLanguageModelTrainer_set_lr, _M_ParallelByteLanguageModelTrainer_export_gradients, _M_ParallelByteLanguageModelTrainer_shard_gradient, _M_ParallelByteLanguageModelTrainer_apply_gradient, _M_ParallelByteLanguageModelTrainer_fold_reset, _M_ParallelByteLanguageModelTrainer_shard_gradient_fold, _M_ParallelByteLanguageModelTrainer_fold_add, _M_ParallelByteLanguageModelTrainer_fold_export, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, _M_ParallelByteLanguageModelTrainer_model_ownership, _M_ParallelByteLanguageModelTrainer_checkpoint, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_forecast, _M_Theta_fit, _M_Theta_predict, _M_Theta_forecast, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_forecast, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_forecast, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_forecast, _M_ETS_fit, _M_ETS_predict, _M_ETS_forecast, _M_DampedETS_fit, _M_DampedETS_predict, _M_DampedETS_forecast, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_HostGBDT_predict, _M_HostGBDT_predict_proba, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_ByteLanguageModelConfig_to_dict, _M_ByteLanguageModelConfig_parameter_registry, _M_SmallByteLanguageModelTrainer_train_step, _M_SmallByteLanguageModelTrainer_evaluate, _M_SmallByteLanguageModelTrainer_logits, _M_SmallByteLanguageModelTrainer_next_bytes, _M_SmallByteLanguageModelTrainer_export_gradients, _M_SmallByteLanguageModelTrainer_export_state, _M_SmallByteLanguageModelTrainer_state_dict, _M_SmallByteLanguageModelTrainer_attention_stage_report, _M_SmallByteLanguageModelTrainer_run_metadata, _M_SmallByteLanguageModelTrainer_load_parameters, _M_SmallByteLanguageModelTrainer_load_state_dict, _M_SmallByteLanguageModelTrainer_save_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelInference_logits, _M_LanguageModelInference_loss_bits, _M_LanguageModelInference_loss, _M_LanguageModelInference_next_bytes, _M_LanguageModelInference_parameters_sha256, _M_LanguageModelInference_load_parameters, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_ParallelCausalLM_forward, _M_ParallelCausalLM_step, _M_ParallelCausalLM_allocate_state, _M_ParallelCausalLM_reset_state, _M_ParallelCausalLM_generate, _M_ParallelCausalLM_stream, _M_ParallelCausalLM_generate_text, _M_ParallelCausalLM_stream_text, _M_ParallelCausalLM_resume_generation, _M_ParallelCausalLM_state_dict, _M_ParallelCausalLM_parameters, _M_ParallelCausalLM_named_parameters, _M_ParallelCausalLM_load_state_dict, _M_ParallelCausalLM_blocks, _M_CausalLMState_load_layers, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighbors_fit, _M_RadiusNeighbors_radius_neighbors, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_kaiming_uniform, _M_Generator_xavier_uniform, _M_Generator_kaiming_normal, _M_Generator_xavier_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_to_device, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_set_lr, _M_SGD_set_lr_schedule, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_set_lr, _M_Adam_set_lr_schedule, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_set_lr, _M_AdamW_set_lr_schedule, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_set_lr, _M_RMSprop_set_lr_schedule, _M_RMSprop_set_t, _M_RMSprop_set_state, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_set_lr, _M_Adagrad_set_lr_schedule, _M_Adagrad_set_t, _M_Adagrad_set_state, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_set_lr, _M_Lion_set_lr_schedule, _M_Lion_set_t, _M_Lion_set_state, _M_Adafactor_set_lr, _M_Adafactor_set_lr_schedule, _M_Adafactor_set_t, _M_Adafactor_state_dict, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_set_lr, _M_LAMB_set_lr_schedule, _M_LAMB_set_t, _M_LAMB_set_state, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_set_lr, _M_Adamax_set_lr_schedule, _M_Adamax_set_t, _M_Adamax_set_state, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_set_lr, _M_NAdam_set_lr_schedule, _M_NAdam_set_t, _M_NAdam_set_state, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantLR_lr_at, _M_ConstantLR_lr_values, _M_ConstantLR_bits_at, _M_ConstantLR_config, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_config, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_config, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_concat, _M_Session_split, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hard_sigmoid, _M_Session_hard_swish, _M_Session_clip, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_pow_scalar, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_permutation, _M_Session_gather_rows, _M_Session_mse, _M_Session_mae, _M_Session_huber, _M_Session_bce_with_logits, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multi_head_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_free, _M_ImportedProgram_run, _M_ImportedProgram_free, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_residency, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_ParallelForestPredictor_predict, _M_ParallelForestPredictor_predict_proba, _M_ParallelQueries_query, _M_ReferenceShardedNeighbors_kneighbors, _M_ReferenceShardedNeighbors_predict, _M_ReferenceShardedNeighbors_predict_proba, _M_DistributedIVFIndex_search, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_get_feature_names_out, _M_HostForest_predict, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score)
+_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_ParallelByteLanguageModelTrainer_train_step, _M_ParallelByteLanguageModelTrainer_train_step_from, _M_ParallelByteLanguageModelTrainer_state_dict, _M_ParallelByteLanguageModelTrainer_export_raw, _M_ParallelByteLanguageModelTrainer_set_lr, _M_ParallelByteLanguageModelTrainer_export_gradients, _M_ParallelByteLanguageModelTrainer_shard_gradient, _M_ParallelByteLanguageModelTrainer_apply_gradient, _M_ParallelByteLanguageModelTrainer_fold_reset, _M_ParallelByteLanguageModelTrainer_shard_gradient_fold, _M_ParallelByteLanguageModelTrainer_fold_add, _M_ParallelByteLanguageModelTrainer_fold_export, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, _M_ParallelByteLanguageModelTrainer_model_ownership, _M_ParallelByteLanguageModelTrainer_checkpoint, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_forecast, _M_Theta_fit, _M_Theta_predict, _M_Theta_forecast, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_forecast, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_forecast, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_forecast, _M_ETS_fit, _M_ETS_predict, _M_ETS_forecast, _M_DampedETS_fit, _M_DampedETS_predict, _M_DampedETS_forecast, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_HostGBDT_predict, _M_HostGBDT_predict_proba, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_ByteLanguageModelConfig_to_dict, _M_ByteLanguageModelConfig_parameter_registry, _M_SmallByteLanguageModelTrainer_train_step, _M_SmallByteLanguageModelTrainer_train_steps, _M_SmallByteLanguageModelTrainer_evaluate, _M_SmallByteLanguageModelTrainer_logits, _M_SmallByteLanguageModelTrainer_next_bytes, _M_SmallByteLanguageModelTrainer_export_gradients, _M_SmallByteLanguageModelTrainer_export_state, _M_SmallByteLanguageModelTrainer_state_dict, _M_SmallByteLanguageModelTrainer_attention_stage_report, _M_SmallByteLanguageModelTrainer_run_metadata, _M_SmallByteLanguageModelTrainer_load_parameters, _M_SmallByteLanguageModelTrainer_load_state_dict, _M_SmallByteLanguageModelTrainer_save_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelInference_logits, _M_LanguageModelInference_loss_bits, _M_LanguageModelInference_loss, _M_LanguageModelInference_next_bytes, _M_LanguageModelInference_parameters_sha256, _M_LanguageModelInference_load_parameters, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_ParallelCausalLM_forward, _M_ParallelCausalLM_step, _M_ParallelCausalLM_allocate_state, _M_ParallelCausalLM_reset_state, _M_ParallelCausalLM_generate, _M_ParallelCausalLM_stream, _M_ParallelCausalLM_generate_text, _M_ParallelCausalLM_stream_text, _M_ParallelCausalLM_resume_generation, _M_ParallelCausalLM_state_dict, _M_ParallelCausalLM_parameters, _M_ParallelCausalLM_named_parameters, _M_ParallelCausalLM_load_state_dict, _M_ParallelCausalLM_blocks, _M_CausalLMState_load_layers, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_UMAP_get_feature_names_out, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighbors_fit, _M_RadiusNeighbors_radius_neighbors, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_kaiming_uniform, _M_Generator_xavier_uniform, _M_Generator_kaiming_normal, _M_Generator_xavier_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_to_device, _M_SGD_step, _M_SGD_step_accumulated, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_step_device, _M_SGD_set_lr, _M_SGD_set_lr_schedule, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_Adam_step, _M_Adam_step_accumulated, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_step_device, _M_Adam_set_lr, _M_Adam_set_lr_schedule, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_AdamW_step, _M_AdamW_step_accumulated, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_step_device, _M_AdamW_set_lr, _M_AdamW_set_lr_schedule, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_RMSprop_step, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_set_lr, _M_RMSprop_set_lr_schedule, _M_RMSprop_set_t, _M_RMSprop_set_state, _M_Adagrad_step, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_set_lr, _M_Adagrad_set_lr_schedule, _M_Adagrad_set_t, _M_Adagrad_set_state, _M_Lion_step, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_set_lr, _M_Lion_set_lr_schedule, _M_Lion_set_t, _M_Lion_set_state, _M_Adafactor_step, _M_Adafactor_set_lr, _M_Adafactor_set_lr_schedule, _M_Adafactor_set_t, _M_Adafactor_state_dict, _M_LAMB_step, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_set_lr, _M_LAMB_set_lr_schedule, _M_LAMB_set_t, _M_LAMB_set_state, _M_Adamax_step, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_set_lr, _M_Adamax_set_lr_schedule, _M_Adamax_set_t, _M_Adamax_set_state, _M_NAdam_step, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_set_lr, _M_NAdam_set_lr_schedule, _M_NAdam_set_t, _M_NAdam_set_state, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantLR_lr_at, _M_ConstantLR_lr_values, _M_ConstantLR_bits_at, _M_ConstantLR_config, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_config, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_config, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_save, _M_Sequential_linear, _M_Sequential_relu, _M_Sequential_sigmoid, _M_Sequential_tanh, _M_Sequential_softmax, _M_Sequential_log_softmax, _M_Sequential_layer_norm, _M_Sequential_dropout, _M_Sequential_residual, _M_Sequential_reshape, _M_Sequential_permute, _M_Sequential_flatten, _M_Sequential_conv2d, _M_Sequential_max_pool2d, _M_Sequential_avg_pool2d, _M_Sequential_conv1d, _M_Sequential_max_pool1d, _M_Sequential_avg_pool1d, _M_Sequential_adaptive_avg_pool1d, _M_Sequential_conv3d, _M_Sequential_max_pool3d, _M_Sequential_avg_pool3d, _M_Sequential_adaptive_avg_pool3d, _M_Sequential_conv_transpose3d, _M_Sequential_upsample3d, _M_Sequential_batch_norm3d, _M_Sequential_instance_norm3d, _M_Sequential_branch, _M_Sequential_concat, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_silu, _M_Sequential_gelu, _M_Sequential_softplus, _M_Sequential_identity, _M_Sequential_leaky_relu, _M_Sequential_elu, _M_Sequential_prelu, _M_Sequential_mish, _M_Sequential_hardswish, _M_Sequential_hardsigmoid, _M_Sequential_relu6, _M_Sequential_hardtanh, _M_Sequential_selu, _M_Sequential_celu, _M_Sequential_softsign, _M_Sequential_tanhshrink, _M_Sequential_logsigmoid, _M_Sequential_hardshrink, _M_Sequential_softshrink, _M_Sequential_threshold, _M_Sequential_softmin, _M_Sequential_glu, _M_Sequential_rms_norm, _M_Sequential_rotary, _M_Sequential_multiply, _M_Sequential_narrow, _M_Sequential_embedding, _M_Sequential_attention, _M_Sequential_lstm, _M_Sequential_gru, _M_Sequential_rnn, _M_Sequential_batch_norm1d, _M_Sequential_batch_norm2d, _M_Sequential_group_norm, _M_Sequential_instance_norm1d, _M_Sequential_instance_norm2d, _M_Sequential_flip, _M_Sequential_afno2d, _M_Sequential_selective_scan, _M_Sequential_ssd_scan, _M_Sequential_trapezoid_scan, _M_Sequential_lm_head, _M_Sequential_mamba1_block, _M_Sequential_mamba2_block, _M_Sequential_mamba3_block, _M_Sequential_transformer_block, _M_Sequential_moe, _M_Sequential_gcn_conv, _M_Sequential_sage_conv, _M_Sequential_gat_conv, _M_Sequential_gin_conv, _M_Sequential_spectral_conv1d, _M_Sequential_gated, _M_Sequential_multihead_attention, _M_Sequential_positional_encoding, _M_Sequential_transformer_encoder_layer, _M_Sequential_transformer_decoder_layer, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_conv_transpose1d, _M_Sequential_conv_transpose2d, _M_Sequential_adaptive_avg_pool2d, _M_Sequential_adaptive_max_pool2d, _M_Sequential_adaptive_max_pool1d, _M_Sequential_global_max_pool, _M_Sequential_zero_pad1d, _M_Sequential_zero_pad2d, _M_Sequential_constant_pad1d, _M_Sequential_constant_pad2d, _M_Sequential_reflection_pad1d, _M_Sequential_reflection_pad2d, _M_Sequential_replication_pad1d, _M_Sequential_replication_pad2d, _M_Sequential_upsample, _M_Sequential_pixel_shuffle, _M_Sequential_pixel_unshuffle, _M_Sequential_layers, _M_Sequential_compile, _M_Sequential_fit, _M_Sequential_add, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_to, _M_Sequential_save_checkpoint, _M_Sequential_export, _M_Sequential_sliding_window_inference, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_concat, _M_Session_split, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hard_sigmoid, _M_Session_hard_swish, _M_Session_clip, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_pow_scalar, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_permutation, _M_Session_gather_rows, _M_Session_mse, _M_Session_mae, _M_Session_huber, _M_Session_bce_with_logits, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multi_head_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_ImportedProgram_run, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_ParallelForestPredictor_predict, _M_ParallelForestPredictor_predict_proba, _M_ParallelQueries_query, _M_ReferenceShardedNeighbors_kneighbors, _M_ReferenceShardedNeighbors_predict, _M_ReferenceShardedNeighbors_predict_proba, _M_DistributedIVFIndex_search, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMRegressor_hidden_sequence, _M_LSTMRegressor_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_LSTMClassifier_hidden_sequence, _M_LSTMClassifier_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRURegressor_hidden_sequence, _M_GRURegressor_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_GRUClassifier_hidden_sequence, _M_GRUClassifier_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNRegressor_hidden_sequence, _M_RNNRegressor_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_RNNClassifier_hidden_sequence, _M_RNNClassifier_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_get_feature_names_out, _M_HostForest_predict, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score)
 #: {public submodule: the estimators it holds} (the import paths of the package this one replaces:
 #: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)
 MODULES = {
     'bayes': ('HMC', 'HierarchicalNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'MCMC', 'MultivariateNormalModel', 'NUTS', 'RandomWalkMetropolis', 'UserModel'),
     'calibration': ('CalibratedClassifierCV',),
     'causal': ('DRLearner', 'IPWEstimator', 'LogisticRegressionPropensityModel', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner'),
-    'cluster': ('AffinityPropagation', 'BisectingKMeans', 'DBSCAN', 'HDBSCAN', 'KMeans', 'MeanShift', 'MiniBatchKMeans', 'OPTICS', 'SpectralClustering', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
+    'cluster': ('AffinityPropagation', 'AgglomerativeClustering', 'BisectingKMeans', 'DBSCAN', 'HDBSCAN', 'KMeans', 'MeanShift', 'MiniBatchKMeans', 'OPTICS', 'SpectralClustering', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
     'conformal': ('ConformalizedQuantileRegressor', 'CrossConformalRegressor', 'SplitConformalClassifier', 'SplitConformalRegressor'),
     'covariance': ('EllipticEnvelope', 'MinCovDet'),
     'cross_decomposition': ('CCA', 'PLSCanonical', 'PLSRegression'),
@@ -57247,7 +63166,7 @@ MODULES = {
     'linear_model': ('ARDRegression', 'BayesianRidge', 'ElasticNet', 'ElasticNetCV', 'GammaRegressor', 'HuberRegressor', 'Lars', 'Lasso', 'LassoCV', 'LassoLars', 'LinearRegression', 'LogisticRegression', 'LogisticRegressionCV', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'Perceptron', 'PoissonRegressor', 'QNRegressor', 'QuantileRegressor', 'Ridge', 'RidgeCV', 'RidgeClassifier', 'SGDClassifier', 'SGDOneClassSVM', 'SGDRegressor', 'TweedieRegressor'),
     'lm_corpus': ('TokenBatches', 'TokenizedCorpus'),
     'mamba': ('Mamba1Block', 'Mamba1DecodeSession', 'Mamba1State', 'Mamba2Block', 'Mamba2DecodeSession', 'Mamba2State', 'Mamba3Block', 'Mamba3DecodeSession', 'Mamba3State'),
-    'manifold': ('ClassicalMDS', 'DiffusionMap', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'SpectralEmbedding', 'TSNE'),
+    'manifold': ('ClassicalMDS', 'DiffusionMap', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'SpectralEmbedding', 'TSNE', 'UMAP'),
     'mcrisk': ('ClaytonCopula', 'FrankCopula', 'GaussianCopula', 'GumbelCopula', 'StudentTCopula'),
     'mixedmodels': ('Autoregressive', 'Binomial', 'Exchangeable', 'GEE', 'GEEResults', 'Gaussian', 'Independence', 'MixedGLM', 'MixedGLMResults', 'MixedLM', 'MixedLMResults', 'Poisson'),
     'mixedmodels.cov_struct': ('Autoregressive', 'Exchangeable', 'Independence'),
@@ -57282,4 +63201,7 @@ MODULES = {
     'training': ('Adam', 'AdamW', 'ConstantLR', 'Generator', 'SGD', 'WarmupCosineLR', 'WarmupLinearLR'),
     'transformer': ('TransformerBlock', 'TransformerDecodeSession', 'TransformerState'),
     'tree': ('DecisionTreeClassifier', 'DecisionTreeRegressor'),
+    'umap': ('UMAP',),
 }
+#: deprecated public aliases and their warning's words
+DEPRECATED = {}
