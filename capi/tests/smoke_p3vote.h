@@ -664,12 +664,20 @@ static void pv_multi_case(void) {
 
 #ifdef MOJOLEARN_EST_KFOLD
 /* the fallback list, item 4: one of OUR splitters as cv (lane p3-e0b: served, its spec read at construction and
- * again at each fit while its handle lives): KFold() (5 unshuffled folds over the 8 rows: every train side holds both
- * groups) under CalibratedClassifierCV over GaussianNB, which separates PV_X's groups; the same predict after the
- * splitter's handle is freed (the construction's spec) */
+ * again at each fit while its handle lives): KFold(n_splits=4) (4 unshuffled folds of 2 rows over the 8 rows: every
+ * train side holds both groups) under CalibratedClassifierCV over GaussianNB, which separates PV_X's groups; the same
+ * predict after the splitter's handle is freed (the construction's spec). Lane sfix-meta: was KFold() (n_splits=5),
+ * which scikit-learn's CalibratedClassifierCV.fit refuses for 4 rows a class ("Requesting 5-fold cross-validation but
+ * provided less than 5 examples for at least one class.": n_folds is the splitter's n_splits,
+ * xtrees/trees_calibrated_fit_run.mojo `cal_cv_check`), so the product's refusal was right and the case never fit */
 static void pv_splitter_case(void) {
     int64_t fk = -1, fs = -1, family = -1, state = 0;
-    int64_t kfold = pv_leaf(MOJOLEARN_EST_KFOLD, &fk);
+    const char *kf_key[1] = {"n_splits"};
+    int64_t kf_kind[1] = {MOJOLEARN_VALUE_INT};
+    double kf_num[1] = {4.0};
+    int64_t kf_int[1] = {4};
+    int64_t kfold = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KFOLD, 1, kf_key, kf_kind, kf_num, kf_int, NULL, NULL, &fk, &kfold));
     int64_t nb = pv_leaf(MOJOLEARN_EST_GAUSSIANNB, &fs);
     pv_args a;
     pv_init(&a);
@@ -692,7 +700,7 @@ static void pv_splitter_case(void) {
     /* calibrated_classifiers_: one fitted base per fold (ensemble=True), each a state the caller owns */
     int64_t bases[8], base_families[8];
     int64_t m = pv_handles(state, "calibrated_classifiers_", bases, base_families, 8);
-    CHECK(m == 5, "calibrated_classifiers_ count %lld, the 5 folds", (long long)m);
+    CHECK(m == 4, "calibrated_classifiers_ count %lld, the 4 folds", (long long)m);
     for (int64_t u = 0; u < m; u++) OK(mojolearn_member_free(base_families[u], bases[u]));
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(fs, nb));
