@@ -23,6 +23,12 @@ function run_cases(cases_dir, out_dir)
 here = fileparts(mfilename('fullpath'));
 repo = fileparts(fileparts(fileparts(here)));
 addpath(fullfile(repo, 'matlab', 'mojolearn'));
+try
+    mojolearn.Model.gateway('loaded');  % the MEX is built (it makes no core call)
+catch
+    build_mojolearn();                  % (the driver builds nothing for MATLAB: the first run builds the MEX)
+    rehash;
+end
 device = getenv('XLANG_DEVICE');
 mode = getenv('XLANG_MODE');
 if isempty(mode)

@@ -41,6 +41,12 @@ for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'Warning'}
 end
 column = struct('device', 'cpu', 'vendor', 'cpu', 'numeric_mode', 'identical');
 try
+    mojolearn.Model.gateway('loaded');  % the MEX is built (it makes no core call)
+catch
+    build_mojolearn();                  % the first run builds it (build_mojolearn: the environment's directories)
+    rehash;
+end
+try
     column = mojolearn.Model.column();
     fprintf('MATLAB tests: library %s (%s, %s, %s), shard %d/%d\n', column.library, column.device, column.vendor, ...
             column.numeric_mode, shard, nshard);
