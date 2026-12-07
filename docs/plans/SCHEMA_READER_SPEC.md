@@ -1020,9 +1020,11 @@ argument: '<name>'"). No string is compared on that path.
   AbstractString, C++ std::filesystem::path) and hands its UTF-8 text.
 - Table: SchemaParam.path (0 none, 1 read, 2 write, 3 dir).
 
-#### C59 `"op": {"admit": "<repo path>.mojo <function>"}` (a method run by a typed core admission)
-- Spelling (method): `"op": {"admit": "autograd/session_op_admit.mojo session_admit"}`, beside the method's `op`
-  (the MEMBER_OP_* the call carries: PREDICT for every session method; FIT only where `fit_output` says) and `query`.
+#### C59 `"admit": "<repo path>.mojo <function>"` (a method run by a typed core admission)
+- Spelling (method): `"admit": "autograd/session_member.mojo session_member_v2"` (the function that dispatches the
+  family's methods by query), beside the method's `op` (the MEMBER_OP_* the call carries: PREDICT for every session
+  method) and `query`. (NN_SURFACE 7.2 wrote it `"op": {"admit": ...}`; a method already has an `op` key, so the
+  key is `admit`: this text is the one spelling.)
 - Meaning: the method is not an X-shaped operation: the reader checks its values (every C1-C58 check of its params,
   at the call stage, in its order), then hands the FINALS (every param's given-or-default value, in the method's
   order: `SchemaGiven.finals`) and the array block to the member, which runs the named function (the door's per-op
