@@ -523,7 +523,10 @@ def block_method_reason(m):
         return "an array block beside the inputs %s: the runtime passes one or the other" % ", ".join(
             i["name"] for i in m["inputs"])
     arrays = m.get("arrays") or ()
-    if sum(1 for a in arrays if a.get("variadic")) > 1:
+    # (parity-nn W-NN3: a HELD variadic list (an optimizer's params, block_signature passes the construction's kept
+    # arrays, no argument) and one Python takes as ONE positional list (python_positional: step(grads)) are no `*args`)
+    listed = set(m.get("python_positional") or ())
+    if sum(1 for a in arrays if a.get("variadic") and not a.get("held") and a["name"] not in listed) > 1:
         return "two variadic array lists: no Python signature has that form"
     taken = set()
     names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
@@ -1251,9 +1254,11 @@ def block_signature(e, m):
             if a.get("variadic") and a["name"] in listed:
                 # (lane integ2, nn2b2: a variadic list Python takes as ONE positional list: step(grads); a nested list
                 # (microbatch_grads) flattened microbatch-major)
-                add(a["name"], not a.get("optional"))
-                array_exprs.append("[_g for _mb in %s for _g in _mb]" % a["name"] if a.get("python_nested")
-                                   else a["name"])
+                # (parity-nn W-NN3: an optional one is `name=None`, step_device(grads=None); a None list sends no
+                # arrays)
+                add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+                expr = "[_g for _mb in %s for _g in _mb]" % a["name"] if a.get("python_nested") else a["name"]
+                array_exprs.append(expr if not a.get("optional") else "(() if %s is None else %s)" % (a["name"], expr))
                 continue
             if a.get("variadic"):
                 array_exprs.append(a["name"])

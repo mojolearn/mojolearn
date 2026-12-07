@@ -526,8 +526,21 @@ class Source:
 
 def decorated_property(fn):
     return any((isinstance(d, ast.Name) and d.id in ("property", "cached_property")) or
-               (isinstance(d, ast.Attribute) and d.attr in ("setter", "getter", "cached_property"))
+               (isinstance(d, ast.Attribute) and d.attr in ("setter", "getter", "deleter", "cached_property"))
                for d in fn.decorator_list)
+
+
+def _makes_property(source, rel, value):
+    """True when `value` is a call of a def of the package whose body returns `property(...)` (the optimizers'
+    `t = _word(0)`, bindings/mojolearn/_x_sequence_optim.py:15-28): a class attribute so made is a property (parity-nn
+    W-NN2)."""
+    if not isinstance(value, ast.Call) or not isinstance(value.func, ast.Name):
+        return False
+    found = source.resolve(rel, value.func.id)
+    if found is None or not isinstance(found[1], ast.FunctionDef):
+        return False
+    return any(isinstance(r, ast.Return) and isinstance(r.value, ast.Call) and isinstance(r.value.func, ast.Name)
+               and r.value.func.id == "property" for r in ast.walk(found[1]))
 
 
 def docstring_attributes(node):
@@ -660,7 +673,9 @@ def class_surface(source, rel, node, depth=0, seen=None):
         elif isinstance(item, ast.Assign):
             for t in item.targets:
                 if isinstance(t, ast.Name) and not t.id.startswith("_") and not isinstance(item.value, ast.Constant):
-                    (attrs if t.id.endswith("_") else methods).add(t.id)
+                    # (parity-nn W-NN2: `t = _word(0)`, a call of a module def returning property(...), is an
+                    # attribute, as a decorated property is)
+                    (attrs if t.id.endswith("_") or _makes_property(source, rel, item.value) else methods).add(t.id)
     if init is not None:
         a = init.args
         params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg != "self"]
@@ -789,11 +804,13 @@ def describe(rows, manifest, source, lanes):
                     part.get("fields"))
     # lane wire-gen (C56, G2 "constructs" / "constructor"): a named constructor ("BpeTokenizer.from_ranks_file") is the
     # class's classmethod of that name, served when the constructor's own entry is offered
+    # (parity-nn W-NN1, lane parity: python_template.python_offered never puts a "constructs" entry in `offered`; it
+    # attaches each offered one to its class as `named_ctors` (rendered a classmethod by named_ctor_lines), so the old
+    # reading of `offered` found none)
     constructors_of = {}
     for e in offered:
-        m = by_manifest[e["name"]]
-        if m.get("constructs") and m.get("constructor"):
-            constructors_of.setdefault(m["constructs"], set()).add(m["constructor"])
+        for c in e.get("named_ctors") or ():
+            constructors_of.setdefault(e["name"], set()).add(c["ctor_name"])
     # lane wire-gen (lack-b W7f): the module-level forms of offered methods ("python_function": hdbscan's
     # approximate_predict) the template lays out in the estimator's modules, unless it refuses one (its LEFT line)
     module_defs = {}
