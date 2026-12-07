@@ -690,7 +690,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 430;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 16463665684329320;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 995219513754005484;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

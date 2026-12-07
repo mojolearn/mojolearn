@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 16463665684329320,
+  "schema_hash": 995219513754005484,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -27617,6 +27617,52 @@
         "scores"
       ],
       "twice": true
+    },
+    {
+      "function": "verify_model",
+      "verify_none": "It runs a saved model file, which a function conformance case cannot state; capi/tests/function_conformance_custom_evidence.json holds its refusals (a missing file, a model that is not a path), and the native check checks/native_tests/model_verify_compare.mojo the comparison.",
+      "source": null,
+      "cases": [
+        {
+          "source": "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)",
+          "values": [
+            {
+              "key": "model",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_model.program"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"
+        },
+        {
+          "source": "core/schema/functions/model_verify.json model kind text (a value that is not a path)",
+          "values": [
+            {
+              "key": "model",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "TypeError: verify_model: model is the path of a saved model (str)"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "model",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: verify_model: model is the path of a saved model (str)"
+      },
+      "unknown_keyword": "TypeError: verify_model() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
     },
     {
       "function": "neuralops.gcn_conv",

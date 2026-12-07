@@ -4,7 +4,7 @@
   "note": "The answer is ONE JSON text: Python's --json payload (format, install, model, input_source, seed, inputs, outputs, graph when the model has graph layers) and, with an expected report (expect=, else the <model>.verify.json sidecar unless no_sidecar), comparison {expected, verdict MATCH or DIFFER, outputs [{name, digest, expected, verdict}], notes}. A C library is one column and one mode: Python's --device and --numeric-mode are the library loaded (the CPU column's library checks the CPU against a report a GPU wrote).",
   "functions": [
     {
-      "name": "verify_model", "python": "python -m mojolearn verify-model (bindings/mojolearn/_verify_model.py cmd_verify_model)",
+      "name": "verify_model", "python": "mojolearn._verify_model.verify",
       "doc": "Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.",
       "signature": ["model", "*", "inputs", "expect", "no_sidecar"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,

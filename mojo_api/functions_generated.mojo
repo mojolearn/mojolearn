@@ -656,6 +656,8 @@ comptime FN_MODEL_SELECTION_LEARNING_CURVE = "model_selection.learning_curve"
 comptime FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE = "model_selection.permutation_test_score"
 #: Evaluate an estimator by cross-validation and return one score per fold.
 comptime FN_CROSS_VAL_SCORE = "cross_val_score"
+#: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+comptime FN_VERIFY_MODEL = "verify_model"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
 #: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).

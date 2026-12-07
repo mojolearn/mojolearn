@@ -150,6 +150,9 @@ from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROU
 from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
 # the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
 from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
+from core.function_rows_custom_evidence import (
+    fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
+)
 from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
 from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
 from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
@@ -272,6 +275,8 @@ def _rows_route(table: String) raises -> FunctionRoute:
         return fn_lm3_route(table)
     if fn_lm2b_route_serves(table):
         return fn_lm2b_route(table)
+    if fn_custom_evidence_route_serves(table):
+        return fn_custom_evidence_route(table)
     if fn_misc_b_route_serves(table):
         return fn_misc_b_route(table)
     if fn_misca_route_serves(table):
@@ -290,7 +295,7 @@ def _rows_route(table: String) raises -> FunctionRoute:
         + FN_F6A_ROUTE_TABLES + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
-        + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES
+        + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES)

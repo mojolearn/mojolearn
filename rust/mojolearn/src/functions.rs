@@ -2755,6 +2755,57 @@ impl<'a> CrossValScore<'a> {
 
 static F_CROSS_VAL_SCORE: FunctionCell = FunctionCell::new(c"cross_val_score");
 
+/// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyModel`].
+pub fn verify_model<'a>(model: &str) -> VerifyModel<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"model", Value::Text(model.to_owned()));
+    VerifyModel { call }
+}
+
+/// The call of [`verify_model`]: its optional arguments, then [`VerifyModel::call`].
+#[must_use]
+pub struct VerifyModel<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyModel<'a> {
+    /// An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0) (default `None`).
+    pub fn inputs(mut self, inputs: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present (default `None`).
+    pub fn expect(mut self, expect: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Do not compare against <model>.verify.json (default `False`).
+    pub fn no_sidecar(mut self, no_sidecar: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"no_sidecar", Value::Bool(no_sidecar));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_MODEL)
+    }
+}
+
+static F_VERIFY_MODEL: FunctionCell = FunctionCell::new(c"verify_model");
+
 /// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 ///
 /// Its outputs: `program` (state). Optional arguments through [`ImportModel`].

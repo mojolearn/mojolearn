@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 13,
-  "schema_hash": 16463665684329320,
+  "schema_hash": 995219513754005484,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -208432,6 +208432,97 @@
       "takes_estimator": true,
       "result_object": true,
       "entry_result": true,
+      "fixture": null
+    },
+    {
+      "name": "verify_model",
+      "module": "",
+      "path": "verify_model",
+      "doc": "Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "model",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "inputs",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "expect",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "no_sidecar",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "model",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The saved model file: a Program file, a Sequential checkpoint or a Sequential export.",
+          "required": true,
+          "path": "read"
+        },
+        {
+          "name": "inputs",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).",
+          "path": "read"
+        },
+        {
+          "name": "expect",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.",
+          "path": "read"
+        },
+        {
+          "name": "no_sidecar",
+          "value": "bool",
+          "default": false,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Do not compare against <model>.verify.json."
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
       "fixture": null
     },
     {

@@ -478,7 +478,7 @@
 # LEFT: AlternatingLeastSquares.similar_items: Python's positional keywords (itemid, N) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "16463665684329320"
+.ml_schema_hash <- "995219513754005484"
 .ml_abi_version <- 13L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L)
@@ -12559,6 +12559,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", train_sizes = "list|tuple|array", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", shuffle = "bool", random_state = "int|None", error_score = "str|float|None", return_times = "bool", device = "str|None"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
   "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", n_permutations = "int", n_jobs = "int|None", random_state = "int|None", verbose = "int", scoring = "str|estimator|None", fit_params = "dict|None", params = "dict|None", device = "str|None"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),
   "cross_val_score" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", error_score = "str|float", device = "str|None"), outputs = c(scores = "data")),
+  "verify_model" = list(arrays = c(), values = c(model = "str", inputs = "str|None", expect = "str|None", no_sidecar = "bool"), outputs = c(value = "data"), texts = list("value" = "json")),
   "neuralops.gcn_conv" = list(arrays = c("x", "edge_index", "weight", "bias", "edge_weight"), values = c(improved = "bool", add_self_loops = "bool", normalize = "bool", device = "str|None"), outputs = c(y = "data")),
   "neuralops.gcn_conv_backward" = list(arrays = c("grad_out", "x", "edge_index", "weight", "edge_weight"), values = c(bias = "bool", improved = "bool", add_self_loops = "bool", normalize = "bool", device = "str|None"), outputs = c(grad_x = "data", grad_weight = "data", grad_bias = "data")),
   "neuralops.sage_conv" = list(arrays = c("x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight"), values = c(device = "str|None"), outputs = c(y = "data")),
@@ -13743,6 +13744,9 @@ model_selection$permutation_test_score <- function(estimator, X, y, ..., groups 
 
 # Evaluate an estimator by cross-validation and return one score per fold.
 cross_val_score <- function(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL, n_jobs = NULL, error_score = "raise", device = NULL) .ml_function_call("cross_val_score", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device), list(...))
+
+# Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+verify_model <- function(model, ..., inputs = NULL, expect = NULL, no_sidecar = FALSE) .ml_function_call("verify_model", list(), list(model = model, inputs = inputs, expect = expect, no_sidecar = no_sidecar), list(...))
 
 # Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv", list(x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), list(improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device), list(...))

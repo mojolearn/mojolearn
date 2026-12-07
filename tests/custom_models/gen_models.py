@@ -36,6 +36,7 @@ MODELS = HERE / "models"
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # a dataclass in the loaded file looks its module up by name
     spec.loader.exec_module(module)
     return module
 

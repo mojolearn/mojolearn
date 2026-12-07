@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 512
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 16463665684329320LL
+#define MOJOLEARN_FUNCTION_COUNT 513
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 995219513754005484LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4122,6 +4122,16 @@
  *   value  error_score          union                  construct default "raise"
  *   value  device               device                 construct default null
  *   output scores               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_VERIFY_MODEL "verify_model"
+/* verify_model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  model                ignored                construct default null
+ *   value  inputs               ignored                construct default null
+ *   value  expect               ignored                construct default null
+ *   value  no_sidecar           truthy                 construct default false
+ *   output value                data   U8 [m]
  */
 
 #define MOJOLEARN_FN_NEURALOPS_GCN_CONV "neuralops.gcn_conv"

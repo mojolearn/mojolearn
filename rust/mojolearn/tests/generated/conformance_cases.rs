@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 16463665684329320;
+pub const SCHEMA_HASH: i64 = 995219513754005484;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -7936,6 +7936,19 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         twice: true,
         cases: &[
             FnCase { source: "Python: cross_val_score(X=..., y=...) without its estimator", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: cross_val_score() missing 1 required positional argument: 'estimator'") },
+        ],
+    },
+    FunctionCase {
+        path: "verify_model",
+        skip: None,
+        unknown_keyword: "TypeError: verify_model() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: false,
+        refusal: Some(Refusal { param: "model", value: CaseValue::None, stage: "construct", text: "TypeError: verify_model: model is the path of a saved model (str)" }),
+        twice: false,
+        cases: &[
+            FnCase { source: "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", values: &[("model", CaseValue::Str("mojolearn_conformance_no_such_model.program"))], arrays: &[], expect: &[], refusal: Some("ValueError: verify-model: no file mojolearn_conformance_no_such_model.program") },
+            FnCase { source: "core/schema/functions/model_verify.json model kind text (a value that is not a path)", values: &[("model", CaseValue::Int(3))], arrays: &[], expect: &[], refusal: Some("TypeError: verify_model: model is the path of a saved model (str)") },
         ],
     },
     FunctionCase {
