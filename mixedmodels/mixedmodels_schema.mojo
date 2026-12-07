@@ -220,7 +220,11 @@ def mm_groups_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             # one str, not a list of labels (bindings/classical_labels_door.mojo:470-471)
             _ = schema_hook_refuse(validate, "mojolearn: y must be a sequence of labels")
             return
-        var bytes = List[UInt8]()
+        # sized once (lane care-survival: the appends below grew the list label by label)
+        var total = 0
+        for i in range(len(value.texts)):  # small-loop(the labels of one value: their byte counts)
+            total += value.texts[i].byte_length() + 1
+        var bytes = List[UInt8](capacity=total)
         for i in range(len(value.texts)):  # small-loop(the labels of one value, once per pack: their bytes copied)
             var span = value.texts[i].as_bytes()
             for b in range(len(span)):  # small-loop(the bytes of one label)
@@ -247,6 +251,7 @@ def mm_groups_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     schema_word_put(words, p.index + 2, Float64(value.cols if value.kind == SCHEMA_VALUE_ARRAY else 0))
     while len(words) < e.words:  # small-loop(the head words before the tail, once)
         words.append(0.0)
+    words.reserve(len(words) + count)  # the labels' room once (lane care-survival: grown label by label)
     for k in range(count):  # small-loop(the labels of one value, once per pack: the constructor values' copy)
         words.append(bitcast[DType.float64](value.exact[k]) if integers else value.numbers[k])
 
