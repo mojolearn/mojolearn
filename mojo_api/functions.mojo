@@ -29,7 +29,8 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
 from core.member_schema_types import SchemaValue
-from mojo_api.member import mojo_api_error, text_labels, text_values
+from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
+from std.memory import bitcast
 
 
 struct FunctionArray(Copyable, Movable):
@@ -265,6 +266,90 @@ struct FunctionOutputs(Movable):
         if k < 0 or not self.present[k]:
             raise mojo_api_error("no output named '" + name + "' in this call's outputs")
         return self.values[k].copy()
+
+
+struct DigestText(Movable):
+    """Lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): digest(value) of ANY value, built node by node in the order
+    Python's value is walked (depth first: a list's or dict's count, then its items; a dict's key before its value):
+    the structure text of core/runtime_digest_value.mojo (offer.DIGEST_STRUCTURE) and the arrays inside it, moved in.
+    Mojo holds no dynamic value, so the caller writes the value's structure; nothing is computed here. A numeric array
+    alone is digested by `digest_array` (Python's own array path)."""
+
+    var text: String
+    var items: List[FunctionArray]
+
+    def __init__(out self):
+        self.text = String("")
+        self.items = List[FunctionArray]()
+
+    def _digit(mut self, d: Int):
+        self.text += chr(48 + d if d < 10 else 87 + d)  # (0-9, a-f)
+
+    def _hex(mut self, raw: Span[UInt8, _]):
+        for k in range(len(raw)):  # driver-loop: over one leaf's bytes (the structure text, once)
+            self._digit(Int(raw[k] >> 4))
+            self._digit(Int(raw[k] & 15))
+        self.text += ";"
+
+    def none(mut self):
+        self.text += "N"
+
+    def boolean(mut self, value: Bool):
+        self.text += "T" if value else "F"
+
+    def integer(mut self, value: Int):
+        self.text += "i" + String(value) + ";"
+
+    def big_integer(mut self, digits: String):
+        """An int of any size, as its decimal text (an optional '-', no leading zeros)."""
+        self.text += "i" + digits + ";"
+
+    def real(mut self, value: Float64):
+        var bits = UInt64(bitcast[DType.uint64](value))
+        self.text += "f"
+        for k in range(16):  # driver-loop: the 16 hex digits, most significant first
+            self._digit(Int((bits >> UInt64(60 - 4 * k)) & 15))
+
+    def text_value(mut self, value: String):
+        self.text += "s"
+        self._hex(value.as_bytes())
+
+    def bytes(mut self, value: List[UInt8]):
+        self.text += "b"
+        self._hex(Span(value))
+
+    def list(mut self, count: Int):
+        """A list or tuple of `count` items: write the items next."""
+        self.text += "l" + String(count) + ";"
+
+    def dict(mut self, count: Int):
+        """A dict of `count` entries: write each key, then its value, next."""
+        self.text += "d" + String(count) + ";"
+
+    def array(mut self, var a: FunctionArray):
+        """A numeric array inside the value (moved in: no copy of its elements)."""
+        self.text += "a" + String(len(self.items)) + ";"
+        self.items.append(a^)
+
+
+def digest_value(var value: DigestText) raises -> FunctionOutputs:
+    """digest(value) of the value `value` describes: its structure text and its arrays through the C-only `structure`
+    and `items` of the core's digest (the one function call)."""
+    var keys: List[String] = ["structure"]
+    var values = List[SchemaValue]()
+    values.append(named_text(value.text))
+    var array_keys = List[String](length=len(value.items), fill=String("items"))
+    var items = List[FunctionArray]()
+    swap(items, value.items)
+    return function_call(function_id("digest"), keys, values, array_keys, items)
+
+
+def digest_array(var a: FunctionArray) raises -> FunctionOutputs:
+    """digest(value) of one float32 / float64 / int32 / int64 array (Python's own array path: the array as `value`)."""
+    var arrays = List[FunctionArray]()
+    arrays.append(a^)
+    var array_keys: List[String] = ["value"]
+    return function_call(function_id("digest"), List[String](), List[SchemaValue](), array_keys, arrays)
 
 
 def function_id(path: String) raises -> Int:

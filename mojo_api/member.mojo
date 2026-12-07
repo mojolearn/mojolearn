@@ -317,6 +317,21 @@ def named_texts(values: List[String]) raises -> SchemaValue:
     return listed^
 
 
+def named_tuple_texts(tuples: List[List[String]]) raises -> SchemaValue:
+    """Lane adapt2 (nn1b W4, offer.tuple_texts: a keyword whose Python value is a list of tuples): ONE TEXTS value, each
+    tuple one text of its fields joined by the unit separator "\\x1f" (an int field as its decimal text). The core
+    splits them."""
+    var joined = List[String](capacity=len(tuples))
+    for k in range(len(tuples)):  # small-loop(the tuples of one parameter value, once per value)
+        var t = String("")
+        for j in range(len(tuples[k])):
+            if j > 0:
+                t += chr(31)
+            t += tuples[k][j]
+        joined.append(t^)
+    return named_texts(joined)
+
+
 def named_tensors(ids: List[Int64]) -> SchemaValue:
     """Lane wire-gen (C52): a list of session tensor ids (C MOJOLEARN_VALUE_TENSORS), as the C library decodes it
     (WIRE_WAVE1_CONTRACT.md A3.3): a NUMBERS value, cols 0, its float64 views beside the exact ids (`exact`). One id
@@ -406,6 +421,32 @@ struct NamedOutputs(Movable):
         return text_values(self.fields[k].data)
 
 
+struct CSRAnswer(Movable):
+    """Lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a method's answer for a SparseInput X, in CSR form, over
+    the call's RESULT fields: `data`, and `indices` / `indptr` / `shape` where the core gives them (none: the answer
+    keeps X's own structure, `same_structure`, its data in X's stored order). Each read is one copy out (`f64`)."""
+
+    var fields: NamedOutputs
+
+    def __init__(out self, var fields: NamedOutputs):
+        self.fields = fields^
+
+    def same_structure(self) -> Bool:
+        return self.fields.index("indices") < 0
+
+    def data(self) raises -> List[Float64]:
+        return self.fields.f64("data")
+
+    def indices(self) raises -> List[Float64]:
+        return self.fields.f64("indices")
+
+    def indptr(self) raises -> List[Float64]:
+        return self.fields.f64("indptr")
+
+    def shape(self) raises -> List[Float64]:
+        return self.fields.f64("shape")
+
+
 def named_opt_int(value: Optional[Int]) -> SchemaValue:
     if value:
         return named_int(value.value())
@@ -471,6 +512,10 @@ struct Member(Movable):
     # the classes_ of the last fit on TEXT labels, read ONCE after that fit (`fit_text`), in the core's order; empty
     # after any other fit. `predict_text` maps each predicted class index through it (an index lookup).
     var classes_text: List[String]
+    # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
+    # float32 buffers, viewed; the core writes them in place at every step), passed as every "held" array of a later
+    # call (`bind_held`, `held`)
+    var held: List[MemberMatrix]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
@@ -502,6 +547,7 @@ struct Member(Movable):
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.classes_text = List[String]()
+        self.held = List[MemberMatrix]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
@@ -530,6 +576,7 @@ struct Member(Movable):
         self.state = state
         self.record = record^
         self.classes_text = List[String]()
+        self.held = List[MemberMatrix]()
 
     def __init__(out self, var made: MemberNamed):
         """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
@@ -539,6 +586,7 @@ struct Member(Movable):
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.classes_text = List[String]()
+        self.held = List[MemberMatrix]()
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
@@ -1102,9 +1150,76 @@ struct Member(Movable):
         _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes) + len(dsts) + len(dranks)
         _ = len(ddtypes) + len(one) + len(dshapes) + len(words)
         _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
-        # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind)
+        # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind); lane
+        # adapt2 (nn1b W1, several states of one call): then each later state's [member handle, kind], from the
+        # member's int64 pairs [kind, member handle] (call.out_states / out_state_count)
         made = [call.out_state, call.out_state_kind]
+        if call.out_states != 0:
+            var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
+            for k in range(call.out_state_count):  # driver-loop: over the call's later new states (a few)
+                made.append(Int(pairs[2 * k + 1]))
+                made.append(Int(pairs[2 * k]))
         return NamedOutputs(call.value, kept^)
+
+    # ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) ----------
+
+    def bind_held(mut self, operation: Int, query: Int, var arrays: List[MemberMatrix]) raises:
+        """nn2b2 W1 (offer.held_arrays): keeps `arrays` (the caller's float32 buffers, viewed: they outlive this
+        value) and hands them once to the hidden delivering method (`operation`, `query`), its other values None."""
+        self.held = arrays^
+        var words = List[Int64]()
+        var made = List[Int]()
+        var flags = List[Bool]()
+        var views = self.held.copy()  # (the views, not the data: `self` is mutated by the call)
+        _ = self._admit(operation, query, List[String](), List[SchemaValue](), views, List[String](), flags, words,
+                        made)
+
+    def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                          arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64],
+                          mut made: List[Int]) raises -> NamedOutputs:
+        """Lane adapt2 (nn1b W1 several states of one call; lm3c (2) a state of another family): the admit call whose
+        outputs include NEW states: `made[2 * k]` the k-th state's member handle (0: not made this call), `made[2 * k +
+        1]` its kind; adopt each with `adopt_made(made[2 * k], class_name)` (the class the manifest names)."""
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, words, made)
+
+    def adopt_made(self, handle: Int, class_name: String) raises -> Member:
+        """Lane adapt2: a NEW state a call of this Member made (`call_admit_states`), adopted as a Member of schema
+        class `class_name` this caller owns; a class of another family takes that family's route on this binary's
+        column (lm3c (2): a causal model's block, a session's program)."""
+        if handle == 0:
+            raise mojo_api_error("the core answered no new state for " + class_name)
+        var index = schema_find(class_name)
+        if index < 0:
+            raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
+        ref e = schema_estimator_ref(index)[]
+        if e.family == self.plan.family:
+            var same = self.plan.copy()
+            return Member(member_host_adopt(index, same^, handle))
+        member_state_publish_late(e.family)
+        var other = member_route(e.family, e.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        return Member(member_host_adopt(index, other^, handle))
+
+    def attribute_dict(self, name: String, keys: List[String]) raises -> List[Float64]:
+        """lack-b3 W-DICT (attribute "dict_keys"): the float64 values read, one per key of `keys` in order (Python's
+        dict over those keys; fewer values: the first ones). Decoding only."""
+        var values = self.attribute_as_f64(name)
+        var out = List[Float64](capacity=len(keys))
+        for k in range(min(len(keys), len(values))):  # driver-loop: over the manifest's keys (a few)
+            out.append(values[k])
+        return out^
+
+    def attribute_sentinel(self, name: String, sentinel: Int) raises -> List[Optional[Int]]:
+        """lack-b2 W9 (attribute "none_sentinel"): the int values read, each equal to `sentinel` None (Python's None);
+        an empty read is an empty list (Python's None)."""
+        var values = self.attribute_as_f64(name)
+        var out = List[Optional[Int]](capacity=len(values))
+        for k in range(len(values)):  # driver-loop: over the attribute's entries (one copy out)
+            var v = Int(values[k])
+            if v == sentinel:
+                out.append(Optional[Int](None))
+            else:
+                out.append(Optional[Int](v))
+        return out^
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
                    keys: List[String], values: List[SchemaValue], dst: MemberMatrix,
