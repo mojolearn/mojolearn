@@ -119,6 +119,7 @@ from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, c
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from transformer.causal_options_core import causal_options_admit
+from transformer.causal_read_core import causal_program_forwards, causal_program_failure
 from transformer.causal_checkpoint_hash import (
     CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
     causal_py_bools, causal_py_shape, causal_py_options,
@@ -1478,10 +1479,7 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     var length = s.current_length
     var positions = s.state.positions
     var cap = s.state.capacity
-    var limit = cap
-    if m.limited:
-        limit = min(limit, m.max_positions)
-    var n = min(capacity, limit - positions - length + 1)
+    var n = causal_program_forwards(capacity, positions, length, cap, m.limited, m.max_positions)
     var record = List[Int32](length=max(1, n) * b, fill=Int32(0))
     var fin = List[Int32](length=b, fill=Int32(0))
     var lens = List[Int32](length=b, fill=Int32(0))
@@ -1633,14 +1631,8 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
             current.append(record[(wrote - 1) * b + r])
         s.current = current^
         s.current_length = 1
-    var failure = String("")
-    if bad >= 0:
-        failure = "generation: non-finite logit at token " + String(bad)
-    elif alive and wrote < capacity and n < capacity:
-        if m.limited and positions + length + forwards > m.max_positions:
-            failure = "CausalLM: max_tokens or sequence exceeds max_positions"
-        else:
-            failure = "CausalLM: sequence exceeds allocated state capacity"
+    var failure = causal_program_failure(bad, alive, wrote, capacity, n, m.limited, positions, length, forwards,
+                                         m.max_positions)
     _ = len(record)
     _ = len(fin)
     _ = len(lens)

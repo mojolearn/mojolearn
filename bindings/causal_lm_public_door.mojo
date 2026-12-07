@@ -78,6 +78,7 @@ from core.fitted_digest import fitted_digest_hex
 from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from transformer.causal_checkpoint_hash import CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum
 from transformer.causal_options_core import causal_options_admit
+from transformer.causal_read_core import causal_program_forwards, causal_program_failure
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -3134,10 +3135,8 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     # Forward f (from 1) ends at positions + length + f - 1: the read runs at
     # most `allowed` forwards; the next one is refused below, as the per-token
     # loop refused it at that forward (`_positions`).
-    var limit = cap
-    if mw.limited:
-        limit = min(limit, mw.max_positions)
-    var n = min(capacity, limit - positions - length + 1)
+    # ONE BODY (lane lm3c): transformer/causal_read_core.mojo, the C library's too
+    var n = causal_program_forwards(capacity, positions, length, cap, mw.limited, mw.max_positions)
     var keep = List[PythonObject]()
     var copies = List[PythonObject]()
     var mf = _generation_fields(s.model, Python.tuple("_embed", "_norm", "_head", "_head_int15"))
@@ -3373,14 +3372,8 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
         var current = generation_array([b, 1], "i")
         causal_lm_last_ids(tp, i32_ptr(_addr(current, keep)), b, wrote)
         s.current = current
-    var failure = String("")
-    if bad >= 0:
-        failure = "generation: non-finite logit at token " + String(bad)
-    elif alive and wrote < capacity and n < capacity:
-        if mw.limited and positions + length + forwards > mw.max_positions:
-            failure = "CausalLM: max_tokens or sequence exceeds max_positions"
-        else:
-            failure = "CausalLM: sequence exceeds allocated state capacity"
+    var failure = causal_program_failure(bad, alive, wrote, capacity, n, mw.limited, positions, length, forwards,
+                                         mw.max_positions)
     if failure != "":
         s.usable = False
         raise Error(failure)
