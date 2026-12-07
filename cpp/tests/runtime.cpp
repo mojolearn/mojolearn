@@ -727,6 +727,50 @@ void sparse_and_values() {
                         "a text holding a NUL");
 }
 
+// lane adapt2: one light case per second-wave form (tuple texts, a lent param at any size, the digest encoder, held
+// arrays bound at construction and passed in place of a method's held arrays, a class's constant and a construction
+// value as attributes)
+void second_wave_forms() {
+    // a list of tuples: ONE TEXTS value, each tuple's fields joined by "\x1f"
+    const Value tt = Value::tuple_texts({{"w", "1"}, {"b", "2"}});
+    CHECK(tt.kind() == MOJOLEARN_VALUE_TEXTS && tt.integer() == 2);
+    CHECK(tt.items() == (std::vector<std::string>{std::string("w\x1f") + "1", std::string("b\x1f") + "2"}));
+
+    // "keep": false: an ARRAY of two elements is lent (always_lend), a plain one of two is not
+    const Value small = Value::array({1.0, 2.0}, 0);
+    mojolearn::detail::Pack lend(true);
+    lend.add("a", small, true);
+    lend.add("b", small);
+    CHECK((lend.kinds()[0] & MOJOLEARN_VALUE_LENT) != 0 && (lend.kinds()[1] & MOJOLEARN_VALUE_LENT) == 0);
+    CHECK(lend.lent().size() == 1);
+
+    // digest(value): the structure text of core/runtime_digest_value.mojo, the arrays inside lent by view
+    using mojolearn::DigestValue;
+    const std::vector<std::uint8_t> raw = {1, 2};
+    const DigestValue v(std::vector<DigestValue>{DigestValue(), true, 3, "ab", DigestValue::bytes(std::string("\0\x01", 2)),
+                                                1.0, DigestValue::dict({{"k", DigestValue(Input(raw.data(), {2}))}})});
+    const mojolearn::detail::DigestParts parts = mojolearn::detail::digest_parts(v);
+    CHECK(!parts.whole && parts.structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;");
+    CHECK(parts.items.size() == 1 && parts.items[0].data() == static_cast<const void *>(raw.data()));
+    const std::vector<double> arr = {1.0, 2.0};
+    CHECK(mojolearn::detail::digest_parts(DigestValue(Input(arr.data(), {2}))).whole);
+    CHECK(mojolearn::digest(DigestValue(std::vector<DigestValue>{1, "a"})).size() > 0);
+
+    // held arrays: the optimizer keeps the caller's float32 arrays and steps them in place
+    std::vector<float> p = {0.5f, -1.0f, 0.25f};
+    std::vector<float> g = {0.25f, 0.5f, -0.5f};
+    mojolearn::SGD::Params sp;
+    sp.params = {Input(p.data(), {3})};
+    sp.lr = 0.5;
+    mojolearn::SGD opt(sp);
+    (void)opt.step(std::vector<Input>{Input(g.data(), {3})});
+    CHECK(p[0] == 0.375f && p[1] == -1.25f && p[2] == 0.5f);
+    CHECK(opt.momentum().kind() == MOJOLEARN_VALUE_FLOAT && opt.momentum().number() == 0.0);
+
+    // a class's constant: no core read
+    CHECK(std::string(mojolearn::ConstantLR::kind()) == "constant");
+}
+
 void threads() {
     // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
     // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
@@ -785,5 +829,6 @@ int main() {
     check::expect_ok(__LINE__, partial_fit_labels, "a partial fit on text labels with its classes");
     check::expect_ok(__LINE__, x_less_rows, "X-less rows methods sized by y's rows; a sparse pattern matrix");
     check::expect_ok(__LINE__, sparse_and_values, "a sparse X, INTEGERS and TEXTS values");
+    check::expect_ok(__LINE__, second_wave_forms, "the second wave's forms (tuple texts, lent, digest, held arrays)");
     return check::summary("runtime");
 }
