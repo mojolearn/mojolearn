@@ -1072,6 +1072,94 @@ def embedding_backward_dev_released(
     _backward_dev_run(idsp, n_positions, cfg, dy_h, dw_h, plan)
 
 
+# ---- device words the CALLER owns (lane nn-graph2, 2026-12-07) -----------------------------------------------
+# The C library's device tensors are session tensor ids (autograd/session_tensor_io.mojo): y, dy and dW are the
+# words of a session tensor, not a handle of this binding's tensor pool. These two bodies are `_forward_dev_run` /
+# `_backward_dev_run` with the handle views replaced by non-owning views of the caller's device words: the same
+# table residency, pooled scratch, refusals in the same order and the same kernels, so the bits of
+# `forward(ids, device=True)` and of a device backward are the Python device route's. The caller drained the
+# session's queue first; each body waits for its own before it returns.
+
+
+def embedding_forward_words_dev_released(
+    wp: MutPointer[Float32, MutUntrackedOrigin],
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    y_dev: Int,
+    no_run: Bool,
+    token: Int,
+    w_addr: Int,
+) raises:
+    """`embedding_forward_dev_released` into the device words at `y_dev` (n_positions * width floats)."""
+    emb_refuse_ids_at(idsp, n_positions, cfg)
+    if no_run:
+        _refuse_nonfinite_upload(String("W"), wp, cfg.vocab * cfg.width)
+    var cells = n_positions * cfg.width
+    if cells <= 0:
+        return
+    var ctx = neural_ctx[_NEURAL_CTX]()
+    var w_cells = cfg.vocab * cfg.width
+    var r_w = _table_take(ctx, token, w_addr, wp, w_cells)
+    var r_ids = _pool_i32(ctx, n_positions)
+    ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
+    var r_y = DeviceBuffer[DType.float32](ctx, f32_ptr(y_dev), cells, owning=False)
+    identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
+    # the ids list is the caller's, the y words the session's: the wait orders both
+    ctx.synchronize()
+    _table_give(r_w^, token, w_addr, w_cells)
+    _give_i32(r_ids^, n_positions)
+    _ = r_y^
+    _ = ctx^
+
+
+def embedding_backward_words_dev_released(
+    idsp: MutPointer[Int32, MutUntrackedOrigin],
+    n_positions: Int,
+    cfg: EmbConfig,
+    dy_dev: Int,
+    dw_dev: Int,
+    plan: Int,
+) raises:
+    """`embedding_backward_dev_released` from the device words at `dy_dev` into the device words at `dw_dev` (a carried
+    gradient: cfg.accumulate, dW's own words continue the sum)."""
+    emb_refuse_ids_at(idsp, n_positions, cfg)
+    var cells = cfg.vocab * cfg.width
+    if cells <= 0:
+        return
+    var ctx = neural_ctx[_NEURAL_CTX]()
+    var ty = n_positions * cfg.width
+    var r_dw = DeviceBuffer[DType.float32](ctx, f32_ptr(dw_dev), cells, owning=False)
+    # dY first, then the carried dW: the host refusals' order
+    var r_dy: DeviceBuffer[DType.float32]
+    if ty > 0:
+        r_dy = DeviceBuffer[DType.float32](ctx, f32_ptr(dy_dev), ty, owning=False)
+        _refuse_nonfinite_resident(ctx, String("dY"), r_dy, ty)
+    else:
+        r_dy = _pool_f32(ctx, 1)
+    if cfg.accumulate:
+        _refuse_nonfinite_resident(ctx, String("the carried dW"), r_dw, cells)
+    var r_ids = _pool_i32(ctx, n_positions)
+    if n_positions > 0:
+        ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
+        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
+    else:
+        var r_counts = _pool_i32(ctx, cfg.vocab)
+        var r_begin = _pool_i32(ctx, cfg.vocab + 1)
+        var r_perm = _pool_i32(ctx, n_positions)
+        identical_embedding_backward_prerefused_into(
+            ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
+        )
+        ctx.synchronize()
+        _give_i32(r_counts^, cfg.vocab)
+        _give_i32(r_begin^, cfg.vocab + 1)
+        _give_i32(r_perm^, n_positions)
+    _give_i32(r_ids^, n_positions)
+    _ = r_dy^
+    _ = r_dw^
+    _ = ctx^
+
+
 def _emb_tail(p: List[Int], start: Int) -> List[Int]:
     var out = List[Int]()
     for i in range(start, len(p)):  # small-loop(descriptor scalar tail)
