@@ -2,6 +2,11 @@
   "source": "lane NN2b OPTIM-FN (2026-12-07): the conformance cases of the training functions through the generic C function call (core/schema/functions/nn_training.json, nn_training_top.json). LIGHT fixtures (a few values each) whose answers are exact by the operations' definitions (torch's Linear / RMSNorm / Embedding / cross_entropy / LayerNorm, the clause 9.2 tree of two leaves, the residual layer at p = 0), worked by hand; refusals are the doors' texts with file:line. accumulate_grads' named list gives its items under 'microbatch_grads.<a>'; the unnamed lists repeat their key once per item (audit-p3-f3a L1).",
   "cases": [
     {
+      "function": "importers.supported_ops",
+      "fixture": "core/schema/imports/onnx_ops.json: its 92 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed), the pairs Python's supported_ops() returns",
+      "expect": [{"name": "count", "values": [92], "tolerance": 0}]
+    },
+    {
       "function": "training.linear_forward",
       "fixture": "a @ weight.T: a [[1, 2]], weight [[1, 1], [2, 0]]: y [[3, 2]] (small integers: every fold is exact)",
       "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 2, 0]}],
