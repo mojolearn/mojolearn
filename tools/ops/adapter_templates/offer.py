@@ -351,8 +351,9 @@ def attribute_answer(a):
     "class_value" (nn2b2 W2: the class's constant, the manifest's text: a schedule's config kind), "param" (nn2b2 W2:
     the construction value, get_params()[name]: the record), "dict_keys" (lack-b3 W-DICT: a dict over these keys of the
     float64 values read; 0 values are an empty dict), "none_sentinel" (lack-b2 W9: this integer read is the language's
-    None; an empty array is None), "none_negative" (lack-a3 W15: a negative scalar read is None). The adapter computes
-    nothing: a comparison of the value read with the manifest's sentinel, or a lookup of its own record."""
+    None; an empty array is None). The adapter computes nothing: a comparison of the value read with the manifest's
+    sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo answers a
+    negative word as a None read, which every runtime already reads as its None.)"""
     if "class_value" in a:
         return "class_value"
     if a.get("param"):
@@ -361,8 +362,6 @@ def attribute_answer(a):
         return "dict_keys"
     if "none_sentinel" in a:
         return "none_sentinel"
-    if a.get("none_negative"):
-        return "none_negative"
     return None
 
 

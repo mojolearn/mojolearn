@@ -117,7 +117,9 @@ RUNTIME_NAMES = {
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
     "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
-    "SparseMatrix", "load", "load_bytes", "model_format"}
+    "SparseMatrix", "load", "load_bytes", "model_format",
+    # lane adapt2: digest(value)'s value of any structure
+    "DigestValue"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
     "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
@@ -130,7 +132,10 @@ MODEL_MEMBERS = {
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
     # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
-    "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output"}
+    "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
+    # lane adapt2: the held arrays, the named-array delivery, the attribute answers
+    "held", "held_", "bind_held", "deliver_named", "param_attribute", "dict_attribute", "sentinel_attribute",
+    "call_admit", "call_sparse"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -248,7 +253,10 @@ VALUE_WORDS = {"int": "int", "float": "float", "bool": "bool", "str": "str", "No
                "estimator": "estimator", "estimator_list": "list of estimators"}
 # Each reading's C++ field type: a param_grid is a Grid (applied by mojolearn_estimator_grid after construction); every
 # other value, a nested estimator included, is a Value (the core reads the reading)
-READINGS = {"estimator", "estimator_list", "param_grid", "scorer", "cv", "program"}
+READINGS = {"estimator", "estimator_list", "param_grid", "scorer", "cv", "program",
+            # lane adapt2: C52's session tensor id (an int, or Value::tensors for a list), a hook's handle, nn3's named
+            # arrays (the construction's named-array overload) and nn2b2's held arrays (a std::vector<Input> field)
+            "tensor", "hook", "named_arrays", "held_arrays"}
 
 
 def value_doc(p):
@@ -307,16 +315,35 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
     for p in params:
         field = field_name(p["name"], kwargs)
         claim("%s::%s" % (scope, struct), names, field, "parameter %s" % p["name"])
+        if reading(p) in ("held_arrays", "named_arrays"):
+            # lane adapt2 (offer.held_arrays: an optimizer's params): the caller's arrays, kept by the model and handed
+            # to the delivering method after NEW (never a named value); nn3's named arrays take the constructor's
+            # named-array overload instead (class_lines), so no field
+            if reading(p) == "held_arrays":
+                out.append("%s    /// %s: the arrays the model keeps and updates in place (the caller's buffers, viewed; they "
+                           "outlive the model). %s" % (indent, p["name"], comment(p.get("doc", ""))))
+                out.append("%s    std::vector<Input> %s;" % (indent, field))
+            continue
         doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")), column_doc(owner, p))
         if p.get("datetime_word") is not None:
             # ABI 11 (audit-p3-n-prophet X3): its times may be datetimes, passed as MOJOLEARN_VALUE_DATETIMES
             doc += " Datetimes: Value::datetimes(time points)."
+        if reading(p) == "tensor":
+            doc += " A session tensor id (an int), or Value::tensors(ids) for a list."
+        if p.get("bytes"):
+            doc += " Byte strings: Value::bytes(items)."
+        if offer.tuple_texts(p):
+            doc += " A list of tuples: Value::tuple_texts(tuples)."
+        if p.get("lent_text"):
+            doc += " An integer beyond int64: Value::decimal(digits)."
         out.append("%s    /// %s" % (indent, comment(doc)))
         if reading(p) == "param_grid":
             out.append("%s    std::optional<Grid> %s;" % (indent, field))
         else:
             out.append("%s    std::optional<Value> %s;" % (indent, field))
-            packs.append("%s        if (%s) pack_values.add(%s, *%s);" % (indent, field, cstr(p["name"]), field))
+            # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size)
+            packs.append("%s        if (%s) pack_values.add(%s, *%s%s);" % (indent, field, cstr(p["name"]), field,
+                                                                         ", true" if lend and p.get("lent") else ""))
     if kwargs:
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
         out.append("%s    /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which "
@@ -735,8 +762,12 @@ def admit_lines(cls, m, name, shown_name):
     of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
     args, build, keys = [], [], "{}"
     taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
-    named = variadic = None
+    named = None
     for a in m.get("arrays") or []:
+        if offer.held_array(a) and not m.get("arrays_named"):
+            # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place; no argument
+            build.append(("held", None))
+            continue
         arg = free_argument(cpp_name(a["name"], "array"), taken)
         taken.add(arg)
         if m.get("arrays_named"):
@@ -744,19 +775,26 @@ def admit_lines(cls, m, name, shown_name):
             named = arg
         elif a.get("variadic"):
             args.append("const std::vector<Input> &%s" % arg)
-            variadic = arg
+            build.append(("list", arg))
         else:
+            # (a SPARSE array, offer.sparse_array: an Input of a SparseMatrix, its descriptor and LAYOUT_SPARSE word)
             args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
-            build.append(arg)
+            build.append(("one", arg))
     if named:
         body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;",
                 "        for (const auto &item : %s) {" % named, "            keys_.push_back(item.first);",
                 "            arrays_.push_back(item.second);", "        }"]
         keys = "keys_"
     else:
-        body = ["        std::vector<Input> arrays_{%s};" % ", ".join(build)]
-        if variadic:
-            body.append("        arrays_.insert(arrays_.end(), %s.begin(), %s.end());" % (variadic, variadic))
+        # the array block in the DECLARED order (several variadic lists: the held params, then the caller's grads)
+        body = ["        std::vector<Input> arrays_;"]
+        for form, arg in build:
+            if form == "held":
+                body.append("        arrays_.insert(arrays_.end(), held().begin(), held().end());")
+            elif form == "list":
+                body.append("        arrays_.insert(arrays_.end(), %s.begin(), %s.end());" % (arg, arg))
+            else:
+                body.append("        arrays_.push_back(%s);" % arg)
     # (C++: an optional array keeps its default `= Input()` only when every later argument has one too)
     args = [x.replace(" = Input()", "") if any(" = Input()" not in y for y in args[i + 1:]) else x
             for i, x in enumerate(args)]
@@ -790,6 +828,23 @@ def method_lines(e, cls, m, form, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
     shown_name = offer.public_name(m)
+    if form == "admit" and offer.hidden(m):
+        # lane adapt2 (nn2b2 W2, offer.hidden): the adapter's own call (bind_params runs through Model::bind_held; an
+        # ImportedProgram's io): private; a Python attribute built from its JSON document ("python_attributes_from")
+        # is one public accessor of the document's text, named for the method's output
+        lines = ["private:"] + admit_lines(cls, m, name, shown_name) + ["public:"]
+        attrs = m.get("python_attributes_from") or []
+        outs = m.get("outputs") or []
+        if attrs and len(outs) == 1 and outs[0].get("kind") == "data" and outs[0].get("text") == "json":
+            acc = cpp_name(outs[0]["name"] + "_json", "accessor")
+            claim("class %s" % cls, names, acc, "the JSON document of %s" % m["name"])
+            lines += ["    /// The JSON document holding Python's attributes %s (each a key of it)." % ", ".join(attrs),
+                      "    std::string %s() {" % acc,
+                      "        const Outputs doc_ = %s();" % name,
+                      "        const std::vector<std::string> &t_ = doc_.texts(%s);" % cstr(outs[0]["name"]),
+                      "        return t_.empty() ? std::string() : t_[0];",
+                      "    }"]
+        return lines
     if form == "admit":
         return admit_lines(cls, m, name, shown_name)
     if form == "names":
@@ -952,6 +1007,11 @@ def method_lines(e, cls, m, form, names):
 
 def attribute_form(a):
     """(form, element) with form list | text | texts | flag | bytes | integer | number | matrix, or (None, reason)."""
+    answer = offer.attribute_answer(a)
+    if answer is not None:
+        # lane adapt2: the class's constant, the construction value, a dict over the manifest's keys, an int read whose
+        # sentinel is none (attribute_lines)
+        return answer, None
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
     if a.get("result"):
@@ -1013,7 +1073,23 @@ def attribute_lines(cls, a, form, element, names):
     claim("class %s" % cls, names, name, "attribute %s" % a["name"])
     out = ["    /// %s: %s" % (a["name"], comment(a.get("doc", "")))]
     key = cstr(a["name"])
-    if form == "none":
+    if form == "class_value":
+        out.append("    /// The class's constant (no core read).")
+        out.append("    static constexpr const char *%s() noexcept { return %s; }" % (name, cstr(str(a["class_value"]))))
+    elif form == "param":
+        out.append("    /// The construction value (get_params()[%s]: the record, no fitted read)." % key)
+        out.append("    Value %s() { return param_attribute(%s); }" % (name, key))
+    elif form == "dict_keys":
+        out.append("    /// Python's dict over the keys %s of the float64 values read (none read: empty)." % ", ".join(
+            a["dict_keys"]))
+        out.append("    std::vector<std::pair<std::string, double>> %s() { return dict_attribute(%s, {%s}); }" % (
+            name, key, ", ".join(cstr(k) for k in a["dict_keys"])))
+    elif form == "none_sentinel":
+        out.append("    /// Each entry equal to %s is Python's None (std::nullopt); an empty read is std::nullopt." % (
+            a["none_sentinel"],))
+        out.append("    std::optional<std::vector<std::optional<std::int64_t>>> %s() { return sentinel_attribute(%s, %s); }"
+                   % (name, key, cint(a["none_sentinel"])))
+    elif form == "none":
         out.append("    /// Always Python's None (no core read).")
         out.append("    none_t %s() const noexcept { return none; }" % name)
     elif form == "compose":
@@ -1145,7 +1221,13 @@ def class_lines(e, top, left_classes=None):
            "default applies."]
     out += params_struct(e, e["params"], "Params", "    ", cls, lend=True, kwargs=bool(e.get("kwargs")))
     out.append("")
-    if by_data:
+    # lane adapt2: a construction whose required named arrays travel only through the construct_with overload (nn3) has
+    # no plain constructor (Python's requires them); held arrays (offer.held_arrays) are a Params field bound after NEW
+    named_only = any(p.get("required") and reading(p) == "named_arrays" for p in e["params"]) and e.get("construct_with")
+    held = offer.held_arrays(e)
+    if named_only:
+        pass
+    elif by_data:
         out.append("    /// A new model fitted on `data` (Python's %s(data, ...): the constructor takes the data and "
                    "fits); the constructor-stage checks run first, as in Python." % e["name"])
         out.append("    explicit %s(const Input &data, const Params &params%s) : Model(%s, params.pack()) {" % (
@@ -1159,15 +1241,31 @@ def class_lines(e, top, left_classes=None):
                    "Python.")
         out.append("    explicit %s(const Params &params = Params()) : Model(%s, params.pack()) {" % (
             cls, cstr(e["name"])))
-    for p in grids:
-        field = field_name(p["name"], bool(e.get("kwargs")))  # (the Params field: params_struct's name rule)
-        out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
-    if by_data and data_fit.get("arrays"):
-        out.append("        call_admit(detail::method_of(python_class, %s), std::vector<Input>{data}, "
-                   "std::vector<std::string>(), {}, Keywords());" % cstr(data_fit["name"]))
-    elif by_data:
-        out.append("        fit_with(%s, data, Input(), Input(), Keywords());" % method_literal(data_fit, "fit"))
-    out.append("    }")
+    if not named_only:
+        for p in grids:
+            field = field_name(p["name"], bool(e.get("kwargs")))  # (the Params field: params_struct's name rule)
+            out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
+        for p, m in held:
+            # lane adapt2 (nn2b2 W1): the arrays kept and bound once through the hidden delivering method
+            out.append("        bind_held(%s, params.%s);" % (cstr(m["name"]), field_name(p["name"], bool(e.get("kwargs")))))
+        if by_data and data_fit.get("arrays"):
+            out.append("        call_admit(detail::method_of(python_class, %s), std::vector<Input>{data}, "
+                       "std::vector<std::string>(), {}, Keywords());" % cstr(data_fit["name"]))
+        elif by_data:
+            out.append("        fit_with(%s, data, Input(), Input(), Keywords());" % method_literal(data_fit, "fit"))
+        out.append("    }")
+    for p, m in offer.dict_delivered(e):
+        # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays handed to the delivering method after NEW (the
+        # value itself is not sent, so the core sees None at NEW)
+        arg = cpp_name(p["name"], "parameter")
+        out.append("")
+        out.append("    /// Makes it with %s given as NAMED ARRAYS (Python's dict form), handed to %s after the construction "
+                   "(leave params.%s unset: None at NEW, as Python sends it); the core checks both, in Python's words." % (
+                       p["name"], m["name"], field_name(p["name"])))
+        out.append("    %s(const Params &params, const std::vector<std::pair<std::string, Input>> &%s) : Model(%s, "
+                   "params.pack()) {" % (cls, arg, cstr(e["name"])))
+        out.append("        deliver_named(%s, %s);" % (cstr(m["name"]), arg))
+        out.append("    }")
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
     out.append("")
