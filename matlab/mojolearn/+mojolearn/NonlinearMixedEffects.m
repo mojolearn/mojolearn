@@ -1,0 +1,293 @@
+classdef NonlinearMixedEffects < mojolearn.Model
+%NONLINEARMIXEDEFFECTS  Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
+%
+%   m = mojolearn.NonlinearMixedEffects(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
+%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%
+%   Parameters (name-value; [] is Python's None):
+%     model: The structural model: 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral', 'three_compartment' or 'three_compartment_oral' (str, default "one_compartment").
+%     method: 'focei', 'foce', 'fo', 'laplace' or 'saem' (str, default "focei").
+%     theta: Initial typical values of the model's parameters, in order; each positive. Required (list|array|float|None, default null).
+%     omega: Initial OMEGA: one variance per random effect, or a full q x q block (an array). Required (list|array|None, default null).
+%     sigma: Initial residual variances (two for a combined error). Required (list|array|None, default null).
+%     eta: The parameters that carry a random effect, in OMEGA's order: their names joined by the unit separator (U+001F); None gives every parameter one (str|None, default null).
+%     eta_model: 'exponential', 'additive' or 'proportional' for every random effect, or one name per random effect joined by the unit separator (U+001F) (str, default "exponential").
+%     error: 'proportional', 'additive', 'combined' (or 'combined2') or 'combined1' (str, default "proportional").
+%     covariates: Covariate effects, each 'parameter, column, kind, reference, initial' with the fields joined by the unit separator (U+001F) and the effects by the record separator (U+001E); at most eight (str|None, default null).
+%     max_iter: Maximum outer iterations (int, default 200).
+%     tol: Relative change of the OFV at which estimation stops (float, default 1e-06).
+%     max_inner_iter: Maximum Newton steps of each subject's random-effect search (int, default 50).
+%     covariance: Run the covariance step (bool, default true).
+%     covariance_matrix: 'sandwich' (or 'r,s'), 'R' or 'S' (str, default "sandwich").
+%     device: Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other) (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     n_burn: SAEM: burn-in iterations (int, default 5).
+%     n_exploratory: SAEM: exploratory iterations (int, default 300).
+%     n_smoothing: SAEM: smoothing iterations (int, default 100).
+%     exploratory_alpha: SAEM: step size exponent of the exploratory iterations (float, default 0.0).
+%     smoothing_alpha: SAEM: step size exponent of the smoothing iterations (float, default 1.0).
+%     simulated_annealing: SAEM: keep the variances large in the first iterations (bool, default true).
+%     n_annealing: SAEM: iterations with simulated annealing; None is half of n_exploratory (int|None, default null).
+%     annealing_factor: SAEM: the annealing decay factor (float, default 0.97).
+%     n_chains: SAEM: MCMC chains per subject (int, default 1).
+%     n_kernel_iter: SAEM: draws from the prior, component and block random-walk passes per iteration (tuple, default [2, 2, 2]).
+%     target_acceptance: SAEM: acceptance rate the random-walk scales adapt to (float, default 0.4).
+%     rw_step: SAEM: adaptation rate of the random-walk scales (float, default 0.4).
+%     rw_init: SAEM: initial random-walk scale (float, default 0.5).
+%     optimization_iter: SAEM: iterations of the numerical M-step (int, default 20).
+%     optimization_tol: SAEM: tolerance of the numerical M-step (float, default 0.0001).
+%     n_fim_iter: SAEM: simulation steps for the Fisher information (int, default 200).
+%     n_is_samples: SAEM: importance samples per subject (int, default 5000).
+%     is_df: SAEM: degrees of freedom of the importance-sampling proposal (int, default 4).
+%     seed: SAEM: seed of every random draw of the fit (int, default 23456).
+%     theta_bounds: Bounds of each THETA: an n x 2 array (lower, upper), NaN for no bound (array|None, default null).
+%     theta_fixed: Which THETAs are fixed (one 0 / 1 per THETA) (list|None, default null).
+%     covariate_bounds: Bounds of each covariate effect's THETA, as theta_bounds (array|None, default null).
+%     covariate_fixed: Which covariate effects' THETAs are fixed (list|None, default null).
+%     omega_fixed: True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA (bool|list|None, default null).
+%     sigma_fixed: True fixes every residual variance; or one 0 / 1 per variance (bool|list|None, default null).
+%     parameterization: 'clearance', 'rate' or 'rate_clearance' (str, default "clearance").
+%     dose_parameters: 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated (str|None, default null).
+%   Methods: simulate
+%   Fitted attributes (properties): theta_, theta_se_, covariate_theta_, covariate_theta_se_, omega_, omega_se_, sigma_, sigma_se_, covariance_, correlation_, covariance_eigenvalues_, gradient_, eta_shrinkage_, eta_shrinkage_vr_, ebv_shrinkage_, ebv_shrinkage_vr_, eta_, subject_ids_, pred_, ipred_, iwres_, cwres_, covariance_lin_, se_lin_, cond_mean_eta_, cond_var_eta_, history_, covariance_message_, covariance_ok_, condition_number_, ofv_, loglik_, aic_, bic_, n_iter_, n_evaluations_, converged_, n_subjects_, n_observations_, eps_shrinkage_, eps_shrinkage_vr_, loglik_is_, loglik_lin_, ofv_lin_, covariance_lin_ok_
+%
+% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+
+    properties (Dependent)
+        theta_  % Final THETA estimates.
+        theta_se_  % Standard errors of THETA (NaN when the covariance step fails or is off).
+        covariate_theta_  % Final covariate-effect THETAs.
+        covariate_theta_se_  % Their standard errors.
+        omega_  % Final OMEGA.
+        omega_se_  % Standard errors of OMEGA (NaN off its parameters).
+        sigma_  % Final SIGMA (variances).
+        sigma_se_  % Standard errors of SIGMA.
+        covariance_  % Covariance of the estimates (THETA, covariate THETAs, OMEGA's parameters, SIGMA).
+        correlation_  % Correlation matrix of the estimates.
+        covariance_eigenvalues_  % Eigenvalues of correlation_, ascending.
+        gradient_  % Gradient of the OFV at the estimates.
+        eta_shrinkage_  % ETA shrinkage by standard deviation (ETASHRINKSD).
+        eta_shrinkage_vr_  % ETA shrinkage by variance (ETASHRINKVR).
+        ebv_shrinkage_  % EBV shrinkage (EBVSHRINKSD).
+        ebv_shrinkage_vr_  % EBV shrinkage by variance (EBVSHRINKVR).
+        eta_  % Empirical Bayes estimates, one row per subject in ascending ID order.
+        subject_ids_  % The subjects' IDs, ascending.
+        pred_  % Population predictions, one per record in input order.
+        ipred_  % Individual predictions.
+        iwres_  % Individual weighted residuals (NaN on non-observation records).
+        cwres_  % Conditional weighted residuals (NaN on non-observation records).
+        covariance_lin_  % SAEM only: the covariance by linearisation.
+        se_lin_  % SAEM only: the standard errors by linearisation.
+        cond_mean_eta_  % SAEM only: the conditional mean of each subject's random effects.
+        cond_var_eta_  % SAEM only: their conditional variance.
+        history_  % SAEM only: the estimates after each iteration.
+        covariance_message_  % Why the covariance step failed (NONMEM's words), or ''.
+        covariance_ok_  % Whether the covariance step succeeded.
+        condition_number_  % Largest over smallest eigenvalue of correlation_.
+        ofv_  % Objective function value at the estimates.
+        loglik_  % Log-likelihood with its constant.
+        aic_  % AIC.
+        bic_  % BIC.
+        n_iter_  % Outer iterations run.
+        n_evaluations_  % Objective evaluations.
+        converged_  % Whether estimation converged.
+        n_subjects_  % Subjects in the fit.
+        n_observations_  % Observation records in the fit.
+        eps_shrinkage_  % EPS shrinkage by standard deviation (EPSSHRINKSD).
+        eps_shrinkage_vr_  % EPS shrinkage by variance (EPSSHRINKVR).
+        loglik_is_  % SAEM only: the log-likelihood by importance sampling.
+        loglik_lin_  % SAEM only: the log-likelihood by linearisation.
+        ofv_lin_  % SAEM only: the FOCEI objective at the SAEM estimates.
+        covariance_lin_ok_  % SAEM only: whether the linearised covariance succeeded.
+    end
+
+    methods
+        function obj = NonlinearMixedEffects(varargin)
+            obj@mojolearn.Model('NonlinearMixedEffects', varargin{:});
+        end
+
+        function v = get.theta_(obj)
+            v = obj.attribute('theta_');
+        end
+
+        function v = get.theta_se_(obj)
+            v = obj.attribute('theta_se_');
+        end
+
+        function v = get.covariate_theta_(obj)
+            v = obj.attribute('covariate_theta_');
+        end
+
+        function v = get.covariate_theta_se_(obj)
+            v = obj.attribute('covariate_theta_se_');
+        end
+
+        function v = get.omega_(obj)
+            v = obj.attribute('omega_');
+        end
+
+        function v = get.omega_se_(obj)
+            v = obj.attribute('omega_se_');
+        end
+
+        function v = get.sigma_(obj)
+            v = obj.attribute('sigma_');
+        end
+
+        function v = get.sigma_se_(obj)
+            v = obj.attribute('sigma_se_');
+        end
+
+        function v = get.covariance_(obj)
+            v = obj.attribute('covariance_');
+        end
+
+        function v = get.correlation_(obj)
+            v = obj.attribute('correlation_');
+        end
+
+        function v = get.covariance_eigenvalues_(obj)
+            v = obj.attribute('covariance_eigenvalues_');
+        end
+
+        function v = get.gradient_(obj)
+            v = obj.attribute('gradient_');
+        end
+
+        function v = get.eta_shrinkage_(obj)
+            v = obj.attribute('eta_shrinkage_');
+        end
+
+        function v = get.eta_shrinkage_vr_(obj)
+            v = obj.attribute('eta_shrinkage_vr_');
+        end
+
+        function v = get.ebv_shrinkage_(obj)
+            v = obj.attribute('ebv_shrinkage_');
+        end
+
+        function v = get.ebv_shrinkage_vr_(obj)
+            v = obj.attribute('ebv_shrinkage_vr_');
+        end
+
+        function v = get.eta_(obj)
+            v = obj.attribute('eta_');
+        end
+
+        function v = get.subject_ids_(obj)
+            v = obj.attribute('subject_ids_');
+        end
+
+        function v = get.pred_(obj)
+            v = obj.attribute('pred_');
+        end
+
+        function v = get.ipred_(obj)
+            v = obj.attribute('ipred_');
+        end
+
+        function v = get.iwres_(obj)
+            v = obj.attribute('iwres_');
+        end
+
+        function v = get.cwres_(obj)
+            v = obj.attribute('cwres_');
+        end
+
+        function v = get.covariance_lin_(obj)
+            v = obj.attribute('covariance_lin_');
+        end
+
+        function v = get.se_lin_(obj)
+            v = obj.attribute('se_lin_');
+        end
+
+        function v = get.cond_mean_eta_(obj)
+            v = obj.attribute('cond_mean_eta_');
+        end
+
+        function v = get.cond_var_eta_(obj)
+            v = obj.attribute('cond_var_eta_');
+        end
+
+        function v = get.history_(obj)
+            v = obj.attribute('history_');
+        end
+
+        function v = get.covariance_message_(obj)
+            v = obj.attribute('covariance_message_');
+        end
+
+        function v = get.covariance_ok_(obj)
+            v = obj.attribute('covariance_ok_');
+        end
+
+        function v = get.condition_number_(obj)
+            v = obj.attribute('condition_number_');
+        end
+
+        function v = get.ofv_(obj)
+            v = obj.attribute('ofv_');
+        end
+
+        function v = get.loglik_(obj)
+            v = obj.attribute('loglik_');
+        end
+
+        function v = get.aic_(obj)
+            v = obj.attribute('aic_');
+        end
+
+        function v = get.bic_(obj)
+            v = obj.attribute('bic_');
+        end
+
+        function v = get.n_iter_(obj)
+            v = obj.attribute('n_iter_');
+        end
+
+        function v = get.n_evaluations_(obj)
+            v = obj.attribute('n_evaluations_');
+        end
+
+        function v = get.converged_(obj)
+            v = obj.attribute('converged_');
+        end
+
+        function v = get.n_subjects_(obj)
+            v = obj.attribute('n_subjects_');
+        end
+
+        function v = get.n_observations_(obj)
+            v = obj.attribute('n_observations_');
+        end
+
+        function v = get.eps_shrinkage_(obj)
+            v = obj.attribute('eps_shrinkage_');
+        end
+
+        function v = get.eps_shrinkage_vr_(obj)
+            v = obj.attribute('eps_shrinkage_vr_');
+        end
+
+        function v = get.loglik_is_(obj)
+            v = obj.attribute('loglik_is_');
+        end
+
+        function v = get.loglik_lin_(obj)
+            v = obj.attribute('loglik_lin_');
+        end
+
+        function v = get.ofv_lin_(obj)
+            v = obj.attribute('ofv_lin_');
+        end
+
+        function v = get.covariance_lin_ok_(obj)
+            v = obj.attribute('covariance_lin_ok_');
+        end
+
+        function varargout = simulate(obj, varargin)
+            %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates).
+            [varargout{1:max(nargout, 1)}] = obj.apply('simulate', varargin{:});
+        end
+    end
+end

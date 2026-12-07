@@ -1,0 +1,134 @@
+classdef GradientBoosting < mojolearn.Model
+%GRADIENTBOOSTING  Gradient-boosted decision trees with CatBoost's GPU defaults.
+%
+%   m = mojolearn.GradientBoosting(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
+%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%
+%   Parameters (name-value; [] is Python's None):
+%     loss: One of LOSSES (str, default "RMSE").
+%     n_estimators: CatBoost's iterations; None is 1000 under SymmetricTree, else 100 (int|None, default null).
+%     max_depth: CatBoost's depth (int|None, default 6).
+%     learning_rate: None under SymmetricTree is CatBoost's GPU auto-selection (float|None, default null).
+%     l2_leaf_reg: None takes the loss's CatBoost default: 3.0, and 0 for YetiRank (float|None, default null).
+%     border_count: Quantization bins per numeric feature (int, default 128).
+%     random_state: Random seed (int, default 0).
+%     loss_alpha: Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha (float|None, default null).
+%     loss_q: Lq's q (float|None, default null).
+%     loss_delta: Huber's delta (float|None, default null).
+%     loss_variance_power: Tweedie's variance power (float|None, default null).
+%     loss_border: Logloss's target threshold, default 0.5 (float|None, default null).
+%     leaf_estimation_method: None lets the loss decide, as in CatBoost (str|None, default null).
+%     leaf_estimation_iterations: None lets the loss decide (int|None, default null).
+%     bootstrap_type: None under SymmetricTree is 'Bayesian' (CatBoost's GPU default) (str|None, default null).
+%     bagging_temperature: Read by bootstrap_type='Bayesian' only (float, default 1.0).
+%     subsample: Read by Bernoulli and Poisson only (default 0.66) (float|None, default null).
+%     cat_features: Column indices of the categorical features (array|tuple|None, default null).
+%     one_hot_features: Column indices to one-hot encode (array|tuple|None, default null).
+%     od_type: The overfitting detector (str|None, default null).
+%     od_pvalue: IncToDec's threshold (float|None, default null).
+%     od_wait: Iterations without a new best before stopping, default 20 (int|None, default null).
+%     use_best_model: Truncate the fitted ensemble to the best held-out iteration (bool|None, default null).
+%     best_model_min_trees: The truncation never keeps fewer than this many trees (int, default 1).
+%     score_function: The split score (str|None, default null).
+%     nan_mode: Where a NaN sorts against the borders (str, default "Min").
+%     random_strength: CatBoost's score noise (float|None, default null).
+%     use_pointwise_searcher: Grow with CatBoost's doc-parallel oblivious searcher (bool, default false).
+%     boost_from_average: Start every row at the loss's optimal constant, stored as bias_ (bool|None, default null).
+%     border_build_max_samples: Rows subsampled for the border search only (int, default 200000).
+%     class_weights: One weight per class, multiplied into each row's weight (array|tuple|None, default null).
+%     permutation_count: CatBoost's permutation_count (int|None, default null).
+%     ctr_estimation_permutation_id: Which permutation estimates the CTRs (int|None, default null).
+%     grow_policy: None chooses SymmetricTree, or Depthwise when a split constraint is set (str|None, default null).
+%     max_leaves: The Lossguide leaf budget (CatBoost's default 31, cap 65536) (int|None, default null).
+%     min_data_in_leaf: A leaf with at most this many rows is terminal (int, default 1).
+%     min_split_gain: Strict lower bound on a split's improvement in the selected score (float|None, default null).
+%     min_child_hessian: Minimum weighted Hessian sum in each candidate child (float|None, default null).
+%     feature_fraction: Per-tree numeric feature subsampling in (0, 1] (float, default 1.0).
+%     feature_border_type: How numeric borders are chosen (str, default "GreedyLogSum").
+%     boosting_type: None under SymmetricTree is CatBoost's data-dependent GPU default (str|None, default null).
+%     fold_len_multiplier: Ordered only: the fold growth factor, greater than 1 (float, default 2.0).
+%     fold_permutation_block: Ordered only: the permutation block size (int|None, default null).
+%     max_ctr_complexity: The largest number of features one feature combination may hold (int|None, default null).
+%     monotone_constraints: Force the prediction to move in one direction with a feature (array|tuple|dict|str|None, default null).
+%     interaction_constraints: Groups of features that may interact (array|str|None, default null).
+%     reg_alpha: L1 penalty on leaf values (float|None, default null).
+%     max_delta_step: Largest absolute value a leaf may take before the learning rate is applied (float|None, default null).
+%     scale_pos_weight: Weight of the positive class in a binary 'Logloss' fit (float|None, default null).
+%     monotone_constraints_method: How monotone constraints are enforced, by LightGBM's names (str|None, default "basic").
+%     monotone_penalty: LightGBM's monotone_penalty (float, default 0.0).
+%     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%   Methods: predict_classes, get_tree_leaf_counts, get_leaf_values
+%   Fitted attributes (properties): n_features_in_, feature_importances_, bias_, best_iteration_, stopped_early_, learning_rate_, loss_curve_, test_loss_curve_, boosting_type_
+%
+% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+
+    properties (Dependent)
+        n_features_in_  % Number of features seen in `fit`.
+        feature_importances_  % The impurity-based feature importances of the fitted model.
+        bias_  % The starting constant (0.0 unless boost_from_average).
+        best_iteration_  % Index of the lowest test_loss_curve_ entry.
+        stopped_early_  % Whether the detector stopped before n_estimators.
+        learning_rate_  % The learning rate the fit used.
+        loss_curve_  % The training loss after each iteration.
+        test_loss_curve_  % The held-out loss after each iteration.
+        boosting_type_  % The boosting type the fit ran.
+    end
+
+    methods
+        function obj = GradientBoosting(varargin)
+            obj@mojolearn.Model('GradientBoosting', varargin{:});
+        end
+
+        function v = get.n_features_in_(obj)
+            v = obj.attribute('n_features_in_');
+        end
+
+        function v = get.feature_importances_(obj)
+            v = obj.attribute('feature_importances_');
+        end
+
+        function v = get.bias_(obj)
+            v = obj.attribute('bias_');
+        end
+
+        function v = get.best_iteration_(obj)
+            v = obj.attribute('best_iteration_');
+        end
+
+        function v = get.stopped_early_(obj)
+            v = obj.attribute('stopped_early_');
+        end
+
+        function v = get.learning_rate_(obj)
+            v = obj.attribute('learning_rate_');
+        end
+
+        function v = get.loss_curve_(obj)
+            v = obj.attribute('loss_curve_');
+        end
+
+        function v = get.test_loss_curve_(obj)
+            v = obj.attribute('test_loss_curve_');
+        end
+
+        function v = get.boosting_type_(obj)
+            v = obj.attribute('boosting_type_');
+        end
+
+        function varargout = predict_classes(obj, varargin)
+            %PREDICT_CLASSES  The Python method predict_classes.
+            [varargout{1:max(nargout, 1)}] = obj.apply('predict_classes', varargin{:});
+        end
+
+        function varargout = get_tree_leaf_counts(obj, varargin)
+            %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts.
+            [varargout{1:max(nargout, 1)}] = obj.apply('get_tree_leaf_counts', varargin{:});
+        end
+
+        function varargout = get_leaf_values(obj, varargin)
+            %GET_LEAF_VALUES  The Python method get_leaf_values.
+            [varargout{1:max(nargout, 1)}] = obj.apply('get_leaf_values', varargin{:});
+        end
+    end
+end
