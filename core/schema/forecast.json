@@ -53,7 +53,7 @@
         {"name": "sma_", "block": "FAMILY+13", "shape": "[s,sq]", "dtype": "F32", "doc": "Seasonal MA coefficients (zero-width when Q is 0)."},
         {"name": "sigma2_", "block": "FAMILY+14", "shape": "[s]", "dtype": "F32", "doc": "Innovation variance."},
         {"name": "k_", "block": "FAMILY+15", "at": 8, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "1 with an intercept, 0 without.", "note": "lane P3-M-FCST: NEW word 8 (the trend's k), exported by name as the eleven NEW words; set at construction, as the Python class sets k_."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)", "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy y to reach float32 C order."}
+        {"name": "input_copied_", "fit_copied": true, "note": "lane lack-a: SCHEMA_ATTR_FIT_COPIED, the record the core keeps at every fit (core/member_host_door.mojo:1055-1058: for a fit without X, a forecaster's series, whether member_host_cast copied y), the flag Python's door keeps (bindings/mojolearn/_arima_impl.py:431); was c_pending, written before that record covered y", "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy y to reach float32 C order."}
       ]
     }
   ],
