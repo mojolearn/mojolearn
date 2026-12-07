@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the MATLAB template (tools/ops/adapter_templates/matlab_template.py, lane matlab-adapter): a tiny
+manifest dict per capability, the template's render or helpers called, the generated text checked for its form. No
+MATLAB, no Octave, no build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_template_matlab.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import matlab_template as mt  # noqa: E402
+
+PKG = "matlab/mojolearn/+mojolearn/"
+
+
+def method(name, inputs=("X",), form="rows", op="PREDICT", outputs=None, **kw):
+    shapes = {"X": "[n,d]", "y": "[n]", "exog": "[n,e]", "lengths": "[s]"}
+    m = {"name": name, "op": op, "params": [],
+         "inputs": [{"name": i, "shape": shapes.get(i, "[n]")} for i in inputs],
+         "positional": [i for i in inputs if i in ("X", "y")],
+         "output": {"form": form, "dtype": "F32", "shape": "[n]", "role": "values"},
+         "outputs": outputs if outputs is not None else [{"name": name, "kind": "rows"}]}
+    m.update(kw)
+    return m
+
+
+def fit(**kw):
+    return method("fit", ("X", "y"), form="self", op="FIT", outputs=[], **kw)
+
+
+def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
+    e = {"name": name, "doc": "An estimator.", "role": "regressor", "family": "LINEAR", "routed": True,
+         "devices": ["cpu"], "modes": ["identical"],
+         "params": params or [{"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0,
+                               "keyword_only": False}],
+         "methods": methods if methods is not None else [fit(), method("predict")],
+         "attributes": attributes or [{"name": "coef_", "shape": "[d]", "rank": 1, "doc": "An attribute."}]}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators, functions=None, constants=None, **kw):
+    m = {"schema_hash": 600546916868639890, "abi_version": 11, "package_version": "0.9.2",
+         "inputs": {"X": 1, "y": 2, "y_codes": 4, "sample_weight": 8, "no_x": 256},
+         "outputs": {"self": 0, "rows": 1, "scalar": 2, "result": 3},
+         "roles": {"values": 0, "class_codes": 1, "cluster_labels": 2},
+         "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
+         "estimators": estimators, "functions": functions or [], "constants": constants or []}
+    m.update(kw)
+    return m
+
+
+def render(man, conformance=None, function_conformance=None):
+    conf = conformance or {"schema_hash": 7, "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0],
+                                                         "y_codes": [0]}, "estimators": []}
+    return mt.render(man, conf, function_conformance)
+
+
+def test_registered_in_gen_adapters():
+    import gen_adapters
+    assert gen_adapters.TEMPLATES["matlab"] is mt
+
+
+def test_estimator_class_constructor_properties_and_methods():
+    kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"},
+                                       {"name": "indices", "kind": "rows", "positions": True}])
+    files = render(manifest([estimator(methods=[fit(), method("predict"), kn])]))
+    text = files[PKG + "Est.m"]
+    assert text.startswith("classdef Est < mojolearn.Model\n")
+    assert "        function obj = Est(varargin)\n            obj@mojolearn.Model('Est', varargin{:});" in text
+    assert "    properties (Dependent)\n        coef_  % An attribute." in text
+    assert "        function v = get.coef_(obj)\n            v = obj.attribute('coef_');" in text
+    assert "        function varargout = kneighbors(obj, varargin)" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.apply('kneighbors', varargin{:});" in text
+    # the runtime's verbs are Model.m's, not generated
+    assert "function varargout = predict(" not in text and "function varargout = fit(" not in text
+
+
+def test_schema_file_types_and_method_forms():
+    kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"}, {"name": "indices", "kind": "rows"}],
+                params=[{"name": "n_neighbors", "value": "int|None"}])
+    text = render(manifest([estimator(methods=[fit(), kn])]))[PKG + "private/ml_schema_Est.m"]
+    assert text.startswith("function s = ml_schema_Est()\n")
+    assert "s.param_names = {'alpha'};" in text and "s.param_types = {'float'};" in text
+    assert ("s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', "
+            "{{'n_neighbors'}}, 'param_types', {{'int|None'}}, 'positional', {{'X'}}, 'y_cols', 0") in text
+
+
+def test_reserved_names_are_left_and_reachable():
+    files = render(manifest([estimator(methods=[fit(), method("size")],
+                                       attributes=[{"name": "Params", "shape": "", "rank": 0, "doc": "x"}])]))
+    header = files[PKG + "private/ml_generated.m"]
+    assert "Est.size: MATLAB: the name size is the runtime's; reach it with m.apply('size', ...)" in header
+    assert "Est.Params: MATLAB: the name Params is the runtime's; read it with m.attribute('Params')" in header
+    assert "function varargout = size(" not in files[PKG + "Est.m"]
+
+
+def test_generated_words_and_hash_as_text():
+    text = render(manifest([estimator()]))[PKG + "private/ml_generated.m"]
+    assert "c.schema_hash = '600546916868639890';" in text
+    assert "c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'no_x', 256);" in text
+    assert "c.list_words = struct('drop', -1, 'passthrough', -2);" in text
+
+
+def test_function_file_spec_module_and_left():
+    f = {"path": "metrics.r2_score", "module": "metrics", "name": "r2_score", "doc": "R^2.",
+         "signature": [{"name": "y_true", "array": True, "keyword_only": False},
+                       {"name": "y_pred", "array": True, "keyword_only": False},
+                       {"name": "out", "array": False, "keyword_only": True}],
+         "arrays": [{"name": "y_true", "dtypes": ["F64"], "rank": 1}, {"name": "y_pred", "dtypes": ["F64"],
+                                                                       "rank": [1, 2]},
+                    {"name": "lengths", "dtypes": ["I64"], "part_of": "y_true"}],
+         "params": [{"name": "out", "value": "array|None", "dst_of": "score"}],
+         "outputs": [{"name": "score", "kind": "scalar"}]}
+    top = dict(f, path="metrics", module="", name="metrics")
+    files = render(manifest([estimator()], functions=[top, f]))
+    text = files[PKG + "+metrics/r2_score.m"]
+    assert "mojolearn.Model.call_function('metrics.r2_score', spec, varargin{:});" in text
+    assert "'positional', {{'y_true', 'y_pred'}}" in text
+    assert "'array_ranks', [1, 12]" in text
+    header = files[PKG + "private/ml_generated.m"]
+    assert "metrics.r2_score.out: out= (out): MATLAB writes no caller's array in place" in header
+    assert "a C-only part of y_true" in header
+    # a top-level function named as a module would shadow the package: the file is left, never the module
+    assert PKG + "metrics.m" not in files
+    assert "metrics: MATLAB: the name metrics is also +metrics's" in header
+
+
+def test_constants_values():
+    consts = [{"module": "resample", "name": "METHODS", "value": {"percentile": 0, "basic": 1}, "doc": "Codes."},
+              {"module": "astro", "name": "GM_EARTH", "value": 398600441800000.0, "doc": "GM."}]
+    files = render(manifest([estimator()], constants=consts))
+    assert "v = containers.Map({'percentile', 'basic'}, {0, 1}, 'UniformValues', false);" in files[
+        PKG + "+resample/METHODS.m"]
+    assert "v = 398600441800000;" in files[PKG + "+astro/GM_EARTH.m"]
+
+
+def test_literals_exact():
+    assert mt.m_int64(2 ** 62) == "(int64(1073741824) * int64(4294967296) + int64(0))"
+    assert mt.m_int64(7) == "int64(7)"
+    assert mt.m_str("it's") == "'it''s'"
+    assert mt.m_str("a\nb%") == "sprintf('a\\nb%%')"
+    assert mt.m_doubles([0.1], exact=True) == "hex2num({'3fb999999999999a'})'"
+    assert mt.m_doubles([1.0, float("nan")], exact=True) == "[1, NaN]"
+    assert mt.m_doubles([]) == "zeros(1, 0)"
+
+
+def test_stated_values_keep_their_kind():
+    # an int is an int64 (an exact INT whatever the parameter's type); a whole float goes as Model.as_float (else the
+    # gateway would send it as an INT where the parameter takes an int); a fraction and a non-finite as literals
+    assert mt.stated_m("int", "3") == ("int64(3)", None)
+    assert mt.stated_m("float", 2.0) == ("mojolearn.Model.as_float(2)", None)
+    assert mt.stated_m("float", 0.5) == ("0.5", None)
+    assert mt.stated_m("float", "inf") == ("Inf", None)
+    assert mt.stated_m("None", "") == ("[]", None)
+    assert mt.stated_m("integers", [5])[0] is None
+
+
+def test_wrap_never_splits_a_quoted_text():
+    items = ["a, b %d" % k for k in range(40)]
+    text = mt.m_cellstr(items)
+    for k in range(40):
+        assert "'a, b %d'" % k in text
+
+
+def test_conformance_case_values():
+    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0],
+                                                      "y_codes": [0, 1]}},
+            "estimators": [{"name": "Est", "fixture": "shared", "construct": [{"param": "n", "kind": "int",
+                                                                               "value": 2}],
+                            "refusal": {"param": "alpha", "kind": "float", "value": -1.5, "stage": "fit",
+                                        "text": "ValueError: x"},
+                            "unknown_keyword": "u", "labels": False, "targets": 0, "fit_form": 1},
+                           {"name": "Est2", "fixture": "shared", "skip": "own_smoke"}]}
+    est2 = estimator(name="Tup")
+    conf["estimators"].append({"name": "Tup", "fixture": "shared",
+                               "construct": [{"param": "r", "kind": "numbers", "value": [1.0]}],
+                               "unknown_keyword": "u"})
+    text = render(manifest([estimator(), est2]), conformance=conf)["matlab/mojolearn/tests/conformance_generated.m"]
+    assert "e.construct = {'n', int64(2)};" in text
+    assert "e.value = -1.5;" in text and "e.fit_form = 'y_only';" in text
+    assert "'Est2', 'own_smoke'" in text
+    assert "MATLAB cannot pass a tuple of one number" in text
+    assert "c.fixtures.shared = struct('rows', 2, 'cols', 1, 'x', [0, 1]" in text
+
+
+def test_function_cases_arrays_and_refusal():
+    f = {"path": "f", "module": "", "name": "f", "doc": "F.",
+         "signature": [{"name": "x", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [{"name": "k", "value": "int"}],
+         "outputs": [{"name": "y", "kind": "array"}]}
+    doc = {"schema_hash": 7, "functions": [{"function": "f", "unknown_keyword": "TypeError: u",
+                                            "refusal": {"param": "k", "kind": "int", "value": "3", "text": "bad"},
+                                            "cases": [{"source": "s", "values": [{"key": "k", "kind": "int",
+                                                                                  "integer": 2}],
+                                                       "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 2,
+                                                                   "data": [1, 2, 3, 0.1]},
+                                                                  {"key": "t", "dtype": "TEXT", "rows": 2, "cols": 0,
+                                                                   "data": ["a", "b"]}],
+                                                       "expect": [{"name": "y", "values": [1.0], "tolerance": 0}]}]},
+                                           {"function": "g", "skip": "C path: owed"}]}
+    text = render(manifest([estimator()], functions=[f]), function_conformance=doc)[
+        "matlab/mojolearn/tests/function_conformance_generated.m"]
+    assert "k.values = {'k', int64(2)};" in text
+    assert "arr(hex2num({" in text and ", [2, 2])" in text
+    assert "{'a'; 'b'}" in text
+    assert "f.refusal = struct('param', 'k', 'value', {int64(3)}, 'text', 'bad');" in text
+    assert "f.skip = 'C path: owed';" in text
+    assert "function a = arr(data, shape)" in text
+
+
+def test_never_raises_on_sparse_manifest():
+    bare = {"name": "Bare", "doc": "", "role": "spec", "params": [], "methods": [], "attributes": [], "devices": [],
+            "modes": []}
+    files = mt.render({"estimators": [bare, {"name": "_bad", "role": "spec"}]}, {}, None)
+    assert PKG + "Bare.m" in files
+    assert "_bad" in files[PKG + "private/ml_generated.m"]

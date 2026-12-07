@@ -1,0 +1,119 @@
+# Mojolearn for MATLAB and GNU Octave
+
+Mojolearn's estimators and functions from MATLAB (and GNU Octave), over the Mojolearn core's C library
+(`libmojolearn_core`). The MATLAB classes are generated from the core's manifest (`capi/mojolearn_api.json`), so
+every estimator and every public function the library serves is reachable, with the core's defaults, checks and error
+texts. Nothing is computed in MATLAB: the core fits, predicts and transforms, on the CPU or on the GPU column it was
+built for. Mojolearn is beta.
+
+## Install and build
+
+You need the core library of the column you want (built with `tools/ops/capi_build.sh`), its two Mojo runtime
+libraries, and a C compiler that MATLAB's `mex` (or Octave's `mkoctfile`) can use. Linux and macOS.
+
+```sh
+export MOJOLEARN_CAPI_DIR=$PWD/capi                          # mojolearn_core.h
+export MOJOLEARN_LIB_DIR=$PWD/build/capi                     # libmojolearn_core.so / .dylib
+export MOJOLEARN_RUNTIME_LIB_DIR=$PWD/.pixi/envs/default/lib # libKGENCompilerRTShared, libAsyncRTMojoBindings
+```
+
+Then, in MATLAB or Octave:
+
+```matlab
+addpath('matlab/mojolearn');
+build_mojolearn          % mex (MATLAB) or mkoctfile --mex (Octave)
+```
+
+`build_mojolearn` compiles one C MEX file, `+mojolearn/private/mojolearn_mex.<mexext>`, from
+`matlab/mojolearn/private/mojolearn_mex.c`, and records the two library directories in it (the environment variables
+above, set when MATLAB starts, win over them). Without the variables it uses the repository's `capi/`, `build/capi/`
+and `.pixi/envs/default/lib/`. The MEX opens the core library itself when the first model is made, checks its C API
+version and its schema against the header and against the generated classes, and refuses a mismatch in words.
+
+The generated classes are already in the repository; after a change of the core's schema regenerate them:
+
+```sh
+python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab
+```
+
+## A short example
+
+```matlab
+X = [0 0; 0 1; 10 10; 10 11];
+m = mojolearn.KMeans('n_clusters', 2, 'random_state', 0);   % name-value parameters (MATLAB R2021a+: n_clusters=2)
+m.fit(X);                                                   % fits in place, returns the model
+labels = m.predict(X)                                       % int32, clusters numbered from 0
+centers = m.cluster_centers_                                % fitted attributes are properties (single: float32)
+
+clf = mojolearn.RandomForestClassifier('n_estimators', 10, 'random_state', 1);
+clf.fit(X, {'low'; 'low'; 'high'; 'high'});                 % text labels (cell, string or categorical)
+clf.predict(X)                                              % a cell of the labels
+clf.classes_                                                % {'high'; 'low'}: sorted as Python sorts text
+
+s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function: mojolearn.<module>.<name>
+```
+
+- **Parameters** are name-value pairs. `[]` is Python's `None`. A whole number goes as an int where the parameter
+  takes an int; `mojolearn.Model.as_float(2)` sends the float `2.0`; an integer class (`int64(2)`) is always an
+  int. A nested estimator is a model (`mojolearn.BaggingRegressor('estimator', mojolearn.Ridge())`); a list of
+  them a cell (`{m1, m2}`, `{'a', m1; 'b', m2}` or a struct of models); a function handle is refused by the core in
+  the parameter's words (the core calls no MATLAB function).
+- **Methods.** Every model has `fit`, `partial_fit`, `predict`, `transform`, `inverse_transform`, `predict_proba`,
+  `score`, `fit_predict`, `fit_transform`; each class adds its estimator's other methods (`m.kneighbors(X,
+  'n_neighbors', 3)`), and `m.apply('name', ...)` reaches any method by its Python name. Leading arguments that are
+  not text are positional, in Python's order (X, y, ...); the rest are name-value pairs (`'sample_weight', w`, the
+  method's keywords). Several outputs come back in Python's order: `[d, i] = m.kneighbors(X)`.
+- **Arrays.** X is a numeric or logical matrix (rows are samples), a sparse matrix (passed in place), or a
+  rows x steps x features array; `double`, `single`, `int32` and `int64` go to the core as they are (it converts them
+  once), other classes are widened to double once. MATLAB is column-major: the gateway passes MATLAB's layout to the
+  core, which reads it in one pass; nothing is transposed in MATLAB code. Outputs come back in the core's dtype
+  (`single` for float32, `int32`, `int64`, `logical` for a boolean, a cell for text). Where MATLAB's own size does not
+  say an array's rank (a rows x steps x 1 X, a vector of rank 1 vs a one-column matrix of a function), give it with
+  `mojolearn.Model.shaped(data, shape)`.
+- **Indices are the core's: from 0.** Cluster labels, class indices, neighbour indices, row positions, a splitter's
+  folds and every position parameter count from 0, exactly as the core returns them and as every other Mojolearn
+  language sees them: the same values in every language is the point. Add 1 yourself to index a MATLAB array.
+- **Errors** are the core's text; the identifier is `mojolearn:<Python class word>` (`mojolearn:ValueError`,
+  `mojolearn:TypeError`, `mojolearn:AttributeError`, ...); the core's warnings are MATLAB warnings
+  `mojolearn:UserWarning` / `mojolearn:RuntimeWarning` / `mojolearn:UndefinedMetricWarning`.
+- **Lifetime.** A model is a handle object that owns the core's state and frees it once (`delete(m)`, or when its
+  last reference goes). A model saved to a MAT file loads without its native state; save a fitted model with
+  `bytes = m.save_model()` (or `m.save_model(file)`), the same file the Python package writes, and load it with
+  `mojolearn.Model.load_model(bytes_or_file, 'KMeans')`. `m.save_state()` / `mojolearn.Model.restore_state(s)` carry
+  the fitted blocks as plain MATLAB data. `m.clone()`, `m.get_params()`, `m.set_params(name, value)`,
+  `m.fitted_digest()`, `m.training_digest()`, `m.numeric_mode_used()`, `m.vendor_used()` as in Python.
+
+## Device and numeric mode
+
+One core library per column and mode, as the other Mojolearn languages load them:
+
+| library | column |
+|---|---|
+| `libmojolearn_core` | the CPU, `identical` (it answers `fast` with its identical kernels) |
+| `libmojolearn_core_<target>_identical` | a GPU column (`metal`, `sm_80`, `sm_89`, `gfx942`), `identical` |
+| `libmojolearn_core_<target>_fast` | the same GPU column, `fast` |
+
+Choose it before the first model of the session, with `mojolearn.Model.use('sm_89', 'identical')` (or
+`mojolearn.Model.use('cpu')`), or with `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` in the environment. A
+session loads one library; `mojolearn.Model.column()` says which (device, vendor, numeric mode). An estimator's
+`device` / `numeric_mode` parameter is checked by the core against the loaded column (`[]`: the column's own).
+
+## Octave
+
+The gateway uses the C Matrix API only and builds with `mkoctfile --mex` (GNU Octave 7 or later: classdef, `jsondecode`
+for the identity runner). Differences from MATLAB: Octave has no `string`, `categorical` or `datetime` types (use char
+and cell arrays), cannot save classdef objects to MAT files, and has no `name=value` call syntax (use
+`'name', value`). Text is UTF-8 in both.
+
+## Tests
+
+```sh
+octave --no-gui --eval "addpath('matlab/mojolearn/tests'); exit(run_tests())"
+matlab -batch "addpath('matlab/mojolearn/tests'); exit(run_tests())"
+```
+
+`run_tests` runs the runtime tests and replays the generated conformance cases of every estimator and function
+(`tests/conformance_generated.m`, `tests/function_conformance_generated.m`), and prints
+`MATLAB tests: passed N failed M skipped K`. The cases are independent: `run_tests('--shard', 'i/n')` runs shard `i` of
+`n`, so the cases split across processes. The cross-language identity runner is `tests/xlang_identity/matlab/run_cases.m`
+(`tools/ops/xlang_identity.py run --langs matlab`).
