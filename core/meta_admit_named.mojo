@@ -46,12 +46,14 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
 from core.meta_admit import MetaAdmitFit
+from core.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
     + "OneVsRestClassifier, CalibratedClassifierCV, MultiOutputClassifier, MultiOutputRegressor, BaggingClassifier, "
     + "BaggingRegressor, AdaBoostClassifier, AdaBoostRegressor, GridSearchCV, RandomizedSearchCV, RFE, "
-    + "IterativeImputer")
+    + "IterativeImputer, LogisticRegressionPropensityModel, IPWEstimator, DRLearner, NearestNeighborMatch, SLearner, "
+    + "TLearner, XLearner")
 
 
 def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -69,6 +71,9 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
         return meta_admit_search(e, keys, values, nested)
     if meta_admit_select_serves(e):
         return meta_admit_select(e, keys, values, nested)
+    # lane causal (W3; applied by lane wire-core): the seven causal classes (family CAUSAL 54)
+    if meta_admit_causal_serves(e):
+        return meta_admit_causal(e, keys, values, nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (its kind's core/meta_admit_<kind>.mojo, lanes E1a-E1d; served: "
         + META_ADMIT_SERVED + ")")

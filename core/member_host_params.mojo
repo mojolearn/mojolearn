@@ -39,7 +39,10 @@ from core.member_schema_types import (
 from core.member_schema import schema_check_on
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL
+# wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1
+from core.meta_admit_causal import meta_admit_causal_release
+from core.host_forest_admit import host_forest_serves, host_forest_new_named
 from core.ensemble_member import meta_state_view, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
@@ -78,6 +81,9 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
         return made^
     except error:
         meta_admit_release(kept)
+        # lane causal (W7; applied by lane wire-core): admitted causal settings of a construction refused after the
+        # admission and before the member's NEW took them (a taken handle is ignored); one compare for other plans
+        meta_admit_causal_release(kept)
         raise error^
 
 
@@ -85,7 +91,11 @@ def member_host_named_state(index: Int, keys: List[String], values: List[SchemaV
     """THE construction by name of any estimator: a META's (`member_host_meta_new_named`) or any other's
     (core/member_host_door.mojo `member_host_new_named`). Once per construction."""
     ref e = schema_estimator_ref(index)[]
-    if e.family == MEMBER_FAMILY_ENSEMBLE:
+    # lane misc-a (W-HOST-1; applied by lane wire-core): HostForest's door checks and load tail (one name compare)
+    if host_forest_serves(e):
+        return host_forest_new_named(index, e, keys, values)
+    # lane causal (W4): a causal class is admitted as a META is (its nested models cloned by handle)
+    if e.family == MEMBER_FAMILY_ENSEMBLE or e.family == MEMBER_FAMILY_CAUSAL:
         return member_host_meta_new_named(index, e, keys, values)
     return member_host_new_named(index, keys, values)
 

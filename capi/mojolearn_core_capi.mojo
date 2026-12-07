@@ -121,7 +121,9 @@ from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL,
+)
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
@@ -2324,6 +2326,15 @@ def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> I
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
                 + "mojolearn_member_new, not by name")
+        var fam = entry[].plan.family
+        if fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL:
+            # lane causal (W5) and lane P1b (D8), applied by lane wire-core: these classes are made only through their
+            # admission (causal) or attach hook (PARALLEL), so the clone is the construction by name again from the
+            # record's named values (core/member_state_ops.mojo `member_state_new_named`); one compare otherwise
+            var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
+            _put(family, fam)
+            _put(clone, cloned)
+            return CAPI_OK
         var made = member_host_clone(entry[].record)
         var made_family = made.plan.family
         var handle = _mint(made^)

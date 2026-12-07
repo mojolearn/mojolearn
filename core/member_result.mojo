@@ -20,6 +20,7 @@ call. Serial by nature (a handful of rows-copies per result).
 from std.memory import unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_HOME_HOST
 from core.result_store import ResultArray
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 
 def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises -> ResultArray:
@@ -31,6 +32,19 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
     if view.home != MEMBER_HOME_HOST:
         raise Error("RuntimeError: mojolearn core: the result array " + name + " was exported as device words; a "
             + "RESULT copies host words")
+    if (view.dtype & 255) == SCHEMA_DTYPE_TEXT:
+        # lane P1c (W-4; applied by lane wire-core): a TEXT export block is NUL-ended values (1 x bytes; 0 x 0 none):
+        # the field is TEXT with `rows` = its NUL count, as core/fn_entry_kit.mojo `field_text` makes it. One compare
+        # for every other dtype
+        var count = (view.rows if view.rows > 0 else 0) * (view.cols if view.cols > 0 else 0)
+        var bytes = List[UInt8](length=count, fill=UInt8(0))
+        var values = 0
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride)
+        for k in range(count):  # small-loop(the bytes of one text block, once per result)
+            bytes[k] = src[k]
+            if src[k] == 0:
+                values += 1
+        return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, values, 0, bytes^)
     var element = view.element_bytes()
     var rows = view.rows if view.rows > 0 else 0
     var cols = view.cols if view.cols > 0 else 0
