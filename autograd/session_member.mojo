@@ -45,7 +45,8 @@ under its process-wide adapter lock (capi/mojolearn_core.h THREADS).
 
 SERIAL BY NATURE: the store's bookkeeping and one call's admission; the operations are the session's.
 """
-from std.sys.info import size_of
+from std.sys.info import size_of, CompilationTarget
+from std.ffi import c_int, external_call
 from std.memory import UnsafePointer, bitcast
 from core.member_abi import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
@@ -194,6 +195,21 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var max_length: Int
     var target_width: Int
     var src: Int
+    # Session (kind 0), lane nn1b: the [kind, member handle] pairs of the second and later NEW states one call made
+    # (load_control's condition and otherwise), read by the core's mint right after the call through
+    # `call.out_states` (WIRING W1); cleared per such call, capacity kept
+    var more_states: List[Int64]
+    # GraphIR (kind 3), lane nn1b: the reader handle it holds (autograd/import_reader.mojo `onnx_read`, lane NN2b2's
+    # onnx.read opens it and the state adopts it: closed at free), its source path, its opset, and the attribute
+    # blocks built ONCE at adoption from the reader's metadata (UTF-8 JSON texts, each NUL-ended: inputs, outputs,
+    # nodes, initializers, source), the reader's buffer addresses and sizes (the bytes `data_bytes` copies out)
+    var reader: Int
+    var graph_texts: List[List[UInt8]]
+    var buffers: List[Int]
+    var buffer_sizes: List[Int]
+    # the int64 / float64 words an attribute export answers a view of (opset_, n_records, n_batches, n_iter_):
+    # written at the export, kept in the slot so the view outlives the call
+    var export_words: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -222,6 +238,12 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.max_length = 0
         self.target_width = 0
         self.src = 0
+        self.more_states = List[Int64]()
+        self.reader = 0
+        self.graph_texts = List[List[UInt8]]()
+        self.buffers = List[Int]()
+        self.buffer_sizes = List[Int]()
+        self.export_words = List[Int64]()
 
 
 struct SessionMemberStore(Defaultable, Movable):
@@ -470,11 +492,38 @@ def _open_session(record: Bool) raises -> Int:
         return ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), record)
 
 
+def _uname_field(buf: List[UInt8], first: Int, width: Int) -> String:
+    """One NUL-ended field of a `struct utsname` buffer."""
+    var bytes = List[UInt8]()
+    for k in range(width):  # small-loop(one utsname field's bytes: at most 256)
+        var b = buf[first + k]
+        if b == 0:
+            break
+        bytes.append(b)
+    return String(unsafe_from_utf8=bytes^)
+
+
 def _platform_word() -> String:
-    """The checkpoint's provenance platform word. Python writes `platform.platform()` (a text only its interpreter
-    knows); the C library writes that the file came from it. Provenance only: the program's bytes and its verify
-    sidecar's replay are the same."""
-    return String("mojolearn-core C library")
+    """The checkpoint's provenance platform word (lane nn1b; Python writes `platform.platform()`,
+    bindings/autograd_program_save_pyapi_door.mojo). platform.platform() is assembled by the Python interpreter from
+    uname(2) AND from what only the interpreter knows (macOS's product version from its plist, the C library's name
+    and version through the interpreter's own executable, the interpreter's bits): a library with no interpreter
+    cannot know those parts, so the C library writes the uname(2) parts platform.platform() starts with, joined as it
+    joins them: `<system>-<release>-<machine>` (for example `Linux-6.8.0-45-generic-x86_64`, `Darwin-24.5.0-arm64`).
+    Provenance only: the program's bytes and its verify sidecar's replay are the same. Once per save."""
+    # struct utsname: five fields of 256 bytes on macOS (sysname, nodename, release, version, machine); six of 65 on
+    # Linux (the same five, then domainname)
+    var width = 256 if CompilationTarget.is_macos() else 65
+    var fields = 5 if CompilationTarget.is_macos() else 6
+    var buf = List[UInt8](length=width * fields, fill=UInt8(0))
+    var rc = Int(external_call["uname", c_int](buf.unsafe_ptr()))
+    if rc != 0:
+        return String("mojolearn-core C library")
+    var system = _uname_field(buf, 0, width)
+    var release = _uname_field(buf, 2 * width, width)
+    var machine = _uname_field(buf, 4 * width, width)
+    _ = len(buf)  # read through its pointer by uname: alive past the reads
+    return system + "-" + release + "-" + machine
 
 
 # ---------------------------------------------------------------- the Session's methods
