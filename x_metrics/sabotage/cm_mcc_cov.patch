@@ -1,0 +1,12 @@
+diff --git a/x_metrics/cm_epi.mojo b/x_metrics/cm_epi.mojo
+--- a/x_metrics/cm_epi.mojo
++++ b/x_metrics/cm_epi.mojo
+@@ -136,7 +136,7 @@
+         tp_dot = sf64_add(tp_dot, sf64_mul(a, b))
+         pp_dot = sf64_add(pp_dot, sf64_mul(b, b))
+         tt_dot = sf64_add(tt_dot, sf64_mul(a, a))
+-    var cov_ytyp = sf64_sub(sf64_mul(n_correct, n), tp_dot)
++    var cov_ytyp = sf64_add(sf64_mul(n_correct, n), tp_dot)  # SABOTAGE faults-metrics-cm-mcc-cov (lane faults, 2026-12-06): the true/pred covariance adds the dot product instead of subtracting it (matthews_corrcoef moves), both columns
+     var cov_ypyp = sf64_sub(sf64_mul(n, n), pp_dot)
+     var cov_ytyt = sf64_sub(sf64_mul(n, n), tt_dot)
+     var prod = sf64_mul(cov_ypyp, cov_ytyt)

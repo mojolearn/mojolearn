@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -72,7 +72,7 @@
+     elif kind == TERM_ABS:
+         v = abs(ftz(y - pr))
+     elif kind == TERM_SQLOG:
+-        var d = ftz(identical_log1p(y) - identical_log1p(pr))
++        var d = ftz(identical_log1p(y) + identical_log1p(pr))  # SABOTAGE faults-metrics-reg-term-sqlog (lane faults, 2026-12-06): the log difference becomes a sum (MSLE, RMSLE move), both columns
+         v = identical_mul(d, d)
+     elif kind == TERM_APE:
+         var ay = abs(y)

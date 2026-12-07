@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -340,7 +340,7 @@
+         blocks.append(block)
+         weights.append(members[j].weight)
+     for j in range(len(members)):  # driver-loop: over members
+-        _ = xt_accumulate(glue, acc, blocks[j], rows.n, members[j].weight)
++        _ = xt_accumulate(glue, acc, blocks[j], rows.n, members[j].weight + 1.0)  # SABOTAGE faults-ensemble-vote-regress-weight (lane faults, 2026-12-06): every member's prediction weighted one more than its weight (VotingRegressor predict moves), both columns
+     _ = keep^  # the native blocks are read through the sums above
+     _ = xt_scale(glue, acc, rows.n, vote_weight_sum(weights))
+     return VOTE_ALL_ANSWERED

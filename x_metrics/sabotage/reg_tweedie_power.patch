@@ -1,0 +1,12 @@
+diff --git a/x_metrics/regression.mojo b/x_metrics/regression.mojo
+--- a/x_metrics/regression.mojo
++++ b/x_metrics/regression.mojo
+@@ -47,7 +47,7 @@
+     var yp = y if y > Float32(0) else Float32(0)
+     var t1 = identical_div(identical_pow(yp, two_m), identical_mul(one_m, two_m))
+     var t2 = identical_div(identical_mul(y, identical_pow(mu, one_m)), one_m)
+-    var t3 = identical_div(identical_pow(mu, two_m), two_m)
++    var t3 = identical_div(identical_pow(mu, two_m), one_m)  # SABOTAGE faults-metrics-reg-tweedie-power (lane faults, 2026-12-06): the general-power term mu^(2-p) is divided by 1 - p instead of 2 - p (mean_tweedie_deviance, d2_tweedie_score at power 1.5 move), both columns
+     return identical_mul(Float32(2), ftz(ftz(t1 - t2) + t3))
+
+

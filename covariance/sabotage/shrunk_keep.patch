@@ -1,0 +1,12 @@
+diff --git a/covariance/body.mojo b/covariance/body.mojo
+--- a/covariance/body.mojo
++++ b/covariance/body.mojo
+@@ -97,7 +97,7 @@ def oas_lambda(mu: Float32, delta_: Float32, n: Float32, d: Int) -> Float32:
+ def shrunk_value(c: Float32, diagonal: Bool, keep: Float32, shift: Float32) -> Float32:
+     """One entry of `shrunk_covariance`: (1 - lambda) C_ab, plus lambda mu on the diagonal (keep = 1 - lambda,
+     shift = lambda mu, computed once per matrix by the caller)."""
+-    var v = mul(keep, c)
++    var v = c  # SABOTAGE faults-covariance-shrunk-keep (lane faults, 2026-12-06): the (1 - lambda) factor dropped, every shrunk covariance_ (ShrunkCovariance, LedoitWolf, OAS, shrunk_covariance, ledoit_wolf, oas) moves, both columns (shared body)
+     if diagonal:
+         v = add(v, shift)
+     return v

@@ -1,0 +1,12 @@
+diff --git a/signal/mt_cross.mojo b/signal/mt_cross.mojo
+--- a/signal/mt_cross.mojo
++++ b/signal/mt_cross.mojo
+@@ -193,7 +193,7 @@
+     var mean = Float32(0)
+     for i in range(kk):  # the left-out taper
+         mean = add(mean, logf(_leave_one_out(y, lam, s, kk, nf, fo, i)))
+-    mean = div(mean, Float32(kk))
++    mean = div(mean, Float32(kk - 1))  # SABOTAGE faults-signal-jackknife (lane faults, 2026-12-06): the leave-one-out mean divides by K-1, the jackknife variance moves, both columns
+     var v = Float32(0)
+     for i in range(kk):  # the left-out taper
+         var d = sub(logf(_leave_one_out(y, lam, s, kk, nf, fo, i)), mean)

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -3026,7 +3026,7 @@
+         (x_decomp/resident.mojo `dev_eigh_run`) both call it."""
+         if uplo != 0:
+             ctx.enqueue_function[sym_from_triangle_kernel](
+-                da.unsafe_ptr(), Int32(n), Int32(uplo), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB
++                da.unsafe_ptr(), Int32(n), Int32(3 - uplo), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB  # SABOTAGE faults-linalg-eigh-uplo-gpu (lane faults, 2026-12-06): the device mirror reads the other triangle (UPLO 'L' takes the upper, 'U' the lower), so w and v move, GPU column
+             )
+         var dw = ctx.enqueue_create_buffer[DType.float32](n)
+         var dv = ctx.enqueue_create_buffer[DType.float32](n * n)

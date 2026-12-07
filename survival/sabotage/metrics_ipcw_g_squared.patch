@@ -1,0 +1,12 @@
+diff --git a/survival/metrics.mojo b/survival/metrics.mojo
+--- a/survival/metrics.mojo
++++ b/survival/metrics.mojo
+@@ -291,7 +291,7 @@
+         zero[0] = 2
+         dst[i] = W_ZERO
+         return
+-    var g = curve_at(gt, gv, gn, t[i])
++    var g = wmul(curve_at(gt, gv, gn, t[i]), curve_at(gt, gv, gn, t[i]))  # SABOTAGE faults-survival-ipcw-g-squared (lane faults, 2026-12-06): the censoring curve is read as G^2, both columns (concordance_index_ipcw, cumulative_dynamic_auc weights)
+     if not wgt(g, W_ZERO):
+         zero[0] = 1
+         dst[i] = W_ZERO

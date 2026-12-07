@@ -1,0 +1,12 @@
+diff --git a/x_metrics/ranking.mojo b/x_metrics/ranking.mojo
+--- a/x_metrics/ranking.mojo
++++ b/x_metrics/ranking.mojo
+@@ -170,7 +170,7 @@
+             var sc = ld(f, S + c)
+             if vkey(sc) > vkey(sj) or (vkey(sc) == vkey(sj) and c > j):
+                 ahead += 1
+-        st(f, OUT + t, Float32(1) if ahead < K else Float32(0))
++        st(f, OUT + t, Float32(1) if ahead < K - 1 else Float32(0))  # SABOTAGE faults-metrics-rank-row-topk (lane faults, 2026-12-06): a row counts as a hit only within the top k - 1 (top_k_accuracy_score moves), both columns
+     elif kind == ROW_BRIER:
+         var j = ldi(f, Y + t)
+         var acc = PairSum()

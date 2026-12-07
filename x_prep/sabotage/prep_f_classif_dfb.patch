@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats.mojo b/x_prep/stats.mojo
+--- a/x_prep/stats.mojo
++++ b/x_prep/stats.mojo
+@@ -172,7 +172,7 @@
+         var k = Int(ld(f, Y + i))
+         var e = sub(ld(f, X + i * d + c), ld(f, M + k * d + c))
+         ssw = add(ssw, mul(e, e))
+-    var dfb = Float32(K - 1)
++    var dfb = Float32(K)  # SABOTAGE faults-prep-f-classif-dfb (lane faults, 2026-12-06): the between-group degrees of freedom are K instead of K - 1 (f_classif F and p move), both columns
+     var dfw = Float32(n - K)
+     var score = canonical_nan()
+     var pv = canonical_nan()

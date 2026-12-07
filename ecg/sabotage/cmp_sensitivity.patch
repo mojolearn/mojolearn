@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -499,7 +499,7 @@
+     stats[0 * m + line] = dfrom_int(tp)
+     stats[1 * m + line] = dfrom_int(n_test - tp)
+     stats[2 * m + line] = dfrom_int(n_ref - tp)
+-    stats[3 * m + line] = _ratio(tp, n_ref)
++    stats[3 * m + line] = _ratio(tp, n_ref + 1)  # SABOTAGE faults-ecg-cmp-sensitivity (lane faults, 2026-12-06): sensitivity divides by one beat too many, both columns (compare_annotations)
+     stats[4 * m + line] = _ratio(tp, n_test)
+     stats[5 * m + line] = _ratio(n_test - tp, n_test)
+     stats[6 * m + line] = _ratio(abs_sum, tp)

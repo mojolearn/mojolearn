@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -600,7 +600,7 @@
+     for q in range(1, n_beats):  # the deviations, ascending
+         var e = dsub(_rr_ms(row, q, to_ms), mean_rr)
+         ss = dadd(ss, dmul(e, e))
+-    dst[1 * m + line] = dsqrt(ddiv(ss, dfrom_int(n_rr - 1)))
++    dst[1 * m + line] = dsqrt(ddiv(ss, dfrom_int(n_rr)))  # SABOTAGE faults-ecg-hrv-sdnn (lane faults, 2026-12-06): SDNN with ddof 0 for ddof 1, both columns (hrv_time_domain)
+     var n_d = n_rr - 1
+     var sum_d = D64_ZERO
+     var sum_d2 = D64_ZERO

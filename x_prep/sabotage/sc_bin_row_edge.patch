@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -877,7 +877,7 @@ def sc_bin_row(j: Int, v: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
+     var hi = ns
+     while lo < hi:
+         var mid = (lo + hi) // 2
+-        if sp[mid] <= v:
++        if sp[mid] < v:  # SABOTAGE faults-scorecard-bin-row-edge (lane faults, 2026-12-06): a value equal to a split goes to the bin below it, woe_transform and scorecard_score move, both columns (shared body)
+             lo = mid + 1
+         else:
+             hi = mid

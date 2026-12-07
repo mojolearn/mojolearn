@@ -1,0 +1,12 @@
+diff --git a/metrics/impl/stats/detail/trustworthiness_score.mojo b/metrics/impl/stats/detail/trustworthiness_score.mojo
+--- a/metrics/impl/stats/detail/trustworthiness_score.mojo
++++ b/metrics/impl/stats/detail/trustworthiness_score.mojo
+@@ -175,7 +175,7 @@
+             var total = Int32(0)
+             for q in range(k1):
+                 # `tmp = r - n_neighbors + 1` with their n_neighbors = k+1
+-                var tmp = counts[unsafe_offset = q] - Int32(k1) + Int32(1)
++                var tmp = counts[unsafe_offset = q] - Int32(k1) + Int32(2)  # SABOTAGE faults-metrics-trust-device-rank (lane faults, 2026-12-06): every embedded neighbor's rank penalty one higher (trustworthiness moves), GPU column only
+                 if tmp > Int32(0):
+                     total += tmp
+             row_partials.unsafe_store(row, total)

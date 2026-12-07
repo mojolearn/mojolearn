@@ -1,0 +1,12 @@
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -135,7 +135,7 @@
+     _add(k, kb, PB_LIVER, PB_ART, pk_q(q_ha, v_art))
+     _add(k, kb, PB_LIVER, PB_LIVER, -pk_q(pk_m(phys[pb + PB_CLINT], fu), pk_m(kp_liv, v_liv)))
+     # the lung between the venous and the arterial blood
+-    var r_lung = pk_q(pk_m(qco, bp), pk_m(phys[pb + PB_KP0 + 0], _vol(phys, pb, PB_LUNG)))
++    var r_lung = pk_q(pk_m(qco, bp), pk_m(phys[pb + PB_KP0 + 1], _vol(phys, pb, PB_LUNG)))  # SABOTAGE faults-pharmadev-pbpk-lung-kp (lane faults, 2026-12-06): the lung outflow reads the adipose partition coefficient, so the lung's equilibrium and every pharmadev.pbpk_simulate profile move (pb_rate_matrix, the one body: host and device columns)
+     _add(k, kb, PB_LUNG, PB_LUNG, -r_lung)
+     _add(k, kb, PB_ART, PB_LUNG, r_lung)
+     _add(k, kb, PB_LUNG, PB_VEN, pk_q(qco, v_ven))

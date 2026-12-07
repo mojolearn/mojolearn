@@ -1,0 +1,12 @@
+diff --git a/x_metrics/rank_epi.mojo b/x_metrics/rank_epi.mojo
+--- a/x_metrics/rank_epi.mojo
++++ b/x_metrics/rank_epi.mojo
+@@ -220,7 +220,7 @@
+             st64(f, sc, SF64_NAN)
+             sti(f, fl, 1)
+             return
+-        st64(f, sc, sf64_div(s, sf64_mul(sf64_mul(sf64_from_int(2), F), T)))
++        st64(f, sc, sf64_div(s, sf64_mul(sf64_mul(sf64_from_int(4), F), T)))  # SABOTAGE faults-metrics-rank-curve-auc (lane faults, 2026-12-06): the Mann-Whitney AUC is halved (roc_auc_score on the program route: weighted, ovr, ovo move), both columns
+         sti(f, fl, 0)
+         return
+     sti(f, fl, 0)

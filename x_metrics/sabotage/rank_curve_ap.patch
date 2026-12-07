@@ -1,0 +1,12 @@
+diff --git a/x_metrics/rank_epi.mojo b/x_metrics/rank_epi.mojo
+--- a/x_metrics/rank_epi.mojo
++++ b/x_metrics/rank_epi.mojo
+@@ -231,7 +231,7 @@
+         st64(f, sc, SF64_ZERO)
+         sti(f, fl, 2)
+         return
+-    var v = sf64_div(s, T)
++    var v = sf64_div(s, sf64_add(T, SF64_ONE))  # SABOTAGE faults-metrics-rank-curve-ap (lane faults, 2026-12-06): the step sum is divided by the positive total plus one (average_precision_score moves), both columns
+     st64(f, sc, v if sf64_gt(v, SF64_ZERO) else SF64_ZERO)
+
+

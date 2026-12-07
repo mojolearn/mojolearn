@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/iter_host.mojo b/x_neighbors/iter_host.mojo
+--- a/x_neighbors/iter_host.mojo
++++ b/x_neighbors/iter_host.mojo
+@@ -141,7 +141,7 @@
+         raise Error("RuntimeError: connected_components: a component label fell outside [0, n)")
+     if n > 0:
+         unsafe_memcpy(dest=lp, src=dst.unsafe_ptr(), count=n)
+-    IP(unsafe_from_address=info).unsafe_store(1, rinfo[0] + Int32(1))
++    IP(unsafe_from_address=info).unsafe_store(1, rinfo[0] + Int32(2))  # SABOTAGE faults-x_neighbors-cc-count-host (lane faults, 2026-12-06): the host relabel reports one component more (n_components + 1), the CPU column of connected_components
+
+
+ def op_cc_iterate_csr(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz: Int) raises:
