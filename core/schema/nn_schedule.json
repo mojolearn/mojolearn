@@ -245,7 +245,7 @@
     {
       "name": "ConstantLR.from_config", "constructs": "ConstantLR", "constructor": "from_config",
       "kind": 3, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
       "doc": "The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.",
       "note": "lane nn2b2: the door's OPTIMIZER_OPN_SCHEDULE_FROM_CONFIG (bindings/optimizer_schedule_native_door.mojo :190-220). The hook packs the NEW words of the class cfg['kind'] names (word 0 the member kind), so a cfg of another kind makes that class's state (WIRING: the adapter wraps the state by the member kind it answers, `kind` attribute).",
       "signature": ["cfg"],
@@ -258,7 +258,7 @@
     {
       "name": "WarmupLinearLR.from_config", "constructs": "WarmupLinearLR", "constructor": "from_config",
       "kind": 4, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
       "doc": "The schedule config() describes (the class its 'kind' names).",
       "signature": ["cfg"],
       "words": 6,
@@ -270,7 +270,7 @@
     {
       "name": "WarmupCosineLR.from_config", "constructs": "WarmupCosineLR", "constructor": "from_config",
       "kind": 5, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
       "doc": "The schedule config() describes (the class its 'kind' names).",
       "signature": ["cfg"],
       "words": 6,
