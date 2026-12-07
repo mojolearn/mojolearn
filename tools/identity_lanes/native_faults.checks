@@ -418,3 +418,33 @@ checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_ipcw_fl
 # faults-survival-brier-mean-gpu: survival/survival_device.mojo:1704 k_mean over n + 1 (device only); brier_score, integrated_brier_score
 # C smoke: none
 checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_brier_mean_gpu.patch
+
+# ---- g6b2 (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6b-numerics.md, Part 2)
+# g6b-numerics part 2, top-level names (lane faults, 2026-12-06). Format: comment lines, then <driver>TAB<patch>.
+# faults-x_decomp-lu-rows-multiplier: x_decomp/host_simd.mojo:360 (multiplier divides by d + d); names: lu_factor, solve; CPU column
+# C smoke: function_conformance_f3b.json lu_factor / solve rows catch it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/f6b2_lu_rows_multiplier_cpu.patch
+# faults-x_decomp-lu-solve-back-feed: x_decomp/cells.mojo:1557 trs_tri_cols range(j) -> range(j - 1); names: lu_solve, solve; CPU column
+# C smoke: function_conformance_f3b.json lu_solve / solve rows catch it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/f6b2_lu_solve_back_feed_cpu.patch
+# faults-x_decomp-lu-l-row-skip: x_decomp/device.mojo:717 lu_l_kernel starts at k + 2; names: lu_factor, solve; GPU column (caught vs the host column in identical builds)
+# C smoke: function_conformance_f3b.json lu_factor / solve rows on the GPU library catch it
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_lu_l_row_skip_gpu.patch
+# faults-x_decomp-trs-diag-back-div: x_decomp/device.mojo:1976 trs_diag_kernel drops the pivot divide; names: lu_solve, solve; GPU column
+# C smoke: function_conformance_f3b.json lu_solve / solve rows on the GPU library catch it
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_trs_diag_back_div_gpu.patch
+# faults-x_decomp-rsvd-thin-u-div: x_decomp/pca_randomized.mojo:792 RKit.thin_svd divide -> multiply; names: randomized_svd; both columns (one RKit body)
+# C smoke: function_conformance_f3b.json randomized_svd row catches it
+checks/native_tests/decomp_entry_table.mojo	x_decomp/sabotage/f6b2_rsvd_thin_u_div.patch
+# faults-decomp-sparse-soft-sign: x_decomp/cells.mojo:306 ew_cell OP_SOFT sign; names: sparse_encode (threshold); both columns
+# C smoke: function_conformance_f3b.json:121/:124 (FC177/FC178) catches it
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse_soft_sign.patch
+# faults-decomp-sparse-soft-vec-cpu: x_decomp/host_ew.mojo:146 ew_vec OP_SOFT sign; names: sparse_encode (threshold); CPU column (x86-64 vector path only)
+# C smoke: not caught (its 2 cells take ew_cell)
+checks/native_tests/oracle_dict_learning.mojo	x_decomp/sabotage/f6b2_sparse_soft_vec_cpu.patch
+# faults-decomp-sparse-lasso-sign: x_decomp/cells.mojo:647 lasso_row update sign; names: sparse_encode (lasso_lars, lasso_cd); both columns
+# C smoke: not caught (no lasso case)
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse_lasso_sign.patch
+# faults-decomp-sparse-lasso-alpha-gpu: x_decomp/device.mojo:1155 lasso_rows_kernel alpha doubled; names: sparse_encode (lasso) device; GPU column
+# C smoke: not caught (threshold cases only)
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_sparse_lasso_alpha_gpu.patch
