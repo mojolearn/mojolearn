@@ -254,7 +254,7 @@ extern "C" {
 /* 13 (2026-12-07, lane wire-core: WAVE 1 OF "EVERYTHING BEHIND THE C INTERFACE", ONE BUMP for the sixteen wave-1 lanes;
  * docs/plans/WIRE_WAVE1_CONTRACT.md). Every signature is unchanged; meanings widen:
  * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63, NN_LAYER 64 (routed by its kind, NEW word 0), NN_BLOCK 65, NN_OPTIM
- *   66 (reserved), NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69, LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
+ *   66 (routed since the second wave), NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69, LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
  *   CROSS_VENDOR 77; MOJOLEARN_FAMILY_COUNT 78. A reserved family is refused in the route's words until its lane lands.
  * - WAVE 2 (lane wire-core2, same version: 13 was never released): a DICT value may carry TEXT values (its encoding
  *   below MOJOLEARN_VALUE_DICT); a method output marked absent_when_empty is LEFT OUT of the RESULT when empty
@@ -279,7 +279,16 @@ extern "C" {
  * - A "state" output (manifest output kind "state"): the method or function made a new state of THIS library; its dst
  *   (two int64: the family and the new handle) or, without a dst, the RESULT field of its name (int64 [2]). The caller
  *   frees it (mojolearn_member_free). A state that holds another (a Program its session, a decode session its block and
- *   state) keeps it alive: the held state's free waits for its last holder. */
+ *   state) keeps it alive: the held state's free waits for its last holder.
+ * - THE SECOND WAVE (lane integ2, same version: 13 is still unreleased; no signature changes): NN_OPTIM 66 is routed
+ *   (the ten optimizers and nn.ParamGroup) and CONFORMAL 55 is routed (the explainers of EXPLAIN 56 by kind); one call
+ *   may make SEVERAL new states (Session.load_control: body, condition, otherwise: each its own state output, in
+ *   order); a state output may be of ANOTHER family than the calling state (CausalLM.blocks answers NN_BLOCK states:
+ *   its dst / RESULT words name that family); a sparse X's fit of a new structure (HighlyVariableGenes.fit_transform
+ *   through mojolearn_member_call_named with n_dst 0 and a result) answers the CSR RESULT fields data / indices / indptr
+ *   / shape; a TEXT value given as '' is lent as an empty text (never as None). DEVICE TENSORS: a device tensor
+ *   through C is a tensor id of an ops.Session; a layer call that takes or answers one names the session (session=); a
+ *   layer keeps a device-tensor input (borrowed) until its next backward. */
 /* 12 (2026-12-06, lane CORE-VERIFY: THE VERIFY INSIDE THE CORE, docs/plans/C_LIBRARY_PASS3_SPEC.md section 7 M-DIGEST /
  * V1): NEW mojolearn_verify_count / _name / _find / _run / _coverage ("THE CORE VERIFY" below: one lane per served
  * estimator and per public function with a conformance case, the core's digest compared with the lane's one recorded
@@ -680,8 +689,7 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FAMILY_COVARIANCE 75
 /* ABI 13 (lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the neural / language-model surface's numbers by
  * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 and the parallel lanes' 76, 77. Wave 2 (lane wire-core2): 63, 64 (by
- * the layer kind, NEW word 0) and 69 are routed; 66 stays reserved (refused in the route's words) until its lane
- * lands. */
+ * the layer kind, NEW word 0) and 69 are routed; the second wave (lane integ2): 66 is routed (lane nn2b2's optimizers). */
 #define MOJOLEARN_FAMILY_NN_SESSION 62
 #define MOJOLEARN_FAMILY_NN_SEQUENTIAL 63
 #define MOJOLEARN_FAMILY_NN_LAYER 64
