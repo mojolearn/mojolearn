@@ -325,8 +325,18 @@ static void nn1_sgd_case(void) {
     int64_t i64[1] = {MOJOLEARN_DTYPE_I64};
     OK(nn1_call(family, state, NN1_Q_OPTIMIZER, 2, okinds, onumbers, ointegers, otexts, NULL, 0, NULL, NULL, NULL, NULL,
                 1, odsts, scalar_rank, NULL, i64, NULL, NULL));
-    double ltol_r = int64_bits(NN1_S_L_TOL[0]), ltol_a = int64_bits(NN1_S_L_TOL[1]);
+    /* lane nn1b: THE TOLERANCES ARE THE SESSION OPS' OWN (not the fixture's, which were set for Sequential's fused
+     * trainer). The fixture is float64 (torch); the session computes in float32 with these accumulations per value:
+     * a prediction is two dot products (F then H terms) and two bias adds, so its relative error is at most
+     * (F + H + 2) * eps with eps = 2^-24 (round to nearest, float32 units); the mse squares it (twice the relative
+     * error) and sums ROWS * O squared errors (ROWS * O more roundings) and divides once. Epoch e's loss reads the
+     * parameters e steps moved, each step's error carried forward, so its bound grows with e + 1. A safety factor of
+     * 8 covers the worst-case-free (random-walk) growth not being assumed. */
+    const double nn1_eps = 1.0 / 16777216.0;
+    const int nn1_f = 5, nn1_h = 8, nn1_o = 2, nn1_rows = 12;
+    double ltol_a = 0.0;
     for (int epoch = 0; epoch < 3; epoch++) {
+        double ltol_r = 8.0 * (epoch + 1) * (2.0 * (nn1_f + nn1_h + 2) + nn1_rows * nn1_o + 2) * nn1_eps;
         int64_t hid = nn1_linear(family, state, xid, p[0], p[1], "relu");
         int64_t oid = nn1_linear(family, state, hid, p[2], p[3], NULL);
         /* mse(prediction, target): reduction and weight their defaults */
@@ -360,10 +370,28 @@ static void nn1_sgd_case(void) {
     nn1_numpy(family, state, p[1], after + 40, 8);
     nn1_numpy(family, state, p[2], after + 48, 16);
     nn1_numpy(family, state, p[3], after + 64, 2);
-    double wtol_r = int64_bits(NN1_S_W_TOL[0]), wtol_a = int64_bits(NN1_S_W_TOL[1]);
-    for (int i = 0; i < 66; i++)
-        CHECK(nn1_close(after[i], int64_bits(NN1_S_W_WANT[i]), wtol_r, wtol_a), "nn1 sgd parameter[%d]: %.9g against %.9g",
-              i, (double)after[i], int64_bits(NN1_S_W_WANT[i]));
+    /* lane nn1b: a parameter after the steps is its start (exact float32) minus lr times the summed gradients; the
+     * session's gradient of one weight sums ROWS products through the backward of mse, the second linear and relu
+     * (ROWS + H + O + 2 roundings), and each step's update rounds twice, so the error is at most that many eps of
+     * the MOVE (|want - start|) per step, times the EPOCHS, plus the final value's own rounding. The factor 64 covers
+     * cancellation inside a gradient's sum (its bound is on the sum of magnitudes, which the move underestimates); the
+     * floor 64 * eps * max|want| keeps a parameter that barely moved from asking for exact bits. */
+    double max_want = 0.0;
+    for (int i = 0; i < 66; i++) {
+        double w = int64_bits(NN1_S_W_WANT[i]);
+        if (w < 0) w = -w;
+        if (w > max_want) max_want = w;
+    }
+    for (int i = 0; i < 66; i++) {
+        double want = int64_bits(NN1_S_W_WANT[i]);
+        double move = want - (double)nn1_f32(NN1_S_W[i]);
+        if (move < 0) move = -move;
+        double wtol_a = 64.0 * 3 * (nn1_rows + nn1_h + nn1_o + 2 + 2) * nn1_eps * move + 64.0 * nn1_eps * max_want;
+        CHECK(nn1_close(after[i], want, 2.0 * nn1_eps, wtol_a), "nn1 sgd parameter[%d]: %.9g against %.9g",
+              i, (double)after[i], want);
+    }
+    (void)NN1_S_W_TOL;
+    (void)NN1_S_L_TOL;
     OK(mojolearn_member_free(family, state));
 }
 

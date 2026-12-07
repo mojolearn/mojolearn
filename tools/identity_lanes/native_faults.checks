@@ -743,6 +743,13 @@ checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_c
 # Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
 # C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
 checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
+# (lane nn1b: the NN1 and nn3 rows repeated here by a merge were removed; each arm is listed once, above)
+# ---- lane nn1b (2026-12-07): Session.load_weights' records built in core (autograd/session_weights_load.mojo)
+# faults-nn1b-weights-offset: autograd/session_weights_load.mojo:260 WeightsCheckpoint.record starts a checkpoint
+# tensor one element late (both columns: the records are host metadata); Session.load_weights with a path (C and the
+# Python door, which now calls the same body) and Sequential.load_state_dict with a path
+# C smoke: capi/tests/smoke_p3nn1b.h's safetensors case (the loaded tensor against the file's values) catches it
+checks/native_tests/session_weights_check.mojo	autograd/sabotage/nn1b_weights_offset.patch
 # ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (core/parallel_drive.mojo). Driver
 # checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
 # holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,

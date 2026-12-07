@@ -1,104 +1,34 @@
 # SPDX-License-Identifier: Apache-2.0
 # Existing Session.load_weights inputs, parsed and validated natively.
-# Checkpoint files use native mmap ownership; no Python safetensors reader,
-# NumPy conversion, tensor conversion or package callback executes here.
+# A checkpoint PATH is core's (lane nn1b, 2026-12-07: autograd/session_weights_load.mojo `weights_checkpoint_load`
+# finds the files, admits each header with the one safetensors reader, maps each file and builds the records; the C
+# library runs the same body). This door reads only the Python values: the (handle, name[, 'transpose']) items and,
+# for a mapping, the live tensors' addresses, dtypes, shapes and strides (UNPACK of Python objects). No Python
+# safetensors reader, NumPy conversion, tensor conversion or package callback executes here.
 from std.python import Python, PythonObject
-from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_contains, py_setitem, py_type
+from bindings.py_balanced import py_call, py_contains, py_type
 from bindings.native_torch_admission_door import native_torch_metadata
 from sequence.exec_trait import Exec
-from bindings.autograd_program_arrays_pyapi_door import mapped_byte_array
 from autograd.program_io import ProgramInput
 from bindings.autograd_program_pyapi_door import program_input, _integer
 from bindings.autograd_pyapi_door import ops_load_weights_py
-from bindings.native_json_door import native_json_parse, native_json_read, native_path, native_path_exists
+from bindings.native_json_door import native_path
 from autograd.autograd_weight_frontend_run import _dtype
+from autograd.session_weights_load import weights_checkpoint_load
 from bindings.autograd_keys_unpack import autograd_keys
 from bindings.py_balanced import py_item
 
 
-def _file_header(path: PythonObject) raises -> PythonObject:
-    if not native_path_exists(path):
-        raise Error("FileNotFoundError: safetensors file does not exist: " + String(path))
-    var view = mapped_byte_array(path)
-    var raw = view.base
-    if len(raw) < 8:
-        raise Error("ValueError: safetensors file has no header")
-    var count = UInt64(0)
-    for k in range(8):  # small-loop(8: safetensors header-length bytes): file metadata
-        count |= UInt64(py=raw[k]) << UInt64(8 * k)
-    if count > UInt64(len(raw) - 8):
-        raise Error("ValueError: safetensors header exceeds the file")
-    var b = builtin_types()
-    var header = native_json_parse(raw[py_call(b[].t_slice, 8, 8 + Int(count))])
-    if py_type(header) is not b[].t_dict:
-        raise Error("ValueError: safetensors header must be an object")
-    var out = Python.list()
-    _ = py_call(out.append, view)
-    _ = py_call(out.append, header)
-    _ = py_call(out.append, 8 + Int(count))
-    return out
+# lane nn1b: `_file_header` and `_checkpoint` (a path's files, headers and per-tensor views over Python objects) and the
+# checkpoint branch of `_record` are deleted: their core form is autograd/session_weights_load.mojo
+# (`_checkpoint_files`, `weights_checkpoint_load`), with the same refusal words.
 
 
-def _checkpoint(path: PythonObject, mut owners: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    var file = native_path(path)
-    var files = Python.list()
-    var weight_map = b.dict()
-    var nk = autograd_keys()
-    if native_path_exists(file, True):
-        var base = String(file)
-        var index = PythonObject(base + "/model.safetensors.index.json")
-        if native_path_exists(index):
-            var metadata = native_json_read(index)
-            weight_map = py_item(metadata, nk[].k_weight_map)
-            if py_type(weight_map) is not b.dict or len(weight_map) == 0:
-                raise Error("ValueError: safetensors index has no weight_map")
-            var shards = py_call(b.list, weight_map.values())
-            var seen = b.set()
-            for k in range(len(shards)):  # driver-loop: over named checkpoint shards
-                var full = PythonObject(base + "/" + String(shards[k]))
-                if not py_contains(seen, full):
-                    _ = py_call(seen.add, full)
-                    _ = py_call(files.append, full)
-        elif native_path_exists(PythonObject(base + "/model.safetensors")):
-            _ = py_call(files.append, base + "/model.safetensors")
-        else:
-            var names = py_call(native_loaded_module("os").listdir, file)
-            for k in range(len(names)):  # driver-loop: over checkpoint directory entries
-                if String(names[k]).endswith(".safetensors"):
-                    _ = py_call(files.append, base + "/" + String(names[k]))
-            if len(files) != 1:
-                raise Error("FileNotFoundError: checkpoint directory needs one safetensors file or model.safetensors.index.json")
-    else:
-        _ = py_call(files.append, file)
-    var tensors = b.dict()
-    for k in range(len(files)):  # driver-loop: over checkpoint shard headers
-        var entry = _file_header(files[k])
-        _ = py_call(owners.append, entry)
-        var header = entry[1]
-        var keys = py_call(b.list, header.keys())
-        for j in range(len(keys)):  # driver-loop: over tensor metadata in the shard
-            var key = keys[j]
-            if String(key) == "__metadata__":
-                continue
-            if Bool(py=tensors.__contains__(key)):
-                raise Error("ValueError: tensor appears in two checkpoint shards: " + String(key))
-            var located = Python.list()
-            _ = py_call(located.append, entry[0])
-            _ = py_call(located.append, header[key])
-            _ = py_call(located.append, entry[2])
-            py_setitem(tensors, key, located)
-    var expected = py_call(b.list, weight_map.keys())
-    for k in range(len(expected)):  # driver-loop: over index declarations
-        if not Bool(py=tensors.__contains__(expected[k])):
-            raise Error("ValueError: safetensors index names a tensor absent from its shards: " + String(expected[k]))
-    return tensors
-
-
-def _record(name: PythonObject, target: Int, layout: Int, value: PythonObject, checkpoint: Bool,
+def _record(name: PythonObject, target: Int, layout: Int, value: PythonObject,
             mut scalar_owners: List[ProgramInput]) raises -> PythonObject:
+    """One import record of a MAPPING's tensor (a torch tensor, a NumPy array or a list): read from the live Python
+    object (UNPACK)."""
     var b = native_loaded_module("builtins")
     var addr = 0
     var offset = 0
@@ -108,24 +38,7 @@ def _record(name: PythonObject, target: Int, layout: Int, value: PythonObject, c
     var strides = PythonObject(None)
     var unit = 0
     var nk = autograd_keys()
-    if checkpoint:
-        var view = value[0]
-        var info = value[1]
-        var dt = _dtype(String(py_item(info, nk[].k_dtype)))
-        dtype = dt[0]
-        size = dt[1]
-        dims = py_item(info, nk[].k_shape)
-        addr = Int(py=py_item(view.__array_interface__, nk[].k_data)[0])
-        var offsets = py_item(info, nk[].k_data_offsets)
-        var begin = _integer(offsets[0], "tensor begin", 0)
-        var end = _integer(offsets[1], "tensor end", begin)
-        var n = 1
-        for k in range(len(dims)):  # small-loop(dims: weight rank): byte extent validation
-            n *= _integer(dims[k], "dimension", 1)
-        offset = Int(py=value[2]) + begin
-        if end - begin != n * size or Int(py=value[2]) + end > len(view):
-            raise Error("ValueError: safetensors tensor extent disagrees with shape or file length: " + String(name))
-    elif String(py_type(value).__module__).startswith("torch"):
+    if String(py_type(value).__module__).startswith("torch"):
         var metadata = native_torch_metadata(value)
         var dt = _dtype(String(metadata[0]))
         dtype = dt[0]
@@ -187,16 +100,17 @@ def ops_weights_native_py[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
     if not path and (not Bool(py=py_call(b.hasattr, obj, "keys")) or not Bool(py=py_call(b.hasattr, obj, "__getitem__"))):
         raise Error("TypeError: source='torch' takes a mapping of names to tensors")
-    var owners = Python.list()
-    var tensor_owners = Python.list()
-    var values = _checkpoint(obj, owners) if path else obj
-    var known = py_call(b.set, values.keys())
     var requested = py_call(b.list, names)
     if len(requested) == 0:
         raise Error("ValueError: names must hold at least one (handle, name) pair")
+    var known = py_call(b.set, obj.keys()) if not path else PythonObject(None)
     var records = Python.list()
     var keys = Python.list()
     var handles = Python.list()
+    var typed_handles = List[Int]()
+    var typed_names = List[String]()
+    var typed_layouts = List[Int]()
+    var tensor_owners = Python.list()
     var scalar_owners = List[ProgramInput]()
     for k in range(len(requested)):  # driver-loop: over requested named tensors
         var item = requested[k]
@@ -210,18 +124,26 @@ def ops_weights_native_py[E: Exec & Movable & Deinitable, KIND: Int](
             if String(item[2]) != "transpose":
                 raise Error("ValueError: the third item of a names entry must be 'transpose'")
             layout = 3
+        _ = py_call(handles.append, handle)
+        if path:
+            # a path: the typed triple, for core
+            typed_handles.append(handle)
+            typed_names.append(String(py=item[1]))
+            typed_layouts.append(layout)
+            continue
         if not py_contains(known, item[1]):
             raise Error("ValueError: load_weights source has no tensor '" + String(item[1]) + "'")
         # A caller mapping may create a fresh tensor on lookup. Keep the
         # returned object, as well as the mapping, through native transfer.
-        var value = values[item[1]]
+        var value = obj[item[1]]
         _ = py_call(tensor_owners.append, value)
-        _ = py_call(records.extend, _record(item[1], handle, layout, value, path, scalar_owners))
+        _ = py_call(records.extend, _record(item[1], handle, layout, value, scalar_owners))
         _ = py_call(keys.append, item[1])
-        _ = py_call(handles.append, handle)
+    if path:
+        _ = weights_checkpoint_load[E, KIND](Int(py=sid), String(py=native_path(obj)), typed_handles, typed_names,
+                                             typed_layouts)
+        return handles
     _ = ops_load_weights_py[E, KIND](sid, records, keys)
-    _ = owners^
-    _ = values^
     _ = tensor_owners^
     _ = scalar_owners^
     return handles

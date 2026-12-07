@@ -364,6 +364,18 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
             raise Error("ValueError: " + name + " must be in [0, 2**64)")
         return UInt64(seed)
 
+    def texts(self, k: Int) -> List[String]:
+        """The items of a list-of-texts value (a TEXTS value: the C library decodes MOJOLEARN_VALUE_TEXTS into kind
+        TEXT with `texts`; one TEXT is a list of one item; anything else an empty list). Lane nn1b."""
+        if self.kind(k) != SCHEMA_VALUE_TEXT:
+            return List[String]()
+        ref v = _VP(unsafe_from_address=self.at)[k]
+        if len(v.texts) > 0:
+            return v.texts.copy()
+        var one = List[String]()
+        one.append(v.text.copy())
+        return one^
+
     def handle_of(self, k: Int) -> Int:
         """The state handle of an ESTIMATOR value (a Program, a BatchSource), 0 when none."""
         if self.kind(k) != SCHEMA_VALUE_ESTIMATOR:
@@ -397,6 +409,9 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
     var ranks: Int
     var shapes: Int
     var dtypes: Int
+    # lane nn1b: the caller's array names (`call.array_keys`, `const char *const *`) of a method whose block is named
+    # by the caller (load_weights' source='torch' mapping); 0 otherwise
+    var keys: Int
 
     def __init__(out self, arrays: Int, count: Int, ranks: Int, shapes: Int, dtypes: Int):
         self.arrays = arrays
@@ -404,6 +419,7 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         self.ranks = ranks
         self.shapes = shapes
         self.dtypes = dtypes
+        self.keys = 0
 
     def given(self, i: Int) -> Bool:
         return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[i] != 0
@@ -503,6 +519,11 @@ struct SessionSink(Movable):
     var value: Float64
     var out_state: Int
     var out_state_kind: Int
+    # lane nn1b: the second and later NEW states of one call (load_control's condition and otherwise): the address of
+    # `more_count` [kind, member handle] int64 pairs the member keeps alive past the call, 0 none (`call.out_states`,
+    # WIRING W1)
+    var more_states: Int
+    var more_count: Int
 
     def __init__(out self, dsts: Int, dst_count: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
                  results: Int):
@@ -515,6 +536,8 @@ struct SessionSink(Movable):
         self.value = 0.0
         self.out_state = 0
         self.out_state_kind = -1
+        self.more_states = 0
+        self.more_count = 0
 
     def dst(self, k: Int) -> Int:
         """The caller's dst k (0: not given)."""
