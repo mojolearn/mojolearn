@@ -269,6 +269,17 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var gate_up_grad: List[Float32]
     var down_grad: List[Float32]
     var y_scratch: List[Float32]
+    # lane nn-graph2: the assigned weights' extents (Python's `layer.router = a` takes any shape; the forward checks
+    # them: `_check`), and whether they are the block's (computed once per assignment, read once per call)
+    var r_dims: List[Int]
+    var gu_dims: List[Int]
+    var dn_dims: List[Int]
+    var m_shape_ok: Bool
+    # lane nn-graph2: a device forward's routing outputs stay session tensors (Python keeps them as device
+    # tensors): the session's address and the ids of logits, picks and weights; read back on an attribute read only
+    var routing_dev: Bool
+    var m_dev_session: Int
+    var m_dev_ids: List[Int]
     # ---- Embedding
     var e_v: Int
     var e_d: Int
@@ -364,6 +375,13 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.gate_up_grad = List[Float32]()
         self.down_grad = List[Float32]()
         self.y_scratch = List[Float32]()
+        self.r_dims = List[Int]()
+        self.gu_dims = List[Int]()
+        self.dn_dims = List[Int]()
+        self.m_shape_ok = True
+        self.routing_dev = False
+        self.m_dev_session = 0
+        self.m_dev_ids = List[Int]()
         self.e_v = 0
         self.e_d = 0
         self.e_pad = EMB_NO_PADDING_IDX
@@ -1506,9 +1524,44 @@ def nn_moe_new(w: _F64P, count: Int) raises -> NnGraphSlot:
         else:
             slot.down = values^
     slot.version = 3
+    slot.r_dims = _moe_expected(slot, 0)
+    slot.gu_dims = _moe_expected(slot, 1)
+    slot.dn_dims = _moe_expected(slot, 2)
+    slot.m_shape_ok = True
     slot.scalars = [Float64(slot.m_d), Float64(slot.m_f), Float64(slot.m_e), Float64(slot.m_k),
                     Float64(slot.m_norm)]
     return slot^
+
+
+def _moe_expected(slot: NnGraphSlot, index: Int) -> List[Int]:
+    """`_shapes(words, index)`: router (E, D), gate_up_proj (E, 2F, D), down_proj (E, D, F)."""
+    if index == 0:
+        return [slot.m_e, slot.m_d]
+    if index == 1:
+        return [slot.m_e, 2 * slot.m_f, slot.m_d]
+    return [slot.m_e, slot.m_d, slot.m_f]
+
+
+def _same_dims(a: List[Int], b: List[Int]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(rank)
+        if a[k] != b[k]:
+            return False
+    return True
+
+
+def _moe_shapes_ok(slot: NnGraphSlot) -> Bool:
+    """`_check`'s shape test of the three held weights against the block (once per assignment)."""
+    return (_same_dims(slot.r_dims, _moe_expected(slot, 0)) and _same_dims(slot.gu_dims, _moe_expected(slot, 1))
+            and _same_dims(slot.dn_dims, _moe_expected(slot, 2)))
+
+
+def _moe_check(slot: _SlotP) raises:
+    """`_check` at the forward / backward (bindings/sequence_moe_native_door.mojo :229-231): Python checks the
+    weights' shapes when they are used, not when they are assigned. One Bool read per call."""
+    if not slot[].m_shape_ok:
+        raise Error("ValueError: MoEBlock weight shape does not match the block")
 
 
 def _moe_weights(slot: _SlotP, entry: XseqNeuralEntry) raises -> Int:
@@ -1565,10 +1618,12 @@ def _moe_routing_sized(slot: _SlotP, t: Int):
         slot[].routing = List[Float32](length=max(t * k, 1), fill=0)
     slot[].m_t = t
     slot[].has_sel_i64 = False
+    slot[].routing_dev = False
 
 
 def _moe_forward(slot: _SlotP, call: _CallP) raises:
     """forward(x) (`_run`, host arrays): y, and the routing outputs kept."""
+    _moe_check(slot)
     ref x = call[].x
     if not x.dense_host(MEMBER_F32):
         raise Error("TypeError: sequence layer: float64 is refused; pass float32")
@@ -1592,6 +1647,7 @@ def _moe_forward(slot: _SlotP, call: _CallP) raises:
 
 def _moe_backward(slot: _SlotP, call: _CallP) raises:
     """backward(x, dy) (`_run` backward, host arrays): dx, the three weight gradients and the routing outputs."""
+    _moe_check(slot)
     var xa = nn_array(call, 0)
     var da = nn_array(call, 1)
     if not xa.given() or not da.given():
@@ -1631,20 +1687,20 @@ def _moe_backward(slot: _SlotP, call: _CallP) raises:
     nn_out_finish(call, dx^, "backward", rows, slot[].m_d)
 
 
-def _moe_take(slot: _SlotP, call: _CallP, i: Int, index: Int, name: String, mut pending: List[Float32]) raises:
-    """One weight given by name: any real dtype cast to float32 (the door's MoEBuffer(copy=True)), its shape
-    checked (`_check`'s words)."""
+def _moe_take(slot: _SlotP, call: _CallP, i: Int, index: Int, name: String, mut pending: List[Float32],
+              mut dims: List[Int], check: Bool) raises:
+    """One weight given by name: any real dtype cast to float32 (the door's MoEBuffer(copy=True)), its extents kept.
+    `check` (load_state_dict, the door's `_load`): the exact shape checked here in its words; an attribute assignment
+    (`seqmoe_setattr`) takes any shape and the forward checks it (`_moe_check`, lane nn-graph2)."""
     var a = nn_array(call, i)
     var scratch = List[Float32]()
     var address = nn_real_to_f32(a, scratch, "sequence layer input", False)
-    var shape = _moe_shape(slot[], index)
-    var rank_ok = a.rank == (2 if index == 0 else 3)
-    var size_ok = len(a.dims) > 0 and a.dims[0] == shape[0] and a.count == shape[0] * shape[1]
-    if not rank_ok or not size_ok:
+    if check and not _same_dims(a.dims, _moe_expected(slot[], index)):
         raise Error("ValueError: MoEBlock: " + name + " has the wrong shape")
     pending = List[Float32](length=max(a.count, 1), fill=0)
     if a.count > 0:
         unsafe_memcpy(dest=pending.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=a.count)
+    dims = a.dims.copy()
 
 
 def _moe_set(slot: _SlotP, call: _CallP, require_all: Bool) raises:
@@ -1659,24 +1715,42 @@ def _moe_set(slot: _SlotP, call: _CallP, require_all: Bool) raises:
             if key == names[j]:
                 at[j] = i
     var pending = List[List[Float32]]()
+    var pending_dims = List[List[Int]]()
     for j in range(3):  # driver-loop: over the three weights (checked before any is published)
         var values = List[Float32]()
+        var dims = List[Int]()
         if at[j] < 0:
             if require_all:
                 raise Error("KeyError: '" + names[j] + "'")
         else:
-            _moe_take(slot, call, at[j], j, names[j], values)
+            _moe_take(slot, call, at[j], j, names[j], values, dims, require_all)
         pending.append(values^)
+        pending_dims.append(dims^)
     for j in range(3):  # driver-loop: over the three weights
         if at[j] < 0:
             continue
         if j == 0:
             swap(slot[].router, pending[j])
+            swap(slot[].r_dims, pending_dims[j])
         elif j == 1:
             swap(slot[].gate_up, pending[j])
+            swap(slot[].gu_dims, pending_dims[j])
         else:
             swap(slot[].down, pending[j])
+            swap(slot[].dn_dims, pending_dims[j])
         slot[].version += 1
+    slot[].m_shape_ok = _moe_shapes_ok(slot[])
+
+
+def _held_rows_cols(dims: List[Int]) -> Tuple[Int, Int]:
+    """A held weight's (rows, columns of the flattened trailing axes): the array as assigned (any shape)."""
+    if len(dims) == 0:
+        return (1, 1)
+    var rows = dims[0]
+    var cols = 1
+    for k in range(1, len(dims)):  # small-loop(rank)
+        cols *= dims[k]
+    return (rows, cols)
 
 
 def _moe_export(slot: _SlotP, call: _CallP) raises:
@@ -1703,11 +1777,14 @@ def _moe_export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_F0:
-        call[].dst = MemberMatrix(Int(slot[].router.unsafe_ptr()), r[0], r[1])
+        var held = _held_rows_cols(slot[].r_dims)
+        call[].dst = MemberMatrix(Int(slot[].router.unsafe_ptr()), held[0], held[1])
     elif block == _BLOCK_F0 + 1:
-        call[].dst = MemberMatrix(Int(slot[].gate_up.unsafe_ptr()), g[0], g[1])
+        var held = _held_rows_cols(slot[].gu_dims)
+        call[].dst = MemberMatrix(Int(slot[].gate_up.unsafe_ptr()), held[0], held[1])
     elif block == _BLOCK_F0 + 2:
-        call[].dst = MemberMatrix(Int(slot[].down.unsafe_ptr()), dn[0], dn[1])
+        var held = _held_rows_cols(slot[].dn_dims)
+        call[].dst = MemberMatrix(Int(slot[].down.unsafe_ptr()), held[0], held[1])
     elif block == _BLOCK_F0 + 3:
         call[].dst = MemberMatrix(Int(slot[].logits.unsafe_ptr()), t, slot[].m_e)
     elif block == _BLOCK_F0 + 4:
