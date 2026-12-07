@@ -1580,9 +1580,12 @@ def function_cases_go(manifest, function_vars, function_conformance):
                 continue
         out += ["\t// LEFT: %s: %s" % (p, " ".join(str(why).split())) for p, why in left]
         inline = ", ".join(kept)
-        out.append("\t{path: %s, fn: %s, requiredArrays: %d, unknownKeyword: %s, refusal: %s, "
+        # lane AUDIT-ADAPTERS2: the entry's "twice" false (a process-state function: set_numeric_profile answers the
+        # default it replaces) is `once: true`, and replayFunctionCase calls it once; the zero value keeps two calls
+        once = "" if c.get("twice", True) else "once: true, "
+        out.append("\t{path: %s, fn: %s, requiredArrays: %d, unknownKeyword: %s, refusal: %s, %s"
                    "cases: []functionInlineCase{%s}}," % (go_str(path), function_vars[path], required,
-                                                         go_str(c.get("unknown_keyword", "")), refusal, inline))
+                                                         go_str(c.get("unknown_keyword", "")), refusal, once, inline))
     return out
 
 

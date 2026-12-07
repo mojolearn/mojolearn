@@ -85,6 +85,9 @@ type functionCase struct {
 	requiredArrays int
 	unknownKeyword string
 	refusal        *conformanceRefusal
+	// once: the entry's "twice" is false (a process-state function: set_numeric_profile answers the default it
+	// replaces, activity_begin / _end start and read one record): its case is called once, never compared twice
+	once           bool
 	cases          []functionInlineCase
 }
 
@@ -790,9 +793,12 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 	if err != nil {
 		t.Fatalf("%s (%s): refused: %v", fc.path, ic.source, err)
 	}
-	again, err := fc.fn.call(ic.arrays, ic.values)
-	if err != nil {
-		t.Fatalf("%s (%s): the second call refused: %v", fc.path, ic.source, err)
+	var again Outputs
+	if !fc.once {
+		again, err = fc.fn.call(ic.arrays, ic.values)
+		if err != nil {
+			t.Fatalf("%s (%s): the second call refused: %v", fc.path, ic.source, err)
+		}
 	}
 	for _, x := range ic.expect {
 		o, found := out.Get(x.name)
@@ -836,6 +842,9 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 				t.Errorf("%s %s[%d] = %.17g, expected %.17g (tolerance %g; %s)", fc.path, x.name, i, got[i], want,
 					x.tolerance, ic.source)
 			}
+		}
+		if fc.once {
+			continue
 		}
 		got2, _ := outputFloats(t, again, x.name)
 		if len(got2) != len(got) {
