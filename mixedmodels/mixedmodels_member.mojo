@@ -541,10 +541,11 @@ def _set_groups(slot: _SlotPtr, mut groups: _Groups):
     slot[].dtypes[MM_B_GROUPS] = groups.dtype
 
 
-def _coefs(slot: _SlotPtr, params: List[Float64], cov: List[Float64], p: Int):
-    """params, bse, tvalues, pvalues and cov_params_default (the doors' PACK: mixedmodels/results.mojo)."""
+def _coefs(slot: _SlotPtr, var params: List[Float64], var cov: List[Float64], p: Int):
+    """params, bse, tvalues, pvalues and cov_params_default (the doors' PACK: mixedmodels/results.mojo). The fit's
+    own params and covariance are MOVED in (lane care-survival: both were copied; the callers read neither after)."""
     var table = mm_coef_table(params, cov, p)
-    _set(slot, MM_B_PARAMS, params.copy(), 1, p)
+    _set(slot, MM_B_PARAMS, params^, 1, p)
     var bse = List[Float64]()
     swap(bse, table.bse)  # moved out, not copied
     _set(slot, MM_B_BSE, bse^, 1, p)
@@ -554,7 +555,7 @@ def _coefs(slot: _SlotPtr, params: List[Float64], cov: List[Float64], p: Int):
     var pvalues = List[Float64]()
     swap(pvalues, table.pvalues)  # moved out, not copied
     _set(slot, MM_B_PVALUES, pvalues^, 1, p)
-    _set(slot, MM_B_COV, cov.copy(), p, p)
+    _set(slot, MM_B_COV, cov^, p, p)
 
 
 # ---------------------------------------------------------------- GEE.fit
@@ -674,7 +675,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     # PACK's words (:184-202): the covariance cov_type chose, both covariances, the scalars
     _empty_blocks(slot)
     var chosen = cov_robust.copy() if cov_type == MM_COV_ROBUST else cov_naive.copy()
-    _coefs(slot, params, chosen, p)
+    _coefs(slot, params^, chosen^, p)
     _set(slot, MM_B_COV_ROBUST, cov_robust^, p, p)
     _set(slot, MM_B_COV_NAIVE, cov_naive^, p, p)
     _set(slot, MM_B_FITTED, mu^, 1, n)
@@ -804,7 +805,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     _ = len(groups.codes)
     # PACK's words
     _empty_blocks(slot)
-    _coefs(slot, fe, cov_fe, p)
+    _coefs(slot, fe^, cov_fe^, p)
     _set(slot, MM_B_COV_RE, cov_re^, q, q)
     re.resize(g_count * q, 0.0)
     _set(slot, MM_B_RE, re^, g_count, q)
