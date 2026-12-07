@@ -21,7 +21,12 @@
  *                    label outside the classes is refused (bindings/xseq_neural_native_door.mojo:522, NumPy's repr).
  *   LSTMClassifier   12 sequences of 3 steps of 1 feature (the conformance replay's form): partial_fit on labels twice
  *                    (the first call's labels fix classes_), then a label outside them refused (the same words);
- *                    class_weight='balanced' fits; a dict class_weight is refused on the C path in words.
+ *                    class_weight='balanced' fits; a dict class_weight (lane mlpseq, 2026-12-07): all-one fits as
+ *                    None, the 'balanced' ratios as 'balanced' (digests), keys are labels (3 / 7) by fit and by two
+ *                    partial_fit calls, an absent key with a class left unweighted is scikit-learn's refusal.
+ *                    output='sequence' (lane mlpseq): one label per step, predict n x T, score = the accuracy over
+ *                    every step (unweighted: hits / (n T) exactly; one weight per sequence), a y of one label per
+ *                    sequence NumPy's reshape refusal.
  *   LSTMRegressor    optimizer_options={'weight_decay': 0.1} fits; {'foo': 1} refused in the door's words
  *                    (bindings/xseq_neural_native_door.mojo:178); output='sequence' with y one row per step: the
  *                    two-call sizing answers 3 columns (T x 1) and predict fills 12 x 3 finite values; its score is
@@ -231,21 +236,152 @@ static void p3ms_rnn_classifier_case(void) {
     OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels, steps, 0,
                 NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
-    /* a dict class_weight: refused on the C path in words (core/member_schema.mojo _unserved_text) */
+}
+
+/* the fitted digest of `state` (core/member_digest.mojo: the core's one rule) into `buf` (80 bytes) */
+static void p3ms_digest(int64_t family, int64_t state, char *buf) {
+    int64_t len = 0;
+    OK(mojolearn_member_digest(family, state, buf, 80, &len));
+    CHECK(len == 64, "digest of %lld bytes", (long long)len);
+}
+
+/* LSTMClassifier(max_epochs=2, random_state=0[, class_weight=<cw>]) fitted (or partial_fit twice with `partial`) on
+ * int32 LABELS y; its digest into `digest`. `cw`: NULL none, "balanced", or a dict of `n_keys` numeric keys then
+ * their weights (MOJOLEARN_VALUE_DICT: integers the key count, tuples keys then values). */
+static void p3ms_cw_fit(const int32_t *y, const char *cw, int64_t n_keys, const double *dict, int partial,
+                        char *digest) {
+    const char *est = "LSTMClassifier";
+    const int64_t steps = MOJOLEARN_X_STEPS(P3MS_D);
+    const char *k[3] = {"max_epochs", "random_state", "class_weight"};
+    int64_t kk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, dict ? MOJOLEARN_VALUE_DICT : MOJOLEARN_VALUE_TEXT};
+    double nn[3] = {2, 0, 0};
+    int64_t ii[3] = {2, 0, n_keys};
+    const char *tx[3] = {NULL, NULL, dict ? NULL : cw};
+    const double *tt[3] = {NULL, NULL, dict};
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(est, (cw || dict) ? 3 : 2, k, kk, nn, ii, tx, tt, &family, &state));
+    for (int call = 0; call < (partial ? 2 : 1); call++)
+        OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL,
+                    MOJOLEARN_CLASSES_LABELS, (partial ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, NULL, NULL,
+                    NULL, NULL, NULL));
+    p3ms_digest(family, state, digest);
+    OK(mojolearn_member_free(family, state));
+}
+
+/* class_weight={label: weight} of the recurrent classifiers (lane mlpseq, 2026-12-07; was refused on the C path). The
+ * expectations are the door's own rule (bindings/xseq_neural_native_door.mojo `_rnn_class_weights` :417-450): a dict
+ * whose weights are all exactly 1 is the door's None (`class_weight_plan`'s all-one: no weights), so it fits as no
+ * class_weight; a dict holding the 'balanced' ratios n / (k count_c) fits as 'balanced' (the same float64 ratios, the
+ * same float32 narrowing); keys are LABELS, matched to the fit's classes (labels 3 / 7 here, codes 0 / 1); a key naming
+ * no class while a class is left unweighted is scikit-learn's refusal (sklearn/utils/class_weight.py:114-120). */
+static void p3ms_rnn_class_weight_dict_case(void) {
+    char a[80], b[80];
+    /* all-one dict == no class_weight, on the fixture's codes as labels */
+    const double ones[4] = {0, 1, 1.0, 1.0};
+    p3ms_cw_fit(MOJOLEARN_CONFORMANCE_Y_CODES, NULL, 0, NULL, 0, a);
+    p3ms_cw_fit(MOJOLEARN_CONFORMANCE_Y_CODES, NULL, 2, ones, 0, b);
+    CHECK(strcmp(a, b) == 0, "LSTMClassifier(class_weight={0: 1, 1: 1}) fits as class_weight=None: %s / %s", a, b);
+    /* nine of class 0, three of class 1: 'balanced' is {0: 12 / 18, 1: 12 / 6} */
+    int32_t skew[P3MS_N];
+    for (int i = 0; i < P3MS_N; i++) skew[i] = i < 9 ? 0 : 1;
+    const double ratios[4] = {0, 1, 12.0 / 18.0, 12.0 / 6.0};
+    p3ms_cw_fit(skew, "balanced", 0, NULL, 0, a);
+    p3ms_cw_fit(skew, NULL, 2, ratios, 0, b);
+    CHECK(strcmp(a, b) == 0, "LSTMClassifier(class_weight={0: 2/3, 1: 2}) fits as 'balanced': %s / %s", a, b);
+    /* LABELS 3 and 7: the keys name labels, never codes; all-one again == None, by fit and by two partial_fit calls (a
+     * later partial_fit matches the keys to the FIRST call's classes, kept in the state's record) */
+    int32_t y37[P3MS_N];
+    for (int i = 0; i < P3MS_N; i++) y37[i] = MOJOLEARN_CONFORMANCE_Y_CODES[i] ? 7 : 3;
+    const double ones37[4] = {3, 7, 1.0, 1.0};
+    p3ms_cw_fit(y37, NULL, 0, NULL, 0, a);
+    p3ms_cw_fit(y37, NULL, 2, ones37, 0, b);
+    CHECK(strcmp(a, b) == 0, "LSTMClassifier(class_weight={3: 1, 7: 1}) on labels 3 / 7 fits as None: %s / %s", a, b);
+    p3ms_cw_fit(y37, NULL, 0, NULL, 1, a);
+    p3ms_cw_fit(y37, NULL, 2, ones37, 1, b);
+    CHECK(strcmp(a, b) == 0, "two partial_fit calls of LSTMClassifier(class_weight={3: 1, 7: 1}) as None: %s / %s",
+          a, b);
+    const double weighted37[4] = {3, 7, 1.0, 3.0};
+    p3ms_cw_fit(y37, NULL, 2, weighted37, 1, b);
+    CHECK(strcmp(a, b) != 0, "LSTMClassifier(class_weight={3: 1, 7: 3}) must weigh the loss (digest unchanged)");
+    /* a key naming no class (5) while class 7 is left unweighted */
+    const char *est = "LSTMClassifier";
     const char *dk[1] = {"class_weight"};
     int64_t dkk[1] = {MOJOLEARN_VALUE_DICT};
     double dnn[1] = {0};
     int64_t dii[1] = {2};
-    const double dict[4] = {0, 1, 1.0, 2.0}; /* numeric keys 0, 1 then their weights */
-    const double *dtt[1] = {dict};
+    const double absent[4] = {3, 5, 1.0, 2.0};
+    const double *dtt[1] = {absent};
     const char *dtx[1] = {NULL};
-    int64_t refused = mojolearn_estimator_new_named(est, 1, dk, dkk, dnn, dii, dtx, dtt, &family, &state);
-    if (refused == 0) {
-        REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
-                         steps, 0, NULL, NULL, NULL, NULL, NULL, NULL), "LSTMClassifier(class_weight={0: 1, 1: 2}).fit");
-        OK(mojolearn_member_free(family, state));
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(est, 1, dk, dkk, dnn, dii, dtx, dtt, &family, &state));
+    REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y37, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL,
+                     MOJOLEARN_CLASSES_LABELS, MOJOLEARN_X_STEPS(P3MS_D), 0, NULL, NULL, NULL, NULL, NULL, NULL),
+            "LSTMClassifier(class_weight={3: 1, 5: 2}).fit on labels 3 / 7");
+    CHECK(strstr(last_error(), "The classes, [7], are not in class_weight") != NULL, "refusal text: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+}
+
+/* LSTMClassifier(output='sequence'): one label per step (12 sequences x 3 steps), fit on labels, predict n x T codes,
+ * and score = Python's accuracy over every step (bindings/xseq_neural_native_door.mojo xseq_rnn_sequence_score: the
+ * prediction and y flattened to n T rows, the steps' weights; lane mlpseq: the composed score sized the prediction
+ * n x 1 and the member refused it). The expectation is the accuracy of the case's own prediction, counted here. */
+static void p3ms_rnn_classifier_sequence_case(void) {
+    const char *est = "LSTMClassifier";
+    const int64_t steps = MOJOLEARN_X_STEPS(P3MS_D);
+    const char *sk[3] = {"max_epochs", "random_state", "output"};
+    int64_t skk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+    double snn[3] = {2, 0, 0};
+    int64_t sii[3] = {2, 0, 0};
+    const char *stx[3] = {NULL, NULL, "sequence"};
+    int64_t family = -1;
+    int64_t state = p3ms_rnn(est, 3, sk, skk, snn, sii, stx, &family);
+    enum { NT = P3MS_N * P3MS_D };
+    int32_t y_seq[NT];
+    for (int i = 0; i < NT; i++) y_seq[i] = (MOJOLEARN_CONFORMANCE_X[i] > 0.5f) ? 1 : 0;
+    y_seq[0] = 0;
+    y_seq[1] = 1; /* both labels present whatever the fixture's values */
+    OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y_seq, NT, 1, MOJOLEARN_DTYPE_I32, NULL,
+                MOJOLEARN_CLASSES_LABELS, steps, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    int64_t out_rows = 0, out_cols = 0, out_dtype = -1;
+    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, P3MS_N, P3MS_D, 0, &out_rows, &out_cols,
+                                &out_dtype));
+    CHECK(out_rows == P3MS_N && out_cols == P3MS_D, "%s(output='sequence') predict sized %lld x %lld, want %d x %d",
+          est, (long long)out_rows, (long long)out_cols, P3MS_N, P3MS_D);
+    int32_t pred[NT];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, P3MS_N, P3MS_D, MOJOLEARN_DTYPE_I32,
+                             steps, NULL));
+    int hits = 0, labelled = 1;
+    for (int i = 0; i < NT; i++) {
+        labelled = labelled && (pred[i] == 0 || pred[i] == 1);
+        hits += pred[i] == y_seq[i];
     }
-    P3MS_EXPECT_PREFIX("NotImplementedError: mojolearn core C API: class_weight=");
+    CHECK(labelled, "%s(output='sequence') predicts labels 0 / 1 at every step", est);
+    double value = NAN;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                             MOJOLEARN_DTYPE_F32, y_seq, NT, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 0, NULL, 0, 0, 0, steps,
+                             &value));
+    CHECK(value == (double)hits / (double)NT, "%s(output='sequence').score = %.17g, want %d / %d", est, value, hits,
+          (int)NT);
+    /* one weight per sequence: each sequence's steps weigh it (xseq_run_step_weights without lengths) */
+    float w[P3MS_N];
+    double wh = 0.0, wt = 0.0;
+    for (int i = 0; i < P3MS_N; i++) w[i] = (float)(1 + i % 3);
+    for (int i = 0; i < NT; i++) {
+        wt += (double)w[i / P3MS_D];
+        wh += pred[i] == y_seq[i] ? (double)w[i / P3MS_D] : 0.0;
+    }
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                             MOJOLEARN_DTYPE_F32, y_seq, NT, 1, MOJOLEARN_DTYPE_I32, w, P3MS_N, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, steps, &value));
+    CHECK(fabs(value - wh / wt) <= 1e-12, "%s(output='sequence') weighted score = %.17g, want %.17g", est, value,
+          wh / wt);
+    /* a y of one label per sequence: NumPy's reshape refusal, as the regressor's */
+    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, P3MS_N, 1, MOJOLEARN_DTYPE_I32,
+                                  NULL, 0, 0, NULL, 0, 0, 0, steps, &value), "per-step score with one y per sequence");
+    EXPECT_TEXT("ValueError: cannot reshape array of size 12 into shape (36,)");
+    OK(mojolearn_member_free(family, state));
 }
 
 static void p3ms_rnn_regressor_case(void) {
@@ -378,6 +514,8 @@ static void smoke_p3mlpseq(void) {
     p3ms_mlp_regressor_case();
     p3ms_mlp_classifier_case();
     p3ms_rnn_classifier_case();
+    p3ms_rnn_class_weight_dict_case();
+    p3ms_rnn_classifier_sequence_case();
     p3ms_rnn_regressor_case();
     p3ms_gru_case();
     p3ms_cnn_case();
