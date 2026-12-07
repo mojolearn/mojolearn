@@ -152,6 +152,24 @@ def meta_fitted_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state
             # a derived publication block this member's IMPORT does not take (module note): passed over
 
 
+def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """(lane lack-a3) A NEW C state of schema estimator `index` made by name with `keys` / `values` and minted (no fit:
+    a specification such as a search's scorer_, a make_scorer state); its handle, which the CALLER OWNS. On a refused
+    mint the state is freed. Once per handle read."""
+    var made = member_host_new_named(index, keys, values)
+    var kept = MemberSchemaRecord()
+    swap(kept, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+
+
 def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
                       labels: List[MemberLabels]) raises -> Int:
     """A NEW C state of schema estimator `index` made by name with `keys` / `values`, the fitted nested state
