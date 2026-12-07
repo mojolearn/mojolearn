@@ -29,7 +29,7 @@ from core.member_abi import (
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT, SCHEMA_NAMES_MASKED,
-    SCHEMA_NAMES_TREES_EMBEDDING,
+    SCHEMA_NAMES_TREES_EMBEDDING, SCHEMA_NAMES_VOTING, SCHEMA_HANDLE_DROP, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
@@ -85,6 +85,8 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
         return _masked_names(plan, record, state, e, method, keys, values)
     if m.names_rule == SCHEMA_NAMES_TREES_EMBEDDING:
         return _trees_embedding_names(plan, record, state, e, method, keys, values)
+    if m.names_rule == SCHEMA_NAMES_VOTING:
+        return _voting_names(plan, record, state, e, method, keys, values)
     var count = 1
     if m.names_axis != MEMBER_NAMES_AXIS_ONE:
         if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
@@ -267,4 +269,38 @@ def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: 
         if column >= width or trees == 0:
             raise Error("ValueError: the fitted leaf numbering does not match n_output_features_")
         out[column] = "randomtreesembedding_" + String(tree) + "_" + String(g - Int(bases[tree]))
+    return _shown(out)
+
+
+def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, method: Int,
+                  keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
+    """VOTING (`_voting`, bindings/feature_names_pack.mojo:537): `<class name lower>_<estimator name>` for each
+    estimator of `estimators` that is not 'drop' (its names are the ESTIMATOR_LIST value's `keys`, a 'drop' entry
+    the handle SCHEMA_HANDLE_DROP), or, for VotingClassifier(voting='soft'), `<...>_<name><k>` for each fitted class
+    k (transform flattens every member's probabilities). input_features is checked, not used."""
+    _ = _input_names(plan, record, state, e, method, keys, values, False)
+    var base = e.name.lower()
+    var at = -1
+    var soft = False
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
+        if record.keys[k] == "estimators":
+            at = k
+        elif record.keys[k] == "voting":
+            ref v = record.values[k]
+            soft = (v.text == "soft") if v.kind == SCHEMA_VALUE_TEXT else v.number == 1.0
+    if at < 0:
+        raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
+    ref members = record.values[at]
+    var classes = 0
+    if soft and e.role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        classes = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[2]
+    var out = List[String]()
+    for i in range(len(members.keys)):  # driver-loop: over the ensemble's members (model structure), once per call
+        if i < len(members.handles) and members.handles[i] == Int64(SCHEMA_HANDLE_DROP):
+            continue
+        if classes == 0:
+            out.append(base + "_" + members.keys[i])
+        else:
+            for c in range(classes):  # small-loop(the fitted classes)
+                out.append(base + "_" + members.keys[i] + String(c))
     return _shown(out)

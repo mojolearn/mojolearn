@@ -169,6 +169,7 @@ comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 #: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
 comptime SCHEMA_NAMES_PREFIXED = 1
 comptime SCHEMA_NAMES_MASKED = 2
+comptime SCHEMA_NAMES_VOTING = 9
 comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
 
 #: The role of an estimator (SchemaEstimator.role; C23).
