@@ -2270,6 +2270,17 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     return made^
 
 
+def member_host_new_words(index: Int, var words: List[Float64]) raises -> MemberNamed:
+    """A state of schema estimator `index` made from its NEW words as they are, with no named values (lane lack-a2:
+    a model file's saved kernel as a GP kernel SPECIFICATION state, core/archive_member_gp.mojo, the form
+    `member_host_attribute_state` makes kernel_ in): this library's route for the estimator's family and kind, NEW,
+    the record. Once per load."""
+    ref made_e = schema_estimator_ref(index)[]
+    var new_plan = member_route(made_e.family, made_e.kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
+    return _new_made(index, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)
+
+
 # lane CAPI-STATE: `member_host_release` (forget a state's fit at an IMPORT) and `member_host_free` (forget its labels
 # and schema record at FREE) are gone with the stores they wrote: the owner's record forgets its fit
 # (`MemberSchemaRecord.forget_fit`) and goes with the state (the table entry's release, the Mojo value's end).
