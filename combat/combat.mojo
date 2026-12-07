@@ -307,8 +307,8 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
             var row = tp + i * c
             for f in range(d):  # the features, in table order: the exact widening of each float32
                 yp[i * d + f] = dw(Float64(row[feat[f]]))
-            for k in range(q):  # the row's design words start at 0
-                dp_[i * q + k] = dw(0.0)
+            # the row's design words are 0 already: `out.design` is made zero-filled above and dw(0.0) is the word 0
+            # (care-signal: a second pass of q stores a row removed)
             var j = _find(blp, b, 0, Float64(row[batch_col]))
             if j < 0:
                 bdp[0] = i
