@@ -416,6 +416,20 @@ def _literal(node):
         return _NO_LITERAL
 
 
+def only_refuses(fn):
+    """True for a def whose whole body (its docstring aside) is one `raise AttributeError(...)`: a method the class
+    does not have, as Python answers it (lane lack-a: the classifiers' `available_if` fit_transform,
+    bindings/mojolearn/_prep_classify.py:142-144, raises "object has no attribute 'fit_transform'" on every class
+    without `transform`, so QuadraticDiscriminantAnalysis has no fit_transform to serve)."""
+    body = [s for s in fn.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                                       and isinstance(s.value.value, str))]
+    if len(body) != 1 or not isinstance(body[0], ast.Raise) or body[0].exc is None:
+        return False
+    exc = body[0].exc
+    callee = exc.func if isinstance(exc, ast.Call) else exc
+    return isinstance(callee, ast.Name) and callee.id == "AttributeError"
+
+
 def class_surface(source, rel, node, depth=0, seen=None):
     """(params, methods, attributes, bases not read, {method: its arguments}, {param: (default, positional?)}) of an
     old class, through the bases the package defines."""
@@ -428,7 +442,7 @@ def class_surface(source, rel, node, depth=0, seen=None):
             attrs |= self_attributes(item)
             if item.name == "__init__":
                 init = item
-            elif not item.name.startswith("_"):
+            elif not item.name.startswith("_") and not only_refuses(item):
                 if decorated_property(item):
                     attrs.add(item.name)
                 else:

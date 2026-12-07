@@ -297,7 +297,10 @@
             "y:labels[n]"
           ],
           "output": "F64"
-        }
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "_max_components", "axis": 0},
+         "note": "lane lack-a, decision (a): the core's names form (op NAMES, no member call): `lineardiscriminantanalysis<i>` for i below _max_components (bindings/mojolearn/_prep_classify.py:524 names_rule(PREFIXED, \"_max_components\", 0); bindings/feature_names_pack.mojo `_prefixed`); input_features is checked against n_features_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {
@@ -375,7 +378,8 @@
           "dtype": "I64",
           "doc": "Number of columns seen in fit."
         },
-        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"},
+        {"name": "_max_components", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of output columns of transform (scikit-learn's private _max_components).", "note": "lane lack-a: word 3 of the member's SCALARS block (core/discriminant_member.mojo:55, :452: min(classes - 1, features) or n_components, every solver), the value the Python door keeps as `_max_components` (bindings/member_discriminant_boundary_door.mojo:275) and its get_feature_names_out counts (bindings/mojolearn/_prep_classify.py:524). Private in Python, as in scikit-learn: read by the core's names form below."}
       ]
     },
     {
