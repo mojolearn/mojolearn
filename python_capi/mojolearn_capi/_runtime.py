@@ -686,6 +686,25 @@ def _interface_in(obj, ai, accept, ndims, arg):
     return _In(data[0], rows, cols, word, obj, False, len(shape))
 
 
+def _dst_in(buf, arg):
+    """parity-par W-PAR3 (lane parity): a caller's `into=` buffer as a dst the core writes in place: by pointer only
+    (a numpy array or a buffer-protocol object, contiguous, writable, float32 / float64 / int32 / int64, rank 1 or 2);
+    anything that would need a copy is refused here, the one check the core cannot make (it sees an address, not
+    whether Python lets it be written). The core then checks its dtype and length in the door's words."""
+    accept = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
+    ai = getattr(buf, "__array_interface__", None)
+    if ai is not None:
+        found = _interface_in(buf, ai, accept, (1, 2), arg)
+        readonly = bool(isinstance(ai.get("data"), tuple) and ai["data"][1])
+    else:
+        found = _buffer_in(buf, accept, (1, 2), arg)
+        readonly = memoryview(buf).readonly
+    if found is None or readonly:
+        raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
+                         "place; this one would need a copy" % arg)
+    return found
+
+
 def _buffer_in(obj, accept, ndims, arg):
     """An object with the buffer protocol by pointer (no numpy), or a refusal in words."""
     try:
@@ -3358,7 +3377,7 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
-    def _admit(self, slot, values, defaults, specs, arrays=()):
+    def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -3377,10 +3396,10 @@ class _Estimator:
             key, vtype, reading = specs[k]
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep)
+        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, into=into)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
-                    keywords=None):
+                    keywords=None, into=None):
         """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
@@ -3393,7 +3412,10 @@ class _Estimator:
         specs = slot.out_specs
         dst_kinds = ("tensor", "int", "state")
         cells = {}
-        nd = len(specs) if any(s[1] in dst_kinds for s in specs) else 0
+        # parity-par W-PAR3 (lane parity): `into=` given, each output the manifest marks "dst" (out_specs item 7) is
+        # the caller's buffer, written in place by the core and absent from the RESULT; the call then returns `into`
+        given_dst = [k for k, s in enumerate(specs) if len(s) > 7 and s[7]] if into is not None else []
+        nd = len(specs) if (any(s[1] in dst_kinds for s in specs) or given_dst) else 0
         if nd:
             d_addr = (c_void_p * nd)()
             d_ranks = (c_int64 * nd)()
@@ -3408,6 +3430,16 @@ class _Estimator:
                     if s[1] == "state":
                         d_ranks[k] = 1
                         d_shapes[k] = ctypes.addressof(two)
+            for k in given_dst:
+                one = len(given_dst) == 1
+                buf = into if one else into[specs[k][0]]
+                a = _dst_in(buf, "into" if one else "into[%r]" % specs[k][0])
+                length = (c_int64 * 1)(a.rows * a.cols)
+                cells[k] = (a, length)
+                d_addr[k] = a.addr
+                d_ranks[k] = 1
+                d_shapes[k] = ctypes.addressof(length)
+                d_dtypes[k] = a.dtype & 255
             dst_args = (nd, ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes)
             dkeep = (d_addr, d_ranks, d_dtypes, d_shapes, two, cells)
         else:
@@ -3458,6 +3490,8 @@ class _Estimator:
         returns_self = False
         for k, s in enumerate(specs):
             name, kind, form, cls_name = s[0], s[1], s[2], s[3]
+            if k in given_dst:
+                continue  # parity-par W-PAR3: written into the caller's buffer
             if kind == "self":
                 returns_self = True
                 continue
@@ -3492,6 +3526,8 @@ class _Estimator:
                            else _nest_flat(v) if s[6] == "flat_dict" else v)
             else:
                 out.append(_decode_text(fields.get(name), form))
+        if given_dst:
+            return into  # Python's: the dict (export_raw) or the buffer (export_gradients, fold_export) it was given
         if not out:
             return self if returns_self else None
         return out[0] if len(out) == 1 else tuple(out)

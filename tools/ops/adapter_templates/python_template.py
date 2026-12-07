@@ -180,9 +180,10 @@ def out_specs(m):
     runtime's admit form. Lane wire-gen2: `named` (nn-cnn W3: the member names the RESULT fields: every field read)
     and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
     # (lane adapt2: "names_dict", lm3c 5: the fields as a dict in the order of this TEXT output's names)
+    # (parity-par W-PAR3, lane parity: item 7, the output is written into the caller's `into=` buffer when given)
     return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
                   bool(o.get("named")), m.get("python_result")
-                  if o.get("named") or m.get("python_result") == "names_dict" else None)
+                  if o.get("named") or m.get("python_result") == "names_dict" else None, bool(o.get("dst")))
                  for o in m.get("outputs") or ())
 
 
@@ -1313,8 +1314,13 @@ def block_method_lines(e, m):
     form = method_form(m)
     arr = "(%s%s)" % (", ".join(arrays), "," if len(arrays) == 1 else "") if not m.get("arrays_named") else arrays[0]
     if form == "admit":
-        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s)" % (slot, ", ".join(values), "," if len(values) == 1 else "",
-                                                           slot, slot, arr if arrays else "()")
+        # parity-par W-PAR3 (lane parity): an `into` keyword of a method with "dst" outputs is the caller's buffer
+        # (never packed as a value: its default object stands in the values, so nothing is sent for it)
+        into = "into" in values and any(o.get("dst") for o in m.get("outputs") or ())
+        shown = ["_D%s[%d]" % (slot, k) if (into and v == "into") else v for k, v in enumerate(values)]
+        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
+                                                             slot, slot, arr if arrays else "()",
+                                                             ", into=into" if into else "")
     elif form == "fit_arrays":
         call = "self._fit_arrays(%s, %s)" % (slot, arr)
     else:
