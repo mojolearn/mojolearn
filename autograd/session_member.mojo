@@ -985,7 +985,7 @@ def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
         if a.nil(2):
             # the default dt_limit=(0.0, float("inf")) (ops.py:862; a JSON default cannot hold inf)
             dt_lo = Float32(0)
-            dt_hi = Float32.MAX * Float32(2)
+            dt_hi = Float32(1.0) / Float32(0.0)  # float32 +inf (autograd/ops_frontend_impl.mojo clip_high_unbounded)
         else:
             dt_lo = Float32(a.real_item(2, 0, text))
             dt_hi = Float32(a.real_item(2, 1, text))
@@ -1611,7 +1611,8 @@ def batch_source_new_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     var batch = a.integer(1, "batch_size")
     var inputs = List[String]()
     if a.nil(2):
-        inputs = ["steps", "lengths"]  # the default inputs=("steps", "lengths") (ops.py:4479)
+        inputs.append(String("steps"))  # the default inputs=("steps", "lengths") (ops.py:4479)
+        inputs.append(String("lengths"))
     elif a.kind(2) == SCHEMA_VALUE_TEXT and len(finals[2].texts) > 0:
         for k in range(len(finals[2].texts)):  # small-loop(names: the requested fields)
             inputs.append(finals[2].texts[k].copy())
