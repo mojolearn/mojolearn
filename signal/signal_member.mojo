@@ -457,8 +457,10 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
         slot[].n = call[].x.rows
         slot[].d = call[].x.cols
         slot[].breakpoints = List[Int64]()
-    elif call[].block == SIGNAL_BLOCK_BREAKPOINTS and (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        # the breakpoints of the last predict (1 x count int64; empty before a predict), kept as [count, values...]
+    elif call[].block == SIGNAL_BLOCK_BREAKPOINTS:
+        # the breakpoints of the last predict (1 x count int64; empty before a predict), kept as [count, values...].
+        # The RESTORE walk imports this block LAST, so it arrives WITH MEMBER_IMPORT_DONE (capi/mojolearn_core.h "the
+        # last with MOJOLEARN_IMPORT_DONE"; care-signal: the branch required DONE clear and dropped the block)
         if not call[].x.dense_host(MEMBER_I64):
             raise Error("member ABI: the Pelt breakpoints block is dense host int64")
         var points = call[].x.rows * call[].x.cols
