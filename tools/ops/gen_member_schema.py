@@ -80,7 +80,11 @@ READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHE
          # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1): C52 a session-relative tensor id (or a list of them,
          # "list": true); nn3's named arrays delivered to a method's named array block at construction
          # ("delivered_by")
-         "tensor": "SCHEMA_TENSOR", "named_arrays": "SCHEMA_NAMED_ARRAYS"}
+         "tensor": "SCHEMA_TENSOR", "named_arrays": "SCHEMA_NAMED_ARRAYS",
+         # lane integ2 (nn2b2 W1): Python's `params` (an array or a list of arrays) the adapter KEEPS and hands to the
+         # hidden "delivered_by" method after NEW and as the leading INOUT arrays ("held": true) of every step; to the
+         # core the same reading as named_arrays (no value: refused by name)
+         "held_arrays": "SCHEMA_NAMED_ARRAYS"}
 READ_CODES = {"SCHEMA_IGNORED": 0, "SCHEMA_TRUTHY": 1, "SCHEMA_NUMBER": 2, "SCHEMA_ENUM": 3, "SCHEMA_MODE": 4,
               "SCHEMA_DEVICE": 5, "SCHEMA_REFUSE_UNLESS_DEFAULT": 6, "SCHEMA_MAX_LEAVES": 7, "SCHEMA_MAX_FEATURES": 8,
               "SCHEMA_NUMBERS": 9, "SCHEMA_NUMBER_LIST": 10, "SCHEMA_INT_LIST": 11, "SCHEMA_ARRAY": 12,
@@ -101,7 +105,7 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 "tensor": {"list", "what"},
                 # lane wire-gen (nn3): a dict of arrays given at construction, delivered to "delivered_by"'s named
                 # array block (the estimator's "construct_with" names the same method)
-                "named_arrays": {"delivered_by"},
+                "named_arrays": {"delivered_by"}, "held_arrays": {"delivered_by"},
                 "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
                 # (W2-GEN, p3-f2a S8 / V3 validation: a function's cv param refuses a specification of another role in
                 # the class's words: core/member_schema.mojo reads p.est_roles on a CV param; its handle travels by the
@@ -451,7 +455,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # (signature_problems)
                   "made_by",
                   # genfix: Python's __init__(self, **kw) storing every keyword (ModelPlan; signature_problems)
-                  "kwargs_init"}
+                  "kwargs_init",
+                  # lane integ2: COPY_KEYS (`expand_copies`, before the checks) and the defaults over copied params;
+                  # p1c2's cross_vendor trainer whose operations run on a GPU column only (manifest)
+                  "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
+                  "gpu_only_operations"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -501,6 +509,10 @@ PARAM_KEYS = {
     # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
     "keep",
     # lane wire-gen2 (nn2a W8, lack-a2 W14 / nn3b (2) are outputs' and attributes' keys: see their key sets)
+    # lane integ2: nn2b2 W2 (manifest only: Python's **kwargs keyword, a dict flattened into dotted keys, a list of
+    # dicts lifted into states of a class); lm2b GEN 3 (a dict form delivered to a method's named array block:
+    # "delivered_by", the one name nn3 and nn2b2 use too)
+    "python_kwargs", "python_dict_flatten", "python_dict_lift", "delivered_by",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -564,7 +576,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # `block.router = ...`)
                "python_property_setter", "python_attribute_setters",
                # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
-               "python_star"}
+               "python_star",
+               # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
+               # output builds, a property `del` resets
+               "python_hidden", "python_attributes_from", "python_property_deleter"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1059,7 +1074,7 @@ def kind_texts(p):
         return [""] * VALUE_KIND_COUNT
     elif p.get("type") == "tensor" and "kind_texts" not in p:
         return tensor_kind_texts(p)
-    elif p.get("type") == "named_arrays" and "kind_texts" not in p:
+    elif p.get("type") in ("named_arrays", "held_arrays") and "kind_texts" not in p:
         # lane wire-gen (nn3): the dict of arrays travels as the constructor's named ARRAY BLOCK (a C caller gives
         # it to the "delivered_by" method), never as a value: the reader refuses a value given by name in its own
         # words ("pass <p> as the array block of <method>"), so no kind text of the table's
@@ -1248,7 +1263,7 @@ def check_param(e, p, j, where, ctx):
             return
         for k, text in enumerate(texts):
             check_text(text, "%s kind_texts[%d]" % (where, k), e, kind_place)
-    elif t not in ("mode", "device", "param_grid", "tensor", "named_arrays"):
+    elif t not in ("mode", "device", "param_grid", "tensor", "named_arrays", "held_arrays"):
         # (lane wire-gen: a tensor param's texts are C52's, derived from "what"; a named_arrays param is no value)
         problem(where, "kind_texts is required (5 texts: int, float, bool, str, None)")
         return
@@ -1670,6 +1685,13 @@ def check_wave1_param(e, p, t, where, ctx):
                            "\"delivered_by\" names a method of %s declaring \"arrays\" (%s)" % (e.get("name"), names_m))
         elif e.get("construct_with") != p["delivered_by"]:
             problem(where, "the estimator's construct_with names the delivered_by method %r" % p["delivered_by"])
+    if t == "held_arrays":
+        # lane integ2 (nn2b2 W1): the arrays the adapter keeps, bound by the hidden "delivered_by" method after NEW
+        target = next((m for m in e.get("methods", []) if isinstance(m, dict)
+                       and m.get("name") == p.get("delivered_by")), None)
+        if ctx["method"] or target is None or "arrays" not in target or "pack" in p:
+            problem(where, "a held_arrays param is a constructor param (no pack) whose \"delivered_by\" names a method "
+                           "of %s declaring \"arrays\"" % e.get("name"))
     if "path" in p and (p["path"] not in PATH_CODES or "str" not in str(p.get("value", "")).split("|")):
         problem(where, "path is read / write / dir, on a param taking a str (C58)")
     if "keyword_only" in p and (p["keyword_only"] is not True or not ctx["method"]):
@@ -1681,14 +1703,43 @@ def check_wave1_param(e, p, t, where, ctx):
     # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
-    if "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
+    if "tuple_items" in p and isinstance(p["tuple_items"], list):
+        # lane integ2 (nn1b W4; one key, two forms): a list of tuples sent as TEXTS, each tuple's fields joined by
+        # "\x1f" (load_weights' names: (handle, name[, 'transpose'])); the item types, the last may end "?" (optional)
+        items = p["tuple_items"]
+        if (p.get("array_block") or not items or not all(isinstance(x, str) and x.rstrip("?") in ("int", "str", "float")
+                                                         for x in items)
+                or any(x.endswith("?") for x in items[:-1])):
+            problem(where, "tuple_items [item types] lists int / str / float, only the last may end \"?\" (a list "
+                           "of tuples sent as TEXTS joined by \\x1f)")
+    elif "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
         problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
+    # lane integ2 (nn2b2 W2; manifest only): a keyword Python takes through **kwargs; a dict value flattened into
+    # dotted keys (state dicts); a list of dicts lifted into states of this class (ParamGroup)
+    if "python_kwargs" in p and p["python_kwargs"] is not True:
+        problem(where, "python_kwargs takes true (Python takes it through **kwargs)")
+    if "python_dict_flatten" in p and (p["python_dict_flatten"] is not True
+                                       or "dict" not in str(p.get("value", "dict")).split("|") and t != "dict"):
+        problem(where, "python_dict_flatten takes true, on a param taking a dict")
+    if "python_dict_lift" in p and not (isinstance(p["python_dict_lift"], str)
+                                        and re.match(r"^[A-Z][A-Za-z0-9_]*$", p["python_dict_lift"])):
+        problem(where, "python_dict_lift names the class each dict of the list becomes (\"ParamGroup\")")
+    if "delivered_by" in p and t not in ("named_arrays", "held_arrays"):
+        # lane integ2 (lm2b GEN 3, ONE name with nn3's and nn2b2's): a dict form delivered to that method's named
+        # array block after NEW (the param sent as None)
+        target = next((m for m in e.get("methods", []) if isinstance(m, dict)
+                       and m.get("name") == p["delivered_by"]), None)
+        if ctx["method"] or target is None or not target.get("named") or "dict" not in str(p.get("value", "")):
+            problem(where, "delivered_by names a method of %s taking a named array block, on a constructor param whose "
+                           "value includes dict" % e.get("name"))
     if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
         problem(where, "keep takes false, on a param taking an array (the record keeps no copy: passed lent)")
 
 
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
-PASS3_PARAM_KEYS = {k for keys in READING_KEYS.values() for k in keys}
+PASS3_PARAM_KEYS = {k for keys in READING_KEYS.values() for k in keys} - {
+    # (lane integ2: "delivered_by" is also lm2b's dict form on another reading, checked in check_wave1_param)
+    "delivered_by"}
 #: the placeholders of a role / need refusal (lane R1 D3): the nested estimator's class name and its role word
 NESTED_PLACEHOLDERS = {"nested", "role"}
 
@@ -2262,7 +2313,10 @@ def check_method(e, m, where):
 ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "same_count_as", "shape", "note", "doc",
                      # lane wire-gen2 (contract A10.1): the array's extents, each a sum of products of integers and
                      # symbols (SchemaArray.shape; the nn3 fill evaluates them over its words)
-                     "extents"}
+                     "extents",
+                     # lane integ2 (nn2b2 W1 / W2; manifest only): the construction's held arrays (a held_arrays
+                     # param) passed as this array; a nested Python list the adapter flattens
+                     "held", "python_nested"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -2427,10 +2481,24 @@ def check_wave1_method(e, m, w):
         if not isinstance(pt, dict) or not all(isinstance(v, list) and v and all(x in own for x in v)
                                                for v in pt.values()):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
-    if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items"):
+    if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
-        problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"iter_values\" or "
-                   "\"iter_items\" (an iterator of the fields' values / (name, value) pairs)")
+        # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
+        # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
+        problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"flat_dict\" (dotted names "
+                   "nested), \"iter_values\" or \"iter_items\" (an iterator of the fields' values / (name, value) "
+                   "pairs)")
+    # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
+    # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
+    # called with None)
+    if "python_hidden" in m and m["python_hidden"] is not True:
+        problem(w, "python_hidden takes true (the adapter calls it; Python offers no such method)")
+    if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
+                                          or not all(isinstance(x, str) for x in m["python_attributes_from"])):
+        problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_property_deleter" in m and (m["python_property_deleter"] is not True
+                                           or "python_property_setter" not in m):
+        problem(w, "python_property_deleter takes true, beside python_property_setter (del calls it with None)")
     # lane wire-gen2 (nn-graph W5): the method behind a Python property / attribute assignment
     own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
     own_arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -3223,6 +3291,43 @@ def module_view():
     return types.SimpleNamespace(**globals())
 
 
+#: lane integ2 (nn2b2 W2 "same_*_as" + "param_defaults", p1c2 W-2 "methods_of"; ONE mechanism): an estimator that
+#: takes another estimator's entries of the same file: {key: the entries it copies}
+COPY_KEYS = {"same_methods_as": ("methods",), "same_params_as": ("params",), "same_attributes_as": ("attributes",),
+             "methods_of": ("methods", "attributes")}
+
+
+def expand_copies(doc, path):
+    """Each estimator of `doc` with a COPY_KEYS key gets the named estimator's (same file) entries where its own are
+    absent or empty, deep-copied; "param_defaults" {name: default} then sets those copied params' defaults (AdamW's
+    weight_decay 0.01 over Adam's params). Before the file's checks, so the copies are checked as the class's own."""
+    ests = [e for e in doc.get("estimators", []) if isinstance(e, dict)] if isinstance(doc, dict) else []
+    by_name = {e.get("name"): e for e in ests}
+    for _ in range(3):  # small-loop(a chain of copies: Adam copies SGD's methods, AdamW Adam's params)
+        for e in ests:
+            for key, fields in COPY_KEYS.items():
+                if key not in e:
+                    continue
+                src = by_name.get(e[key])
+                if src is None or src is e:
+                    problem("%s %s" % (path.name, e.get("name")), "%s names another estimator of this file" % key)
+                    continue
+                for f in fields:
+                    if not e.get(f) and src.get(f):
+                        e[f] = copy.deepcopy(src[f])
+    for e in ests:
+        if "param_defaults" not in e:
+            continue
+        pd = e["param_defaults"]
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if not isinstance(pd, dict) or not all(k in names for k in pd):
+            problem("%s %s" % (path.name, e.get("name")), "param_defaults is {param: default} over its params")
+            continue
+        for p in e["params"]:
+            if isinstance(p, dict) and p.get("name") in pd:
+                p["default"] = copy.deepcopy(pd[p["name"]])
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
     estimators, _functions, _constants, digest = load_all()
@@ -3244,6 +3349,7 @@ def load_all():
         doc = parse_json(path)
         if doc is None:
             continue
+        expand_copies(doc, path)
         fam = check_file(doc, path, families)
         if fam is None:
             continue
@@ -4050,7 +4156,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.path = %d" % (v, PATH_CODES[p["path"]]))
     if p.get("bytes"):
         lines.append("    %s.takes_bytes = True" % v)
-    if t == "named_arrays":
+    if t in ("named_arrays", "held_arrays"):
         lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
     # C6 lists
     if "length_rule" in p:
@@ -4806,9 +4912,17 @@ def manifest_param(p, keyword_only):
         entry["reading"] = "tensor"
         entry["list"] = bool(p.get("list"))
         entry["none"] = p.get("none") is True
-    elif p["type"] == "named_arrays":
-        entry["reading"] = "named_arrays"
+    elif p["type"] in ("named_arrays", "held_arrays"):
+        entry["reading"] = p["type"]
         entry["delivered_by"] = p["delivered_by"]
+    elif "delivered_by" in p:
+        # lane integ2 (lm2b GEN 3): the dict form of this value goes to that method's named array block after NEW
+        entry["delivered_by"] = p["delivered_by"]
+    for key in ("python_kwargs", "python_dict_flatten"):
+        if p.get(key):
+            entry[key] = True  # lane integ2 (nn2b2 W2; manifest only)
+    if "python_dict_lift" in p:
+        entry["python_dict_lift"] = p["python_dict_lift"]
     if "path" in p:
         entry["path"] = p["path"]
     if p.get("keyword_only"):
@@ -5009,6 +5123,11 @@ def manifest_array(a):
             out[key] = a[key]
     if "extents" in a:
         out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
+    for key in ("held", "python_nested"):
+        if a.get(key):
+            # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
+            # passed here first; a nested Python list (microbatch-major) flattened by the adapter
+            out[key] = True
     return out
 
 
@@ -5028,7 +5147,9 @@ def manifest_admit_method(m, inputs):
     for key in ("python_name", "c_pending",
                 # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
                 "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
-                "python_required", "none_positional"):
+                "python_required", "none_positional",
+                # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
+                "python_hidden", "python_attributes_from", "python_property_deleter", "python_positional"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -5927,7 +6048,9 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # lane wire-gen2: p1b2 W-VERIFY (a lane that runs on a GPU column only: IVFIndex's fit builds on a GPU),
                # nn2a W8 (the "calls" run BEFORE the fit: Sequential's layer methods and compile build the model the
                # fit trains; the digest is then the fitted state's)
-               "gpu_only", "calls_first"}
+               "gpu_only", "calls_first",
+               # lane integ2 (nn1b W3): the core verify's light batch-shard fixture as the lane's path
+               "shards"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -5984,15 +6107,27 @@ def _verify_calls(t, calls, n_made, where, first=False):
         problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
         return None
     methods = {m.get("name") for m in t.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
+    by_method = {m.get("name"): m for m in t.get("methods", []) if isinstance(m, dict)}
     seen, digests = set(), 0
+    as_index = {}
     for k, c in enumerate(calls):
         w = "%s calls[%d]" % (where, k)
         if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
             return None
         if c.get("on", -1) == -1 and c.get("method") not in methods:
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
-        if not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
-            problem(w, "on is -1 (the lane's state) or a make index")
+        if isinstance(c.get("on"), str):
+            # lane integ2 (nn1b W2): "on": "$name", the STATE an earlier call (its "as") made (a captured Program's
+            # run): that call's method has a state output; the method is the state class's (core VerifyCall.on_call)
+            made_by = as_index.get(c["on"])
+            maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
+            if maker is None or not any(isinstance(o, dict) and o.get("kind") == "state"
+                                        for o in maker.get("outputs") or []):
+                problem(w, "on %r names no earlier call (its \"as\") whose method makes a state" % c["on"])
+        elif not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
+            problem(w, "on is -1 (the lane's state), a make index or \"$name\" (an earlier call's state)")
+        if isinstance(c.get("as"), str):
+            as_index[c["as"]] = k
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
             if not isinstance(v, dict) or "key" not in v:
                 problem(w, "values are function-case values {key, kind, ...} or {key, ref}")
@@ -6255,6 +6390,13 @@ def check_conformance_verify(estimators):
             extra["calls"] = calls
         if "gpu_only" in cv and cv["gpu_only"] is not True:
             problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
+        if "shards" in cv:
+            # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
+            # and gives its directory as the construction's path (VerifyLane.shards)
+            if cv["shards"] is not True:
+                problem(where, "shards takes true (the core verify's batch-shard fixture is the lane's path)")
+            else:
+                extra["shards"] = True
         if "calls_first" in cv:
             # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
             if cv["calls_first"] is not True or calls is None or not fit:

@@ -1261,7 +1261,8 @@ def slot_lines(e, m):
         extra.append("sparse_out=True")
     # lane wire-gen2: lack-a2 W10 (fit keywords sent in the array block: {name: tuple item count or 0}), nn3b (2) (the
     # outputs the core may leave out of the RESULT)
-    array_kw = {p["name"]: int(p.get("tuple_items", 0)) for p in m.get("params", []) if p.get("array_block")}
+    array_kw = {p["name"]: int(p.get("tuple_items", 0)) if not isinstance(p.get("tuple_items"), list) else 0
+                for p in m.get("params", []) if p.get("array_block")}
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
@@ -1285,9 +1286,13 @@ def slot_lines(e, m):
     if is_admit(m):
         # C59: each value's (key, value type, reading) for the runtime's `_admit` (a tensor list as TENSORS, a path
         # as its text)
+        # (lane integ2, nn1b W4: a "tuple_items" list of item types reads as "tuple_texts", a list of tuples sent as
+        # TEXTS joined by "\x1f")
         lines.append("_S%s = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (
             p["name"].encode("utf-8"), special_types([p]).get(p["name"], ""),
-            p.get("reading") or ("path" if p.get("path") else None)) for p in kw), "," if len(kw) == 1 else ""))
+            p.get("reading") or ("path" if p.get("path") else (
+                "tuple_texts" if isinstance(p.get("tuple_items"), list) else None))) for p in kw),
+            "," if len(kw) == 1 else ""))
     return lines
 
 

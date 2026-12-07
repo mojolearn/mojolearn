@@ -1519,6 +1519,11 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
+    if reading == "tuple_texts" and isinstance(x, (list, tuple)):
+        # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
+        # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
+        x = ["\x1f".join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f) for f in t)
+             if isinstance(t, (list, tuple)) else t for t in x]
     if hasattr(x, "__fspath__") or (reading == "path" and isinstance(x, bytes)):
         x = os.fspath(x)
         if isinstance(x, bytes):

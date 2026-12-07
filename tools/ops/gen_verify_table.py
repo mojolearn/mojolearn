@@ -270,6 +270,10 @@ def verify_lane_lines(v, name):
             if digest < 0:
                 raise TableError("%s: a multi-call lane digests one call (\"digest\": true)" % name)
             lines.append("    lane.digest_call = %d" % digest)
+    if v.get("shards"):
+        # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
+        # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
+        lines.append("    lane.shards = True")
     return lines
 
 
@@ -474,9 +478,14 @@ def calls_lines(calls, fixture, where, makes_count):
         w = "%s call %d" % (where, k)
         out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call["method"])))
         on = call.get("on", -1)
-        if not isinstance(on, int) or not -1 <= on < makes_count:
-            raise TableError("%s: on is -1 (the lane's state) or a make's index" % w)
-        if on != -1:
+        if isinstance(on, str):
+            # lane integ2 (nn1b W2): "$name", the state an earlier call (its "as") made (core VerifyCall.on_call)
+            if on.lstrip("$") not in named:
+                raise TableError("%s: on %r names no earlier call's \"as\"" % (w, on))
+            out.append("    %s.on_call = %d" % (var, named[on.lstrip("$")]))
+        elif not isinstance(on, int) or not -1 <= on < makes_count:
+            raise TableError("%s: on is -1 (the lane's state), a make's index or \"$name\"" % w)
+        elif on != -1:
             out.append("    %s.on = %d" % (var, on))
         for v in call.get("values", []):
             if "ref" in v:
