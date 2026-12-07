@@ -1070,7 +1070,7 @@ def method_def(e, m):
     # X: required, or `nothing` where Python's X is optional (a splitter's split); y defaults to `nothing` (not sent): the
     # core refuses a missing required y in Python's words, and a y Python's method ignores (KMeans.fit(X, y=None)) is
     # taken here and not sent (the runtime sends y only where the C method reads one)
-    x_optional = has_x and names["X"].get("optional")
+    x_optional = has_x and names.get("X", {}).get("optional")  # X may be positional only (no named entry)
     args = [model] + (["X = nothing" if x_optional else "X"] if has_x else []) + (["y = nothing"] if has_y else [])
     x = "X" if has_x else "nothing"
     if m["op"] in ("FIT", "PARTIAL_FIT"):

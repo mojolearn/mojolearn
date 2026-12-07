@@ -103,7 +103,7 @@ classdef KaplanMeierFitter < mojolearn.Model
         end
 
         function varargout = fit_right_censoring(obj, varargin)
-            %FIT_RIGHT_CENSORING  The Python method fit_right_censoring.
+            %FIT_RIGHT_CENSORING  The Python method fit_right_censoring (keywords: event_observed, timeline, entry, label, alpha, ci_labels, weights).
             [varargout{1:max(nargout, 1)}] = obj.apply('fit_right_censoring', varargin{:});
         end
 

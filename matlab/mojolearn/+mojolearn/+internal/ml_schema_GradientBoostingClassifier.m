@@ -7,7 +7,7 @@ s.name = 'GradientBoostingClassifier';
 s.role = 'classifier';
 s.family = 'GBDT';
 s.construct_input = '';
-s.model_file = false;
+s.model_file = true;
 s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', ...
     'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', ...
     'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', ...
@@ -24,19 +24,27 @@ s.param_types = {'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
     '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', ...
-    'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'fit_loop_', 'model_'};
+    'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.nones = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
 s.compose_names = cell(1, 0);
+s.selves = cell(1, 0);
+s.text_names = cell(1, 0);
+s.text_forms = cell(1, 0);
+s.raggeds = cell(1, 0);
+s.dict_names = cell(1, 0);
+s.dict_keys = {};
+s.sentinel_names = cell(1, 0);
+s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.method_names = {'fit', 'predict', 'predict_proba', 'decision_function', 'score'};
 s.method_info = cell(1, 5);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

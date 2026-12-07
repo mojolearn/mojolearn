@@ -4,7 +4,7 @@
 \title{Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x}
 \description{Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.}
 \usage{
-lu_solve(lu_and_piv = NULL, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL)
+lu_solve(lu_and_piv, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{lu}{an array (F32).}

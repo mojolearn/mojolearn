@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 13,
-  "schema_hash": 245769693735172773,
+  "schema_hash": 16463665684329320,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -11566,6 +11566,14 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The replica to export."
+            },
+            {
+              "name": "into",
+              "value": "dict|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Caller-owned buffers written in place and returned."
             }
           ],
           "outputs": [
@@ -11662,6 +11670,14 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The replica."
+            },
+            {
+              "name": "into",
+              "value": "array|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "A caller-owned float32[n_total] buffer written in place and returned."
             }
           ],
           "outputs": [
@@ -12008,6 +12024,7 @@
               "stage": "call",
               "doc": "The file the checkpoint is written to (atomically).",
               "required": true,
+              "c_added": "return",
               "path": "write"
             }
           ],
@@ -45268,7 +45285,8 @@
                 "TransformerBlock"
               ]
             }
-          ]
+          ],
+          "python_property_item": true
         }
       ],
       "attributes": [
@@ -45507,30 +45525,6 @@
           "stage": "construct",
           "doc": "One device index per checkpoint layer.",
           "required": true
-        },
-        {
-          "name": "weight_format",
-          "value": "str",
-          "default": "float32",
-          "keyword_only": true,
-          "stage": "construct",
-          "doc": "'float32', 'bfloat16' or 'int8'."
-        },
-        {
-          "name": "max_positions",
-          "value": "int|None",
-          "default": null,
-          "keyword_only": true,
-          "stage": "construct",
-          "doc": "As CausalLM's."
-        },
-        {
-          "name": "numeric_profile",
-          "value": "str|None",
-          "default": null,
-          "keyword_only": true,
-          "stage": "construct",
-          "doc": "As CausalLM's (a profile name)."
         }
       ],
       "methods": [
@@ -46653,7 +46647,8 @@
                 "TransformerBlock"
               ]
             }
-          ]
+          ],
+          "python_property_item": true
         }
       ],
       "attributes": [
@@ -66570,6 +66565,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds x (through C a device tensor is a tensor id of a session).",
+              "c_added": "x",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -66602,7 +66598,8 @@
             "role": "values"
           },
           "positional": [
-            "grad_out"
+            "grad_out",
+            "x"
           ],
           "query": 14,
           "params": [
@@ -66619,12 +66616,24 @@
               "none": false
             },
             {
+              "name": "x",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Python's x: the forward input to differentiate at (None: the last forward's).",
+              "reading": "tensor",
+              "list": false,
+              "none": true
+            },
+            {
               "name": "session",
               "value": "estimator|None",
               "default": null,
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds grad_out.",
+              "c_added": "grad_out",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -67297,6 +67306,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds x (through C a device tensor is a tensor id of a session).",
+              "c_added": "x",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -67329,7 +67339,8 @@
             "role": "values"
           },
           "positional": [
-            "grad_out"
+            "grad_out",
+            "x"
           ],
           "query": 14,
           "params": [
@@ -67346,12 +67357,24 @@
               "none": false
             },
             {
+              "name": "x",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Python's x: the forward input to differentiate at (None: the last forward's).",
+              "reading": "tensor",
+              "list": false,
+              "none": true
+            },
+            {
               "name": "session",
               "value": "estimator|None",
               "default": null,
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds grad_out.",
+              "c_added": "grad_out",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73100,6 +73123,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73175,6 +73199,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds x.",
+              "c_added": "x",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73209,7 +73234,7 @@
           "positional": [
             "dy",
             "x",
-            "dy"
+            "dy_tensor"
           ],
           "query": 6,
           "params": [
@@ -73226,12 +73251,13 @@
               "none": false
             },
             {
-              "name": "dy",
+              "name": "dy_tensor",
               "value": "int|None",
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "dy as a tensor id of `session` (or the array dy).",
+              "doc": "Python's dy given as a device tensor: a tensor id of `session`.",
+              "form_of": "dy",
               "reading": "tensor",
               "list": false,
               "none": true
@@ -73243,6 +73269,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds x and dy.",
+              "c_added": "x",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73536,6 +73563,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "With device=True: the ops.Session that holds the result (through C a device tensor is a tensor id of a session).",
+              "c_added": "self",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73609,6 +73637,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "Python's dy given as a device tensor: a tensor id of `session`; the result is then a tensor of `session`.",
+              "form_of": "dy",
               "reading": "tensor",
               "list": false,
               "none": true
@@ -73620,6 +73649,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "Python's grad given as a device tensor: a tensor id of `session`.",
+              "form_of": "grad",
               "reading": "tensor",
               "list": false,
               "none": true
@@ -73631,6 +73661,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session of dy_tensor / grad_tensor.",
+              "c_added": "dy_tensor",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -73794,6 +73825,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The ops.Session that holds the tensor.",
+              "c_added": "self",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SESSION",
@@ -78444,6 +78476,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -78930,6 +78963,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -79397,6 +79431,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -79816,6 +79851,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -80308,6 +80344,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -80783,6 +80820,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -81267,6 +81305,7 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "",
+              "required": true,
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -93905,7 +93944,8 @@
                 8
               ],
               "optional": true,
-              "variadic": false
+              "variadic": false,
+              "form_of": "indices"
             }
           ]
         },
@@ -98065,7 +98105,8 @@
                 8
               ],
               "optional": true,
-              "variadic": false
+              "variadic": false,
+              "form_of": "ids"
             }
           ]
         },
@@ -230060,7 +230101,8 @@
           ],
           "optional": true,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "none_positional": true
         },
         {
           "name": "items",

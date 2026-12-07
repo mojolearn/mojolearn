@@ -25,7 +25,7 @@
     },
     {
       "name": "LanguageModelTrainer.parameter_registry",
-      "python": "bindings/mojolearn/language_model.py LanguageModelTrainer.parameter_registry",
+      "python": "bindings/mojolearn/_byte_lm_impl.py SmallByteLanguageModelTrainer.parameter_registry",
       "doc": "Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).",
       "signature": ["shape"],
       "devices": ["cpu", "gpu"],

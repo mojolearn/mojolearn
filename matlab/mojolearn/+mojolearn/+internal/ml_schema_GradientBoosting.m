@@ -7,7 +7,7 @@ s.name = 'GradientBoosting';
 s.role = 'regressor';
 s.family = 'GBDT';
 s.construct_input = '';
-s.model_file = false;
+s.model_file = true;
 s.param_names = {'loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', ...
     'loss_alpha', 'loss_q', 'loss_delta', 'loss_variance_power', 'loss_border', 'leaf_estimation_method', ...
     'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'cat_features', ...
@@ -35,13 +35,21 @@ s.nones = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
 s.compose_names = cell(1, 0);
+s.selves = cell(1, 0);
+s.text_names = cell(1, 0);
+s.text_forms = cell(1, 0);
+s.raggeds = cell(1, 0);
+s.dict_names = cell(1, 0);
+s.dict_keys = {};
+s.sentinel_names = cell(1, 0);
+s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.method_names = {'fit', 'predict', 'predict_proba', 'predict_classes', 'get_tree_leaf_counts', 'get_leaf_values'};
 s.method_info = cell(1, 6);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight', 'eval_at'}}, 'param_types', {{'tuple|list|None', 'array|list|None', 'array|list|None', 'array|list|None', 'array|list|None', 'int|None'}}, 'positional', {{'X', 'y', 'sample_weight', 'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {struct('order', {{'X', 'y', 'sample_weight', 'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'array_variadic', logical([0, 0, 0, 0, 0]), 'array_dtypes', {{{'F32'}, {'F32'}, {'F32'}, {'F32'}, {'F32'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)})}, 'array_kw', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

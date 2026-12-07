@@ -87,7 +87,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 430
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 245769693735172773
+comptime SCHEMA_HASH = 16463665684329320
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -2516,6 +2516,9 @@ comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_RANK_KIND4: Sta
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_RANK_KIND5: StaticString = "ValueError: rank must be an integer"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_RANK_KIND6: StaticString = "ValueError: rank must be an integer"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_RANK_KIND7: StaticString = "ValueError: rank must be an integer"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_KIND5: StaticString = "TypeError: {estimator}: into takes dict or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_KIND6: StaticString = "TypeError: {estimator}: into takes dict or None, not an array"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_CREFUSE: StaticString = "NotImplementedError: mojolearn core C API: export_raw(into=) (a caller-owned buffer written in place) has no C form yet: the RESULT holds the arrays"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_SET_LR_LR_KIND2: StaticString = "ValueError: lr must be a finite float32 scalar"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_SET_LR_LR_KIND3: StaticString = "ValueError: lr must be a finite float32 scalar"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_SET_LR_LR_KIND4: StaticString = "ValueError: lr must be a finite float32 scalar"
@@ -2529,6 +2532,9 @@ comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_RANK_KIND
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_RANK_KIND5: StaticString = "ValueError: rank must be an integer"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_RANK_KIND6: StaticString = "ValueError: rank must be an integer"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_RANK_KIND7: StaticString = "ValueError: rank must be an integer"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_KIND5: StaticString = "TypeError: {estimator}: into takes array or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_KIND7: StaticString = "TypeError: {estimator}: into takes array or None, not a dict"
+comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_CREFUSE: StaticString = "NotImplementedError: mojolearn core C API: export_gradients(into=) (a caller-owned float32[n_total] buffer written in place) has no C form yet: the RESULT holds the gradient"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_CHECKPOINT_PATH_KIND0: StaticString = "TypeError: path must be a str"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_CHECKPOINT_PATH_KIND1: StaticString = "TypeError: path must be a str"
 comptime SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_CHECKPOINT_PATH_KIND2: StaticString = "TypeError: path must be a str"
@@ -13594,6 +13600,13 @@ comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "Type
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_CREFUSE: StaticString = "NotImplementedError: mojolearn core C API: backward(grad_out, x=) of a device tensor reads the forward's own input; a given x is not supported through C yet"
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
@@ -13636,6 +13649,13 @@ comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "Type
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_CREFUSE: StaticString = "NotImplementedError: mojolearn core C API: backward(grad_out, x=) of a device tensor reads the forward's own input; a given x is not supported through C yet"
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
@@ -14124,12 +14144,12 @@ comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_X_KIND4: StaticString = "TypeError
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND1: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND2: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND3: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND5: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND6: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND7: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND1: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND2: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND3: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND5: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND6: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND7: StaticString = "TypeError: dy must be an integer"
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
@@ -39834,6 +39854,15 @@ def _estimator_42() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    # export_raw.into
+    var m3_p1 = SchemaParam("into", SCHEMA_IGNORED)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_KIND6)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.c_refuse_default_text = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_RAW_INTO_CREFUSE)
+    m3.params.append(m3_p1^)
     m3.out_names.append("parameters")
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
@@ -39922,6 +39951,15 @@ def _estimator_42() -> SchemaEstimator:
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5.params.append(m5_p0^)
+    # export_gradients.into
+    var m5_p1 = SchemaParam("into", SCHEMA_IGNORED)
+    m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p1.kind_texts[5] = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_KIND5)
+    m5_p1.kind_texts[7] = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_KIND7)
+    m5_p1.stage = SCHEMA_STAGE_CALL
+    m5_p1.value_stage = SCHEMA_STAGE_CALL
+    m5_p1.c_refuse_default_text = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINER_EXPORT_GRADIENTS_INTO_CREFUSE)
+    m5.params.append(m5_p1^)
     m5.out_names.append("gradients")
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
@@ -81836,22 +81874,35 @@ def _estimator_213() -> SchemaEstimator:
     m12_p0.stage = SCHEMA_STAGE_CALL
     m12_p0.value_stage = SCHEMA_STAGE_CALL
     m12.params.append(m12_p0^)
-    # backward_tensor.session
-    var m12_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    # backward_tensor.x
+    var m12_p1 = SchemaParam("x", SCHEMA_TENSOR)
     m12_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m12_p1.kind_texts[0] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND0)
-    m12_p1.kind_texts[1] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND1)
-    m12_p1.kind_texts[2] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND2)
-    m12_p1.kind_texts[3] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND3)
-    m12_p1.kind_texts[5] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND5)
-    m12_p1.kind_texts[6] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND6)
-    m12_p1.kind_texts[7] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m12_p1.kind_texts[1] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND1)
+    m12_p1.kind_texts[2] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND2)
+    m12_p1.kind_texts[3] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND3)
+    m12_p1.kind_texts[5] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND5)
+    m12_p1.kind_texts[6] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND6)
+    m12_p1.kind_texts[7] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_KIND7)
     m12_p1.stage = SCHEMA_STAGE_CALL
     m12_p1.value_stage = SCHEMA_STAGE_CALL
-    m12_p1.est_fitted = 2
-    m12_p1.est_family = 62
-    m12_p1.est_kinds.append("Session")
+    m12_p1.c_refuse_default_text = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_X_CREFUSE)
     m12.params.append(m12_p1^)
+    # backward_tensor.session
+    var m12_p2 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m12_p2.kind_texts[0] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m12_p2.kind_texts[1] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m12_p2.kind_texts[2] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m12_p2.kind_texts[3] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m12_p2.kind_texts[5] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m12_p2.kind_texts[6] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m12_p2.kind_texts[7] = String(SCHEMA_TEXT_CONV2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m12_p2.stage = SCHEMA_STAGE_CALL
+    m12_p2.value_stage = SCHEMA_STAGE_CALL
+    m12_p2.est_fitted = 2
+    m12_p2.est_family = 62
+    m12_p2.est_kinds.append("Session")
+    m12.params.append(m12_p2^)
     m12.out_names.append("dx")
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
@@ -82227,22 +82278,35 @@ def _estimator_214() -> SchemaEstimator:
     m12_p0.stage = SCHEMA_STAGE_CALL
     m12_p0.value_stage = SCHEMA_STAGE_CALL
     m12.params.append(m12_p0^)
-    # backward_tensor.session
-    var m12_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    # backward_tensor.x
+    var m12_p1 = SchemaParam("x", SCHEMA_TENSOR)
     m12_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m12_p1.kind_texts[0] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND0)
-    m12_p1.kind_texts[1] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND1)
-    m12_p1.kind_texts[2] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND2)
-    m12_p1.kind_texts[3] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND3)
-    m12_p1.kind_texts[5] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND5)
-    m12_p1.kind_texts[6] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND6)
-    m12_p1.kind_texts[7] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND7)
+    m12_p1.kind_texts[1] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND1)
+    m12_p1.kind_texts[2] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND2)
+    m12_p1.kind_texts[3] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND3)
+    m12_p1.kind_texts[5] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND5)
+    m12_p1.kind_texts[6] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND6)
+    m12_p1.kind_texts[7] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_KIND7)
     m12_p1.stage = SCHEMA_STAGE_CALL
     m12_p1.value_stage = SCHEMA_STAGE_CALL
-    m12_p1.est_fitted = 2
-    m12_p1.est_family = 62
-    m12_p1.est_kinds.append("Session")
+    m12_p1.c_refuse_default_text = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_X_CREFUSE)
     m12.params.append(m12_p1^)
+    # backward_tensor.session
+    var m12_p2 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m12_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m12_p2.kind_texts[0] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND0)
+    m12_p2.kind_texts[1] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND1)
+    m12_p2.kind_texts[2] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND2)
+    m12_p2.kind_texts[3] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND3)
+    m12_p2.kind_texts[5] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND5)
+    m12_p2.kind_texts[6] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND6)
+    m12_p2.kind_texts[7] = String(SCHEMA_TEXT_CONV1D_BACKWARD_TENSOR_SESSION_KIND7)
+    m12_p2.stage = SCHEMA_STAGE_CALL
+    m12_p2.value_stage = SCHEMA_STAGE_CALL
+    m12_p2.est_fitted = 2
+    m12_p2.est_family = 62
+    m12_p2.est_kinds.append("Session")
+    m12.params.append(m12_p2^)
     m12.out_names.append("dx")
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
@@ -85566,15 +85630,15 @@ def _estimator_228() -> SchemaEstimator:
     m6_p0.stage = SCHEMA_STAGE_CALL
     m6_p0.value_stage = SCHEMA_STAGE_CALL
     m6.params.append(m6_p0^)
-    # backward_tensor.dy
-    var m6_p1 = SchemaParam("dy", SCHEMA_TENSOR)
+    # backward_tensor.dy_tensor
+    var m6_p1 = SchemaParam("dy_tensor", SCHEMA_TENSOR)
     m6_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m6_p1.kind_texts[1] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND1)
-    m6_p1.kind_texts[2] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND2)
-    m6_p1.kind_texts[3] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND3)
-    m6_p1.kind_texts[5] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND5)
-    m6_p1.kind_texts[6] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND6)
-    m6_p1.kind_texts[7] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_KIND7)
+    m6_p1.kind_texts[1] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND1)
+    m6_p1.kind_texts[2] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND2)
+    m6_p1.kind_texts[3] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND3)
+    m6_p1.kind_texts[5] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND5)
+    m6_p1.kind_texts[6] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND6)
+    m6_p1.kind_texts[7] = String(SCHEMA_TEXT_MOEBLOCK_BACKWARD_TENSOR_DY_TENSOR_KIND7)
     m6_p1.stage = SCHEMA_STAGE_CALL
     m6_p1.value_stage = SCHEMA_STAGE_CALL
     m6.params.append(m6_p1^)
@@ -88748,6 +88812,7 @@ def _estimator_240() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2
@@ -89062,6 +89127,7 @@ def _estimator_241() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2
@@ -89353,6 +89419,7 @@ def _estimator_242() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_LION_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_LION_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_LION_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2
@@ -89641,6 +89708,7 @@ def _estimator_243() -> SchemaEstimator:
     m3_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_SET_LR_SCHEDULE_VALUE_KIND5)
     m3_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_SET_LR_SCHEDULE_VALUE_KIND6)
     m3_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_SET_LR_SCHEDULE_VALUE_KIND7)
+    m3_p0.required = True
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3_p0.est_fitted = 2
@@ -89977,6 +90045,7 @@ def _estimator_244() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_LAMB_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_LAMB_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_LAMB_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2
@@ -90281,6 +90350,7 @@ def _estimator_245() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2
@@ -90607,6 +90677,7 @@ def _estimator_246() -> SchemaEstimator:
     m5_p0.kind_texts[5] = String(SCHEMA_TEXT_NADAM_SET_LR_SCHEDULE_VALUE_KIND5)
     m5_p0.kind_texts[6] = String(SCHEMA_TEXT_NADAM_SET_LR_SCHEDULE_VALUE_KIND6)
     m5_p0.kind_texts[7] = String(SCHEMA_TEXT_NADAM_SET_LR_SCHEDULE_VALUE_KIND7)
+    m5_p0.required = True
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5_p0.est_fitted = 2

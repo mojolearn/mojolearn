@@ -5,45 +5,182 @@
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 #   ProphetForecaster: fit takes X of shape [o]: the R runtime passes a matrix or a rank-3 array
-#   HostGBDT: no fit method
-#   NonlinearMixedEffects.to_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.to_nmtran writes the control stream of an estimator made by from_nmtran, which the C path has no constructor for yet (owed: a C constructor from a control stream TEXT that keeps the text in the state, then this method's UTF-8 output; the control stream is read today by the function pharmacometrics.read_nmtran)
-#   NonlinearMixedEffects.from_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.from_nmtran (a classmethod constructor) has no C form yet (owed: a C constructor from a control stream TEXT keeping the text for the nm_* attributes and to_nmtran); read the control stream with the function pharmacometrics.read_nmtran and make the estimator from its "estimator" values with mojolearn_estimator_new_named
-#   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
+#   HostGBDT.model_sha256: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
+#   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
+#   SmallByteLanguageModelTrainer.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+#   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
+#   Mamba1Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba2Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba3Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   TransformerBlock.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba1DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba1DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba1DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba2DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba2DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba2DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba3DecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba3DecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Mamba3DecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   TransformerDecodeSession.sync_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   TransformerDecodeSession.load_state: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   TransformerDecodeSession.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   TransformerDecodeSession.discard: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   LayerNorm: no fit method
+#   SGD.bind_params: writes params in place: R writes no caller's array in place
+#   SGD.step: writes params, grads in place: R writes no caller's array in place
+#   SGD.step_accumulated: writes params, microbatch_grads in place: R writes no caller's array in place
+#   SGD.zero_grad: writes grads in place: R writes no caller's array in place
+#   SGD.params_to_device: writes params in place: R writes no caller's array in place
+#   SGD.params_to_host: writes params in place: R writes no caller's array in place
+#   SGD.grads_to_host: writes grads in place: R writes no caller's array in place
+#   SGD.step_device: writes params, grads in place: R writes no caller's array in place
+#   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+#   Adam.bind_params: writes params in place: R writes no caller's array in place
+#   Adam.step: writes params, grads in place: R writes no caller's array in place
+#   Adam.step_accumulated: writes params, microbatch_grads in place: R writes no caller's array in place
+#   Adam.zero_grad: writes grads in place: R writes no caller's array in place
+#   Adam.params_to_device: writes params in place: R writes no caller's array in place
+#   Adam.params_to_host: writes params in place: R writes no caller's array in place
+#   Adam.grads_to_host: writes grads in place: R writes no caller's array in place
+#   Adam.step_device: writes params, grads in place: R writes no caller's array in place
+#   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+#   AdamW.bind_params: writes params in place: R writes no caller's array in place
+#   AdamW.step: writes params, grads in place: R writes no caller's array in place
+#   AdamW.step_accumulated: writes params, microbatch_grads in place: R writes no caller's array in place
+#   AdamW.zero_grad: writes grads in place: R writes no caller's array in place
+#   AdamW.params_to_device: writes params in place: R writes no caller's array in place
+#   AdamW.params_to_host: writes params in place: R writes no caller's array in place
+#   AdamW.grads_to_host: writes grads in place: R writes no caller's array in place
+#   AdamW.step_device: writes params, grads in place: R writes no caller's array in place
+#   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+#   RMSprop.bind_params: writes params in place: R writes no caller's array in place
+#   RMSprop.step: writes params in place: R writes no caller's array in place
+#   Adagrad.bind_params: writes params in place: R writes no caller's array in place
+#   Adagrad.step: writes params in place: R writes no caller's array in place
+#   Lion.bind_params: writes params in place: R writes no caller's array in place
+#   Lion.step: writes params in place: R writes no caller's array in place
+#   Adafactor.bind_params: writes params in place: R writes no caller's array in place
+#   Adafactor.step: writes params in place: R writes no caller's array in place
+#   LAMB.bind_params: writes params in place: R writes no caller's array in place
+#   LAMB.step: writes params in place: R writes no caller's array in place
+#   Adamax.bind_params: writes params in place: R writes no caller's array in place
+#   Adamax.step: writes params in place: R writes no caller's array in place
+#   NAdam.bind_params: writes params in place: R writes no caller's array in place
+#   NAdam.step: writes params in place: R writes no caller's array in place
+#   Sequential.linear: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.relu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.sigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.tanh: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.softmax: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.log_softmax: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.layer_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.dropout: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.residual: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.reshape: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.permute: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.flatten: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.max_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.avg_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.max_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.avg_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.adaptive_avg_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.max_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.avg_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.adaptive_avg_pool3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv_transpose3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.upsample3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.batch_norm3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.instance_norm3d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.branch: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.concat: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.silu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.gelu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.softplus: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.identity: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.leaky_relu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.elu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.prelu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.mish: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.hardswish: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.hardsigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.relu6: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.hardtanh: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.selu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.celu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.softsign: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.tanhshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.logsigmoid: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.hardshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.softshrink: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.threshold: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.softmin: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.glu: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.rms_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.rotary: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.multiply: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.narrow: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.embedding: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.attention: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.lstm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.gru: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.rnn: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.batch_norm1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.batch_norm2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.group_norm: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.instance_norm1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.instance_norm2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.flip: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.afno2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.selective_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.ssd_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.trapezoid_scan: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.lm_head: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.mamba1_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.mamba2_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.mamba3_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.transformer_block: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.moe: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.gcn_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.sage_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.gat_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.gin_conv: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.spectral_conv1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.multihead_attention: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.positional_encoding: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.transformer_encoder_layer: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.transformer_decoder_layer: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv_transpose1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.conv_transpose2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.adaptive_avg_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.adaptive_max_pool2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.adaptive_max_pool1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.global_max_pool: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.zero_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.zero_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.constant_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.constant_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.reflection_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.reflection_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.replication_pad1d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.replication_pad2d: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.upsample: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.pixel_shuffle: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.pixel_unshuffle: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.compile: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   Sequential.add: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   LSTMRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   LSTMRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   LSTMRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   LSTMRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   LSTMClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   LSTMClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   LSTMClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   LSTMClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   GRURegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   GRURegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   GRURegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   GRURegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   GRUClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   GRUClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   GRUClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   GRUClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   RNNRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   RNNRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   RNNRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   RNNRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   RNNClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-#   RNNClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-#   RNNClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-#   RNNClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-#   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
-#   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
-#   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
-#   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   LSTMRegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   LSTMClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   GRURegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   GRUClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   RNNRegressor.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
+#   RNNClassifier.load_state_dict: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   linalg.matmul.out: LEFT: out= (out): R writes no caller's array in place; the output product is returned
 #   linalg.matmul.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
 #   linalg.matmul.b: LEFT: BF16: R has no bfloat16 type; the other dtypes of b are passed
@@ -98,11 +235,95 @@
 #   pharmacometrics.simulate.term_shapes: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_shapes from R
 #   pharmacometrics.simulate.term_indices: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_indices from R
 #   pharmacometrics.simulate.term_values: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_values from R
-#   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
+# LEFT: IVFPQIndex.search: Python's positional keywords (filter) are given by name in R
+# LEFT: IVFSQIndex.search: Python's positional keywords (filter) are given by name in R
+# LEFT: IVFRaBitQIndex.search: Python's positional keywords (filter) are given by name in R
+# LEFT: CagraIndex.search: Python's positional keywords (filter) are given by name in R
 # LEFT: MCMC.run: Python's positional keywords (rng_key) are given by name in R
 # LEFT: MCMC.get_samples: Python's positional keywords (group_by_chain) are given by name in R
 # LEFT: MCMC.get_extra_fields: Python's positional keywords (group_by_chain) are given by name in R
 # LEFT: MCMC.summary: Python's positional keywords (var_names) are given by name in R
+# LEFT: IPWEstimator.fit: Python's positional keywords (X, treatment, y, p) are given by name in R
+# LEFT: IPWEstimator.estimate_ate: Python's positional keywords (X, treatment, y, p) are given by name in R
+# LEFT: IPWEstimator.conf_int: Python's positional keywords (alpha) are given by name in R
+# LEFT: DRLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: NearestNeighborMatch.match: Python's positional keywords (treatment) are given by name in R
+# LEFT: NearestNeighborMatch.estimate_att: Python's positional keywords (y, X, treatment) are given by name in R
+# LEFT: NearestNeighborMatch.att_interval: Python's positional keywords (alpha) are given by name in R
+# LEFT: SLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: TLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: XLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: GaussianCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
+# LEFT: GaussianCopula.logpdf: Python's positional keywords (args) are given by name in R
+# LEFT: GaussianCopula.pdf: Python's positional keywords (args) are given by name in R
+# LEFT: StudentTCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
+# LEFT: StudentTCopula.logpdf: Python's positional keywords (args) are given by name in R
+# LEFT: StudentTCopula.pdf: Python's positional keywords (args) are given by name in R
+# LEFT: ClaytonCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
+# LEFT: ClaytonCopula.logpdf: Python's positional keywords (args) are given by name in R
+# LEFT: ClaytonCopula.pdf: Python's positional keywords (args) are given by name in R
+# LEFT: ClaytonCopula.cdf: Python's positional keywords (args) are given by name in R
+# LEFT: GumbelCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
+# LEFT: GumbelCopula.logpdf: Python's positional keywords (args) are given by name in R
+# LEFT: GumbelCopula.pdf: Python's positional keywords (args) are given by name in R
+# LEFT: GumbelCopula.cdf: Python's positional keywords (args) are given by name in R
+# LEFT: FrankCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
+# LEFT: FrankCopula.logpdf: Python's positional keywords (args) are given by name in R
+# LEFT: FrankCopula.pdf: Python's positional keywords (args) are given by name in R
+# LEFT: FrankCopula.cdf: Python's positional keywords (args) are given by name in R
+# LEFT: KernelDensity.sample: Python's positional keywords (n_samples, random_state) are given by name in R
+# LEFT: ARIMA.forecast: Python's positional keywords (steps, exog) are given by name in R
+# LEFT: ARIMA.predict: Python's positional keywords (start, end, exog) are given by name in R
+# LEFT: AutoTheta.fit: Python's positional keywords (X) are given by name in R
+# LEFT: AutoTheta.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: AutoTheta.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: Theta.fit: Python's positional keywords (X) are given by name in R
+# LEFT: Theta.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: Theta.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: OptimizedTheta.fit: Python's positional keywords (X) are given by name in R
+# LEFT: OptimizedTheta.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: OptimizedTheta.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: DynamicTheta.fit: Python's positional keywords (X) are given by name in R
+# LEFT: DynamicTheta.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: DynamicTheta.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: DynamicOptimizedTheta.fit: Python's positional keywords (X) are given by name in R
+# LEFT: DynamicOptimizedTheta.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: DynamicOptimizedTheta.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: ETS.fit: Python's positional keywords (X) are given by name in R
+# LEFT: ETS.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: ETS.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: DampedETS.fit: Python's positional keywords (X) are given by name in R
+# LEFT: DampedETS.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: DampedETS.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: CrostonClassic.fit: Python's positional keywords (X) are given by name in R
+# LEFT: CrostonClassic.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: CrostonClassic.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: CrostonOptimized.fit: Python's positional keywords (X) are given by name in R
+# LEFT: CrostonOptimized.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: CrostonOptimized.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: CrostonSBA.fit: Python's positional keywords (X) are given by name in R
+# LEFT: CrostonSBA.predict: Python's positional keywords (h, X, level) are given by name in R
+# LEFT: CrostonSBA.forecast: Python's positional keywords (h, X, X_future, level, fitted) are given by name in R
+# LEFT: GARCH.fit: Python's positional keywords (horizon) are given by name in R
+# LEFT: GARCH.forecast: Python's positional keywords (horizon) are given by name in R
+# LEFT: VAR.fit: Python's positional keywords (maxlags, method, ic, trend) are given by name in R
+# LEFT: STL.fit: Python's positional keywords (inner_iter, outer_iter) are given by name in R
+# LEFT: ExponentialSmoothing.predict: Python's positional keywords (start, end, index) are given by name in R
+# LEFT: ExponentialSmoothing.forecast: Python's positional keywords (h, index) are given by name in R
+# LEFT: ExponentialSmoothing.score: Python's positional keywords (index) are given by name in R
+# LEFT: ExponentialSmoothing.get_level: Python's positional keywords (index) are given by name in R
+# LEFT: ExponentialSmoothing.get_trend: Python's positional keywords (index) are given by name in R
+# LEFT: ExponentialSmoothing.get_season: Python's positional keywords (index) are given by name in R
+# LEFT: AutoARIMA.search: Python's positional keywords (s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate) are given by name in R
+# LEFT: AutoARIMA.fit: Python's positional keywords (h, maxiter, method, truncate) are given by name in R
+# LEFT: AutoARIMA.predict: Python's positional keywords (start, end, level) are given by name in R
+# LEFT: AutoARIMA.forecast: Python's positional keywords (nsteps, level) are given by name in R
+# LEFT: GradientBoosting.fit: Python's positional keywords (eval_set, group_id, subgroup_id, pairs, pairs_weight) are given by name in R
+# LEFT: SimpleKriging.execute: Python's positional keywords (style, xpoints, ypoints, mask, backend, n_closest_points) are given by name in R
+# LEFT: OrdinaryKriging.execute: Python's positional keywords (style, xpoints, ypoints, mask, backend, n_closest_points) are given by name in R
+# LEFT: UniversalKriging.execute: Python's positional keywords (style, xpoints, ypoints, mask, backend, specified_drift_arrays) are given by name in R
+# LEFT: OrdinaryKriging3D.execute: Python's positional keywords (style, xpoints, ypoints, zpoints, mask, backend, n_closest_points) are given by name in R
+# LEFT: GaussianProcessRegressor.sample_y: Python's positional keywords (n_samples, random_state) are given by name in R
 # LEFT: GaussianProcessRegressor.log_marginal_likelihood: Python's positional keywords (theta, eval_gradient, clone_kernel) are given by name in R
 # LEFT: GaussianProcessClassifier.log_marginal_likelihood: Python's positional keywords (theta, eval_gradient, clone_kernel) are given by name in R
 # LEFT: GEE.fit: Python's positional keywords (maxiter, ctol, start_params, params_niter, first_dep_update, cov_type, ddof_scale, scaling_factor, scale) are given by name in R
@@ -114,6 +335,7 @@
 # LEFT: MixedGLM.fit: Python's positional keywords (method) are given by name in R
 # LEFT: MixedGLM.conf_int: Python's positional keywords (alpha) are given by name in R
 # LEFT: MixedGLM.predict: Python's positional keywords (exog, offset, exposure) are given by name in R
+# LEFT: GaussianMixture.sample: Python's positional keywords (n_samples) are given by name in R
 # LEFT: NearestNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
 # LEFT: NearestNeighbors.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: NearestNeighbors.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
@@ -128,8 +350,70 @@
 # LEFT: RadiusNeighborsClassifier.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
 # LEFT: RadiusNeighborsRegressor.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: RadiusNeighborsRegressor.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
+# LEFT: IVFIndex.search: Python's positional keywords (filter) are given by name in R
+# LEFT: SGD.grads_to_device: Python's positional keywords (grads) are given by name in R
+# LEFT: Adam.grads_to_device: Python's positional keywords (grads) are given by name in R
+# LEFT: AdamW.grads_to_device: Python's positional keywords (grads) are given by name in R
+# LEFT: SCVI.set_state: Python's positional keywords (state) are given by name in R
+# LEFT: Sequential.train_step: Python's positional keywords (X, y) are given by name in R
+# LEFT: Sequential.train_steps: Python's positional keywords (X, y) are given by name in R
+# LEFT: Sequential.loss_and_grads: Python's positional keywords (X, y) are given by name in R
+# LEFT: Sequential.apply_gradients: Python's positional keywords (grads) are given by name in R
+# LEFT: Sequential.forward: Python's positional keywords (X, lengths) are given by name in R
+# LEFT: Sequential.evaluate: Python's positional keywords (X, y) are given by name in R
+# LEFT: Sequential.next_tokens: Python's positional keywords (X, lengths) are given by name in R
+# LEFT: Sequential.load_state_dict: Python's positional keywords (state) are given by name in R
+# LEFT: Sequential.to: Python's positional keywords (device, dtype) are given by name in R
+# LEFT: Sequential.save_checkpoint: Python's positional keywords (path) are given by name in R
+# LEFT: Sequential.export: Python's positional keywords (path) are given by name in R
+# LEFT: Sequential.sliding_window_inference: Python's positional keywords (X, roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, roi_weight_map, mirror_axes, dtype) are given by name in R
+# LEFT: ReferenceShardedNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: Binarizer.transform: Python's positional keywords (copy) are given by name in R
+# LEFT: Normalizer.transform: Python's positional keywords (copy) are given by name in R
+# LEFT: LabelBinarizer.inverse_transform: Python's positional keywords (threshold) are given by name in R
+# LEFT: RandomStream.random: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.uniform: Python's positional keywords (low, high, size) are given by name in R
+# LEFT: RandomStream.normal: Python's positional keywords (loc, scale, size) are given by name in R
+# LEFT: RandomStream.standard_normal: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.exponential: Python's positional keywords (scale, size) are given by name in R
+# LEFT: RandomStream.standard_exponential: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.gamma: Python's positional keywords (shape, scale, size) are given by name in R
+# LEFT: RandomStream.standard_gamma: Python's positional keywords (shape, size) are given by name in R
+# LEFT: RandomStream.integers: Python's positional keywords (low, high, size, dtype, endpoint) are given by name in R
+# LEFT: RandomStream.permutation: Python's positional keywords (x) are given by name in R
+# LEFT: RandomStream.load_state_dict: Python's positional keywords (state) are given by name in R
+# LEFT: Sobol.random: Python's positional keywords (n) are given by name in R
+# LEFT: Sobol.random_base2: Python's positional keywords (m) are given by name in R
+# LEFT: Sobol.fast_forward: Python's positional keywords (n) are given by name in R
+# LEFT: Halton.random: Python's positional keywords (n) are given by name in R
+# LEFT: Halton.fast_forward: Python's positional keywords (n) are given by name in R
 # LEFT: StandardScaler.transform: Python's positional keywords (copy) are given by name in R
 # LEFT: StandardScaler.inverse_transform: Python's positional keywords (copy) are given by name in R
+# LEFT: VarianceThreshold.get_support: Python's positional keywords (indices) are given by name in R
+# LEFT: SelectKBest.get_support: Python's positional keywords (indices) are given by name in R
+# LEFT: CategoricalHMM.fit: Python's positional keywords (lengths) are given by name in R
+# LEFT: CategoricalHMM.score: Python's positional keywords (lengths) are given by name in R
+# LEFT: CategoricalHMM.score_samples: Python's positional keywords (lengths) are given by name in R
+# LEFT: CategoricalHMM.predict_proba: Python's positional keywords (lengths) are given by name in R
+# LEFT: CategoricalHMM.predict: Python's positional keywords (lengths) are given by name in R
+# LEFT: CategoricalHMM.decode: Python's positional keywords (lengths, algorithm) are given by name in R
+# LEFT: GaussianHMM.fit: Python's positional keywords (lengths) are given by name in R
+# LEFT: GaussianHMM.score: Python's positional keywords (lengths) are given by name in R
+# LEFT: GaussianHMM.score_samples: Python's positional keywords (lengths) are given by name in R
+# LEFT: GaussianHMM.predict_proba: Python's positional keywords (lengths) are given by name in R
+# LEFT: GaussianHMM.predict: Python's positional keywords (lengths) are given by name in R
+# LEFT: GaussianHMM.decode: Python's positional keywords (lengths, algorithm) are given by name in R
+# LEFT: LSTMRegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: LSTMClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: GRURegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: GRUClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: RNNRegressor.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: RNNClassifier.step: Python's positional keywords (state, lengths) are given by name in R
+# LEFT: Pelt.predict: Python's positional keywords (pen) are given by name in R
+# LEFT: Pelt.fit_predict: Python's positional keywords (pen) are given by name in R
+# LEFT: WaveletPacket.get_level: Python's positional keywords (level, order, decompose) are given by name in R
+# LEFT: WaveletPacket.reconstruct: Python's positional keywords (update) are given by name in R
+# LEFT: DiffusionMap.pseudotime: Python's positional keywords (root) are given by name in R
 # LEFT: KFold.split: Python's positional keywords (groups) are given by name in R
 # LEFT: KFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: StratifiedKFold.split: Python's positional keywords (groups) are given by name in R
@@ -160,12 +444,44 @@
 # LEFT: RepeatedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: RepeatedStratifiedKFold.split: Python's positional keywords (groups) are given by name in R
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
+# LEFT: KalmanFilter.filter_information: Python's positional keywords (initial_information_vector, initial_information_matrix) are given by name in R
+# LEFT: UnobservedComponents.fit: Python's positional keywords (start_params, method, maxiter, disp, callback) are given by name in R
+# LEFT: KaplanMeierFitter.fit: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
+# LEFT: KaplanMeierFitter.fit_right_censoring: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
+# LEFT: KaplanMeierFitter.predict: Python's positional keywords (interpolate) are given by name in R
+# LEFT: KaplanMeierFitter.survival_function_at_times: Python's positional keywords (label) are given by name in R
+# LEFT: KaplanMeierFitter.cumulative_density_at_times: Python's positional keywords (label) are given by name in R
+# LEFT: CoxPHFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: CoxPHFitter.predict_cumulative_hazard: Python's positional keywords (times) are given by name in R
+# LEFT: CoxPHFitter.predict_survival_function: Python's positional keywords (times) are given by name in R
+# LEFT: CoxPHFitter.predict_percentile: Python's positional keywords (p) are given by name in R
+# LEFT: AalenJohansenFitter.fit: Python's positional keywords (event_observed, event_of_interest, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
+# LEFT: AalenJohansenFitter.cumulative_density_at_times: Python's positional keywords (label) are given by name in R
+# LEFT: FineGrayFitter.fit: Python's positional keywords (event_observed, event_of_interest) are given by name in R
+# LEFT: FineGrayFitter.predict_cumulative_incidence: Python's positional keywords (times) are given by name in R
+# LEFT: CauseSpecificCoxFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: CauseSpecificCoxFitter.predict_cumulative_incidence: Python's positional keywords (times) are given by name in R
+# LEFT: WeibullAFTFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: ExponentialAFTFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: LogNormalAFTFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: LogLogisticAFTFitter.fit: Python's positional keywords (event_observed) are given by name in R
+# LEFT: RandomSurvivalForest.predict_cumulative_hazard_function: Python's positional keywords (return_array) are given by name in R
+# LEFT: RandomSurvivalForest.predict_survival_function: Python's positional keywords (return_array) are given by name in R
+# LEFT: NMF.fit_transform: Python's positional keywords (W, H) are given by name in R
+# LEFT: FastICA.transform: Python's positional keywords (copy) are given by name in R
+# LEFT: FastICA.inverse_transform: Python's positional keywords (copy) are given by name in R
+# LEFT: LatentDirichletAllocation.perplexity: Python's positional keywords (sub_sampling) are given by name in R
+# LEFT: MDS.fit: Python's positional keywords (init) are given by name in R
+# LEFT: MDS.fit_transform: Python's positional keywords (init) are given by name in R
+# LEFT: AlternatingLeastSquares.fit: Python's positional keywords (show_progress) are given by name in R
+# LEFT: AlternatingLeastSquares.recommend: Python's positional keywords (userid, user_items, N, filter_already_liked_items) are given by name in R
+# LEFT: AlternatingLeastSquares.similar_items: Python's positional keywords (itemid, N) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "815358638501866117"
-.ml_abi_version <- 12L
+.ml_schema_hash <- "16463665684329320"
+.ml_abi_version <- 13L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
-.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L)
+.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
@@ -184,25 +500,25 @@
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", params = c(filter = "array|None"), query = 5L, call = "result", outputs = c("distances", "indices"))),
     attributes = c("n_features_in_", "centers_", "list_offsets_", "list_indices_", "codebooks_", "codes_", "n_candidates_", "n_rows_", "n_lists_", "pq_dim_", "pq_bits_", "pq_len_"),
     positions = c("list_indices_", "indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   IVFSQIndex = list(r_class = "mojolearn_ivfsq_index", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(n_lists = "int", n_probes = "int", n_neighbors = "int", kmeans_n_iters = "int", random_state = "int", max_train_points_per_cluster = "int|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", params = c(filter = "array|None"), query = 5L, call = "result", outputs = c("distances", "indices"))),
     attributes = c("n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "sq_vmin_", "sq_delta_", "n_candidates_", "n_rows_", "n_lists_"),
     positions = c("list_indices_", "indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   IVFRaBitQIndex = list(r_class = "mojolearn_ivf_ra_bit_q_index", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(n_lists = "int", n_probes = "int", n_neighbors = "int", kmeans_n_iters = "int", random_state = "int", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", params = c(filter = "array|None"), query = 5L, call = "result", outputs = c("distances", "indices"))),
     attributes = c("n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "norms_", "ip_factors_", "n_candidates_", "n_rows_", "n_lists_", "seed_"),
     positions = c("list_indices_", "indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   CagraIndex = list(r_class = "mojolearn_cagra_index", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(graph_degree = "int", intermediate_graph_degree = "int", n_neighbors = "int", itopk_size = "int", search_width = "int", max_iterations = "int", n_seeds = "int", random_state = "int|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", params = c(filter = "array|None"), query = 5L, call = "result", outputs = c("distances", "indices"))),
     attributes = c("n_features_in_", "dataset_", "graph_", "n_rows_", "graph_degree_"),
     positions = c("indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   MCMC = list(r_class = "mojolearn_mcmc", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "BAYES",
     values = c(sampler = "estimator|None", num_warmup = "int", num_samples = "int", num_chains = "int", thinning = "int", postprocess_fn = "None|str|int|float|bool|tuple|array|dict", chain_method = "str", progress_bar = "bool", jit_model_args = "bool", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(rng_key = "int", extra_fields = "tuple|list|str", init_params = "array|list|float|int|None")), get_samples = list(output = "result", shape = "member", params = c(group_by_chain = "bool"), query = 1L, call = "result", outputs = c("x", "coef", "intercept", "sigma", "mu", "tau", "theta", "eta", "theta_0", "theta_1", "theta_2", "theta_3")), get_extra_fields = list(output = "result", shape = "member", params = c(group_by_chain = "bool"), query = 2L, call = "result", outputs = c("accept_prob", "potential_energy", "diverging", "num_steps", "tree_depth")), summary = list(output = "result", shape = "member", params = c(var_names = "list|tuple|str|None"), query = 3L, call = "result", outputs = c("x__mean", "x__sd", "x__mcse_mean", "x__mcse_sd", "x__ess_bulk", "x__ess_tail", "x__r_hat", "coef__mean", "coef__sd", "coef__mcse_mean", "coef__mcse_sd", "coef__ess_bulk", "coef__ess_tail", "coef__r_hat", "intercept__mean", "intercept__sd", "intercept__mcse_mean", "intercept__mcse_sd", "intercept__ess_bulk", "intercept__ess_tail", "intercept__r_hat", "sigma__mean", "sigma__sd", "sigma__mcse_mean", "sigma__mcse_sd", "sigma__ess_bulk", "sigma__ess_tail", "sigma__r_hat", "mu__mean", "mu__sd", "mu__mcse_mean", "mu__mcse_sd", "mu__ess_bulk", "mu__ess_tail", "mu__r_hat", "tau__mean", "tau__sd", "tau__mcse_mean", "tau__mcse_sd", "tau__ess_bulk", "tau__ess_tail", "tau__r_hat", "theta__mean", "theta__sd", "theta__mcse_mean", "theta__mcse_sd", "theta__ess_bulk", "theta__ess_tail", "theta__r_hat", "eta__mean", "eta__sd", "eta__mcse_mean", "eta__mcse_sd", "eta__ess_bulk", "eta__ess_tail", "eta__r_hat", "theta_0__mean", "theta_0__sd", "theta_0__mcse_mean", "theta_0__mcse_sd", "theta_0__ess_bulk", "theta_0__ess_tail", "theta_0__r_hat", "theta_1__mean", "theta_1__sd", "theta_1__mcse_mean", "theta_1__mcse_sd", "theta_1__ess_bulk", "theta_1__ess_tail", "theta_1__r_hat", "theta_2__mean", "theta_2__sd", "theta_2__mcse_mean", "theta_2__mcse_sd", "theta_2__ess_bulk", "theta_2__ess_tail", "theta_2__r_hat", "theta_3__mean", "theta_3__sd", "theta_3__mcse_mean", "theta_3__mcse_sd", "theta_3__ess_bulk", "theta_3__ess_tail", "theta_3__r_hat"), nested = TRUE)),
@@ -264,6 +580,47 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,d]"), transform = list(output = "rows", shape = "[n,d]")),
     attributes = c("n_features_", "n_batches_", "n_iter_", "mean_only_", "site_covariate_r2_", "site_covariate_column_", "batches_", "var_pooled_", "grand_mean_", "B_hat_", "gamma_star_", "delta_star_", "gamma_hat_", "delta_hat_", "gamma_bar_", "t2_", "a_prior_", "b_prior_", "feature_columns_", "mod_mean_"),
     model_file = FALSE),
+  LogisticRegressionPropensityModel = list(r_class = "mojolearn_logistic_regression_propensity_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(C = "float", penalty = "str|None", tol = "float", max_iter = "int", fit_intercept = "bool", clip_bounds = "tuple|list|array", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, call = "result")),
+    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_"),
+    model_file = FALSE),
+  IPWEstimator = list(r_class = "mojolearn_ipw_estimator", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(estimand = "str", weighting = "str", propensity_model = "estimator|str|None", clip_bounds = "tuple|list|array", trim = "str|None|tuple|list|array", alpha = "float", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(treatment = "array|list", p = "array|list|None")), estimate_ate = list(output = "result", shape = NULL, params = c(treatment = "array|list", p = "array|list|None"), call = "result", outputs = c("effect", "lower", "upper")), conf_int = list(output = "result", shape = NULL, params = c(alpha = "float"), query = 1L, call = "result", outputs = c("lower", "upper"))),
+    attributes = c("effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"),
+    readings = c(propensity_model = "hook"),
+    model_file = FALSE),
+  DRLearner = list(r_class = "mojolearn_dr_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(model_propensity = "estimator|str|None", model_regression = "estimator|str|None", model_final = "estimator|None", featurizer = "estimator|None", min_propensity = "float", categories = "str", cv = "int", mc_iters = "None", random_state = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(T = "array|list", W = "array|list|None", groups = "None", inference = "str|None")), effect = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), call = "result"), ate = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), query = 1L, call = "result"), ate_interval = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float", alpha = "float"), query = 2L, call = "result", outputs = c("lower", "upper")), att_interval = list(output = "result", shape = NULL, params = c(alpha = "float"), query = 3L, call = "result", outputs = c("lower", "upper"))),
+    attributes = c("ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_"),
+    readings = c(model_propensity = "hook", model_regression = "hook", model_final = "hook", featurizer = "hook"),
+    model_file = FALSE),
+  NearestNeighborMatch = list(r_class = "mojolearn_nearest_neighbor_match", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(caliper = "float|None", replace = "bool", ratio = "int", shuffle = "bool", random_state = "int|None", n_jobs = "int|None", device = "str|None"),
+    methods = list(match = list(output = "result", shape = NULL, params = c(treatment = "array|list"), query = 1L, call = "result", outputs = c("treated_index", "control_index")), estimate_att = list(output = "result", shape = NULL, y_cols = 1L, params = c(treatment = "array|list"), query = 2L, call = "result", outputs = c("att", "stderr")), att_interval = list(output = "result", shape = NULL, params = c(alpha = "float"), query = 3L, call = "result", outputs = c("lower", "upper"))),
+    attributes = c("n_matched_", "caliper_", "treated_index_", "control_index_", "att_", "att_stderr_", "att_pvalue_"),
+    positions = c("treated_index_", "control_index_", "treated_index", "control_index"),
+    model_file = FALSE),
+  SLearner = list(r_class = "mojolearn_s_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(overall_model = "estimator|str|None", categories = "str", allow_missing = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(T = "array|list", inference = "None")), effect = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), call = "result"), ate = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    attributes = c("models_coef_", "n_features_in_"),
+    readings = c(overall_model = "hook"),
+    model_file = FALSE),
+  TLearner = list(r_class = "mojolearn_t_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(models = "estimator|estimator_list|str|None", categories = "str", allow_missing = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(T = "array|list", inference = "None")), effect = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), call = "result"), ate = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    attributes = c("models_coef_", "n_features_in_"),
+    readings = c(models = "hook"),
+    model_file = FALSE),
+  XLearner = list(r_class = "mojolearn_x_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
+    values = c(models = "estimator|estimator_list|str|None", cate_models = "estimator|estimator_list|str|None", propensity_model = "estimator|str|None", categories = "str", allow_missing = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(T = "array|list", inference = "None")), effect = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), call = "result"), ate = list(output = "result", shape = NULL, params = c(T0 = "int|float", T1 = "int|float"), query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    attributes = c("models_coef_", "n_features_in_"),
+    readings = c(models = "hook", cate_models = "hook", propensity_model = "hook"),
+    model_file = FALSE),
   ElasticNet = list(r_class = "mojolearn_elastic_net", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CD",
     values = c(alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float", solver = "str", selection = "str", precompute = "bool", copy_X = "bool", warm_start = "bool", positive = "bool", random_state = "int|None", numeric_mode = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
@@ -276,7 +633,7 @@
     model_file = TRUE),
   Cholesky = list(r_class = "mojolearn_cholesky", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CHOLESKY",
     values = c(jitter = "float|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), solve = list(output = "rows", shape = "[n,r]")),
+    methods = list(fit = list(output = "self", shape = NULL), solve = list(output = "rows", shape = "[n,r]"), profile_jitter = list(output = "scalar", shape = NULL, query = 65L)),
     attributes = c("L_", "n_", "info_", "nb_", "logdet_", "jitter_"),
     model_file = TRUE),
   CNNClassifier = list(r_class = "mojolearn_cnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CNN",
@@ -284,6 +641,30 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
     attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "weights", "n_features_in_"),
     lists = c("weights"),
+    model_file = FALSE),
+  SplitConformalRegressor = list(r_class = "mojolearn_split_conformal_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
+    values = c(estimator = "estimator|None", confidence_level = "float|list", conformity_score = "str", prefit = "bool", n_jobs = "int|None", verbose = "int", random_state = "int|None", device = "str|None"),
+    methods = list(fit = list(output = "result", shape = NULL, params = c(fit_params = "dict|None"), query = 1L, rich = list(order = c("X_train", "y_train", "fit_params"), arrays = list(list(name = "X_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), conformalize = list(output = "result", shape = NULL, params = c(predict_params = "dict|None"), query = 2L, rich = list(order = c("X_conformalize", "y_conformalize", "predict_params"), arrays = list(list(name = "X_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), predict_interval = list(output = "result", shape = NULL, params = c(minimize_interval_width = "bool", allow_infinite_bounds = "bool"), query = 3L, rich = list(order = c("X", "minimize_interval_width", "allow_infinite_bounds"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"), list(name = "y_pred_intervals", kind = "data")))), predict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"))))),
+    attributes = c("conformity_scores_"),
+    readings = c(estimator = "estimator"),
+    model_file = FALSE),
+  SplitConformalClassifier = list(r_class = "mojolearn_split_conformal_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
+    values = c(estimator = "estimator|None", confidence_level = "float|list", conformity_score = "str", prefit = "bool", n_jobs = "int|None", verbose = "int", random_state = "int|None", k_reg = "int|None", lambda_reg = "float", device = "str|None"),
+    methods = list(fit = list(output = "result", shape = NULL, params = c(fit_params = "dict|None"), query = 1L, rich = list(order = c("X_train", "y_train", "fit_params"), arrays = list(list(name = "X_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), conformalize = list(output = "result", shape = NULL, params = c(predict_params = "dict|None"), query = 2L, rich = list(order = c("X_conformalize", "y_conformalize", "predict_params"), arrays = list(list(name = "X_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), predict_set = list(output = "result", shape = NULL, params = c(conformity_score_params = "dict|None"), query = 3L, rich = list(order = c("X", "conformity_score_params"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"), list(name = "y_pred_set", kind = "data")))), predict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"))))),
+    attributes = c("conformity_scores_"),
+    readings = c(estimator = "estimator"),
+    model_file = FALSE),
+  CrossConformalRegressor = list(r_class = "mojolearn_cross_conformal_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
+    values = c(estimator = "estimator|None", confidence_level = "float|list", conformity_score = "str", method = "str", cv = "int", n_jobs = "int|None", verbose = "int", random_state = "int|None", device = "str|None"),
+    methods = list(fit_conformalize = list(output = "result", shape = NULL, params = c(groups = "None", fit_params = "dict|None", predict_params = "dict|None"), query = 2L, rich = list(order = c("X", "y", "groups", "fit_params", "predict_params"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), predict_interval = list(output = "result", shape = NULL, params = c(aggregate_predictions = "str|None", minimize_interval_width = "bool", allow_infinite_bounds = "bool"), query = 3L, rich = list(order = c("X", "aggregate_predictions", "minimize_interval_width", "allow_infinite_bounds"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"), list(name = "y_pred_intervals", kind = "data")))), predict = list(output = "result", shape = NULL, params = c(aggregate_predictions = "str|None"), query = 4L, rich = list(order = c("X", "aggregate_predictions"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"))))),
+    attributes = c("conformity_scores_", "folds_"),
+    readings = c(estimator = "estimator"),
+    model_file = FALSE),
+  ConformalizedQuantileRegressor = list(r_class = "mojolearn_conformalized_quantile_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
+    values = c(estimator = "estimator|list|None", confidence_level = "float", prefit = "bool", device = "str|None"),
+    methods = list(fit = list(output = "result", shape = NULL, params = c(fit_params = "dict|None"), query = 1L, rich = list(order = c("X_train", "y_train", "fit_params"), arrays = list(list(name = "X_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_train", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), conformalize = list(output = "result", shape = NULL, params = c(predict_params = "dict|None"), query = 2L, rich = list(order = c("X_conformalize", "y_conformalize", "predict_params"), arrays = list(list(name = "X_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE), list(name = "y_conformalize", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), predict_interval = list(output = "result", shape = NULL, params = c(minimize_interval_width = "bool", allow_infinite_bounds = "bool", symmetric_correction = "bool"), query = 3L, rich = list(order = c("X", "minimize_interval_width", "allow_infinite_bounds", "symmetric_correction"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"), list(name = "y_pred_intervals", kind = "data")))), predict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y_pred", kind = "data"))))),
+    attributes = c("conformity_scores_"),
+    readings = c(estimator = "estimator"),
     model_file = FALSE),
   GaussianCopula = list(r_class = "mojolearn_gaussian_copula", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "COPULA",
     values = c(corr = "float|array|None", k_dim = "int", numeric_mode = "str|None", device = "str|None"),
@@ -335,6 +716,40 @@
     methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]"), error_norm = list(output = "scalar", shape = NULL, params = c(norm = "str", scaling = "bool", squared = "bool"), query = 1L), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result")),
     attributes = c("location_", "covariance_", "precision_", "shrinkage_", "n_features_in_"),
     model_file = FALSE),
+  BatchFeed = list(r_class = "mojolearn_batch_feed", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR",
+    values = c(start_step = "int"),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("batches"), arrays = list(list(name = "batches", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), call = list(output = "result", shape = NULL, params = c(step = "int", shard = "int"), query = 0L, call = "result")),
+    attributes = c(),
+    model_file = FALSE,
+    public = c("__call__" = "call")),
+  LearningRateTable = list(r_class = "mojolearn_learning_rate_table", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR",
+    values = c(rates = "list", start_step = "int"),
+    methods = list(call = list(output = "result", shape = NULL, params = c(step = "int"), query = 0L, call = "result")),
+    attributes = c(),
+    model_file = FALSE,
+    public = c("__call__" = "call")),
+  Coordinator = list(r_class = "mojolearn_coordinator", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR",
+    values = c(port = "int", workers = "int", logical_shards = "int", steps = "int", host = "str", on_step = "None", timeout = "int|float", accept_timeout = "int|float", max_gradient_bytes = "int", chained = "bool", log_path = "str|None"),
+    methods = list(run = list(output = "result", shape = NULL, query = 0L, call = "result", outputs = c("step", "losses", "state", "total_sha256", "protocol", "workers", "worker_states", "vendors", "timing_keys", "timing")), drain_events = list(output = "result", shape = NULL, query = 1L, call = "result", outputs = c("step", "losses", "state", "total_sha256", "protocol", "workers", "worker_states", "vendors", "timing_keys", "timing"))),
+    attributes = c("bound_port"),
+    model_file = FALSE),
+  ParallelByteLanguageModelTrainer = list(r_class = "mojolearn_parallel_byte_language_model_trainer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
+    values = c(state = "estimator", devices = "list", logical_shards = "int", pool_optimizer = "bool|None", schedule = "str"),
+    methods = list(train_step = list(output = "result", shape = NULL, query = 40L, rich = list(order = c("shards"), arrays = list(list(name = "shards", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "losses", kind = "data"), list(name = "completed_steps", kind = "data"), list(name = "logical_shards", kind = "data"), list(name = "reduction", kind = "data")))), train_step_from = list(output = "result", shape = NULL, params = c(batches = "estimator", steps = "list"), query = 41L, rich = list(order = c("batches", "steps"), outputs = list(list(name = "losses", kind = "data"), list(name = "completed_steps", kind = "data"), list(name = "logical_shards", kind = "data"), list(name = "reduction", kind = "data")))), state_dict = list(output = "result", shape = NULL, params = c(rank = "int"), query = 42L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data", text = "json"), list(name = "parameters", kind = "data"), list(name = "m", kind = "data"), list(name = "v", kind = "data"), list(name = "flags", kind = "data")))), export_raw = list(output = "result", shape = NULL, params = c(rank = "int", into = "dict|None"), query = 43L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data"), list(name = "m", kind = "data"), list(name = "v", kind = "data"), list(name = "flags", kind = "data")))), set_lr = list(output = "result", shape = NULL, params = c(lr = "float"), query = 44L, rich = list(order = c("lr"), outputs = list(list(name = "lr", kind = "data")))), export_gradients = list(output = "result", shape = NULL, params = c(rank = "int", into = "array|None"), query = 45L, rich = list(order = c(), outputs = list(list(name = "gradients", kind = "data")))), shard_gradient = list(output = "result", shape = NULL, query = 46L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data"), list(name = "gradient", kind = "data")))), apply_gradient = list(output = "result", shape = NULL, query = 47L, rich = list(order = c("total"), arrays = list(list(name = "total", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "completed_steps", kind = "data")))), fold_reset = list(output = "result", shape = NULL, query = 48L, rich = list(order = c("prefix"), arrays = list(list(name = "prefix", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), shard_gradient_fold = list(output = "result", shape = NULL, query = 49L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data")))), fold_add = list(output = "result", shape = NULL, query = 50L, rich = list(order = c("gradient"), arrays = list(list(name = "gradient", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), fold_export = list(output = "result", shape = NULL, query = 51L, rich = list(order = c(), outputs = list(list(name = "total", kind = "data")))), optimizer_ownership = list(output = "result", shape = NULL, query = 52L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data")))), model_ownership = list(output = "result", shape = NULL, query = 53L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data")))), checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 54L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), close = list(output = "result", shape = NULL, query = 55L, rich = list(order = c(), outputs = list(list(name = "result", kind = "none"))))),
+    attributes = c("step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold"),
+    readings = c(state = "estimator"),
+    model_file = FALSE),
+  ParallelByteLanguageModelTrainer.from_checkpoint = list(r_class = "mojolearn_parallel_byte_language_model_trainer.from_checkpoint", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
+    values = c(checkpoint = "str", devices = "list", pool_optimizer = "bool|None", schedule = "str"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Worker = list(r_class = "mojolearn_worker", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
+    values = c(state = "estimator|None", shards = "list", batches = "estimator", address = "str", name = "str|None", device = "int", trainer = "estimator|None", connect_timeout = "int|float", timeout = "int|float", chained = "bool", lr_for_step = "estimator|None", on_commit = "None", log_path = "str|None", checkpoint_dir = "str|None", checkpoint_steps = "list", expected_commits = "str|None", retain_gradients = "bool", hash_scheme = "str"),
+    methods = list(run = list(output = "result", shape = NULL, query = 60L, rich = list(order = c(), outputs = list(list(name = "committed", kind = "data")))), drain_events = list(output = "result", shape = NULL, query = 61L, rich = list(order = c(), outputs = list(list(name = "step", kind = "data"), list(name = "state", kind = "data"), list(name = "total_sha256", kind = "data"), list(name = "losses", kind = "data"), list(name = "hash_scheme", kind = "data"), list(name = "state_sha256", kind = "data"), list(name = "gradient_sha256", kind = "data"), list(name = "lr_f32_hex", kind = "data"), list(name = "losses_f32_hex", kind = "data"), list(name = "hash_seconds", kind = "data"), list(name = "seconds", kind = "data"), list(name = "checkpoint_path", kind = "data"), list(name = "checkpoint_sha256", kind = "data"), list(name = "checkpoint_seconds", kind = "data"), list(name = "expected_mismatch", kind = "data"), list(name = "total_bytes", kind = "data"))))),
+    attributes = c("name", "shards", "chained", "retain_gradients"),
+    readings = c(state = "estimator", batches = "estimator", trainer = "estimator", lr_for_step = "estimator"),
+    model_file = FALSE),
   CSP = list(r_class = "mojolearn_csp", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL_SPATIAL",
     values = c(n_components = "int", reg = "float|str|None", log = "bool|None", cov_est = "str", transform_into = "str", norm_trace = "bool", cov_method_params = "dict|None", rank = "int|str|dict|None", component_order = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,q]")),
@@ -383,8 +798,8 @@
     model_file = TRUE),
   LinearDiscriminantAnalysis = list(r_class = "mojolearn_linear_discriminant_analysis", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DISCRIMINANT",
     values = c(solver = "str", shrinkage = "str|float|None", priors = "list|None", n_components = "int|None", store_covariance = "bool", tol = "float", covariance_estimator = "None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), decision_function = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_", "numeric_mode_"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), decision_function = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_", "numeric_mode_", "_max_components"),
     model_file = FALSE),
   QuadraticDiscriminantAnalysis = list(r_class = "mojolearn_quadratic_discriminant_analysis", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DISCRIMINANT",
     values = c(solver = "str", shrinkage = "str|float|None", priors = "list|None", reg_param = "float", store_covariance = "bool", tol = "float", covariance_estimator = "None", device = "str|None"),
@@ -431,37 +846,38 @@
     model_file = TRUE),
   RFE = list(r_class = "mojolearn_rfe", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimator = "estimator", n_features_to_select = "int|float|None", step = "int|float", verbose = "int", importance_getter = "str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_support = list(output = "result", shape = NULL, query = 0L, call = "result"), get_support_indices = list(output = "result", shape = NULL, query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"),
     readings = c(estimator = "estimator"),
     model_file = TRUE),
   IterativeImputer = list(r_class = "mojolearn_iterative_imputer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimator = "estimator|None", missing_values = "float|None", sample_posterior = "bool", max_iter = "int", tol = "float", n_nearest_features = "int|None", initial_strategy = "str", fill_value = "float|None", imputation_order = "str", skip_complete = "bool", min_value = "float|array", max_value = "float|array", verbose = "int", random_state = "int|None", add_indicator = "bool", keep_empty_features = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names"), fit_transform = list(output = "rows", shape = "[n,k]")),
     attributes = c("n_features_in_", "n_iter_", "n_features_with_missing_", "initial_imputer_", "imputation_sequence_", "numeric_mode_"),
     readings = c(estimator = "estimator"),
+    states = c("initial_imputer_"),
     model_file = FALSE),
   VotingClassifier = list(r_class = "mojolearn_voting_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimators = "estimator_list", voting = "str", weights = "list|None", n_jobs = "int|None", flatten_transform = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("classes_", "n_classes_", "n_features_in_", "estimators_", "named_estimators_"),
     readings = c(estimators = "estimator_list"),
     model_file = TRUE),
   VotingRegressor = list(r_class = "mojolearn_voting_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimators = "estimator_list", weights = "list|None", n_jobs = "int|None", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "estimators_", "named_estimators_"),
     readings = c(estimators = "estimator_list"),
     model_file = TRUE),
   StackingClassifier = list(r_class = "mojolearn_stacking_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimators = "estimator_list", final_estimator = "estimator|None", cv = "int|estimator|None", stack_method = "str", n_jobs = "int|None", passthrough = "bool", verbose = "int", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names"), fit_transform = list(output = "rows", shape = "[n,m]")),
     attributes = c("classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_"),
     readings = c(estimators = "estimator_list", final_estimator = "estimator", cv = "cv"),
     model_file = TRUE),
   StackingRegressor = list(r_class = "mojolearn_stacking_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimators = "estimator_list", final_estimator = "estimator|None", cv = "int|estimator|None", n_jobs = "int|None", passthrough = "bool", verbose = "int", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), fit_transform = list(output = "rows", shape = "[n,m]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,m]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names"), fit_transform = list(output = "rows", shape = "[n,m]")),
     attributes = c("n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_"),
     readings = c(estimators = "estimator_list", final_estimator = "estimator", cv = "cv"),
     model_file = TRUE),
@@ -489,6 +905,29 @@
     attributes = c("n_features_in_", "classes_", "estimators_"),
     readings = c(estimator = "estimator"),
     model_file = TRUE),
+  TreeExplainer = list(r_class = "mojolearn_tree_explainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
+    values = c(model = "estimator", data = "array|None", model_output = "str", feature_perturbation = "str", feature_names = "list|None", approximate = "bool|None", link = "str|None", linearize_link = "bool|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(shap_values = list(output = "result", shape = NULL, params = c(y = "None", tree_limit = "int|None", approximate = "bool", check_additivity = "bool"), query = 1L, rich = list(order = c("X", "y", "tree_limit", "approximate", "check_additivity"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_values", kind = "data")))), shap_interaction_values = list(output = "result", shape = NULL, params = c(y = "None", tree_limit = "int|None"), query = 2L, rich = list(order = c("X", "y", "tree_limit"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_interaction_values", kind = "data")))), close = list(output = "result", shape = NULL, query = 3L, rich = list(order = c(), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("expected_value", "n_outputs_", "n_features_in_"),
+    readings = c(model = "estimator"),
+    model_file = FALSE),
+  KernelExplainer = list(r_class = "mojolearn_kernel_explainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
+    values = c(model = "estimator", data = "array", link = "str", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(shap_values = list(output = "result", shape = NULL, params = c(nsamples = "int|str", l1_reg = "str|bool|int"), query = 1L, rich = list(order = c("X", "nsamples", "l1_reg"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_values", kind = "data"))))),
+    attributes = c("expected_value", "n_outputs_", "n_features_in_"),
+    readings = c(model = "estimator"),
+    model_file = FALSE),
+  PermutationExplainer = list(r_class = "mojolearn_permutation_explainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
+    values = c(model = "estimator", data = "array", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(shap_values = list(output = "result", shape = NULL, params = c(npermutations = "int"), query = 1L, rich = list(order = c("X", "npermutations"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_values", kind = "data"))))),
+    attributes = c("expected_value", "n_outputs_", "n_features_in_"),
+    readings = c(model = "estimator"),
+    model_file = FALSE),
+  ImportedTreeModel = list(r_class = "mojolearn_imported_tree_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
+    values = c(model_file = "str|None", model_str = "str|None", format = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(predict = list(output = "rows", shape = "[n,k]", params = c(output_margin = "bool", pred_leaf = "bool", iteration_range = "tuple|list|None", raw_score = "bool", start_iteration = "int", num_iteration = "int|None", missing = "float", pred_contribs = "bool", pred_interactions = "bool", approx_contribs = "bool", pred_contrib = "bool", validate_features = "bool", strict_shape = "bool", training = "bool"))),
+    attributes = c("n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_"),
+    model_file = FALSE),
   ExtraTreesClassifier = list(r_class = "mojolearn_extra_trees_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
@@ -525,7 +964,7 @@
     values = c(order = "tuple", seasonal_order = "tuple", trend = "str|None", method = "str", maxiter = "int", verbose = "bool", output_type = "None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(exog = "array")), forecast = list(output = "rows", shape = "[s,h]", params = c(steps = "int", exog = "array"), query = 0L, call = "result"), predict = list(output = "rows", shape = "[s,h]", params = c(start = "int", end = "int|None", exog = "array"), call = "result")),
     attributes = c("params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "k_", "input_copied_"),
-    model_file = FALSE),
+    model_file = TRUE),
   AutoTheta = list(r_class = "mojolearn_auto_theta", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_SEQ",
     values = c(season_length = "int", decomposition_type = "str", model = "str|None", initial_smoothed = "float|None", alpha = "float|None", theta = "float|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,h]", params = c(h = "int", level = "None"), call = "result"), forecast = list(output = "rows", shape = "[s,h]", params = c(h = "int", level = "None", fitted = "bool"))),
@@ -559,7 +998,7 @@
   DampedETS = list(r_class = "mojolearn_damped_ets", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_SEQ",
     values = c(season_length = "int", error = "str", alpha = "float|None", beta = "float|None", phi = "float|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,h]", params = c(h = "int", level = "None"), call = "result"), forecast = list(output = "rows", shape = "[s,h]", params = c(h = "int", level = "None", fitted = "bool"))),
-    attributes = c("info_"),
+    attributes = c("info_", "seasonal_states_"),
     model_file = FALSE),
   CrostonClassic = list(r_class = "mojolearn_croston_classic", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
     values = c(alias = "str|None", numeric_mode = "str|None"),
@@ -595,7 +1034,7 @@
     values = c(endog = "array", seasonal = "str", seasonal_periods = "int", start_periods = "int", ts_num = "int", eps = "float", initialization_method = "str", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[t,s]", params = c(start = "int", end = "int|None", index = "int|None"), call = "result"), forecast = list(output = "rows", shape = "[h,s]", params = c(h = "int", index = "int|None"), query = 1L, call = "result"), score = list(output = "rows", shape = "[s]", params = c(index = "int|None"), query = 2L, call = "result"), get_level = list(output = "rows", shape = "[t,s]", params = c(index = "int|None"), query = 3L, call = "result"), get_trend = list(output = "rows", shape = "[t,s]", params = c(index = "int|None"), query = 4L, call = "result"), get_season = list(output = "rows", shape = "[t,s]", params = c(index = "int|None"), query = 5L, call = "result")),
     attributes = c("level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_"),
-    model_file = FALSE),
+    model_file = TRUE),
   AutoARIMA = list(r_class = "mojolearn_auto_arima", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FORECAST_X",
     values = c(endog = "array", device = "str|None"),
     methods = list(search = list(output = "self", shape = NULL, params = c(s = "int|None", d = "int|list", D = "int|list", p = "int|list", q = "int|list", P = "int|list", Q = "int|list", fit_intercept = "bool|str|list", ic = "str", test = "str", seasonal_test = "str", h = "float", maxiter = "int", method = "str", truncate = "int")), fit = list(output = "self", shape = NULL, params = c(h = "float", maxiter = "int", method = "str", truncate = "int")), predict = list(output = "rows", shape = "[s,t]", params = c(start = "int", end = "int|None", level = "None"), call = "result"), forecast = list(output = "rows", shape = "[s,h]", params = c(nsteps = "int", level = "None"), query = 1L, call = "result")),
@@ -615,32 +1054,39 @@
     model_file = TRUE),
   GradientBoosting = list(r_class = "mojolearn_gradient_boosting", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT", position_params = c("cat_features", "one_hot_features"),
     values = c(loss = "str", n_estimators = "int|None", max_depth = "int|None", learning_rate = "float|None", l2_leaf_reg = "float|None", border_count = "int", random_state = "int", loss_alpha = "float|None", loss_q = "float|None", loss_delta = "float|None", loss_variance_power = "float|None", loss_border = "float|None", leaf_estimation_method = "str|None", leaf_estimation_iterations = "int|None", bootstrap_type = "str|None", bagging_temperature = "float", subsample = "float|None", cat_features = "array|tuple|None", one_hot_features = "array|tuple|None", od_type = "str|None", od_pvalue = "float|None", od_wait = "int|None", use_best_model = "bool|None", best_model_min_trees = "int", score_function = "str|None", nan_mode = "str", random_strength = "float|None", use_pointwise_searcher = "bool", boost_from_average = "bool|None", border_build_max_samples = "int", class_weights = "array|tuple|None", permutation_count = "int|None", ctr_estimation_permutation_id = "int|None", grow_policy = "str|None", max_leaves = "int|None", min_data_in_leaf = "int", min_split_gain = "float|None", min_child_hessian = "float|None", feature_fraction = "float", feature_border_type = "str", boosting_type = "str|None", fold_len_multiplier = "float", fold_permutation_block = "int|None", max_ctr_complexity = "int|None", monotone_constraints = "array|tuple|dict|str|None", interaction_constraints = "array|str|None", reg_alpha = "float|None", max_delta_step = "float|None", scale_pos_weight = "float|None", monotone_constraints_method = "str|None", monotone_penalty = "float", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,k]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_classes = list(output = "rows", shape = "[n]", query = 0L), get_tree_leaf_counts = list(output = "result", shape = NULL, query = 1L, call = "result"), get_leaf_values = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(eval_set = "tuple|list|None", group_id = "array|list|None", subgroup_id = "array|list|None", pairs = "array|list|None", pairs_weight = "array|list|None", eval_at = "int|None"), rich_kw = list(order = c("X", "y", "sample_weight", "eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"), arrays = list(list(name = "eval_set", dtypes = c(), optional = TRUE, variadic = FALSE, tuple = TRUE), list(name = "group_id", dtypes = c(), optional = TRUE, variadic = FALSE), list(name = "subgroup_id", dtypes = c(), optional = TRUE, variadic = FALSE), list(name = "pairs", dtypes = c(), optional = TRUE, variadic = FALSE), list(name = "pairs_weight", dtypes = c(), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self"))), array_kw = c("eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight")), predict = list(output = "rows", shape = "[n,k]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_classes = list(output = "rows", shape = "[n]", query = 0L), get_tree_leaf_counts = list(output = "result", shape = NULL, query = 1L, call = "result"), get_leaf_values = list(output = "result", shape = NULL, query = 2L, call = "result")),
     attributes = c("n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_"),
     positions = c("best_iteration_"),
-    model_file = FALSE),
+    model_file = TRUE),
   GradientBoostingClassifier = list(r_class = "mojolearn_gradient_boosting_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT",
     values = c(n_estimators = "int|None", max_depth = "int|None", learning_rate = "float|None", l2_leaf_reg = "float|None", border_count = "int", random_state = "int", leaf_estimation_method = "str|None", leaf_estimation_iterations = "int|None", bootstrap_type = "str|None", bagging_temperature = "float", subsample = "float|None", od_type = "str|None", od_pvalue = "float|None", od_wait = "int|None", use_best_model = "bool|None", best_model_min_trees = "int", score_function = "str|None", nan_mode = "str", random_strength = "float|None", use_pointwise_searcher = "bool", boost_from_average = "bool|None", border_build_max_samples = "int", class_weights = "array|tuple|None", grow_policy = "str|None", max_leaves = "int|None", min_data_in_leaf = "int", min_split_gain = "float|None", min_child_hessian = "float|None", feature_fraction = "float", feature_border_type = "str", boosting_type = "str|None", fold_len_multiplier = "float", fold_permutation_block = "int|None", monotone_constraints = "array|tuple|dict|str|None", interaction_constraints = "array|str|None", reg_alpha = "float|None", max_delta_step = "float|None", scale_pos_weight = "float|None", monotone_constraints_method = "str|None", monotone_penalty = "float", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("n_features_in_", "n_classes_", "classes_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "fit_loop_", "model_"),
+    attributes = c("n_features_in_", "n_classes_", "classes_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"),
     positions = c("best_iteration_"),
-    model_file = FALSE),
+    model_file = TRUE),
   GradientBoostingRegressor = list(r_class = "mojolearn_gradient_boosting_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT",
     values = c(n_estimators = "int|None", max_depth = "int|None", learning_rate = "float|None", l2_leaf_reg = "float|None", border_count = "int", random_state = "int", leaf_estimation_method = "str|None", leaf_estimation_iterations = "int|None", bootstrap_type = "str|None", bagging_temperature = "float", subsample = "float|None", od_type = "str|None", od_pvalue = "float|None", od_wait = "int|None", use_best_model = "bool|None", best_model_min_trees = "int", score_function = "str|None", nan_mode = "str", random_strength = "float|None", use_pointwise_searcher = "bool", boost_from_average = "bool|None", border_build_max_samples = "int", class_weights = "array|tuple|None", grow_policy = "str|None", max_leaves = "int|None", min_data_in_leaf = "int", min_split_gain = "float|None", min_child_hessian = "float|None", feature_fraction = "float", feature_border_type = "str", boosting_type = "str|None", fold_len_multiplier = "float", fold_permutation_block = "int|None", monotone_constraints = "array|tuple|dict|str|None", interaction_constraints = "array|str|None", reg_alpha = "float|None", max_delta_step = "float|None", scale_pos_weight = "float|None", monotone_constraints_method = "str|None", monotone_penalty = "float", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("n_features_in_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "fit_loop_", "model_"),
+    attributes = c("n_features_in_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"),
     positions = c("best_iteration_"),
-    model_file = FALSE),
+    model_file = TRUE),
   OrderedRMSE = list(r_class = "mojolearn_ordered_rmse", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT",
     values = c(n_estimators = "int", max_depth = "int", learning_rate = "float", l2_leaf_reg = "float", border_count = "int", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(permutation = "array|list|None")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_classes = list(output = "rows", shape = "[n]", query = 0L), get_tree_leaf_counts = list(output = "result", shape = NULL, query = 1L, call = "result"), get_leaf_values = list(output = "result", shape = NULL, query = 2L, call = "result")),
-    attributes = c("n_features_in_", "feature_importances_", "bias_", "stopped_early_"),
-    model_file = FALSE),
+    attributes = c("n_features_in_", "feature_importances_", "bias_", "stopped_early_", "best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"),
+    nones = c("best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"),
+    model_file = TRUE),
   ExperimentalTwoLevelFeatureFreq = list(r_class = "mojolearn_experimental_two_level_feature_freq", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT", position_params = c("sources"),
     values = c(sources = "array|tuple", learning_rate = "float", l2_leaf_reg = "float", random_state = "int", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_classes = list(output = "rows", shape = "[n]", query = 0L), get_tree_leaf_counts = list(output = "result", shape = NULL, query = 1L, call = "result"), get_leaf_values = list(output = "result", shape = NULL, query = 2L, call = "result")),
-    attributes = c("n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_"),
+    attributes = c("n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"),
     positions = c("best_iteration_"),
+    nones = c("boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"),
+    model_file = TRUE),
+  HostGBDT = list(r_class = "mojolearn_host_gbdt", role = "regressor", devices = c("cpu"), modes = c("identical", "fast"), family = "GBDT", persistent = TRUE,
+    values = c(loss = "str", text = "str", n_features_in = "int", approx_dim = "int", n_classes = "int|None", numeric_mode = "str|None", bias = "float|None", estimator = "str", category_map = "array|tuple|None"),
+    methods = list(predict = list(output = "rows", shape = "[n,k]"), predict_proba = list(output = "rows", shape = "[n,c]")),
+    attributes = c("n_features_in_", "approx_dim_", "n_classes_", "bias_", "model_", "feature_importances_", "n_trees", "inference_engine"),
     model_file = FALSE),
   VariogramModel = list(r_class = "mojolearn_variogram_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GEOSTAT",
     values = c(model = "str", psill = "float", range = "float", nugget = "float", nu = "float", weight = "bool", loss = "str", device = "str|None"),
@@ -669,16 +1115,19 @@
     model_file = FALSE),
   GaussianProcessRegressor = list(r_class = "mojolearn_gaussian_process_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
     values = c(kernel = "estimator|None", alpha = "float", optimizer = "str|None", n_restarts_optimizer = "int", normalize_y = "bool", copy_X_train = "bool", n_targets = "None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_std = list(output = "rows", shape = "[n]"), predict_cov = list(output = "rows", shape = "[n,n]", query = 1L, call = "result", outputs = c("cov", "mean")), sample_y = list(output = "rows", shape = "[n,s]", params = c(n_samples = "int", random_state = "int"), query = 2L), log_marginal_likelihood = list(output = "result", shape = "[1]", params = c(theta = "list|float|int|None", eval_gradient = "bool", clone_kernel = "bool"), query = 3L, call = "result", outputs = c("log_likelihood", "gradient")), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_std = list(output = "rows", shape = "[n]", call = "result", outputs = c("std", "mean")), predict_cov = list(output = "rows", shape = "[n,n]", query = 1L, call = "result", outputs = c("cov", "mean")), sample_y = list(output = "rows", shape = "[n,s]", params = c(n_samples = "int", random_state = "int"), query = 2L), log_marginal_likelihood = list(output = "result", shape = "[1]", params = c(theta = "list|float|int|None", eval_gradient = "bool", clone_kernel = "bool"), query = 3L, call = "result", outputs = c("log_likelihood", "gradient")), score = list(output = "scalar", shape = NULL)),
     attributes = c("X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"),
     readings = c(kernel = "estimator"),
-    model_file = FALSE),
+    states = c("kernel_"),
+    model_file = TRUE),
   GaussianProcessClassifier = list(r_class = "mojolearn_gaussian_process_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
     values = c(kernel = "estimator|None", optimizer = "None", n_restarts_optimizer = "int", max_iter_predict = "int", warm_start = "bool", copy_X_train = "bool", random_state = "int|None", multi_class = "str", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), latent_mean_and_variance = list(output = "rows", shape = "[n]", query = 4L, call = "result", outputs = c("mean", "var")), log_marginal_likelihood = list(output = "result", shape = "[1]", params = c(theta = "list|None", eval_gradient = "bool", clone_kernel = "bool"), query = 3L, call = "result"), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"),
     readings = c(kernel = "estimator"),
-    model_file = FALSE),
+    lists = c("estimators_"),
+    states = c("kernel_", "estimators_"),
+    model_file = TRUE),
   ConstantKernel = list(r_class = "mojolearn_constant_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
     values = c(constant_value = "float", constant_value_bounds = "tuple|list|str"),
     methods = list(),
@@ -752,10 +1201,10 @@
     values = c(min_cluster_size = "int", min_samples = "int|None", cluster_selection_epsilon = "float", max_cluster_size = "int", metric = "str|int", alpha = "float", cluster_selection_method = "str|int", allow_single_cluster = "bool", prediction_data = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), approximate_predict = list(output = "rows", shape = "[n]", params = c(device = "str|None"), call = "result", outputs = c("labels", "probabilities")), membership_vector = list(output = "rows", shape = "[n,c]", params = c(batch_size = "int", device = "str|None"), query = 105L), all_points_membership_vectors = list(output = "rows", shape = "[s,c]", params = c(batch_size = "int", device = "str|None"), query = 106L, call = "result")),
     attributes = c("labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_"),
-    model_file = FALSE),
+    model_file = TRUE),
   AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
     values = c(n_clusters = "int|None", metric = "str", connectivity = "str|array|None", linkage = "str", c = "int", memory = "str|None", compute_full_tree = "str|bool", distance_threshold = "float|None", compute_distances = "bool", prediction_data = "bool"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "connectivity"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_predict = list(output = "rows", shape = "[n]", rich = list(order = c("X", "y", "connectivity"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_predict", kind = "array")))), predict = list(output = "rows", shape = "[n]")),
     attributes = c("labels_", "children_", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"),
     positions = c("children_"),
     model_file = TRUE),
@@ -817,6 +1266,167 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_", "input_copied_"),
     model_file = FALSE),
+  ByteLanguageModelConfig = list(r_class = "mojolearn_byte_language_model_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE",
+    values = c(batch = "int", length = "int", d_model = "int", n_heads = "int", n_kv = "int", head_dim = "int", intermediate = "int", n_layers = "int", vocab_size = "int", chunked_lm_head_v2 = "bool"),
+    methods = list(to_dict = list(output = "result", shape = NULL, query = 30L, call = "result", outputs = c("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")), parameter_registry = list(output = "result", shape = NULL, query = 31L, call = "result", outputs = c("names", "offsets", "sizes", "shapes", "shape_ends"))),
+    attributes = c("n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes"),
+    model_file = FALSE),
+  SmallByteLanguageModelTrainer = list(r_class = "mojolearn_small_byte_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(parameters = "array|dict", data_schedule = "str", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", shape = "estimator|None", resident = "bool|None", step_result = "str|None", device = "str|None"),
+    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result", outputs = c("loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", params = c(lengths = "list|None"), query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, params = c(lengths = "list|None"), query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, params = c(named = "bool"), query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "str"), query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, params = c(path = "str"), query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
+    attributes = c("step_", "parameters_", "data_schedule"),
+    model_file = FALSE),
+  SmallByteLanguageModelTrainer.from_checkpoint = list(r_class = "mojolearn_small_byte_language_model_trainer.from_checkpoint", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(path = "str", resident = "bool|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  SmallByteLanguageModelTrainer.from_checkpoint_binary = list(r_class = "mojolearn_small_byte_language_model_trainer.from_checkpoint_binary", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(path = "str", resident = "bool|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  SmallByteLanguageModelTrainer.from_checkpoint_bytes = list(r_class = "mojolearn_small_byte_language_model_trainer.from_checkpoint_bytes", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(encoded = "array|bytes", resident = "bool|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  LanguageModelInference = list(r_class = "mojolearn_language_model_inference", role = "transformer", devices = c("cpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(parameters = "array|dict", shape = "estimator|None", threaded = "bool", threads = "int|None"),
+    methods = list(logits = list(output = "result", shape = "member", params = c(lengths = "list|None", threaded = "bool|None", threads = "int|None"), query = 20L, call = "result"), loss_bits = list(output = "result", shape = NULL, params = c(threaded = "bool|None", threads = "int|None"), query = 21L, call = "result"), loss = list(output = "scalar", shape = NULL, params = c(threaded = "bool|None", threads = "int|None"), query = 22L), next_bytes = list(output = "result", shape = NULL, params = c(lengths = "list|None", threaded = "bool|None", threads = "int|None"), query = 23L, call = "result"), parameters_sha256 = list(output = "result", shape = NULL, query = 24L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 25L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("profile", "weight_format", "shape"),
+    states = c("shape"),
+    model_file = FALSE),
+  LanguageModelInference.from_checkpoint = list(r_class = "mojolearn_language_model_inference.from_checkpoint", role = "transformer", devices = c("cpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(path = "str", threaded = "bool", threads = "int|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  CausalLM = list(r_class = "mojolearn_causal_lm", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(plan = "estimator", weights = "dict", weight_format = "str", max_positions = "int|None", device = "str|None", numeric_profile = "str|dict|None"),
+    methods = list(forward = list(output = "result", shape = NULL, params = c(state = "estimator|None"), query = 0L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), step = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 1L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int", max_tokens = "int"), query = 2L, rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "CausalLMState")))), reset_state = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 3L, rich = list(order = c("state"), outputs = list(list(name = "none", kind = "none")))), generate = list(output = "result", shape = NULL, params = c(max_new_tokens = "int", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None", resident = "bool"), query = 4L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id", "resident"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), stream = list(output = "result", shape = NULL, params = c(max_new_tokens = "int", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 5L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), generate_text = list(output = "result", shape = NULL, params = c(text = "str", max_new_tokens = "int", tokenizer = "estimator", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 6L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), stream_text = list(output = "result", shape = NULL, params = c(text = "str", max_new_tokens = "int", tokenizer = "estimator", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 7L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), resume_generation = list(output = "result", shape = NULL, params = c(tokenizer = "estimator|None"), query = 8L, rich = list(order = c("tokenizer"), arrays = list(list(name = "checkpoint", dtypes = c("U8", "I32", "I64", "F32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), state_dict = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 11L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), arrays = list(list(name = "state_dict", dtypes = c("F32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "none", kind = "none")))), vendor_used = list(output = "result", shape = NULL, query = 13L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), numeric_mode_used = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), check = list(output = "result", shape = NULL, params = c(method = "str|None"), query = 15L, rich = list(order = c("ids", "method"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), blocks = list(output = "result", shape = NULL, params = c(index = "int"), query = 16L, rich = list(order = c("index"), outputs = list(list(name = "block", kind = "state", cls = ""))))),
+    attributes = c("kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"),
+    readings = c(plan = "estimator", weights = "named_arrays"),
+    texts = list("plan" = "json", "unused_names" = "json", "config" = "json"),
+    model_file = FALSE),
+  CausalLM.load = list(r_class = "mojolearn_causal_lm.load", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str", weight_format = "str", max_positions = "int|None", device = "str|None", numeric_profile = "str|dict|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  ParallelCausalLM = list(r_class = "mojolearn_parallel_causal_lm", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(plan = "estimator", weights = "dict", layer_devices = "list"),
+    methods = list(forward = list(output = "result", shape = NULL, params = c(state = "estimator|None"), query = 0L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), step = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 1L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int", max_tokens = "int"), query = 2L, rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "CausalLMState")))), reset_state = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 3L, rich = list(order = c("state"), outputs = list(list(name = "none", kind = "none")))), generate = list(output = "result", shape = NULL, params = c(max_new_tokens = "int", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None", resident = "bool"), query = 4L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id", "resident"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), stream = list(output = "result", shape = NULL, params = c(max_new_tokens = "int", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 5L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), generate_text = list(output = "result", shape = NULL, params = c(text = "str", max_new_tokens = "int", tokenizer = "estimator", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 6L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), stream_text = list(output = "result", shape = NULL, params = c(text = "str", max_new_tokens = "int", tokenizer = "estimator", greedy = "bool", seed = "int|str|None", temperature = "float", top_k = "int", top_p = "float", eos_token_id = "int|list|None", pad_token_id = "int|None"), query = 7L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), resume_generation = list(output = "result", shape = NULL, params = c(tokenizer = "estimator|None"), query = 8L, rich = list(order = c("tokenizer"), arrays = list(list(name = "checkpoint", dtypes = c("U8", "I32", "I64", "F32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), state_dict = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 11L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), arrays = list(list(name = "state_dict", dtypes = c("F32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "none", kind = "none")))), vendor_used = list(output = "result", shape = NULL, query = 13L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), numeric_mode_used = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), check = list(output = "result", shape = NULL, params = c(method = "str|None"), query = 15L, rich = list(order = c("ids", "method"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), blocks = list(output = "result", shape = NULL, params = c(index = "int"), query = 16L, rich = list(order = c("index"), outputs = list(list(name = "block", kind = "state", cls = ""))))),
+    attributes = c("kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"),
+    readings = c(plan = "estimator", weights = "named_arrays"),
+    texts = list("plan" = "json", "unused_names" = "json", "config" = "json"),
+    model_file = FALSE),
+  ParallelCausalLM.load = list(r_class = "mojolearn_parallel_causal_lm.load", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str", layer_devices = "list", weight_format = "str", max_positions = "int|None", numeric_profile = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  CausalLMState = list(r_class = "mojolearn_causal_lm_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(batch_size = "int", max_tokens = "int", layers = "dict", owner = "estimator|None"),
+    methods = list(load_layers = list(output = "result", shape = NULL, query = 0L, rich = list(order = c(), arrays = list(list(name = "layers", dtypes = c("F32", "I64", "I32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("batch_size", "max_tokens", "positions", "n_layers"),
+    readings = c(layers = "named_arrays", owner = "estimator"),
+    model_file = FALSE),
+  GenerationStream = list(r_class = "mojolearn_generation_stream", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(),
+    methods = list(read = list(output = "result", shape = NULL, params = c(max_tokens = "int"), query = 0L, rich = list(order = c("max_tokens"), outputs = list(list(name = "value", kind = "data")))), info = list(output = "result", shape = NULL, query = 1L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), state_dict = list(output = "result", shape = NULL, query = 2L, rich = list(order = c(), outputs = list(list(name = "checkpoint", kind = "data"))))),
+    attributes = c(),
+    model_file = FALSE),
+  Checkpoint.open = list(r_class = "mojolearn_checkpoint.open", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str"),
+    methods = list(names = list(output = "result", shape = NULL, query = 0L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), info = list(output = "result", shape = NULL, params = c(name = "str"), query = 1L, rich = list(order = c("name"), outputs = list(list(name = "info", kind = "state", cls = "TensorInfo")))), contains = list(output = "result", shape = NULL, params = c(name = "str"), query = 2L, rich = list(order = c("name"), outputs = list(list(name = "found", kind = "int")))), read = list(output = "result", shape = NULL, params = c(name = "str", bf16 = "str"), query = 3L, rich = list(order = c("name", "bf16"), outputs = list(list(name = "tensor", kind = "data")))), close = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("root"),
+    model_file = FALSE,
+    public = c("__contains__" = "contains")),
+  SafetensorsFile = list(r_class = "mojolearn_safetensors_file", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str"),
+    methods = list(names = list(output = "result", shape = NULL, query = 0L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), info = list(output = "result", shape = NULL, params = c(name = "str"), query = 1L, rich = list(order = c("name"), outputs = list(list(name = "info", kind = "state", cls = "TensorInfo")))), contains = list(output = "result", shape = NULL, params = c(name = "str"), query = 2L, rich = list(order = c("name"), outputs = list(list(name = "found", kind = "int")))), read = list(output = "result", shape = NULL, params = c(name = "str", bf16 = "str"), query = 3L, rich = list(order = c("name", "bf16"), outputs = list(list(name = "tensor", kind = "data")))), close = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("path"),
+    model_file = FALSE,
+    public = c("__contains__" = "contains")),
+  Tokenizer = list(r_class = "mojolearn_tokenizer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(tokens = "list", merges = "list", pattern = "str", added = "dict|None", normalizer = "str|None", bos_ids = "tuple", eos_ids = "tuple", ignore_merges = "bool", source = "str", device = "str|None"),
+    methods = list(encode = list(output = "result", shape = NULL, params = c(text = "str", add_special_tokens = "bool", allow_special = "bool"), query = 0L, rich = list(order = c("data", "text", "add_special_tokens", "allow_special"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), encode_bytes = list(output = "result", shape = NULL, params = c(text = "str", allow_special = "bool"), query = 1L, rich = list(order = c("data", "text", "allow_special"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), decode = list(output = "result", shape = NULL, params = c(errors = "str"), query = 2L, rich = list(order = c("ids", "errors"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "data", kind = "data")))), pretokenize = list(output = "result", shape = NULL, params = c(text = "str"), query = 4L, rich = list(order = c("data", "text"), arrays = list(list(name = "data", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "bytes", kind = "data"))))),
+    attributes = c("pattern", "normalizer", "source", "n_vocab", "n_ranks", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"),
+    texts = list("added" = "json"),
+    model_file = FALSE),
+  Tokenizer.from_pretrained = list(r_class = "mojolearn_tokenizer.from_pretrained", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  HFConfig = list(r_class = "mojolearn_hf_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(data = "str", path = "str|None"),
+    methods = list(get = list(output = "result", shape = NULL, params = c(key = "str", default = "bool|int|float|str|None|list"), query = 0L, rich = list(order = c("key", "default"), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), getitem = list(output = "result", shape = NULL, params = c(key = "str"), query = 1L, rich = list(order = c("key"), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), contains = list(output = "result", shape = NULL, params = c(key = "str"), query = 2L, rich = list(order = c("key"), outputs = list(list(name = "found", kind = "int")))), keys = list(output = "result", shape = NULL, query = 3L, rich = list(order = c(), outputs = list(list(name = "keys", kind = "data")))), to_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE))))),
+    attributes = c("model_type", "path"),
+    model_file = FALSE,
+    public = c("__getitem__" = "getitem", "__contains__" = "contains")),
+  HFConfig.from_json = list(r_class = "mojolearn_hf_config.from_json", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(path = "str"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  ModelPlan = list(r_class = "mojolearn_model_plan", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
+    values = c(kind = "str", n_layers = "int", d_model = "int", n_heads = "int", n_kv_heads = "int", head_dim = "int", intermediate = "int", vocab_size = "int", tie_embeddings = "bool", norm_eps = "float", max_position_embeddings = "int|None", embed_name = "str", norm_name = "str|None", head_name = "str|None", model_type = "str", block_options = "str", block_kwargs = "str", layer_map = "str", config = "str", family = "str"),
+    methods = list(layer_weights = list(output = "result", shape = NULL, params = c(i = "int"), query = 0L, rich = list(order = c("i"), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), checkpoint_names = list(output = "result", shape = NULL, query = 1L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data"))))),
+    attributes = c("kind", "n_layers", "d_model", "n_heads", "n_kv_heads", "head_dim", "intermediate", "vocab_size", "tie_embeddings", "norm_eps", "max_position_embeddings", "embed_name", "norm_name", "head_name", "model_type", "block_options", "block_kwargs", "layer_map", "config", "family"),
+    texts = list("block_options" = "json", "block_kwargs" = "json", "layer_map" = "json", "config" = "json", "family" = "json"),
+    model_file = FALSE),
+  TensorInfo = list(r_class = "mojolearn_tensor_info", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL",
+    values = c(name = "str", dtype = "str", shape = "tuple|list", begin = "int", end = "int", file = "str|None"),
+    methods = list(),
+    attributes = c("name", "dtype", "file", "shape", "begin", "end", "nbytes", "size"),
+    model_file = FALSE),
+  BpeTokenizer = list(r_class = "mojolearn_bpe_tokenizer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(ranks_file = "str|None", device = "str|None"),
+    methods = list(encode_bytes = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 0L, call = "result", rich = list(order = c("X"), aliases = c(data = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 1L, call = "result", rich = list(order = c("X"), aliases = c(text = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode_batch = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 2L, call = "result", outputs = c("ids", "counts"), rich = list(order = c("X", "y"), aliases = c(documents = "X"), x_dtype = "U8", ragged = c(X = "y"), outputs = list(list(name = "ids", kind = "data"), list(name = "counts", kind = "data")))), decode_bytes = list(output = "result", shape = NULL, query = 3L, call = "result", rich = list(order = c("X"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "bytes", kind = "data")))), decode = list(output = "result", shape = NULL, params = c(errors = "str"), query = 4L, call = "result", rich = list(order = c("X"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes_batch = list(output = "result", shape = NULL, query = 5L, call = "result", outputs = c("bytes", "lengths"), rich = list(order = c("X", "y"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "bytes", kind = "data"), list(name = "lengths", kind = "data")))), decode_batch = list(output = "result", shape = NULL, params = c(errors = "str"), query = 6L, call = "result", outputs = c("text", "lengths"), rich = list(order = c("X", "y"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE), list(name = "lengths", kind = "data"))))),
+    attributes = c("n_vocab", "eot_token", "vocabulary_source", "identity", "ENDOFTEXT"),
+    texts = list("identity" = "json"),
+    model_file = FALSE),
+  BpeTokenizer.from_ranks_file = list(r_class = "mojolearn_bpe_tokenizer.from_ranks_file", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(path = "str", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  BpeTokenizer.from_files = list(r_class = "mojolearn_bpe_tokenizer.from_files", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(encoder_json = "str", vocab_bpe = "str", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  BpeTokenizer.from_token_bytes = list(r_class = "mojolearn_bpe_tokenizer.from_token_bytes", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(tokens = "list", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  BpeVocabularyTrainer = list(r_class = "mojolearn_bpe_vocabulary_trainer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(vocab_size = "int", min_frequency = "int", backend = "str", device = "str|None"),
+    methods = list(train = list(output = "result", shape = NULL, query = 0L, call = "result", rich = list(order = c("X", "y"), aliases = c(documents = "X"), x_dtype = "U8", ragged = c(X = "y"), outputs = list(list(name = "vocabulary", kind = "state", cls = "TrainedBpeVocabulary"))))),
+    attributes = c("vocab_size", "min_frequency"),
+    model_file = FALSE),
+  TrainedBpeVocabulary = list(r_class = "mojolearn_trained_bpe_vocabulary", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(tokens = "list", merges = "list|array", stats = "dict|str"),
+    methods = list(render_ranks = list(output = "result", shape = NULL, query = 0L, call = "result"), render_tokenizer_json = list(output = "result", shape = NULL, query = 1L, call = "result"), write_ranks = list(output = "result", shape = NULL, params = c(path = "str"), query = 2L, call = "result"), write_tokenizer_json = list(output = "result", shape = NULL, params = c(path = "str"), query = 3L, call = "result"), tokenizer = list(output = "result", shape = NULL, params = c(device = "str|None"), query = 4L, call = "result", rich = list(order = c(), outputs = list(list(name = "tokenizer", kind = "state", cls = "BpeTokenizer"))))),
+    attributes = c("n_tokens", "n_ties_broken", "tie_break", "identity", "tokens", "merges", "stats"),
+    texts = list("identity" = "json", "stats" = "json"),
+    raggeds = c("tokens"),
+    model_file = FALSE),
+  TokenizedCorpus = list(r_class = "mojolearn_tokenized_corpus", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(tokens_dir = "str", vocabulary_path = "str"),
+    methods = list(tokenizer = list(output = "result", shape = NULL, query = 0L, call = "result", rich = list(order = c(), outputs = list(list(name = "tokenizer", kind = "state", cls = "BpeTokenizer")))), batches = list(output = "result", shape = NULL, params = c(batch = "int", length = "int"), query = 1L, call = "result", rich = list(order = c(), outputs = list(list(name = "batches", kind = "state", cls = "TokenBatches"))))),
+    attributes = c("n_vocab", "tokens_dir", "vocabulary_path", "vocabulary", "manifest"),
+    texts = list("vocabulary" = "json", "manifest" = "json"),
+    model_file = FALSE),
+  TokenBatches = list(r_class = "mojolearn_token_batches", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER",
+    values = c(tokens_dir = "str", batch = "int", length = "int"),
+    methods = list(ids = list(output = "result", shape = NULL, params = c(step_index = "int|float"), query = 0L, call = "result"), prefetch = list(output = "result", shape = NULL, params = c(start_step = "int", steps = "int", depth = "int"), query = 1L, call = "result", outputs = c("steps", "batches")), describe = list(output = "result", shape = NULL, query = 2L, call = "result"), data_schedule = list(output = "result", shape = NULL, params = c(extra = "dict|None"), query = 3L, call = "result")),
+    attributes = c("vocabulary", "batch", "length", "lo", "hi", "modulus", "dir", "manifest_sha256", "sha256", "manifest", "ids_all"),
+    texts = list("vocabulary" = "json", "manifest" = "json"),
+    model_file = FALSE),
   LogisticRegression = list(r_class = "mojolearn_logistic_regression", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LOGISTIC",
     values = c(penalty = "str|None", tol = "float", C = "float", fit_intercept = "bool", class_weight = "dict|str|None", max_iter = "int", linesearch_max_iter = "int", l1_ratio = "float|None", solver = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), score = list(output = "scalar", shape = NULL)),
@@ -829,24 +1439,24 @@
     model_file = FALSE),
   UMAP = list(r_class = "mojolearn_umap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MANIFOLD",
     values = c(n_neighbors = "int", n_components = "int", min_dist = "float", spread = "float", n_epochs = "int|None", random_state = "int", set_op_mix_ratio = "float", local_connectivity = "float", metric = "str", init = "str|array", learning_rate = "float", repulsion_strength = "float", negative_sample_rate = "int", a = "float|None", b = "float|None", metric_kwds = "dict|None", target_n_neighbors = "int", target_metric = "str", target_weight = "float", densmap = "bool", output_metric = "str", neighbors = "str", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, params = c(graph = "array|None")), fit_transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, rich = list(order = c("X", "y", "graph"), arrays = list(list(name = "graph", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, rich = list(order = c("X", "y", "graph"), arrays = list(list(name = "graph", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_transform", kind = "array")))), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"),
     lists = c("graph_"),
     model_file = TRUE),
-  GEE = list(r_class = "mojolearn_gee", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS",
+  GEE = list(r_class = "mojolearn_gee", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_gee_results",
     values = c(endog = "array|list|None", exog = "array|list|None", groups = "array|list|None", time = "array|list|None", family = "str|None|estimator", cov_struct = "str|None|estimator", missing = "str", offset = "array|list|None", exposure = "array|list|None", dep_data = "None|array|list|float|int|str|bool|dict|tuple", constraint = "None|array|list|float|int|str|bool|dict|tuple", update_dep = "bool", weights = "None|array|list|float|int|str|bool|dict|tuple", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(maxiter = "int", ctol = "float", start_params = "array|list|None", params_niter = "int", first_dep_update = "int", cov_type = "str", ddof_scale = "int|None", scaling_factor = "float", scale = "None|float|int")), conf_int = list(output = "result", shape = "[p,2]", params = c(alpha = "float"), query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", params = c(exog = "array|list|None", offset = "array|list|None", exposure = "array|list|None"), query = 3L, call = "result")),
     attributes = c("params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"),
     readings = c(family = "hook", cov_struct = "hook"),
     states = c("model"),
     model_file = FALSE),
-  MixedLM = list(r_class = "mojolearn_mixed_lm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS",
+  MixedLM = list(r_class = "mojolearn_mixed_lm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_mixed_lm_results",
     values = c(endog = "array|list|None", exog = "array|list|None", groups = "array|list|None", exog_re = "array|list|None", exog_vc = "None|array|list|float|int|str|bool|dict|tuple", use_sqrt = "bool", missing = "str", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(start_params = "None|array|list|float|int|str|bool|dict|tuple", reml = "bool", niter_sa = "int", do_cg = "bool", fe_pen = "None|array|list|float|int|str|bool|dict|tuple", cov_pen = "None|array|list|float|int|str|bool|dict|tuple", free = "None|array|list|float|int|str|bool|dict|tuple", full_output = "bool", method = "str|None", maxiter = "int", xatol = "float", fatol = "float")), conf_int = list(output = "result", shape = "[p,2]", params = c(alpha = "float"), query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", params = c(exog = "array|list|None", offset = "array|list|None", exposure = "array|list|None"), query = 3L, call = "result")),
     attributes = c("fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"),
     states = c("model"),
     model_file = FALSE),
-  MixedGLM = list(r_class = "mojolearn_mixed_glm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS",
+  MixedGLM = list(r_class = "mojolearn_mixed_glm", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_mixed_glm_results",
     values = c(endog = "array|list|None", exog = "array|list|None", groups = "array|list|None", exog_re = "array|list|None", family = "str|None|estimator", missing = "str", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(method = "str|None", maxiter = "int", xatol = "float", fatol = "float")), conf_int = list(output = "result", shape = "[p,2]", params = c(alpha = "float"), query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", params = c(exog = "array|list|None", offset = "array|list|None", exposure = "array|list|None"), query = 3L, call = "result")),
     attributes = c("fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"),
@@ -949,7 +1559,7 @@
     methods = list(fit = list(output = "self", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances"))),
     attributes = c("n_samples_fit_", "n_features_in_"),
     positions = c("indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   RadiusNeighborsClassifier = list(r_class = "mojolearn_radius_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(radius = "float", weights = "str|None", algorithm = "str", leaf_size = "int", p = "float", metric = "str", outlier_label = "int|str|array|None", metric_params = "dict|None", n_jobs = "int|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances")), radius_neighbors_graph = list(output = "result", shape = NULL, params = c(radius = "float|None", mode = "str", sort_results = "bool"), query = 9L, call = "result", outputs = c("indptr", "indices", "data"))),
@@ -967,142 +1577,564 @@
     methods = list(fit = list(output = "self", shape = NULL), search = list(output = "rows", shape = "[n,k]", params = c(filter = "array|None"), query = 5L, call = "result", outputs = c("distances", "indices")), extend = list(output = "self", shape = NULL)),
     attributes = c("n_features_in_", "centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_", "n_rows_", "n_lists_", "metric_code_", "n_candidates_", "extend_labels_"),
     positions = c("list_indices_", "indices"),
-    model_file = FALSE),
+    model_file = TRUE),
   NonlinearMixedEffects = list(r_class = "mojolearn_nonlinear_mixed_effects", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NLME",
     values = c(model = "str", method = "str", theta = "list|array|float|None", omega = "list|array|None", sigma = "list|array|None", eta = "str|None", eta_model = "str", error = "str", covariates = "str|None", max_iter = "int", tol = "float", max_inner_iter = "int", covariance = "bool", covariance_matrix = "str", device = "str|None", n_burn = "int", n_exploratory = "int", n_smoothing = "int", exploratory_alpha = "float", smoothing_alpha = "float", simulated_annealing = "bool", n_annealing = "int|None", annealing_factor = "float", n_chains = "int", n_kernel_iter = "tuple", target_acceptance = "float", rw_step = "float", rw_init = "float", optimization_iter = "int", optimization_tol = "float", n_fim_iter = "int", n_is_samples = "int", is_df = "int", seed = "int", theta_bounds = "array|None", theta_fixed = "list|None", covariate_bounds = "array|None", covariate_fixed = "list|None", omega_fixed = "bool|list|None", sigma_fixed = "bool|list|None", parameterization = "str", dose_parameters = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None")), predict = list(output = "rows", shape = "[n]", params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None", kind = "str")), simulate = list(output = "rows", shape = "[r,n]", params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None", seed = "int", n_replicates = "int|None"), query = 0L)),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None")), predict = list(output = "rows", shape = "[n]", params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None", kind = "str")), simulate = list(output = "rows", shape = "[r,n]", params = c(AMT = "array|None", EVID = "array|None", MDV = "array|None", RATE = "array|None", CMT = "array|None", SS = "array|None", II = "array|None", ADDL = "array|None", COV = "array|None", seed = "int", n_replicates = "int|None"), query = 0L), to_nmtran = list(output = "result", shape = NULL, query = 1L, call = "result")),
     attributes = c("theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"),
+    texts = list("nmtran_spec_" = "json"),
+    model_file = FALSE),
+  NonlinearMixedEffects.from_nmtran = list(r_class = "mojolearn_nonlinear_mixed_effects.from_nmtran", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NLME", persistent = TRUE,
+    values = c(control_stream = "str", device = "str|None", method = "str", max_iter = "int", tol = "float", max_inner_iter = "int", covariance = "bool", covariance_matrix = "str", n_burn = "int", n_exploratory = "int", n_smoothing = "int", exploratory_alpha = "float", smoothing_alpha = "float", simulated_annealing = "bool", n_annealing = "int|None", annealing_factor = "float", n_chains = "int", n_kernel_iter = "tuple", target_acceptance = "float", rw_step = "float", rw_init = "float", optimization_iter = "int", optimization_tol = "float", n_fim_iter = "int", n_is_samples = "int", is_df = "int", seed = "int", model = "None|array|list|float|int|str|bool|dict|tuple", theta = "None|array|list|float|int|str|bool|dict|tuple", omega = "None|array|list|float|int|str|bool|dict|tuple", sigma = "None|array|list|float|int|str|bool|dict|tuple", eta = "None|array|list|float|int|str|bool|dict|tuple", eta_model = "None|array|list|float|int|str|bool|dict|tuple", error = "None|array|list|float|int|str|bool|dict|tuple", covariates = "None|array|list|float|int|str|bool|dict|tuple", theta_bounds = "None|array|list|float|int|str|bool|dict|tuple", theta_fixed = "None|array|list|float|int|str|bool|dict|tuple", covariate_bounds = "None|array|list|float|int|str|bool|dict|tuple", covariate_fixed = "None|array|list|float|int|str|bool|dict|tuple", omega_fixed = "None|array|list|float|int|str|bool|dict|tuple", sigma_fixed = "None|array|list|float|int|str|bool|dict|tuple", parameterization = "None|array|list|float|int|str|bool|dict|tuple", dose_parameters = "None|array|list|float|int|str|bool|dict|tuple"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Mamba1Block = list(r_class = "mojolearn_mamba1_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
+    values = c(weights = "dict", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator|None", lengths = "list|tuple|None"), query = 0L), step = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator"), query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("x", "norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight")), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result", outputs = c("norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight")), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, params = c(strict = "bool"), query = 4L, rich = list(order = c("norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight"), arrays = list(list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "x_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_proj.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int"), query = 5L, call = "result", rich = list(order = c(), outputs = list(list(name = "state", kind = "state", cls = "Mamba1State")))), decode_session = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 6L, call = "result", rich = list(order = c(), outputs = list(list(name = "session", kind = "state", cls = "Mamba1DecodeSession"))))),
+    attributes = c("d_model", "d_inner", "dt_rank", "weight_format"),
+    readings = c(weights = "named_arrays"),
+    model_file = FALSE),
+  Mamba2Block = list(r_class = "mojolearn_mamba2_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
+    values = c(weights = "dict", dt_limit = "tuple|list|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator|None", lengths = "list|tuple|None"), query = 0L), step = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator"), query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("x", "block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight")), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result", outputs = c("block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight")), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, params = c(strict = "bool"), query = 4L, rich = list(order = c("block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "conv1d.bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "A_log", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int"), query = 5L, call = "result", rich = list(order = c(), outputs = list(list(name = "state", kind = "state", cls = "Mamba2State")))), decode_session = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 6L, call = "result", rich = list(order = c(), outputs = list(list(name = "session", kind = "state", cls = "Mamba2DecodeSession"))))),
+    attributes = c("d_model", "h_last_", "weight_format"),
+    readings = c(weights = "named_arrays"),
+    model_file = FALSE),
+  Mamba3Block = list(r_class = "mojolearn_mamba3_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
+    values = c(weights = "dict", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator|None", lengths = "list|tuple|None"), query = 0L), step = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator"), query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("x", "block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight")), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result", outputs = c("block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight")), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, params = c(strict = "bool"), query = 4L, rich = list(order = c("block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"), arrays = list(list(name = "block_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "in_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "dt_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_norm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "B_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "C_bias", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "D", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "out_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int"), query = 5L, call = "result", rich = list(order = c(), outputs = list(list(name = "state", kind = "state", cls = "Mamba3State")))), decode_session = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 6L, call = "result", rich = list(order = c(), outputs = list(list(name = "session", kind = "state", cls = "Mamba3DecodeSession")))), session_info = list(output = "result", shape = NULL, query = 8L, call = "result", outputs = c("weight_uploads", "weight_recopies", "weight_reuses", "backward_reuses", "backward_recomputes", "stages_held"))),
+    attributes = c("d_model", "h_last_", "k_last_", "v_last_", "theta_last_", "weight_format"),
+    readings = c(weights = "named_arrays"),
+    model_file = FALSE),
+  TransformerBlock = list(r_class = "mojolearn_transformer_block", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
+    values = c(weights = "dict", n_heads = "int", n_kv_heads = "int|None", head_dim = "int|None", window = "int", rope_theta = "float", rope_scaling = "dict|None", rope_dim = "int|None", max_positions = "int", qkv_bias = "bool", o_bias = "bool", norm = "str", norm_eps = "float", norm_bias = "bool", mlp = "str", mlp_bias = "bool", qk_norm = "bool", attn_softcap = "float|None", numeric_profile = "str|dict|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator|None", lengths = "list|tuple|None"), query = 0L), step = list(output = "rows", shape = "[n,t,f]", params = c(state = "estimator"), query = 1L), backward = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("x", "input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight")), state_dict = list(output = "result", shape = NULL, query = 3L, call = "result", outputs = c("input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight", "q_proj.bias", "k_proj.bias", "v_proj.bias", "o_proj.bias", "input_layernorm.bias", "post_attention_layernorm.bias", "up_proj.bias", "down_proj.bias", "gate_proj.bias", "q_norm.weight", "k_norm.weight")), parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), named_parameters = list(output = "result", shape = NULL, query = 3L, call = "result"), load_state_dict = list(output = "self", shape = NULL, params = c(strict = "bool"), query = 4L, rich = list(order = c("input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight", "q_proj.bias", "k_proj.bias", "v_proj.bias", "o_proj.bias", "input_layernorm.bias", "post_attention_layernorm.bias", "up_proj.bias", "down_proj.bias", "gate_proj.bias", "q_norm.weight", "k_norm.weight"), arrays = list(list(name = "input_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "post_attention_layernorm.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "k_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "o_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "gate_proj.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "down_proj.weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "q_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "v_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "o_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "input_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "post_attention_layernorm.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "up_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "down_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "gate_proj.bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "q_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE), list(name = "k_norm.weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "load_state_dict", kind = "self")))), allocate_state = list(output = "result", shape = NULL, params = c(batch_size = "int", max_tokens = "int"), query = 5L, call = "result", rich = list(order = c(), outputs = list(list(name = "state", kind = "state", cls = "TransformerState")))), decode_session = list(output = "result", shape = NULL, params = c(state = "estimator"), query = 6L, call = "result", rich = list(order = c(), outputs = list(list(name = "session", kind = "state", cls = "TransformerDecodeSession"))))),
+    attributes = c("d_model", "n_kv_heads_", "head_dim_", "intermediate"),
+    readings = c(weights = "named_arrays"),
+    model_file = FALSE),
+  Mamba1DecodeSession = list(r_class = "mojolearn_mamba1_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(block = "estimator", state = "estimator"),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    attributes = c("state", "is_open"),
+    readings = c(block = "estimator", state = "estimator"),
+    model_file = FALSE),
+  Mamba2DecodeSession = list(r_class = "mojolearn_mamba2_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(block = "estimator", state = "estimator"),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    attributes = c("state", "is_open"),
+    readings = c(block = "estimator", state = "estimator"),
+    model_file = FALSE),
+  Mamba3DecodeSession = list(r_class = "mojolearn_mamba3_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(block = "estimator", state = "estimator"),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L)),
+    attributes = c("state", "is_open"),
+    readings = c(block = "estimator", state = "estimator"),
+    model_file = FALSE),
+  TransformerDecodeSession = list(r_class = "mojolearn_transformer_decode_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(block = "estimator", state = "estimator"),
+    methods = list(step = list(output = "rows", shape = "[n,t,f]", query = 0L), decode = list(output = "rows", shape = "[n,t,f]", query = 1L), forward = list(output = "rows", shape = "[n,t,f]", query = 2L)),
+    attributes = c("state", "is_open"),
+    readings = c(block = "estimator", state = "estimator"),
+    model_file = FALSE),
+  Mamba1State = list(r_class = "mojolearn_mamba1_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(conv_window = "array", h = "array", profile_id = "int", absolute_position = "int", affine_boundary = "array|None", affine_a = "array|None", affine_b = "array|None"),
+    methods = list(),
+    attributes = c("conv_window", "h", "profile_id", "absolute_position"),
+    model_file = FALSE),
+  Mamba2State = list(r_class = "mojolearn_mamba2_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(conv_window = "array", h = "array", buffer_xbc = "array", buffer_dtraw = "array", buffered_tokens = "int"),
+    methods = list(),
+    attributes = c("conv_window", "h", "buffer_xbc", "buffer_dtraw", "buffered_tokens"),
+    model_file = FALSE),
+  Mamba3State = list(r_class = "mojolearn_mamba3_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK", persistent = TRUE,
+    values = c(theta = "array", h = "array", buffer_qrot = "array", buffer_krot = "array", buffer_v = "array", buffer_dt = "array", buffer_sig = "array", buffer_adt = "array", pending_k = "array", pending_v = "array", buffered_tokens = "int", pending = "bool"),
+    methods = list(set_input_states = list(output = "self", shape = NULL, query = 0L, rich = list(order = c("theta", "h", "k", "v"), arrays = list(list(name = "theta", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "h", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "k", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "set_input_states", kind = "self"))))),
+    attributes = c("theta", "h", "buffer_qrot", "buffer_krot", "buffer_v", "buffer_dt", "buffer_sig", "buffer_adt", "pending_k", "pending_v", "buffered_tokens", "pending"),
+    model_file = FALSE),
+  TransformerState = list(r_class = "mojolearn_transformer_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_BLOCK",
+    values = c(batch_size = "int", n_kv_heads = "int", head_dim = "int", max_tokens = "int", k_cache = "array", v_cache = "array", cached_tokens = "int", window = "int"),
+    methods = list(keys = list(output = "result", shape = NULL, query = 1L, call = "result"), values = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    attributes = c("k_cache", "v_cache", "batch_size", "cached_tokens", "max_tokens", "n_kv_heads", "head_dim", "window", "capacity"),
+    model_file = FALSE),
+  Conv2d = list(r_class = "mojolearn_conv2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(in_channels = "int", out_channels = "int", kernel_size = "int|tuple", stride = "int|tuple", padding = "int|tuple|str", dilation = "int|tuple", groups = "int", bias = "bool", padding_mode = "str", random_state = "int|None", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out", "x"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "x", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), set_weights = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("weight", "bias"), arrays = list(list(name = "weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), pin_weights = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), unpin_weights = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward_tensor = list(output = "result", shape = NULL, params = c(x = "int", session = "estimator|None"), query = 13L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "y", kind = "tensor")))), backward_tensor = list(output = "result", shape = NULL, params = c(grad_out = "int", x = "int|None", session = "estimator|None"), query = 14L, rich = list(order = c("grad_out", "x"), readings = c(grad_out = "tensor", x = "tensor"), outputs = list(list(name = "dx", kind = "tensor"))))),
+    attributes = c("weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "n_features_in_"),
+    model_file = FALSE,
+    public = c("forward" = "forward_tensor", "backward" = "backward_tensor")),
+  Conv1d = list(r_class = "mojolearn_conv1d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(in_channels = "int", out_channels = "int", kernel_size = "int|tuple", stride = "int|tuple", padding = "int|tuple|str", dilation = "int|tuple", groups = "int", bias = "bool", padding_mode = "str", random_state = "int|None", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out", "x"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "x", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), set_weights = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("weight", "bias"), arrays = list(list(name = "weight", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "bias", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), pin_weights = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), unpin_weights = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward_tensor = list(output = "result", shape = NULL, params = c(x = "int", session = "estimator|None"), query = 13L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "y", kind = "tensor")))), backward_tensor = list(output = "result", shape = NULL, params = c(grad_out = "int", x = "int|None", session = "estimator|None"), query = 14L, rich = list(order = c("grad_out", "x"), readings = c(grad_out = "tensor", x = "tensor"), outputs = list(list(name = "dx", kind = "tensor"))))),
+    attributes = c("weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "n_features_in_"),
+    model_file = FALSE,
+    public = c("forward" = "forward_tensor", "backward" = "backward_tensor")),
+  MaxPool2d = list(r_class = "mojolearn_max_pool2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(kernel_size = "int|tuple", stride = "int|tuple|None", padding = "int|tuple", dilation = "int|tuple", ceil_mode = "bool", count_include_pad = "bool", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("indices_"),
+    model_file = FALSE),
+  AvgPool2d = list(r_class = "mojolearn_avg_pool2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(kernel_size = "int|tuple", stride = "int|tuple|None", padding = "int|tuple", ceil_mode = "bool", count_include_pad = "bool", divisor_override = "int|None", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c(),
+    model_file = FALSE),
+  MaxPool1d = list(r_class = "mojolearn_max_pool1d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(kernel_size = "int|tuple", stride = "int|tuple|None", padding = "int|tuple", dilation = "int|tuple", ceil_mode = "bool", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("indices_"),
+    model_file = FALSE),
+  AvgPool1d = list(r_class = "mojolearn_avg_pool1d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(kernel_size = "int|tuple", stride = "int|tuple|None", padding = "int|tuple", ceil_mode = "bool", count_include_pad = "bool", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c(),
+    model_file = FALSE),
+  BatchNorm2d = list(r_class = "mojolearn_batch_norm2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(num_features = "int", eps = "float", momentum = "float|None", affine = "bool", track_running_stats = "bool", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(train = list(output = "result", shape = NULL, params = c(mode = "bool"), query = 11L, rich = list(order = c("mode"), outputs = list(list(name = "self", kind = "self")))), eval = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"),
+    model_file = FALSE),
+  BatchNorm1d = list(r_class = "mojolearn_batch_norm1d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(num_features = "int", eps = "float", momentum = "float|None", affine = "bool", track_running_stats = "bool", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(train = list(output = "result", shape = NULL, params = c(mode = "bool"), query = 11L, rich = list(order = c("mode"), outputs = list(list(name = "self", kind = "self")))), eval = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"),
+    model_file = FALSE),
+  Dropout2d = list(r_class = "mojolearn_dropout2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(p = "float", random_state = "int|None", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(train = list(output = "result", shape = NULL, params = c(mode = "bool"), query = 11L, rich = list(order = c("mode"), outputs = list(list(name = "self", kind = "self")))), eval = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("mask_", "p", "calls_", "training"),
+    model_file = FALSE),
+  AdaptiveAvgPool2d = list(r_class = "mojolearn_adaptive_avg_pool2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(output_size = "int|tuple", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c(),
+    model_file = FALSE),
+  AdaptiveMaxPool2d = list(r_class = "mojolearn_adaptive_max_pool2d", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(output_size = "int|tuple", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("indices_"),
+    model_file = FALSE),
+  BasicBlock = list(r_class = "mojolearn_basic_block", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(inplanes = "int", planes = "int", stride = "int", downsample = "bool|None", random_state = "int|None", input_shape = "tuple|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(train = list(output = "result", shape = NULL, params = c(mode = "bool"), query = 11L, rich = list(order = c("mode"), outputs = list(list(name = "self", kind = "self")))), eval = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "data")))), fit = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self"))))),
+    attributes = c("inplanes", "planes", "training", "conv1.weight_", "bn1.weight_", "bn1.bias_", "bn1.running_mean_", "bn1.running_var_", "conv2.weight_", "bn2.weight_", "bn2.bias_", "bn2.running_mean_", "bn2.running_var_", "downsample.0.weight_", "downsample.1.weight_", "downsample.1.bias_", "downsample.1.running_mean_", "downsample.1.running_var_"),
+    model_file = FALSE),
+  Generator = list(r_class = "mojolearn_generator", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_GENERATOR",
+    values = c(seed = "int|str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", low = "float", high = "float"), query = 0L, call = "result", outputs = c("values", "shape")), normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", mean = "float", std = "float"), query = 1L, call = "result", outputs = c("values", "shape")), kaiming_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", a = "float|None"), query = 2L, call = "result", outputs = c("values", "shape")), xavier_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 3L, call = "result", outputs = c("values", "shape")), kaiming_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", gain = "float|None"), query = 4L, call = "result", outputs = c("values", "shape")), xavier_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 5L, call = "result", outputs = c("values", "shape")), dropout = list(output = "result", shape = NULL, params = c(p = "float", offset = "int", stream = "int|None"), query = 6L, call = "result", outputs = c("values", "shape", "seed", "stream", "offset", "p", "scale")), dropout_backward = list(output = "result", shape = NULL, params = c(key = "dict"), query = 7L, call = "result", outputs = c("values", "shape")), state_dict = list(output = "result", shape = NULL, query = 8L, call = "result", outputs = c("seed", "counter")), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict|tuple"), query = 9L, call = "result"), next_stream = list(output = "result", shape = NULL, query = 10L, call = "result")),
+    attributes = c(),
+    model_file = FALSE),
+  GCNConv = list(r_class = "mojolearn_gcn_conv", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
+    values = c(in_channels = "int", out_channels = "int", improved = "bool", add_self_loops = "bool", normalize = "bool", bias = "bool", random_state = "int|None", numeric_mode = "str|None", cached = "bool", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x", "edge_index", "edge_weight"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "edge_index", dtypes = c("I64", "I32", "I8", "U8", "U32", "F32", "F64"), optional = FALSE, variadic = FALSE), list(name = "edge_weight", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "out", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "grad_x", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 2L, rich = list(order = c(), outputs = list(list(name = "state_dict", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 3L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "named_parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_cached = list(output = "result", shape = NULL, params = c(value = "bool"), query = 6L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "cached"),
+    model_file = FALSE),
+  SAGEConv = list(r_class = "mojolearn_sage_conv", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
+    values = c(in_channels = "int", out_channels = "int", aggr = "str", normalize = "bool", root_weight = "bool", bias = "bool", project = "bool", random_state = "int|None", numeric_mode = "str|None", cached = "bool", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("x", "edge_index"), arrays = list(list(name = "x", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "edge_index", dtypes = c("I64", "I32", "I8", "U8", "U32", "F32", "F64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "out", kind = "data")))), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("grad_out"), arrays = list(list(name = "grad_out", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "grad_x", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 2L, rich = list(order = c(), outputs = list(list(name = "state_dict", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 3L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "named_parameters", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_cached = list(output = "result", shape = NULL, params = c(value = "bool"), query = 6L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("lin_l.weight_", "lin_l.bias_", "lin_l.grad_weight_", "lin_l.grad_bias_", "weight_r_", "grad_weight_r_", "lin.weight_", "lin.bias_", "lin.grad_weight_", "lin.grad_bias_", "in_channels", "out_channels", "cached"),
+    model_file = FALSE),
+  MoEBlock = list(r_class = "mojolearn_mo_e_block", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
+    values = c(hidden_size = "int", intermediate_size = "int", num_experts = "int", top_k = "int", norm_topk_prob = "bool", hidden_act = "str", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "rows", shape = "[n,d]", query = 0L), backward = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("x", "dy"), arrays = list(list(name = "x", dtypes = c("F32", "F16", "I32", "I64", "U8", "I8", "U32"), optional = FALSE, variadic = FALSE), list(name = "dy", dtypes = c("F32", "F16", "I32", "I64", "U8", "I8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "dx", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 2L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_weights = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("router", "gate_up_proj", "down_proj"), arrays = list(list(name = "router", dtypes = c("F32", "F64", "F16", "BF16", "I32", "I64", "I8", "U8", "U32"), optional = TRUE, variadic = FALSE), list(name = "gate_up_proj", dtypes = c("F32", "F64", "F16", "BF16", "I32", "I64", "I8", "U8", "U32"), optional = TRUE, variadic = FALSE), list(name = "down_proj", dtypes = c("F32", "F64", "F16", "BF16", "I32", "I64", "I8", "U8", "U32"), optional = TRUE, variadic = FALSE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), to_device = list(output = "result", shape = NULL, params = c(session = "estimator|None"), query = 4L, rich = list(order = c("a"), arrays = list(list(name = "a", dtypes = c("F32", "F64", "I32", "I64", "U8", "I8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "tensor", kind = "tensor")))), forward_tensor = list(output = "result", shape = NULL, params = c(x = "int", session = "estimator|None"), query = 5L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "y", kind = "tensor")))), backward_tensor = list(output = "result", shape = NULL, params = c(x = "int", dy_tensor = "int|None", session = "estimator|None"), query = 6L, rich = list(order = c("dy", "x", "dy_tensor"), arrays = list(list(name = "dy", dtypes = c("F32", "F16", "I32", "I64", "U8", "I8", "U32"), optional = TRUE, variadic = FALSE)), readings = c(x = "tensor", dy_tensor = "tensor"), outputs = list(list(name = "dx", kind = "tensor"))))),
+    attributes = c("router", "gate_up_proj", "down_proj", "router_logits_", "selected_experts_", "routing_weights_", "router_grad_", "gate_up_proj_grad_", "down_proj_grad_", "D", "F", "E", "k"),
+    model_file = FALSE,
+    public = c("forward" = "forward_tensor", "backward" = "backward_tensor")),
+  Embedding = list(r_class = "mojolearn_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
+    values = c(num_embeddings = "int", embedding_dim = "int", padding_idx = "int|None", max_norm = "None", norm_type = "float", scale_grad_by_freq = "bool", sparse = "bool", weight = "array", plan = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(forward = list(output = "result", shape = NULL, params = c(device = "bool", session = "estimator|None"), query = 0L, rich = list(order = c("ids", "device"), arrays = list(list(name = "ids", dtypes = c("I64", "I32", "I8", "U8", "U32", "F32", "F64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "y", kind = "data"), list(name = "tensor", kind = "tensor")))), backward = list(output = "result", shape = NULL, params = c(dy_tensor = "int|None", grad_tensor = "int|None", session = "estimator|None"), query = 1L, rich = list(order = c("ids", "dy", "grad"), arrays = list(list(name = "ids", dtypes = c("I64", "I32", "I8", "U8", "U32", "F32", "F64"), optional = FALSE, variadic = FALSE), list(name = "dy", dtypes = c("F32", "F64", "I32", "I64", "U8", "I8", "U32"), optional = TRUE, variadic = FALSE), list(name = "grad", dtypes = c("F32", "F64", "I32", "I64", "U8", "I8", "U32"), optional = TRUE, variadic = FALSE)), readings = c(dy_tensor = "tensor", grad_tensor = "tensor"), outputs = list(list(name = "dW", kind = "data"), list(name = "tensor", kind = "tensor")))), set_weights = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("weight"), arrays = list(list(name = "weight", dtypes = c("F32", "F64", "I32", "I64", "U8", "I8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), to_device = list(output = "result", shape = NULL, params = c(session = "estimator|None"), query = 3L, rich = list(order = c("a"), arrays = list(list(name = "a", dtypes = c("F32", "F64", "I32", "I64", "U8", "I8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "tensor", kind = "tensor"))))),
+    attributes = c("weight", "num_embeddings", "embedding_dim", "padding_idx"),
+    model_file = TRUE),
+  Embedding.from_pretrained = list(r_class = "mojolearn_embedding.from_pretrained", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
+    values = c(embeddings = "array", padding_idx = "int|None", max_norm = "None", norm_type = "float", scale_grad_by_freq = "bool", sparse = "bool", numeric_mode = "str|None", plan = "str", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Conv3d = list(r_class = "mojolearn_conv3d", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(in_channels = "int|float|bool|str|None|tuple|list", out_channels = "int|float|bool|str|None|tuple|list", kernel_size = "int|float|bool|str|None|tuple|list", stride = "int|float|bool|str|None|tuple|list", padding = "int|float|bool|str|None|tuple|list", dilation = "int|float|bool|str|None|tuple|list", groups = "int|float|bool|str|None|tuple|list", bias = "int|float|bool|str|None|tuple|list", padding_mode = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  ConvTranspose2d = list(r_class = "mojolearn_conv_transpose2d", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(in_channels = "int|float|bool|str|None|tuple|list", out_channels = "int|float|bool|str|None|tuple|list", kernel_size = "int|float|bool|str|None|tuple|list", stride = "int|float|bool|str|None|tuple|list", padding = "int|float|bool|str|None|tuple|list", output_padding = "int|float|bool|str|None|tuple|list", groups = "int|float|bool|str|None|tuple|list", bias = "int|float|bool|str|None|tuple|list", dilation = "int|float|bool|str|None|tuple|list", padding_mode = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  ConvTranspose3d = list(r_class = "mojolearn_conv_transpose3d", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(in_channels = "int|float|bool|str|None|tuple|list", out_channels = "int|float|bool|str|None|tuple|list", kernel_size = "int|float|bool|str|None|tuple|list", stride = "int|float|bool|str|None|tuple|list", padding = "int|float|bool|str|None|tuple|list", output_padding = "int|float|bool|str|None|tuple|list", groups = "int|float|bool|str|None|tuple|list", bias = "int|float|bool|str|None|tuple|list", dilation = "int|float|bool|str|None|tuple|list", padding_mode = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Upsample = list(r_class = "mojolearn_upsample", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(size = "int|float|bool|str|None|tuple|list", scale_factor = "int|float|bool|str|None|tuple|list", mode = "int|float|bool|str|None|tuple|list", align_corners = "int|float|bool|str|None|tuple|list", recompute_scale_factor = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  AFNO2D = list(r_class = "mojolearn_afno2_d", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
+    values = c(hidden_size = "int|float|bool|str|None|tuple|list", num_blocks = "int|float|bool|str|None|tuple|list", sparsity_threshold = "int|float|bool|str|None|tuple|list", hard_thresholding_fraction = "int|float|bool|str|None|tuple|list", hidden_size_factor = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  SGD = list(r_class = "mojolearn_sgd", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", momentum = "float", dampening = "float", weight_decay = "float", nesterov = "bool", lr_schedule = "estimator|None", accumulation_steps = "int", maximize = "bool", resident = "bool|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict"), query = 5L, rich = list(order = c("state"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), params_resident_available = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "available", kind = "data", text = "bool", raw = TRUE)))), grads_to_device = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), arrays = list(list(name = "grads", dtypes = c("F32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_exp_avg = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), set_exp_avg_sq = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"),
+    readings = c(params = "held_arrays", lr_schedule = "estimator"),
+    model_file = FALSE),
+  Adam = list(r_class = "mojolearn_adam", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", lr_schedule = "estimator|None", accumulation_steps = "int", maximize = "bool", resident = "bool|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict"), query = 5L, rich = list(order = c("state"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), params_resident_available = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "available", kind = "data", text = "bool", raw = TRUE)))), grads_to_device = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), arrays = list(list(name = "grads", dtypes = c("F32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_exp_avg = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), set_exp_avg_sq = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"),
+    readings = c(params = "held_arrays", lr_schedule = "estimator"),
+    model_file = FALSE),
+  AdamW = list(r_class = "mojolearn_adam_w", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", lr_schedule = "estimator|None", accumulation_steps = "int", maximize = "bool", resident = "bool|None", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict"), query = 5L, rich = list(order = c("state"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), params_resident_available = list(output = "result", shape = NULL, query = 6L, rich = list(order = c(), outputs = list(list(name = "available", kind = "data", text = "bool", raw = TRUE)))), grads_to_device = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), arrays = list(list(name = "grads", dtypes = c("F32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_exp_avg = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), set_exp_avg_sq = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("value", "which"), arrays = list(list(name = "value", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"),
+    readings = c(params = "held_arrays", lr_schedule = "estimator"),
+    model_file = FALSE),
+  RMSprop = list(r_class = "mojolearn_rm_sprop", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", alpha = "float", eps = "float", weight_decay = "float", momentum = "float", centered = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "square_avg", "state", "lr_schedule", "n_total"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  Adagrad = list(r_class = "mojolearn_adagrad", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", lr_decay = "float", weight_decay = "float", initial_accumulator_value = "float", eps = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "sum", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  Lion = list(r_class = "mojolearn_lion", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", betas = "tuple", weight_decay = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "exp_avg", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  Adafactor = list(r_class = "mojolearn_adafactor", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", beta2_decay = "float", eps = "tuple", d = "float", weight_decay = "float", maximize = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state_dict", kind = "array"))))),
+    attributes = c("t", "lr", "resident_", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  LAMB = list(r_class = "mojolearn_lamb", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", bias_correction = "bool", betas = "tuple", eps = "float", weight_decay = "float", grad_averaging = "bool", max_grad_norm = "float|None", trust_clip = "bool", always_adapt = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "flags", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  Adamax = list(r_class = "mojolearn_adamax", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  NAdam = list(r_class = "mojolearn_n_adam", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM", persistent = TRUE,
+    values = c(params = "array|list", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", momentum_decay = "float", decoupled_weight_decay = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 4L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(sd = "dict"), query = 5L, rich = list(order = c("sd"), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), set_lr = list(output = "result", shape = NULL, params = c(value = "float"), query = 12L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_lr_schedule = list(output = "result", shape = NULL, params = c(value = "estimator|None"), query = 13L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_t = list(output = "result", shape = NULL, params = c(value = "int"), query = 14L, rich = list(order = c("value"), outputs = list(list(name = "none", kind = "none")))), set_state = list(output = "result", shape = NULL, params = c(which = "int"), query = 15L, rich = list(order = c("which"), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none"))))),
+    attributes = c("t", "lr", "resident_", "state", "lr_schedule"),
+    readings = c(params = "held_arrays"),
+    lists = c("state"),
+    model_file = FALSE),
+  ParamGroup = list(r_class = "mojolearn_param_group", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_OPTIM",
+    values = c(params = "int|list|str", layers = "list|None", lr = "float|None", weight_decay = "float|None", momentum = "float|None", dampening = "float|None", nesterov = "bool|None", betas = "tuple|None", beta1 = "float|None", beta2 = "float|None", eps = "float|None", alpha = "float|None", centered = "bool|None", lr_decay = "float|None", initial_accumulator_value = "float|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  StepLR = list(r_class = "mojolearn_step_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(base_lr = "float", step_size = "int", gamma = "float", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), lrs = list(output = "result", shape = NULL, params = c(n = "int"), query = 3L, call = "result")),
+    attributes = c("base_lr", "step_size", "gamma", "device"),
+    model_file = FALSE),
+  ExponentialLR = list(r_class = "mojolearn_exponential_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(base_lr = "float", gamma = "float", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), lrs = list(output = "result", shape = NULL, params = c(n = "int"), query = 3L, call = "result")),
+    attributes = c("base_lr", "gamma", "device"),
+    model_file = FALSE),
+  OneCycleLR = list(r_class = "mojolearn_one_cycle_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(max_lr = "float", total_steps = "int", pct_start = "float", anneal_strategy = "str", div_factor = "float", final_div_factor = "float", three_phase = "bool", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), lrs = list(output = "result", shape = NULL, params = c(n = "int"), query = 3L, call = "result")),
+    attributes = c("max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "device"),
+    model_file = FALSE),
+  ConstantLR = list(r_class = "mojolearn_constant_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(peak_lr = "float", warmup_steps = "int", total_steps = "int|float|str|bool|None", min_lr = "int|float|str|bool|None", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c("peak_lr", "warmup_steps", "total_steps", "min_lr"))),
+    attributes = c("peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"),
+    model_file = FALSE),
+  WarmupLinearLR = list(r_class = "mojolearn_warmup_linear_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(peak_lr = "float", warmup_steps = "int", total_steps = "int|None", min_lr = "float", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c("peak_lr", "warmup_steps", "total_steps", "min_lr"))),
+    attributes = c("peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"),
+    model_file = FALSE),
+  WarmupCosineLR = list(r_class = "mojolearn_warmup_cosine_lr", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE",
+    values = c(peak_lr = "float", warmup_steps = "int", total_steps = "int|None", min_lr = "float", device = "str|None"),
+    methods = list(lr_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 0L, call = "result"), lr_values = list(output = "result", shape = NULL, params = c(n = "int"), query = 1L, call = "result"), bits_at = list(output = "result", shape = NULL, params = c(t = "int"), query = 2L, call = "result"), config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c("peak_lr", "warmup_steps", "total_steps", "min_lr"))),
+    attributes = c("peak_lr", "warmup_steps", "total_steps", "min_lr", "kind", "device"),
+    model_file = FALSE),
+  ConstantLR.from_config = list(r_class = "mojolearn_constant_lr.from_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE", persistent = TRUE,
+    values = c(cfg = "dict"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  WarmupLinearLR.from_config = list(r_class = "mojolearn_warmup_linear_lr.from_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE", persistent = TRUE,
+    values = c(cfg = "dict"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  WarmupCosineLR.from_config = list(r_class = "mojolearn_warmup_cosine_lr.from_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCHEDULE", persistent = TRUE,
+    values = c(cfg = "dict"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  SCVI = list(r_class = "mojolearn_scvi", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCVI",
+    values = c(n_hidden = "int", n_latent = "int", n_layers = "int", dropout_rate = "float", dispersion = "str", gene_likelihood = "str", latent_distribution = "str", use_observed_lib_size = "bool", encode_covariates = "bool", deeply_inject_covariates = "bool", use_batch_norm = "str", use_layer_norm = "str", max_epochs = "int|None", batch_size = "int", train_size = "float|None", validation_size = "float|None", shuffle_set_split = "bool", early_stopping = "bool", early_stopping_patience = "int", early_stopping_min_delta = "float", check_val_every_n_epoch = "int|None", lr = "float", weight_decay = "float", eps = "float", n_epochs_kl_warmup = "int|None", n_steps_kl_warmup = "int|None", max_kl_weight = "float", min_kl_weight = "float", warm_start = "bool", random_state = "int", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "batch", "labels"), arrays = list(list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_transform = list(output = "rows", shape = "[n,k]", rich = list(order = c("X", "y", "batch", "labels"), arrays = list(list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_transform", kind = "array")))), get_latent_representation = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", give_mean = "int|float|bool|str|None|tuple|list|array|dict", mc_samples = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", return_dist = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 1L, rich = list(order = c("X", "batch", "indices", "give_mean", "mc_samples", "batch_size", "return_dist", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "latent", kind = "data", when = TRUE), list(name = "mean", kind = "data", when = TRUE), list(name = "variance", kind = "data", when = TRUE)))), get_normalized_expression = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", transform_batch = "int|float|bool|str|None|tuple|list|array|dict", library_size = "int|float|bool|str|None|tuple|list|array|dict", n_samples = "int|float|bool|str|None|tuple|list|array|dict", n_samples_overall = "int|float|bool|str|None|tuple|list|array|dict", weights = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", return_mean = "int|float|bool|str|None|tuple|list|array|dict", return_numpy = "int|float|bool|str|None|tuple|list|array|dict", silent = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 2L, rich = list(order = c("X", "batch", "labels", "gene_list", "indices", "transform_batch", "library_size", "n_samples", "n_samples_overall", "weights", "batch_size", "return_mean", "return_numpy", "silent", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "gene_list", dtypes = c("I32", "I64", "I8", "U32", "U8", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "expression", kind = "data")))), posterior_predictive_sample = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", n_samples = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 3L, rich = list(order = c("X", "batch", "labels", "gene_list", "indices", "n_samples", "batch_size", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "gene_list", dtypes = c("I32", "I64", "I8", "U32", "U8", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "samples", kind = "data")))), get_elbo = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", return_mean = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 4L, rich = list(order = c("X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "elbo", kind = "scalar", when = TRUE), list(name = "elbo", kind = "data", when = TRUE)))), get_reconstruction_error = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", return_mean = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 5L, rich = list(order = c("X", "batch", "labels", "indices", "batch_size", "return_mean", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "reconstruction_loss", kind = "data")))), get_marginal_ll = list(output = "result", shape = NULL, params = c(indices = "int|float|bool|str|None|tuple|list|array|dict", n_mc_samples = "int|float|bool|str|None|tuple|list|array|dict", batch_size = "int|float|bool|str|None|tuple|list|array|dict", return_mean = "int|float|bool|str|None|tuple|list|array|dict", n_mc_samples_per_pass = "int|float|bool|str|None|tuple|list|array|dict", dataloader = "int|float|bool|str|None|tuple|list|array|dict"), query = 7L, rich = list(order = c("X", "batch", "labels", "indices", "n_mc_samples", "batch_size", "return_mean", "n_mc_samples_per_pass", "dataloader"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"), optional = FALSE, variadic = FALSE), list(name = "batch", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "labels", dtypes = c("I32", "I64", "I8", "U8", "U32", "F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "marginal_ll", kind = "scalar", when = TRUE), list(name = "marginal_ll", kind = "data", when = TRUE)))), get_state = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), outputs = list(list(name = "params", kind = "data"), list(name = "n_genes", kind = "data"), list(name = "n_batch", kind = "data"), list(name = "n_labels", kind = "data"), list(name = "n_epochs", kind = "data"), list(name = "loss_curve", kind = "data"), list(name = "validation_curve", kind = "data")))), set_state = list(output = "result", shape = NULL, params = c(n_genes = "int|float|bool|str|None|tuple|list|array|dict", n_batch = "int|float|bool|str|None|tuple|list|array|dict", n_labels = "int|float|bool|str|None|tuple|list|array|dict", n_epochs = "int|float|bool|str|None|tuple|list|array|dict"), query = 9L, rich = list(order = c("params", "loss_curve", "validation_curve", "n_genes", "n_batch", "n_labels", "n_epochs"), arrays = list(list(name = "params", dtypes = c("F32", "F64"), optional = FALSE, variadic = FALSE), list(name = "loss_curve", dtypes = c("F32", "F64"), optional = FALSE, variadic = FALSE), list(name = "validation_curve", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save = list(output = "result", shape = NULL, params = c(dir_path = "str", prefix = "int|float|bool|str|None|tuple|list|array|dict", overwrite = "int|float|bool|str|None|tuple|list|array|dict", save_anndata = "int|float|bool|str|None|tuple|list|array|dict"), query = 10L, rich = list(order = c("dir_path", "prefix", "overwrite", "save_anndata"), outputs = list(list(name = "result", kind = "none"))))),
+    attributes = c("params_", "n_genes_", "n_batch_", "n_labels_", "n_epochs_", "n_features_in_", "loss_curve_", "validation_curve_"),
+    model_file = FALSE),
+  SCVI.load = list(r_class = "mojolearn_scvi.load", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SCVI", persistent = TRUE,
+    values = c(dir_path = "str", adata = "None", prefix = "str|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Sequential = list(r_class = "mojolearn_sequential", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL",
+    values = c(numeric_mode = "str|None", input_shape = "tuple|list|None|int|float|bool|str", device = "str|None"),
+    methods = list(residual_block = list(output = "result", shape = NULL, params = c(body = "estimator", shortcut = "estimator|None"), query = 29L, rich = list(order = c("body", "shortcut"), outputs = list(list(name = "self", kind = "self")))), parallel = list(output = "result", shape = NULL, params = c(branches = "estimator_list"), query = 30L, rich = list(order = c("branches"), outputs = list(list(name = "self", kind = "self")))), gated = list(output = "result", shape = NULL, params = c(gate = "estimator", up = "estimator"), query = 83L, rich = list(order = c("gate", "up"), outputs = list(list(name = "self", kind = "self")))), transformer_encoder = list(output = "result", shape = NULL, params = c(encoder_layer = "estimator", num_layers = "int", norm = "estimator|None"), query = 88L, rich = list(order = c("encoder_layer", "num_layers", "norm"), outputs = list(list(name = "self", kind = "self")))), transformer_decoder = list(output = "result", shape = NULL, params = c(decoder_layer = "estimator", num_layers = "int", memory = "int|None", norm = "estimator|None"), query = 89L, rich = list(order = c("decoder_layer", "num_layers", "memory", "norm"), outputs = list(list(name = "self", kind = "self")))), layers = list(output = "result", shape = NULL, query = 107L, call = "result"), fit = list(output = "self", shape = NULL, params = c(epochs = "int", batch_size = "int|None", shuffle = "bool|None", seed = "int", resume = "bool", restore_best_weights = "bool", source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "lengths", "target_lengths", "graph", "graph_weight"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", params = c(dtype = "str"), rich = list(order = c("X", "lengths", "graph", "graph_weight"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict", kind = "array")))), predict_proba = list(output = "rows", shape = "[n,c]", params = c(dtype = "str"), rich = list(order = c("X", "lengths", "graph", "graph_weight"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "graph", dtypes = c("I32", "I64", "U8", "U32", "I8"), optional = TRUE, variadic = FALSE), list(name = "graph_weight", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "predict_proba", kind = "array")))), train_step = list(output = "result", shape = NULL, params = c(seed = "int"), query = 122L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), train_steps = list(output = "result", shape = NULL, params = c(seed = "int"), query = 123L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "losses", kind = "data")))), loss_and_grads = list(output = "result", shape = NULL, params = c(seed = "int"), query = 124L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar"), list(name = "grads", kind = "data")))), apply_gradients = list(output = "result", shape = NULL, query = 110L, rich = list(order = c("grads"), arrays = list(list(name = "grads", dtypes = c("F32", "F64", "F16"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), forward = list(output = "result", shape = NULL, query = 111L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data")))), evaluate = list(output = "result", shape = NULL, query = 112L, rich = list(order = c("X", "y", "lengths", "target_lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE), list(name = "target_lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "scalar")))), next_tokens = list(output = "result", shape = NULL, query = 113L, rich = list(order = c("X", "lengths"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "tokens", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 114L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "str|None", source = "str|None", names = "dict|None", prefix = "str", strict = "bool"), query = 115L, rich = list(order = c("state"), arrays = list(list(name = "state", dtypes = c("F32", "F64", "F16", "BF16"), optional = TRUE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), parameters = list(output = "result", shape = NULL, query = 116L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 117L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data")))), to = list(output = "result", shape = NULL, params = c(device = "str|None", dtype = "str|None"), query = 118L, rich = list(order = c("device", "dtype"), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 119L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export = list(output = "result", shape = NULL, params = c(path = "str"), query = 120L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), sliding_window_inference = list(output = "result", shape = NULL, params = c(roi_size = "int|tuple|None", sw_batch_size = "int", overlap = "float|tuple", mode = "str", sigma_scale = "float|tuple", padding_mode = "str", cval = "float", mirror_axes = "int|tuple|None", dtype = "str", progress = "bool", process_fn = "None", buffer_steps = "None", with_coord = "bool", sw_device = "None", device = "None", buffer_dim = "int"), query = 121L, rich = list(order = c("X", "roi_weight_map", "roi_size", "sw_batch_size", "overlap", "mode", "sigma_scale", "padding_mode", "cval", "mirror_axes", "dtype"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"), optional = FALSE, variadic = FALSE), list(name = "roi_weight_map", dtypes = c("F32", "F64", "F16"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "output", kind = "data"))))),
+    attributes = c("params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_"),
+    model_file = TRUE),
+  Sequential.from_checkpoint = list(r_class = "mojolearn_sequential.from_checkpoint", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL", persistent = TRUE,
+    values = c(path = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  Sequential.load = list(r_class = "mojolearn_sequential.load", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL", persistent = TRUE,
+    values = c(path = "str", numeric_mode = "str|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  UNet = list(r_class = "mojolearn_u_net", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL", persistent = TRUE,
+    values = c(in_channels = "int|float|bool|str|None|tuple|list", out_channels = "int|float|bool|str|None|tuple|list", size = "int|float|bool|str|None|tuple|list", depth = "int|float|bool|str|None|tuple|list", base_channels = "int|float|bool|str|None|tuple|list", upsampling = "int|float|bool|str|None|tuple|list", norm = "int|float|bool|str|None|tuple|list", num_groups = "int|float|bool|str|None|tuple|list", numeric_mode = "str|None", device = "str|None"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  LanguageModel = list(r_class = "mojolearn_language_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SEQUENTIAL", persistent = TRUE,
+    values = c(config = "estimator|None|int|float|bool|str|tuple|list", parameters = "array|dict|None", lr = "int|float|bool|str|None|tuple|list", betas = "tuple|list", eps = "int|float|bool|str|None|tuple|list", weight_decay = "int|float|bool|str|None|tuple|list", numeric_mode = "str|None", device = "str|None", ignore_index = "int|float|bool|str|None|tuple|list"),
+    methods = list(),
+    attributes = c(),
+    readings = c(config = "hook"),
+    model_file = FALSE),
+  Session = list(r_class = "mojolearn_session", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION", persistent = TRUE,
+    values = c(record = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(close = list(output = "result", shape = NULL, query = 5L, rich = list(order = c(), outputs = list(list(name = "close", kind = "array")))), reset = list(output = "result", shape = NULL, query = 31L, rich = list(order = c(), outputs = list(list(name = "reset", kind = "array")))), free = list(output = "result", shape = NULL, params = c(h = "int"), query = 32L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "free", kind = "array")))), gradient_report = list(output = "result", shape = NULL, params = c(handles = "list", values = "bool"), query = 14L, rich = list(order = c("handles", "values"), readings = c(handles = "tensor_list"), outputs = list(list(name = "report", kind = "data", text = "json")))), execution_profile_begin = list(output = "result", shape = NULL, query = 15L, rich = list(order = c(), outputs = list(list(name = "execution_profile_begin", kind = "array")))), execution_profile_end = list(output = "result", shape = NULL, query = 16L, rich = list(order = c(), outputs = list(list(name = "profile", kind = "data", text = "json")))), profile_reset = list(output = "result", shape = NULL, query = 7L, rich = list(order = c(), outputs = list(list(name = "profile_reset", kind = "array")))), profile_report = list(output = "result", shape = NULL, query = 8L, rich = list(order = c(), outputs = list(list(name = "report", kind = "data", text = "utf8")))), tensor = list(output = "result", shape = NULL, params = c(requires_grad = "bool"), query = 21L, rich = list(order = c("x", "requires_grad"), arrays = list(list(name = "x", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "tensor")))), ids = list(output = "result", shape = NULL, query = 22L, rich = list(order = c("x"), arrays = list(list(name = "x", dtypes = c("I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "tensor")))), state = list(output = "result", shape = NULL, params = c(ids = "bool"), query = 133L, rich = list(order = c("x", "ids"), arrays = list(list(name = "x", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "tensor")))), shape = list(output = "result", shape = NULL, params = c(h = "int"), query = 23L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "shape", kind = "data")))), numpy = list(output = "result", shape = NULL, params = c(h = "int"), query = 24L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "array", kind = "data")))), scalar = list(output = "result", shape = NULL, params = c(h = "int"), query = 26L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "value", kind = "scalar")))), full = list(output = "result", shape = NULL, params = c(shape = "int|list", value = "float"), query = 74L, rich = list(order = c("shape", "value"), outputs = list(list(name = "result", kind = "tensor")))), copy = list(output = "result", shape = NULL, params = c(x = "int"), query = 45L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), detach = list(output = "result", shape = NULL, params = c(x = "int"), query = 46L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), matmul = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 47L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), add = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 48L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sub = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 49L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mul = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 50L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), div = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 51L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), relu = list(output = "result", shape = NULL, params = c(x = "int"), query = 52L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sigmoid = list(output = "result", shape = NULL, params = c(x = "int"), query = 53L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), tanh = list(output = "result", shape = NULL, params = c(x = "int"), query = 54L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), exp = list(output = "result", shape = NULL, params = c(x = "int"), query = 55L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), log = list(output = "result", shape = NULL, params = c(x = "int"), query = 56L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sqrt = list(output = "result", shape = NULL, params = c(x = "int"), query = 57L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), scale = list(output = "result", shape = NULL, params = c(x = "int", factor = "float"), query = 76L, rich = list(order = c("x", "factor"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), transpose = list(output = "result", shape = NULL, params = c(x = "int", a = "int", b = "int"), query = 81L, rich = list(order = c("x", "a", "b"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), permute = list(output = "result", shape = NULL, params = c(x = "int", axes = "list"), query = 82L, rich = list(order = c("x", "axes"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), reshape = list(output = "result", shape = NULL, params = c(x = "int", shape = "list"), query = 83L, rich = list(order = c("x", "shape"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), flatten = list(output = "result", shape = NULL, params = c(x = "int", start = "int", end = "int"), query = 84L, rich = list(order = c("x", "start", "end"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), squeeze = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None"), query = 85L, rich = list(order = c("x", "axis"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), unsqueeze = list(output = "result", shape = NULL, params = c(x = "int", axis = "int"), query = 86L, rich = list(order = c("x", "axis"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sum = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 87L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mean = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 88L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), max = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 89L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), softmax = list(output = "result", shape = NULL, params = c(x = "int", axis = "int"), query = 92L, rich = list(order = c("x", "axis"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), log_softmax = list(output = "result", shape = NULL, params = c(x = "int", axis = "int"), query = 93L, rich = list(order = c("x", "axis"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), concat = list(output = "result", shape = NULL, params = c(xs = "list", axis = "int"), query = 94L, rich = list(order = c("xs", "axis"), readings = c(xs = "tensor_list"), outputs = list(list(name = "result", kind = "tensor")))), split = list(output = "result", shape = NULL, params = c(x = "int", sizes_or_sections = "int|list", axis = "int"), query = 95L, rich = list(order = c("x", "sizes_or_sections", "axis"), readings = c(x = "tensor"), outputs = list(list(name = "views", kind = "tensors")))), take = list(output = "result", shape = NULL, params = c(x = "int", indices = "int|None", axis = "int"), query = 97L, rich = list(order = c("indices", "x", "indices", "axis"), arrays = list(list(name = "indices", dtypes = c("I8", "I32", "I64", "U8", "U32"), optional = TRUE, variadic = FALSE)), readings = c(x = "tensor", indices = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv2d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list|str", dilation = "int|list", groups = "int"), query = 98L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "dilation", "groups"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), max_pool2d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", dilation = "int|list", ceil_mode = "bool", return_indices = "bool"), query = 100L, rich = list(order = c("x", "kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), avg_pool2d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", ceil_mode = "bool", count_include_pad = "bool", divisor_override = "int|None"), query = 101L, rich = list(order = c("x", "kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), erf = list(output = "result", shape = NULL, params = c(x = "int"), query = 58L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), gelu = list(output = "result", shape = NULL, params = c(x = "int", approximate = "str"), query = 102L, rich = list(order = c("x", "approximate"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), softplus = list(output = "result", shape = NULL, params = c(x = "int"), query = 59L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), silu = list(output = "result", shape = NULL, params = c(x = "int"), query = 60L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), leaky_relu = list(output = "result", shape = NULL, params = c(x = "int", alpha = "float"), query = 77L, rich = list(order = c("x", "alpha"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), elu = list(output = "result", shape = NULL, params = c(x = "int", alpha = "float"), query = 78L, rich = list(order = c("x", "alpha"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), hard_sigmoid = list(output = "result", shape = NULL, params = c(x = "int", alpha = "float", beta = "float"), query = 80L, rich = list(order = c("x", "alpha", "beta"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), hard_swish = list(output = "result", shape = NULL, params = c(x = "int"), query = 61L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), clip = list(output = "result", shape = NULL, params = c(x = "int", min = "float|None", max = "float|None"), query = 103L, rich = list(order = c("x", "min", "max"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), abs = list(output = "result", shape = NULL, params = c(x = "int"), query = 62L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), floor = list(output = "result", shape = NULL, params = c(x = "int"), query = 63L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ceil = list(output = "result", shape = NULL, params = c(x = "int"), query = 64L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), round = list(output = "result", shape = NULL, params = c(x = "int"), query = 65L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sin = list(output = "result", shape = NULL, params = c(x = "int"), query = 66L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cos = list(output = "result", shape = NULL, params = c(x = "int"), query = 67L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sign = list(output = "result", shape = NULL, params = c(x = "int"), query = 68L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), reciprocal = list(output = "result", shape = NULL, params = c(x = "int"), query = 69L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), pow = list(output = "result", shape = NULL, params = c(x = "int", exponent = "int"), query = 70L, rich = list(order = c("x", "exponent"), readings = c(x = "tensor", exponent = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), pow_scalar = list(output = "result", shape = NULL, params = c(x = "int", exponent = "float"), query = 79L, rich = list(order = c("x", "exponent"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), minimum = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 71L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), maximum = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 72L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), where = list(output = "result", shape = NULL, params = c(condition = "int", a = "int", b = "int"), query = 73L, rich = list(order = c("condition", "a", "b"), readings = c(condition = "tensor", a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), equal = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 104L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), not_equal = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 105L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), greater = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 106L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), greater_equal = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 107L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), less = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 108L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), less_equal = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 109L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), logical_not = list(output = "result", shape = NULL, params = c(x = "int"), query = 110L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), logical_and = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 111L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), logical_or = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 112L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), expand = list(output = "result", shape = NULL, params = c(x = "int", shape = "list"), query = 75L, rich = list(order = c("x", "shape"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), argmax = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", keepdims = "bool", int32 = "bool"), query = 113L, rich = list(order = c("x", "axis", "keepdims", "int32"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), pad = list(output = "result", shape = NULL, params = c(x = "int", pads = "list", value = "float", mode = "str|None"), query = 114L, rich = list(order = c("x", "pads", "value", "mode"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), any = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 90L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), all = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 91L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cumsum = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", exclusive = "bool", reverse = "bool"), query = 115L, rich = list(order = c("x", "axis", "exclusive", "reverse"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), index = list(output = "result", shape = NULL, params = c(x = "int", indices = "list", axes = "list|None"), query = 116L, rich = list(order = c("x", "indices", "axes"), readings = c(x = "tensor", indices = "tensor_list"), outputs = list(list(name = "result", kind = "tensor")))), linear = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", activation = "str|None"), query = 99L, rich = list(order = c("x", "weight", "bias", "activation"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), layer_norm = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int", eps = "float"), query = 117L, rich = list(order = c("x", "weight", "bias", "eps"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), dropout = list(output = "result", shape = NULL, params = c(x = "int", p = "float", seed = "int", counter = "int"), query = 122L, rich = list(order = c("x", "p", "seed", "counter"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rms_norm = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", eps = "float"), query = 120L, rich = list(order = c("x", "weight", "eps"), readings = c(x = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rotary = list(output = "result", shape = NULL, params = c(x = "int", head_dim = "int", offset = "int", theta = "float"), query = 121L, rich = list(order = c("x", "head_dim"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mamba_block = list(output = "result", shape = NULL, params = c(version = "int", batch_size = "int", dt_limit = "tuple", requires_grad = "bool"), query = 134L, rich = list(order = c(), arrays = list(list(name = "weights", dtypes = c("F32", "F64", "F16", "BF16"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "block", kind = "data")))), mamba_step = list(output = "result", shape = NULL, params = c(x = "int", block = "list"), query = 136L, rich = list(order = c("x", "block"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), attention_block = list(output = "result", shape = NULL, params = c(n_heads = "int", max_positions = "int", batch_size = "int", n_kv_heads = "int|None", window = "int", requires_grad = "bool", rope_theta = "float", rope_scaling = "str|None", rope_dim = "int|None", qkv_bias = "bool", o_bias = "bool", norm = "str", norm_eps = "float", norm_bias = "bool", mlp = "str", mlp_bias = "bool", qk_norm = "bool", attn_softcap = "float|None"), query = 135L, rich = list(order = c(), arrays = list(list(name = "weights", dtypes = c("F32", "F64", "F16", "BF16"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "block", kind = "data")))), attention_step = list(output = "result", shape = NULL, params = c(x = "int", block = "list"), query = 137L, rich = list(order = c("x", "block"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), small_mlp = list(output = "result", shape = NULL, params = c(x = "int", weight1 = "int", bias1 = "int", weight2 = "int", bias2 = "int"), query = 138L, rich = list(order = c("x", "weight1", "bias1", "weight2", "bias2"), readings = c(x = "tensor", weight1 = "tensor", bias1 = "tensor", weight2 = "tensor", bias2 = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), lm_head_loss = list(output = "result", shape = NULL, params = c(hidden = "int", weight = "int", codes = "int"), query = 139L, rich = list(order = c("hidden", "weight", "codes"), readings = c(hidden = "tensor", weight = "tensor", codes = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), lstm = list(output = "result", shape = NULL, params = c(x = "int", weight_ih = "int", weight_hh = "int", bias_ih = "int", bias_hh = "int", h_0 = "int|None", c_0 = "int|None", lengths = "int|None", reverse = "bool", return_state = "bool", weight_hr = "int|None"), query = 146L, rich = list(order = c("x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "c_0", "lengths", "reverse", "return_state"), readings = c(x = "tensor", weight_ih = "tensor", weight_hh = "tensor", bias_ih = "tensor", bias_hh = "tensor", h_0 = "tensor", c_0 = "tensor", lengths = "tensor", weight_hr = "tensor"), outputs = list(list(name = "output", kind = "tensor"), list(name = "state", kind = "tensors", when = TRUE)))), gru = list(output = "result", shape = NULL, params = c(x = "int", weight_ih = "int", weight_hh = "int", bias_ih = "int", bias_hh = "int", h_0 = "int|None", lengths = "int|None", reverse = "bool", return_state = "bool"), query = 147L, rich = list(order = c("x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "lengths", "reverse", "return_state"), readings = c(x = "tensor", weight_ih = "tensor", weight_hh = "tensor", bias_ih = "tensor", bias_hh = "tensor", h_0 = "tensor", lengths = "tensor"), outputs = list(list(name = "output", kind = "tensor"), list(name = "state", kind = "tensors", when = TRUE)))), rnn = list(output = "result", shape = NULL, params = c(x = "int", weight_ih = "int", weight_hh = "int", bias_ih = "int", bias_hh = "int", h_0 = "int|None", lengths = "int|None", reverse = "bool", return_state = "bool"), query = 148L, rich = list(order = c("x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "lengths", "reverse", "return_state"), readings = c(x = "tensor", weight_ih = "tensor", weight_hh = "tensor", bias_ih = "tensor", bias_hh = "tensor", h_0 = "tensor", lengths = "tensor"), outputs = list(list(name = "output", kind = "tensor"), list(name = "state", kind = "tensors", when = TRUE)))), conv_block = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int", padding = "int", pool_size = "int|None"), query = 144L, rich = list(order = c("x", "weight", "bias"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv_linear = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int"), query = 145L, rich = list(order = c("x", "weight", "bias"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), lm_embedding = list(output = "result", shape = NULL, params = c(table = "int", ids = "int", padding_idx = "int|None"), query = 143L, rich = list(order = c("table", "ids", "padding_idx"), readings = c(table = "tensor", ids = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), lm_rows = list(output = "result", shape = NULL, params = c(batch_size = "int", eos_token_id = "int|list|None"), query = 140L, rich = list(order = c("batch_size", "eos_token_id"), outputs = list(list(name = "rows", kind = "tensor")))), lm_pick = list(output = "result", shape = NULL, params = c(logits = "int", rows = "int", pad_token_id = "int", do_sample = "bool", temperature = "float", top_k = "int", top_p = "float", seed = "int"), query = 141L, rich = list(order = c("logits", "rows"), readings = c(logits = "tensor", rows = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), lm_alive = list(output = "result", shape = NULL, params = c(ids = "int", rows = "int"), query = 142L, rich = list(order = c("ids", "rows"), readings = c(ids = "tensor", rows = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), permutation = list(output = "result", shape = NULL, params = c(n = "int", seed = "int", epoch = "int"), query = 123L, rich = list(order = c("n", "seed", "epoch"), outputs = list(list(name = "result", kind = "tensor")))), gather_rows = list(output = "result", shape = NULL, params = c(x = "int", indices = "int", start = "int", count = "int|None"), query = 124L, rich = list(order = c("x", "indices", "start", "count"), readings = c(x = "tensor", indices = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), embedding = list(output = "result", shape = NULL, params = c(table = "int", ids = "int|None", padding_idx = "int|None"), query = 96L, rich = list(order = c("ids", "table", "ids", "padding_idx"), arrays = list(list(name = "ids", dtypes = c("I8", "I32", "I64", "U8", "U32"), optional = TRUE, variadic = FALSE)), readings = c(table = "tensor", ids = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mse = list(output = "result", shape = NULL, params = c(prediction = "int", target = "int", reduction = "str", weight = "int|None"), query = 125L, rich = list(order = c("prediction", "target", "reduction", "weight"), readings = c(prediction = "tensor", target = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mae = list(output = "result", shape = NULL, params = c(prediction = "int", target = "int", reduction = "str", weight = "int|None"), query = 126L, rich = list(order = c("prediction", "target", "reduction", "weight"), readings = c(prediction = "tensor", target = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), huber = list(output = "result", shape = NULL, params = c(prediction = "int", target = "int", delta = "float", reduction = "str", weight = "int|None"), query = 127L, rich = list(order = c("prediction", "target", "delta", "reduction", "weight"), readings = c(prediction = "tensor", target = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), bce_with_logits = list(output = "result", shape = NULL, params = c(logits = "int", target = "int", reduction = "str", weight = "int|None"), query = 128L, rich = list(order = c("logits", "target", "reduction", "weight"), readings = c(logits = "tensor", target = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cross_entropy = list(output = "result", shape = NULL, params = c(logits = "int", codes = "int", reduction = "str", weight = "int|None", probabilities = "bool"), query = 129L, rich = list(order = c("logits", "codes", "reduction", "weight", "probabilities"), readings = c(logits = "tensor", codes = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), accuracy = list(output = "result", shape = NULL, params = c(y_true = "int", prediction = "int"), query = 130L, rich = list(order = c("y_true", "prediction"), readings = c(y_true = "tensor", prediction = "tensor"), outputs = list(list(name = "value", kind = "scalar")))), log_loss = list(output = "result", shape = NULL, params = c(y_true = "int", probability = "int"), query = 131L, rich = list(order = c("y_true", "probability"), readings = c(y_true = "tensor", probability = "tensor"), outputs = list(list(name = "value", kind = "scalar")))), roc_auc = list(output = "result", shape = NULL, params = c(y_true = "int", scores = "int"), query = 132L, rich = list(order = c("y_true", "scores"), readings = c(y_true = "tensor", scores = "tensor"), outputs = list(list(name = "value", kind = "scalar")))), backward = list(output = "result", shape = NULL, params = c(loss = "int", accumulate = "bool", create_graph = "bool"), query = 33L, rich = list(order = c("loss", "accumulate", "create_graph"), readings = c(loss = "tensor"), outputs = list(list(name = "backward", kind = "array")))), grad = list(output = "result", shape = NULL, params = c(h = "int"), query = 25L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "array", kind = "data")))), grad_tensor = list(output = "result", shape = NULL, params = c(h = "int"), query = 34L, rich = list(order = c("h"), readings = c(h = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), vjp = list(output = "result", shape = NULL, params = c(output = "int", inputs = "list", v = "int", create_graph = "bool"), query = 35L, rich = list(order = c("output", "inputs", "v", "create_graph"), readings = c(output = "tensor", inputs = "tensor_list", v = "tensor"), outputs = list(list(name = "gradients", kind = "tensors")))), jvp = list(output = "result", shape = NULL, params = c(output = "int", inputs = "list", u = "list"), query = 37L, rich = list(order = c("output", "inputs", "u"), readings = c(output = "tensor", inputs = "tensor_list", u = "tensor_list"), outputs = list(list(name = "result", kind = "tensor")))), hvp = list(output = "result", shape = NULL, params = c(loss = "int", params = "list", v = "list"), query = 36L, rich = list(order = c("loss", "params", "v"), readings = c(loss = "tensor", params = "tensor_list", v = "tensor_list"), outputs = list(list(name = "products", kind = "tensors")))), capture = list(output = "result", shape = NULL, params = c(inputs = "list", outputs = "list"), query = 27L, rich = list(order = c("inputs", "outputs"), readings = c(inputs = "tensor_list", outputs = "tensor_list"), outputs = list(list(name = "program", kind = "state", cls = "Program")))), run = list(output = "result", shape = NULL, params = c(program = "estimator", dynamic_shapes = "bool", optimize = "bool"), query = 11L, rich = list(order = c("program"), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data")))), scan = list(output = "result", shape = NULL, params = c(cell = "estimator", xs = "int", init_state = "int|list", params = "list|None", reverse = "bool", lengths = "int|None", counter = "int", checkpoint_every = "int|None"), query = 1118L, rich = list(order = c("cell", "xs", "init_state"), readings = c(xs = "tensor", init_state = "tensor_list", params = "tensor_list", lengths = "tensor"), outputs = list(list(name = "ys", kind = "tensor"), list(name = "final_state", kind = "tensors")))), checkpoint = list(output = "result", shape = NULL, params = c(segment = "estimator", inputs = "list", params = "list|None", counter = "int", recompute = "bool"), query = 1119L, rich = list(order = c("segment", "inputs"), readings = c(inputs = "tensor_list", params = "tensor_list"), outputs = list(list(name = "outputs", kind = "tensors")))), load_control = list(output = "result", shape = NULL, params = c(path = "str"), query = 18L, rich = list(order = c("path"), outputs = list(list(name = "body", kind = "state", cls = "Program"), list(name = "condition", kind = "state", cls = "Program"), list(name = "otherwise", kind = "state", cls = "Program"), list(name = "kind", kind = "data", text = "utf8"), list(name = "max_iterations", kind = "data"), list(name = "optimizer", kind = "data"), list(name = "seed", kind = "int")))), load_training = list(output = "result", shape = NULL, params = c(path = "str", source = "estimator|None"), query = 1270L, rich = list(order = c("path"), outputs = list(list(name = "program", kind = "state", cls = "Program"), list(name = "optimizer", kind = "int"), list(name = "parameters", kind = "tensors")))), load_program = list(output = "result", shape = NULL, params = c(path = "str"), query = 28L, rich = list(order = c("path"), outputs = list(list(name = "program", kind = "state", cls = "Program")))), load_partitioned = list(output = "result", shape = NULL, params = c(path = "str", devices = "list"), query = 9L, rich = list(order = c("path", "devices"), outputs = list(list(name = "program", kind = "state", cls = "PartitionedProgram")))), load_distributed = list(output = "result", shape = NULL, params = c(path = "str", devices = "list"), query = 10L, rich = list(order = c("path", "devices"), outputs = list(list(name = "program", kind = "state", cls = "DistributedProgram")))), save_state = list(output = "result", shape = NULL, params = c(path = "str", params = "list", optimizer = "int|None", seed = "int", epoch = "int", step = "int"), query = 29L, rich = list(order = c("path", "params", "optimizer"), readings = c(params = "tensor_list"), outputs = list(list(name = "save_state", kind = "array")))), load_state = list(output = "result", shape = NULL, params = c(path = "str", optimizer = "int|None", requires_grad = "bool"), query = 30L, rich = list(order = c("path", "optimizer", "requires_grad"), outputs = list(list(name = "params", kind = "tensors"), list(name = "seed", kind = "int"), list(name = "epoch", kind = "int"), list(name = "step", kind = "int")))), load_weights = list(output = "result", shape = NULL, params = c(path = "str|None", names = "list", source = "str|None"), query = 20L, rich = list(order = c("path", "names"), arrays_named = TRUE, outputs = list(list(name = "handles", kind = "tensors")))), zero_grad = list(output = "result", shape = NULL, query = 38L, rich = list(order = c(), outputs = list(list(name = "zero_grad", kind = "array")))), optimizer = list(output = "result", shape = NULL, params = c(kind = "str", lr = "float", momentum = "float", nesterov = "bool", beta1 = "float", beta2 = "float", eps = "float", weight_decay = "float", schedule = "str", step_size = "int", gamma = "float", alpha = "float", centered = "bool", lr_decay = "float", initial_accumulator_value = "float", clip_grad_norm = "float|None", clip_grad_value = "float|None"), query = 39L, rich = list(order = c("kind", "lr"), outputs = list(list(name = "optimizer", kind = "int")))), step = list(output = "result", shape = NULL, params = c(optimizer = "int", params = "list"), query = 40L, rich = list(order = c("optimizer", "params"), readings = c(params = "tensor_list"), outputs = list(list(name = "step", kind = "array")))), scheduler_step = list(output = "result", shape = NULL, params = c(optimizer = "int"), query = 41L, rich = list(order = c("optimizer"), outputs = list(list(name = "scheduler_step", kind = "array")))), learning_rate = list(output = "result", shape = NULL, params = c(optimizer = "int"), query = 42L, rich = list(order = c("optimizer"), outputs = list(list(name = "value", kind = "scalar")))), optimizer_state = list(output = "result", shape = NULL, params = c(optimizer = "int", param = "int"), query = 43L, rich = list(order = c("optimizer", "param"), readings = c(param = "tensor"), outputs = list(list(name = "state", kind = "data", text = "json")))), load_optimizer_state = list(output = "result", shape = NULL, params = c(optimizer = "int", param = "int", state = "dict"), query = 44L, rich = list(order = c("optimizer", "param", "state"), readings = c(param = "tensor"), outputs = list(list(name = "load_optimizer_state", kind = "array")))), attention = list(output = "result", shape = NULL, params = c(q = "int", k = "int", v = "int", mask = "int|None", causal = "bool", scale = "float|None"), query = 1122L, rich = list(order = c("q", "k", "v", "mask", "causal", "scale"), readings = c(q = "tensor", k = "tensor", v = "tensor", mask = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), param_group_optimizer = list(output = "result", shape = NULL, params = c(param_groups = "estimator_list", kind = "str", lr = "float", momentum = "float", nesterov = "bool", beta1 = "float", beta2 = "float", eps = "float", weight_decay = "float", schedule = "str", step_size = "int", gamma = "float", alpha = "float", centered = "bool", lr_decay = "float", initial_accumulator_value = "float", clip_grad_norm = "float|None", clip_grad_value = "float|None"), query = 1190L, rich = list(order = c("param_groups", "kind", "lr"), outputs = list(list(name = "optimizer", kind = "int")))), learning_rates = list(output = "result", shape = NULL, params = c(optimizer = "int"), query = 1191L, rich = list(order = c("optimizer"), outputs = list(list(name = "learning_rates", kind = "data")))), optimizer_state_dict = list(output = "result", shape = NULL, params = c(optimizer = "int"), query = 1192L, rich = list(order = c("optimizer"), outputs = list(list(name = "state_dict", kind = "data")))), load_optimizer_state_dict = list(output = "result", shape = NULL, params = c(optimizer = "int", state_dict = "dict"), query = 1193L, rich = list(order = c("optimizer", "state_dict"), outputs = list(list(name = "none", kind = "none")))), scatter_add = list(output = "result", shape = NULL, params = c(x = "int", dim = "int", index = "int", src = "int"), query = 1113L, rich = list(order = c("x", "dim", "index", "src"), readings = c(x = "tensor", src = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), segment_sum = list(output = "result", shape = NULL, params = c(data = "int", segment_ids = "int", num_segments = "int"), query = 1114L, rich = list(order = c("data", "segment_ids", "num_segments"), readings = c(data = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), segment_mean = list(output = "result", shape = NULL, params = c(data = "int", segment_ids = "int", num_segments = "int"), query = 1115L, rich = list(order = c("data", "segment_ids", "num_segments"), readings = c(data = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), segment_max = list(output = "result", shape = NULL, params = c(data = "int", segment_ids = "int", num_segments = "int"), query = 1116L, rich = list(order = c("data", "segment_ids", "num_segments"), readings = c(data = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), custom_op = list(output = "result", shape = NULL, params = c(forward = "estimator", backward = "estimator", saved = "list", outputs = "int|None"), query = 1260L, rich = list(order = c("forward", "backward"), outputs = list(list(name = "op", kind = "int")))), custom = list(output = "result", shape = NULL, params = c(op = "int", inputs = "list"), query = 1261L, rich = list(order = c("op", "inputs"), readings = c(inputs = "tensor_list"), outputs = list(list(name = "outputs", kind = "tensors")))), interpolate = list(output = "result", shape = NULL, params = c(x = "int", size = "int|list|None", scale_factor = "float|list|None", mode = "str", align_corners = "bool|None", recompute_scale_factor = "bool|None", antialias = "bool"), query = 1150L, rich = list(order = c("x", "size", "scale_factor", "mode", "align_corners", "recompute_scale_factor", "antialias"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), pixel_shuffle = list(output = "result", shape = NULL, params = c(x = "int", upscale_factor = "int"), query = 1151L, rich = list(order = c("x", "upscale_factor"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), pixel_unshuffle = list(output = "result", shape = NULL, params = c(x = "int", downscale_factor = "int"), query = 1152L, rich = list(order = c("x", "downscale_factor"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv1d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list|str", dilation = "int|list", groups = "int"), query = 1130L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "dilation", "groups"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv3d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list|str", dilation = "int|list", groups = "int"), query = 1132L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "dilation", "groups"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv_transpose1d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list", output_padding = "int|list", groups = "int", dilation = "int|list"), query = 1133L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "output_padding", "groups", "dilation"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv_transpose2d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list", output_padding = "int|list", groups = "int", dilation = "int|list"), query = 1134L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "output_padding", "groups", "dilation"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), conv_transpose3d = list(output = "result", shape = NULL, params = c(x = "int", weight = "int", bias = "int|None", stride = "int|list", padding = "int|list", output_padding = "int|list", groups = "int", dilation = "int|list"), query = 1135L, rich = list(order = c("x", "weight", "bias", "stride", "padding", "output_padding", "groups", "dilation"), readings = c(x = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), max_pool1d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", dilation = "int|list", ceil_mode = "bool", return_indices = "bool"), query = 1140L, rich = list(order = c("x", "kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), avg_pool1d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", ceil_mode = "bool", count_include_pad = "bool"), query = 1141L, rich = list(order = c("x", "kernel_size", "stride", "padding", "ceil_mode", "count_include_pad"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), max_pool3d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", dilation = "int|list", ceil_mode = "bool", return_indices = "bool"), query = 1144L, rich = list(order = c("x", "kernel_size", "stride", "padding", "dilation", "ceil_mode", "return_indices"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), avg_pool3d = list(output = "result", shape = NULL, params = c(x = "int", kernel_size = "int|list", stride = "int|list|None", padding = "int|list", ceil_mode = "bool", count_include_pad = "bool", divisor_override = "int|None"), query = 1145L, rich = list(order = c("x", "kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), adaptive_avg_pool1d = list(output = "result", shape = NULL, params = c(x = "int", output_size = "int|list"), query = 1147L, rich = list(order = c("x", "output_size"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), adaptive_avg_pool2d = list(output = "result", shape = NULL, params = c(x = "int", output_size = "int|list"), query = 1142L, rich = list(order = c("x", "output_size"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), adaptive_avg_pool3d = list(output = "result", shape = NULL, params = c(x = "int", output_size = "int|list"), query = 1146L, rich = list(order = c("x", "output_size"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), adaptive_max_pool1d = list(output = "result", shape = NULL, params = c(x = "int", output_size = "int|list", return_indices = "bool"), query = 1148L, rich = list(order = c("x", "output_size", "return_indices"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), adaptive_max_pool2d = list(output = "result", shape = NULL, params = c(x = "int", output_size = "int|list", return_indices = "bool"), query = 1143L, rich = list(order = c("x", "output_size", "return_indices"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sequence_mask = list(output = "result", shape = NULL, params = c(lengths = "int", max_length = "int"), query = 1180L, rich = list(order = c("lengths", "max_length"), readings = c(lengths = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), topk = list(output = "result", shape = NULL, params = c(x = "int", k = "int", axis = "int", largest = "bool", sorted = "bool"), query = 1181L, rich = list(order = c("x", "k", "axis", "largest", "sorted"), readings = c(x = "tensor"), outputs = list(list(name = "values", kind = "tensor"), list(name = "indices", kind = "tensor")))), gather = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", index = "int"), query = 1182L, rich = list(order = c("x", "axis", "index"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), logsumexp = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", keepdims = "bool"), query = 1183L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), flip = list(output = "result", shape = NULL, params = c(x = "int", dims = "int|list"), query = 1189L, rich = list(order = c("x", "dims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), einsum = list(output = "result", shape = NULL, params = c(equation = "str", operands = "list"), query = 1400L, rich = list(order = c("equation", "operands"), readings = c(operands = "tensor_list"), outputs = list(list(name = "result", kind = "tensor")))), stack = list(output = "result", shape = NULL, params = c(tensors = "list", axis = "int"), query = 1401L, rich = list(order = c("tensors", "axis"), readings = c(tensors = "tensor_list"), outputs = list(list(name = "result", kind = "tensor")))), slice = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", start = "int|None", stop = "int|None", step = "int"), query = 1402L, rich = list(order = c("x", "axis", "start", "stop", "step"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), index_select = list(output = "result", shape = NULL, params = c(x = "int", dim = "int", index = "int"), query = 1403L, rich = list(order = c("x", "dim", "index"), readings = c(x = "tensor", index = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), roll = list(output = "result", shape = NULL, params = c(x = "int", shifts = "int|list", dims = "int|list|None"), query = 1404L, rich = list(order = c("x", "shifts", "dims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), tile = list(output = "result", shape = NULL, params = c(x = "int", reps = "int|list"), query = 1405L, rich = list(order = c("x", "reps"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), repeat = list(output = "result", shape = NULL, params = c(x = "int", sizes = "int|list"), query = 11405L, rich = list(order = c("x", "sizes"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), repeat_interleave = list(output = "result", shape = NULL, params = c(x = "int", repeats = "int", dim = "int"), query = 1406L, rich = list(order = c("x", "repeats", "dim"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), tril = list(output = "result", shape = NULL, params = c(x = "int", diagonal = "int"), query = 1407L, rich = list(order = c("x", "diagonal"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), triu = list(output = "result", shape = NULL, params = c(x = "int", diagonal = "int"), query = 1408L, rich = list(order = c("x", "diagonal"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), masked_fill = list(output = "result", shape = NULL, params = c(x = "int", mask = "int", value = "float"), query = 1409L, rich = list(order = c("x", "mask", "value"), readings = c(x = "tensor", mask = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), clamp = list(output = "result", shape = NULL, params = c(x = "int", min = "int|None", max = "int|None"), query = 1410L, rich = list(order = c("x", "min", "max"), readings = c(x = "tensor", min = "tensor", max = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), logical_xor = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 1411L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), one_hot = list(output = "result", shape = NULL, params = c(codes = "int", num_classes = "int"), query = 1412L, rich = list(order = c("codes", "num_classes"), readings = c(codes = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), min = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", keepdims = "bool|None"), query = 1413L, rich = list(order = c("x", "axis", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), argmin = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", keepdims = "bool", int32 = "bool"), query = 1414L, rich = list(order = c("x", "axis", "keepdims", "int32"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), var = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", correction = "int", keepdims = "bool|None"), query = 1415L, rich = list(order = c("x", "axis", "correction", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), std = list(output = "result", shape = NULL, params = c(x = "int", axis = "int|list|None", correction = "int", keepdims = "bool|None"), query = 1416L, rich = list(order = c("x", "axis", "correction", "keepdims"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), sort = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", descending = "bool"), query = 1417L, rich = list(order = c("x", "axis", "descending"), readings = c(x = "tensor"), outputs = list(list(name = "values", kind = "tensor"), list(name = "indices", kind = "tensor")))), argsort = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", descending = "bool"), query = 1418L, rich = list(order = c("x", "axis", "descending"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cumprod = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", reverse = "bool"), query = 1419L, rich = list(order = c("x", "axis", "reverse"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cummax = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", reverse = "bool"), query = 1420L, rich = list(order = c("x", "axis", "reverse"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), cummin = list(output = "result", shape = NULL, params = c(x = "int", axis = "int", reverse = "bool"), query = 1421L, rich = list(order = c("x", "axis", "reverse"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), scatter = list(output = "result", shape = NULL, params = c(x = "int", dim = "int", index = "int", src = "int", reduce = "str|None"), query = 1422L, rich = list(order = c("x", "dim", "index", "src", "reduce"), readings = c(x = "tensor", index = "tensor", src = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), scatter_reduce = list(output = "result", shape = NULL, params = c(x = "int", dim = "int", index = "int", src = "int", reduce = "str", include_self = "bool"), query = 1423L, rich = list(order = c("x", "dim", "index", "src", "reduce", "include_self"), readings = c(x = "tensor", index = "tensor", src = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), neg = list(output = "result", shape = NULL, params = c(x = "int"), query = 1424L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), square = list(output = "result", shape = NULL, params = c(x = "int"), query = 1425L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rsqrt = list(output = "result", shape = NULL, params = c(x = "int"), query = 1426L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), outer = list(output = "result", shape = NULL, params = c(a = "int", b = "int"), query = 1427L, rich = list(order = c("a", "b"), readings = c(a = "tensor", b = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), arange = list(output = "result", shape = NULL, params = c(start = "float", stop = "float|None", step = "float"), query = 1428L, rich = list(order = c("start", "stop", "step"), outputs = list(list(name = "result", kind = "tensor")))), eye = list(output = "result", shape = NULL, params = c(n = "int", m = "int|None"), query = 1429L, rich = list(order = c("n", "m"), outputs = list(list(name = "result", kind = "tensor")))), scatter_nd = list(output = "result", shape = NULL, params = c(data = "int", indices = "int", updates = "int", reduction = "str"), query = 1117L, rich = list(order = c("data", "indices", "updates", "reduction"), readings = c(data = "tensor", indices = "tensor", updates = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), non_max_suppression = list(output = "result", shape = NULL, params = c(boxes = "int", scores = "int", max_output_boxes_per_class = "int", iou_threshold = "float", score_threshold = "float|None", center_point_box = "int"), query = 1250L, rich = list(order = c("boxes", "scores", "max_output_boxes_per_class", "iou_threshold", "score_threshold", "center_point_box"), readings = c(boxes = "tensor", scores = "tensor"), outputs = list(list(name = "selected", kind = "tensor"), list(name = "count", kind = "tensor")))), lgamma = list(output = "result", shape = NULL, params = c(x = "int"), query = 1240L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), digamma = list(output = "result", shape = NULL, params = c(x = "int"), query = 1241L, rich = list(order = c("x"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), randn_like = list(output = "result", shape = NULL, params = c(x = "int", seed = "int", counter = "int"), query = 1242L, rich = list(order = c("x", "seed", "counter"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), nb_log_prob = list(output = "result", shape = NULL, params = c(x = "int", mu = "int", theta = "int", eps = "float"), query = 1243L, rich = list(order = c("x", "mu", "theta", "eps"), readings = c(x = "tensor", mu = "tensor", theta = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), zinb_log_prob = list(output = "result", shape = NULL, params = c(x = "int", mu = "int", theta = "int", pi_logits = "int", eps = "float"), query = 1244L, rich = list(order = c("x", "mu", "theta", "pi_logits", "eps"), readings = c(x = "tensor", mu = "tensor", theta = "tensor", pi_logits = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), poisson_log_prob = list(output = "result", shape = NULL, params = c(x = "int", rate = "int"), query = 1245L, rich = list(order = c("x", "rate"), readings = c(x = "tensor", rate = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), gamma_sample = list(output = "result", shape = NULL, params = c(concentration = "int", rate = "int", seed = "int", counter = "int"), query = 1246L, rich = list(order = c("concentration", "rate", "seed", "counter"), readings = c(concentration = "tensor", rate = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), poisson_sample = list(output = "result", shape = NULL, params = c(rate = "int", seed = "int", counter = "int"), query = 1247L, rich = list(order = c("rate", "seed", "counter"), readings = c(rate = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), fft = list(output = "result", shape = NULL, params = c(input = "int", n = "int|None", dim = "int", norm = "str|None"), query = 1280L, rich = list(order = c("input", "n", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ifft = list(output = "result", shape = NULL, params = c(input = "int", n = "int|None", dim = "int", norm = "str|None"), query = 1281L, rich = list(order = c("input", "n", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rfft = list(output = "result", shape = NULL, params = c(input = "int", n = "int|None", dim = "int", norm = "str|None"), query = 1282L, rich = list(order = c("input", "n", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), irfft = list(output = "result", shape = NULL, params = c(input = "int", n = "int|None", dim = "int", norm = "str|None"), query = 1283L, rich = list(order = c("input", "n", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), fftn = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 1285L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ifftn = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 1286L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rfftn = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 1287L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), irfftn = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 1288L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), fft2 = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 11285L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ifft2 = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 11286L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), rfft2 = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 11287L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), irfft2 = list(output = "result", shape = NULL, params = c(input = "int", s = "list|None", dim = "list|None", norm = "str|None"), query = 11288L, rich = list(order = c("input", "s", "dim", "norm"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), afno2d = list(output = "result", shape = NULL, params = c(x = "int", w1 = "int", b1 = "int", w2 = "int", b2 = "int", num_blocks = "int", sparsity_threshold = "float", hard_thresholding_fraction = "float"), query = 1284L, rich = list(order = c("x", "w1", "b1", "w2", "b2", "num_blocks", "sparsity_threshold", "hard_thresholding_fraction"), readings = c(x = "tensor", w1 = "tensor", b1 = "tensor", w2 = "tensor", b2 = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), batch_norm = list(output = "result", shape = NULL, params = c(input = "int", running_mean = "int|None", running_var = "int|None", weight = "int|None", bias = "int|None", training = "bool", momentum = "float", eps = "float"), query = 1160L, rich = list(order = c("input", "running_mean", "running_var", "weight", "bias", "training", "momentum", "eps"), readings = c(input = "tensor", running_mean = "tensor", running_var = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), group_norm = list(output = "result", shape = NULL, params = c(input = "int", num_groups = "int", weight = "int|None", bias = "int|None", eps = "float"), query = 1161L, rich = list(order = c("input", "num_groups", "weight", "bias", "eps"), readings = c(input = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), instance_norm = list(output = "result", shape = NULL, params = c(input = "int", running_mean = "int|None", running_var = "int|None", weight = "int|None", bias = "int|None", use_input_stats = "bool", momentum = "float", eps = "float"), query = 1162L, rich = list(order = c("input", "running_mean", "running_var", "weight", "bias", "use_input_stats", "momentum", "eps"), readings = c(input = "tensor", running_mean = "tensor", running_var = "tensor", weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), prelu = list(output = "result", shape = NULL, params = c(input = "int", weight = "int"), query = 1163L, rich = list(order = c("input", "weight"), readings = c(input = "tensor", weight = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mish = list(output = "result", shape = NULL, params = c(input = "int"), query = 1164L, rich = list(order = c("input"), readings = c(input = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), multi_head_attention = list(output = "result", shape = NULL, params = c(query = "int", key = "int", value = "int", num_heads = "int", in_proj_weight = "int|list", in_proj_bias = "int|list|None", out_proj_weight = "int", out_proj_bias = "int|None", key_lengths = "int|None", attn_mask = "int|None", is_causal = "bool", dropout_p = "float", training = "bool", seed = "int", counter = "int"), query = 1165L, rich = list(order = c("query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias", "out_proj_weight", "out_proj_bias", "key_lengths", "attn_mask", "is_causal", "dropout_p", "training", "seed", "counter"), readings = c(query = "tensor", key = "tensor", value = "tensor", out_proj_weight = "tensor", out_proj_bias = "tensor", key_lengths = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), positional_encoding = list(output = "result", shape = NULL, params = c(x = "int", dropout_p = "float", training = "bool", seed = "int", counter = "int"), query = 1166L, rich = list(order = c("x", "dropout_p", "training", "seed", "counter"), readings = c(x = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), smooth_l1_loss = list(output = "result", shape = NULL, params = c(input = "int", target = "int", reduction = "str", beta = "float"), query = 1167L, rich = list(order = c("input", "target", "reduction", "beta"), readings = c(input = "tensor", target = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), nll_loss = list(output = "result", shape = NULL, params = c(input = "int", target = "int", weight = "int|None", ignore_index = "int", reduction = "str"), query = 1168L, rich = list(order = c("input", "target", "weight", "ignore_index", "reduction"), readings = c(input = "tensor", target = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), kl_div = list(output = "result", shape = NULL, params = c(input = "int", target = "int", reduction = "str", log_target = "bool"), query = 1169L, rich = list(order = c("input", "target", "reduction", "log_target"), readings = c(input = "tensor", target = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), binary_cross_entropy_with_logits = list(output = "result", shape = NULL, params = c(input = "int", target = "int", weight = "int|None", reduction = "str", pos_weight = "float|None"), query = 1170L, rich = list(order = c("input", "target", "weight", "reduction", "pos_weight"), readings = c(input = "tensor", target = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ctc_loss = list(output = "result", shape = NULL, params = c(log_probs = "int", targets = "int", input_lengths = "int", target_lengths = "int", blank = "int", reduction = "str", zero_infinity = "bool"), query = 1171L, rich = list(order = c("log_probs", "targets", "input_lengths", "target_lengths", "blank", "reduction", "zero_infinity"), readings = c(log_probs = "tensor", targets = "tensor", input_lengths = "tensor", target_lengths = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), selective_scan = list(output = "result", shape = NULL, params = c(u = "int", delta = "int", A_log = "int", B = "int", C = "int", D = "int"), query = 1172L, rich = list(order = c("u", "delta", "A_log", "B", "C", "D"), readings = c(u = "tensor", delta = "tensor", A_log = "tensor", B = "tensor", C = "tensor", D = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), ssd_scan = list(output = "result", shape = NULL, params = c(x = "int", dt = "int", A_log = "int", D = "int"), query = 1173L, rich = list(order = c("x", "dt", "A_log", "D"), readings = c(x = "tensor", dt = "tensor", A_log = "tensor", D = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), trapezoid_scan = list(output = "result", shape = NULL, params = c(v = "int", k = "int", q = "int", dt = "int", A = "int", trap = "int", D = "int", heads = "int"), query = 1174L, rich = list(order = c("v", "k", "q", "dt", "A", "trap", "D", "heads"), readings = c(v = "tensor", k = "tensor", q = "tensor", dt = "tensor", A = "tensor", trap = "tensor", D = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), nn_conv = list(output = "result", shape = NULL, params = c(x = "int|list", src = "int", dst = "int", weight = "int", aggr = "str", root_weight = "int|None", bias = "int|None"), query = 1300L, rich = list(order = c("x", "src", "dst", "weight", "aggr", "root_weight", "bias"), readings = c(src = "tensor", dst = "tensor", weight = "tensor", root_weight = "tensor", bias = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), dmpnn = list(output = "result", shape = NULL, params = c(atom_features = "int", bond_features = "int", src = "int", dst = "int", rev = "int|None", batch = "int", num_molecules = "int", W_i = "int", W_h = "int", W_o = "int", b_o = "int", b_i = "int|None", b_h = "int|None", depth = "int", activation = "str", aggregation = "str", aggregation_norm = "float", atom_messages = "bool", undirected = "bool", dropout = "float", training = "bool", seed = "int", counter = "int", ffn = "list", ffn_activation = "str|None", V_d = "int|None", W_d = "int|None", b_d = "int|None", X_d = "int|None", batch_norm = "bool", ffn_dropout = "float|None"), query = 1301L, rich = list(order = c("atom_features", "bond_features", "src", "dst", "rev", "batch", "num_molecules", "W_i", "W_h", "W_o", "b_o", "b_i", "b_h", "depth", "activation", "aggregation", "aggregation_norm", "atom_messages", "undirected", "dropout", "training", "seed", "counter", "ffn", "ffn_activation", "V_d", "W_d", "b_d", "X_d", "batch_norm", "ffn_dropout"), readings = c(atom_features = "tensor", bond_features = "tensor", src = "tensor", dst = "tensor", rev = "tensor", batch = "tensor", W_i = "tensor", W_h = "tensor", W_o = "tensor", b_o = "tensor", b_i = "tensor", b_h = "tensor", V_d = "tensor", W_d = "tensor", b_d = "tensor", X_d = "tensor"), outputs = list(list(name = "result", kind = "tensor")))), mesh_block = list(output = "result", shape = NULL, params = c(grid_nodes = "int", mesh_nodes = "int", grid2mesh = "list", mesh = "list", mesh2grid = "list", weights = "list", activation = "str", eps = "float", gnn_msg_steps = "int|None"), query = 1302L, rich = list(order = c("grid_nodes", "mesh_nodes", "grid2mesh", "mesh", "mesh2grid", "weights", "activation", "eps", "gnn_msg_steps"), readings = c(grid_nodes = "tensor", mesh_nodes = "tensor", weights = "tensor_list"), outputs = list(list(name = "result", kind = "tensor"))))),
+    attributes = c(),
+    model_file = FALSE),
+  Program = list(r_class = "mojolearn_program", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION",
+    values = c(),
+    methods = list(run = list(output = "result", shape = NULL, params = c(dynamic_shapes = "bool", optimize = "bool"), query = 2000L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data")))), inspect = list(output = "result", shape = NULL, params = c(optimize = "bool"), query = 2001L, rich = list(order = c(), outputs = list(list(name = "report", kind = "data", text = "json")))), profile = list(output = "result", shape = NULL, params = c(dynamic_shapes = "bool", optimize = "bool"), query = 2002L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data"), list(name = "profile", kind = "data", text = "json")))), run_if = list(output = "result", shape = NULL, params = c(condition = "estimator", otherwise = "estimator", optimize = "bool"), query = 2003L, rich = list(order = c("condition", "otherwise"), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data")))), run_dynamic = list(output = "result", shape = NULL, params = c(optimize = "bool", profile = "bool"), query = 2004L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data"), list(name = "profile", kind = "data", text = "json", when = TRUE)))), vjp_if = list(output = "result", shape = NULL, params = c(condition = "estimator", otherwise = "estimator", parameters = "list|None"), query = 2005L, rich = list(order = c("condition", "otherwise"), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), readings = c(parameters = "tensor_list"), outputs = list(list(name = "outputs", kind = "data"), list(name = "input_gradients", kind = "data"), list(name = "parameter_gradients", kind = "data"), list(name = "iterations", kind = "int"), list(name = "stopped", kind = "int")))), vjp_while = list(output = "result", shape = NULL, params = c(condition = "estimator", max_iterations = "int", parameters = "list|None"), query = 2006L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), readings = c(parameters = "tensor_list"), outputs = list(list(name = "outputs", kind = "data"), list(name = "input_gradients", kind = "data"), list(name = "parameter_gradients", kind = "data"), list(name = "iterations", kind = "int"), list(name = "stopped", kind = "int")))), while_loop = list(output = "result", shape = NULL, params = c(condition = "estimator", max_iterations = "int", optimize = "bool", check_every = "int|None", iteration = "bool"), query = 2007L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "outputs", kind = "data"), list(name = "iterations", kind = "int"), list(name = "stopped", kind = "int")))), decode = list(output = "result", shape = NULL, params = c(n = "int", state = "list|None", unroll = "int|None", iteration = "bool"), query = 2008L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), readings = c(state = "tensor_list"), outputs = list(list(name = "outputs", kind = "data"), list(name = "tokens", kind = "data"), list(name = "iterations", kind = "int")))), fit = list(output = "result", shape = NULL, params = c(optimizer = "int", parameters = "int|list|None", loss = "str", epochs = "int", batch_size = "int", shuffle = "bool", seed = "int", huber_delta = "float", tol = "float|None", n_iter_no_change = "int", source = "estimator|None", steps = "int|None", schedule = "tuple|None", validation = "int", validation_program = "estimator|None", check_val_every_n_epoch = "int", targets = "bool"), query = 2009L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "self", kind = "self"), list(name = "loss_curve_", kind = "data"), list(name = "n_iter_", kind = "int")))), fit_if = list(output = "result", shape = NULL, params = c(condition = "estimator", otherwise = "estimator", optimizer = "int", parameters = "int|list|None", loss = "str", epochs = "int", batch_size = "int", shuffle = "bool", seed = "int", huber_delta = "float", tol = "float|None", n_iter_no_change = "int", targets = "bool"), query = 2010L, rich = list(order = c("condition", "otherwise"), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "self", kind = "self"), list(name = "loss_curve_", kind = "data"), list(name = "n_iter_", kind = "int")))), partition = list(output = "result", shape = NULL, params = c(devices = "list", stages = "int", tensor_shards = "int", microbatches = "int", optimizer = "int", parameters = "list", seed = "int"), query = 2015L, rich = list(order = c("devices"), outputs = list(list(name = "program", kind = "state", cls = "PartitionedProgram")))), distribute = list(output = "result", shape = NULL, params = c(devices = "list", logical_shards = "int", optimizer = "int", parameters = "list", seed = "int"), query = 2016L, rich = list(order = c("devices"), outputs = list(list(name = "program", kind = "state", cls = "DistributedProgram")))), save_control = list(output = "result", shape = NULL, params = c(path = "str", condition = "estimator", otherwise = "estimator|None", max_iterations = "int|None", optimizer = "int|None", seed = "int"), query = 2011L, rich = list(order = c("path"), outputs = list(list(name = "bytes", kind = "int")))), save_training = list(output = "result", shape = NULL, params = c(path = "str", optimizer = "int", source = "estimator|None"), query = 2012L, rich = list(order = c("path"), outputs = list(list(name = "bytes", kind = "int")))), save = list(output = "result", shape = NULL, params = c(path = "str", verify = "bool"), query = 2013L, rich = list(order = c("path"), outputs = list(list(name = "save", kind = "array")))), free = list(output = "result", shape = NULL, query = 2014L, rich = list(order = c(), outputs = list(list(name = "free", kind = "array"))))),
+    attributes = c("loss_curve_", "n_iter_"),
+    model_file = FALSE),
+  ImportedProgram = list(r_class = "mojolearn_imported_program", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION", persistent = TRUE,
+    values = c(),
+    methods = list(run = list(output = "result", shape = NULL, query = 2000L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "outputs", kind = "data")))), save = list(output = "result", shape = NULL, params = c(path = "str", verify = "bool"), query = 2013L, rich = list(order = c("path"), outputs = list(list(name = "save", kind = "array")))), free = list(output = "result", shape = NULL, query = 2014L, rich = list(order = c(), outputs = list(list(name = "free", kind = "array")))), io = list(output = "result", shape = NULL, query = 2020L, rich = list(order = c(), outputs = list(list(name = "io", kind = "data", text = "json"))))),
+    attributes = c(),
+    model_file = FALSE),
+  GraphIR = list(r_class = "mojolearn_graph_ir", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION", persistent = TRUE,
+    values = c(),
+    methods = list(data_bytes = list(output = "result", shape = NULL, params = c(buffer = "int", start = "int", stop = "int"), query = 2200L, rich = list(order = c("buffer", "start", "stop"), outputs = list(list(name = "data", kind = "data"))))),
+    attributes = c("opset", "inputs", "outputs", "nodes", "initializers", "source"),
+    texts = list("inputs" = "json", "outputs" = "json", "nodes" = "json", "initializers" = "json"),
+    model_file = FALSE),
+  DistributedProgram = list(r_class = "mojolearn_distributed_program", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION",
+    values = c(),
+    methods = list(fit = list(output = "result", shape = NULL, params = c(loss = "str", epochs = "int", batch_size = "int", shuffle = "bool", huber_delta = "float"), query = 2200L, rich = list(order = c("targets"), arrays = list(list(name = "targets", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "arrays", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "loss_curve", kind = "data")))), run = list(output = "result", shape = NULL, query = 2201L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "output", kind = "data")))), state = list(output = "result", shape = NULL, query = 2202L, rich = list(order = c(), outputs = list(list(name = "parameters_", kind = "data"), list(name = "first_moments_", kind = "data"), list(name = "second_moments_", kind = "data"), list(name = "epoch", kind = "int"), list(name = "step", kind = "int"), list(name = "seed", kind = "int"), list(name = "logical_shards", kind = "int")))), residency = list(output = "result", shape = NULL, query = 2203L, rich = list(order = c(), outputs = list(list(name = "devices", kind = "data"), list(name = "optimizer_elements_per_rank", kind = "data"), list(name = "optimizer_ranges", kind = "data"), list(name = "n_params", kind = "int"), list(name = "parameter_residency", kind = "data"), list(name = "optimizer_residency", kind = "data"), list(name = "logical_shards", kind = "int"), list(name = "transport", kind = "data")))), save = list(output = "result", shape = NULL, params = c(path = "str"), query = 2204L, rich = list(order = c("path"), outputs = list(list(name = "bytes", kind = "int")))), close = list(output = "result", shape = NULL, query = 2205L, rich = list(order = c(), outputs = list(list(name = "close", kind = "array"))))),
+    attributes = c(),
+    model_file = FALSE),
+  PartitionedProgram = list(r_class = "mojolearn_partitioned_program", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION",
+    values = c(),
+    methods = list(fit = list(output = "result", shape = NULL, params = c(loss = "str", epochs = "int", batch_size = "int", shuffle = "bool", huber_delta = "float"), query = 2200L, rich = list(order = c("targets"), arrays = list(list(name = "targets", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "arrays", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "loss_curve", kind = "data")))), run = list(output = "result", shape = NULL, query = 2201L, rich = list(order = c(), arrays = list(list(name = "arrays", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "output", kind = "data")))), state = list(output = "result", shape = NULL, query = 2202L, rich = list(order = c(), outputs = list(list(name = "parameters_", kind = "data"), list(name = "first_moments_", kind = "data"), list(name = "second_moments_", kind = "data"), list(name = "epoch", kind = "int"), list(name = "step", kind = "int"), list(name = "seed", kind = "int"), list(name = "logical_stages", kind = "int"), list(name = "tensor_shards", kind = "int"), list(name = "microbatches", kind = "int")))), residency = list(output = "result", shape = NULL, query = 2203L, rich = list(order = c(), outputs = list(list(name = "devices", kind = "data"), list(name = "parameter_elements_per_rank", kind = "data"), list(name = "parameter_owner_devices", kind = "data"), list(name = "node_devices", kind = "data"), list(name = "parameter_residency", kind = "data"), list(name = "optimizer_residency", kind = "data"), list(name = "activation_residency", kind = "data"), list(name = "logical_stages", kind = "int"), list(name = "tensor_shards", kind = "int"), list(name = "microbatches", kind = "int"), list(name = "partitioned_products", kind = "int")))), save = list(output = "result", shape = NULL, params = c(path = "str"), query = 2204L, rich = list(order = c("path"), outputs = list(list(name = "bytes", kind = "int")))), close = list(output = "result", shape = NULL, query = 2205L, rich = list(order = c(), outputs = list(list(name = "close", kind = "array")))), profile = list(output = "result", shape = NULL, query = 2206L, rich = list(order = c(), outputs = list(list(name = "events", kind = "data"))))),
+    attributes = c(),
+    model_file = FALSE),
+  BatchSource = list(r_class = "mojolearn_batch_source", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_SESSION", persistent = TRUE,
+    values = c(path = "str", batch_size = "int", inputs = "tuple", target = "str|None", shuffle = "bool", seed = "int", bucket_batches = "int"),
+    methods = list(state_dict = list(output = "result", shape = NULL, query = 2100L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data", text = "json")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "str"), query = 2101L, rich = list(order = c("state"), outputs = list(list(name = "load_state_dict", kind = "array")))), next_records = list(output = "result", shape = NULL, query = 2102L, rich = list(order = c(), outputs = list(list(name = "records", kind = "tensors"))))),
+    attributes = c("n_records", "n_batches"),
+    model_file = FALSE),
+  UserObjective = list(r_class = "mojolearn_user_objective", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "BAYES",
+    values = c(program = "str|tuple|None|int|float|bool|array|dict"),
+    methods = list(),
+    attributes = c(),
+    model_file = FALSE),
+  ParallelForestPredictor = list(r_class = "mojolearn_parallel_forest_predictor", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
+    values = c(estimator = "estimator", devices = "list|tuple"),
+    methods = list(predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
+    attributes = c("n_features_in_", "n_estimators_", "classes_"),
+    readings = c(estimator = "estimator"),
+    model_file = FALSE),
+  ParallelQueries = list(r_class = "mojolearn_parallel_queries", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
+    values = c(estimator = "estimator", devices = "list|tuple", rows_per_shard = "int"),
+    methods = list(query = list(output = "result", shape = NULL, params = c(method = "str|None", n_neighbors = "int|None", return_distance = "bool", radius = "float|None", sort_results = "bool"), query = 1L, call = "result", outputs = c("distances", "indices", "indptr", "values"))),
+    attributes = c("last_shards_"),
+    readings = c(estimator = "estimator"),
+    positions = c("indices"),
+    model_file = FALSE),
+  ReferenceShardedNeighbors = list(r_class = "mojolearn_reference_sharded_neighbors", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
+    values = c(estimator = "estimator", devices = "list|tuple", reference_rows_per_shard = "int|None", query_rows_per_shard = "int"),
+    methods = list(kneighbors = list(output = "rows", shape = "[n,k]", params = c(n_neighbors = "int|None", return_distance = "bool"), query = 1L, call = "result", outputs = c("distances", "indices")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
+    attributes = c("last_shards_"),
+    readings = c(estimator = "estimator"),
+    positions = c("indices"),
+    model_file = FALSE),
+  DistributedIVFIndex = list(r_class = "mojolearn_distributed_ivf_index", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
+    values = c(),
+    methods = list(search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result", outputs = c("distances", "indices"))),
+    attributes = c("n_candidates_"),
+    positions = c("indices"),
+    model_file = FALSE),
+  DistributedIVFIndex.from_index = list(r_class = "mojolearn_distributed_ivf_index.from_index", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL", persistent = TRUE,
+    values = c(index = "estimator", devices = "list|tuple"),
+    methods = list(),
+    attributes = c(),
+    readings = c(index = "estimator"),
     model_file = FALSE),
   PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
     values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), fit_transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, call = "result", outputs = c("x_scores", "y_scores")), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_"),
     model_file = FALSE),
   PLSCanonical = list(r_class = "mojolearn_pls_canonical", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
     values = c(n_components = "int", scale = "bool", algorithm = "str", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), fit_transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, call = "result", outputs = c("x_scores", "y_scores")), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"),
     model_file = FALSE),
   CCA = list(r_class = "mojolearn_cca", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
     values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]", params = c(copy = "bool")), transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, params = c(copy = "bool"), call = "result", outputs = c("x_scores", "y_scores")), inverse_transform = list(output = "rows", shape = "[n,d]", call = "result", outputs = c("x_reconstructed", "y_reconstructed")), score = list(output = "scalar", shape = NULL, y_targets = TRUE), fit_transform = list(output = "rows", shape = "[n,c]", y_targets = TRUE, call = "result", outputs = c("x_scores", "y_scores")), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"),
     model_file = FALSE),
   RobustScaler = list(r_class = "mojolearn_robust_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(with_centering = "bool", with_scaling = "bool", quantile_range = "tuple", copy = "bool", unit_variance = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "center_", "scale_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "center_", "scale_"),
     model_file = FALSE),
   MaxAbsScaler = list(r_class = "mojolearn_max_abs_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "n_samples_seen_", "max_abs_", "scale_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_samples_seen_", "max_abs_", "scale_"),
     model_file = FALSE),
   Binarizer = list(r_class = "mojolearn_binarizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(threshold = "float", copy = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_"),
     model_file = FALSE),
   Normalizer = list(r_class = "mojolearn_normalizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(norm = "str", copy = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_"),
     model_file = FALSE),
   PolynomialFeatures = list(r_class = "mojolearn_polynomial_features", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(degree = "int|tuple", interaction_only = "bool", include_bias = "bool", order = "str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]"), fit_transform = list(output = "rows", shape = "[n,p]")),
-    attributes = c("n_features_in_", "n_output_features_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]"), fit_transform = list(output = "rows", shape = "[n,p]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_output_features_", "powers_"),
     model_file = FALSE),
   QuantileTransformer = list(r_class = "mojolearn_quantile_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(n_quantiles = "int", output_distribution = "str", ignore_implicit_zeros = "bool", subsample = "int|None", random_state = "int|None", copy = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "n_quantiles_", "quantiles_", "references_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_quantiles_", "quantiles_", "references_"),
     model_file = FALSE),
   PowerTransformer = list(r_class = "mojolearn_power_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(method = "str", standardize = "bool", copy = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "lambdas_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "lambdas_"),
     model_file = FALSE),
   SimpleImputer = list(r_class = "mojolearn_simple_imputer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(missing_values = "float|None", strategy = "str", fill_value = "float|None", copy = "bool", add_indicator = "bool", keep_empty_features = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
-    attributes = c("n_features_in_", "statistics_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "statistics_"),
     model_file = FALSE),
   KBinsDiscretizer = list(r_class = "mojolearn_k_bins_discretizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(n_bins = "int|array", encode = "str", strategy = "str", quantile_method = "str", dtype = "str|None", subsample = "int|None", random_state = "int|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_bins_", "bin_edges_"),
+    lists = c("bin_edges_"),
     model_file = FALSE),
   SplineTransformer = list(r_class = "mojolearn_spline_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(n_knots = "int", degree = "int", knots = "str|array", extrapolation = "str", include_bias = "bool", order = "str", handle_missing = "str", sparse_output = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]"), fit_transform = list(output = "rows", shape = "[n,p]")),
-    attributes = c("n_features_in_", "n_features_out_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,p]"), fit_transform = list(output = "rows", shape = "[n,p]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_features_out_", "bsplines_"),
+    lists = c("bsplines_"),
     model_file = FALSE),
   OrdinalEncoder = list(r_class = "mojolearn_ordinal_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(categories = "str|array", dtype = "str|None", handle_unknown = "str", unknown_value = "float|None", encoded_missing_value = "float", min_frequency = "int|float|None", max_categories = "int|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "categories_"),
+    lists = c("categories_"),
     model_file = FALSE),
   OneHotEncoder = list(r_class = "mojolearn_one_hot_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(categories = "str|array", drop = "str|array|None", sparse_output = "bool", dtype = "str|None", handle_unknown = "str", min_frequency = "int|float|None", max_categories = "int|None", feature_name_combiner = "str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "categories_", "drop_idx_"),
+    lists = c("categories_"),
     model_file = FALSE),
   TargetEncoder = list(r_class = "mojolearn_target_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(categories = "str|array", target_type = "str", smooth = "str|float", cv = "int", shuffle = "bool", random_state = "int|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
-    attributes = c("n_features_in_", "classes_", "target_type_", "target_mean_", "categories_", "encodings_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "classes_", "target_type_", "target_mean_", "categories_", "encodings_"),
     lists = c("categories_", "encodings_"),
     model_file = FALSE),
   Log1pTransformer = list(r_class = "mojolearn_log1p_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(base = "float|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL, sparse_out = TRUE), transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_"),
     model_file = FALSE),
   ArcsinhTransformer = list(r_class = "mojolearn_arcsinh_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(cofactor = "float", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_"),
+    methods = list(fit = list(output = "self", shape = NULL, sparse_out = TRUE), transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), inverse_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_"),
     model_file = FALSE),
   TotalCountNormalizer = list(r_class = "mojolearn_total_count_normalizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP", position_params = c("columns"),
     values = c(target_sum = "float|None", columns = "array|None", exclude_highly_expressed = "bool", max_fraction = "float", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "target_sum_", "excluded_"),
+    methods = list(fit = list(output = "self", shape = NULL, sparse_out = TRUE), transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "target_sum_", "excluded_"),
     model_file = FALSE),
   ClippedStandardScaler = list(r_class = "mojolearn_clipped_standard_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(zero_center = "bool", max_value = "float|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "n_samples_seen_", "mean_", "scale_", "std_", "var_"),
+    methods = list(fit = list(output = "self", shape = NULL, sparse_out = TRUE), transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_samples_seen_", "mean_", "scale_", "std_", "var_"),
     model_file = FALSE),
   RegressOut = list(r_class = "mojolearn_regress_out", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]")),
-    attributes = c("n_features_in_", "n_covariates_", "covariate_mean_", "covariate_scale_", "mean_", "coef_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_covariates_", "covariate_mean_", "covariate_scale_", "mean_", "coef_"),
     model_file = FALSE),
   HighlyVariableGenes = list(r_class = "mojolearn_highly_variable_genes", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(flavor = "str", n_top_genes = "int|None", min_mean = "float", max_mean = "float", min_disp = "float", max_disp = "float", span = "float", n_bins = "int", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
-    attributes = c("n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,k]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    attributes = c("numeric_mode_", "n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_"),
     model_file = FALSE),
   LabelEncoder = list(r_class = "mojolearn_label_encoder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n]", call = "result"), fit_transform = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n]", call = "result")),
-    attributes = c("classes_"),
+    attributes = c("numeric_mode_", "classes_"),
     model_file = FALSE),
   LabelBinarizer = list(r_class = "mojolearn_label_binarizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(neg_label = "int", pos_label = "int", sparse_output = "bool", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]", call = "result"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n]", params = c(threshold = "float|None"))),
-    attributes = c("classes_", "y_type_"),
+    attributes = c("numeric_mode_", "classes_", "y_type_"),
     model_file = FALSE),
   MultiLabelBinarizer = list(r_class = "mojolearn_multi_label_binarizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(classes = "array|None", sparse_output = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
-    attributes = c("classes_"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "result", shape = "[m]", call = "result", outputs = c("labels", "counts"))),
+    attributes = c("numeric_mode_", "classes_"),
     model_file = FALSE),
   Scrublet = list(r_class = "mojolearn_scrublet", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP",
     values = c(sim_doublet_ratio = "float", n_neighbors = "int|None", expected_doublet_rate = "float", stdev_doublet_rate = "float", n_prin_comps = "int", gene_mask = "array|None", log_transform = "bool", threshold = "float|None", random_state = "int", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]")),
-    attributes = c("n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_"),
+    attributes = c("numeric_mode_", "n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_"),
     positions = c("doublet_parents_"),
     model_file = FALSE),
   RandomStream = list(r_class = "mojolearn_random_stream", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "RANDSTREAM",
@@ -1122,12 +2154,12 @@
     model_file = FALSE),
   StandardScaler = list(r_class = "mojolearn_standard_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SCALER",
     values = c(copy = "bool", with_mean = "bool", with_std = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), partial_fit = list(output = "self", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), partial_fit = list(output = "self", shape = NULL), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "mean_", "var_", "scale_", "n_samples_seen_", "numeric_mode_"),
     model_file = TRUE),
   MinMaxScaler = list(r_class = "mojolearn_min_max_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SCALER",
     values = c(feature_range = "tuple", copy = "bool", clip = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), partial_fit = list(output = "self", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), partial_fit = list(output = "self", shape = NULL), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"),
     model_file = TRUE),
   make_scorer = list(r_class = "mojolearn_make_scorer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
@@ -1137,12 +2169,12 @@
     model_file = FALSE),
   VarianceThreshold = list(r_class = "mojolearn_variance_threshold", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SELECT",
     values = c(threshold = "float", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_support = list(output = "result", shape = "member", params = c(indices = "bool"), query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "numeric_mode_", "variances_"),
     model_file = FALSE),
   SelectKBest = list(r_class = "mojolearn_select_k_best", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SELECT",
     values = c(score_func = "str", k = "int|str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_support = list(output = "result", shape = "member", params = c(indices = "bool"), query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "numeric_mode_", "scores_", "pvalues_"),
     model_file = FALSE),
   CategoricalHMM = list(r_class = "mojolearn_categorical_hmm", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQMC",
@@ -1190,34 +2222,40 @@
     readings = c(transition = "program", observation = "program"),
     model_file = FALSE),
   LSTMRegressor = list(r_class = "mojolearn_lstm_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   LSTMClassifier = list(r_class = "mojolearn_lstm_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   GRURegressor = list(r_class = "mojolearn_gru_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   GRUClassifier = list(r_class = "mojolearn_gru_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   RNNRegressor = list(r_class = "mojolearn_rnn_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n,o]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   RNNClassifier = list(r_class = "mojolearn_rnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQUENCE",
-    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "None", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", validation_data = "tuple|None", restore_best = "bool", source = "None")), partial_fit = list(output = "self", shape = NULL, params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None", source = "None", steps = "int|None", validation_data = "tuple|None")), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None"))),
+    values = c(hidden_size = "int", num_layers = "int", optimizer = "str", learning_rate = "float", batch_size = "int", max_epochs = "int", shuffle = "bool", random_state = "int|None", optimizer_options = "dict|None", nonlinearity = "str", numeric_mode = "str|None", predict_chunk = "int", lr_schedule = "estimator|None|int|float|bool|str|tuple|list|array|dict", output = "str", bidirectional = "bool", dropout = "float", bias = "bool", clip_grad_norm = "float|None", class_weight = "dict|str|None", early_stopping = "bool", validation_fraction = "float", n_iter_no_change = "int", tol = "float", warm_start = "bool", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(restore_best = "bool", source = "estimator|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL, params = c(source = "estimator|None", steps = "int|None"), rich = list(order = c("X", "y", "sample_weight", "lengths", "h_0", "c_0"), arrays = list(list(name = "lengths", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "h_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "c_0", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "validation_data", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, variadic = TRUE)), outputs = list(list(name = "partial_fit", kind = "self")))), predict = list(output = "rows", shape = "[n]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), predict_proba = list(output = "rows", shape = "[n,c]", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None")), score = list(output = "scalar", shape = NULL, params = c(lengths = "array|None")), hidden_sequence = list(output = "result", shape = "member", params = c(lengths = "array|None", h_0 = "array|None", c_0 = "array|None"), query = 1L, call = "result"), step = list(output = "result", shape = "member", params = c(h_0 = "array|None", c_0 = "array|None", lengths = "array|None"), query = 2L, call = "result", outputs = c("scores", "h_n", "c_n")), state_dict = list(output = "result", shape = "member", query = 3L, call = "result")),
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
+    readings = c(lr_schedule = "hook"),
     model_file = FALSE),
   SGDClassifier = list(r_class = "mojolearn_sgd_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
     values = c(loss = "str", penalty = "str|None", alpha = "float", l1_ratio = "float", fit_intercept = "bool", max_iter = "int", tol = "float|None", shuffle = "bool", epsilon = "float", random_state = "int|None", learning_rate = "str", eta0 = "float", power_t = "float", early_stopping = "bool", n_iter_no_change = "int", class_weight = "dict|str|None", average = "bool|int", warm_start = "bool", batch_size = "int|str|None", verbose = "int", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
@@ -1401,14 +2439,15 @@
     methods = list(filter = list(output = "result", shape = "[r,s]", query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), loglikelihood = list(output = "result", shape = "[b]", query = 2L, call = "result")),
     attributes = c(),
     model_file = FALSE),
-  UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
+  UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE", result_r_class = "mojolearn_unobserved_components_results",
     values = c(endog = "array", level = "bool|str", trend = "bool", seasonal = "int|None", freq_seasonal = "list|None", cycle = "bool", autoregressive = "int|None", exog = "array|None", irregular = "bool", stochastic_level = "bool", stochastic_trend = "bool", stochastic_seasonal = "bool", stochastic_freq_seasonal = "list|None", stochastic_cycle = "bool", damped_cycle = "bool", cycle_period_bounds = "tuple|None", mle_regression = "bool", use_exact_diffuse = "bool", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(start_params = "array|None", method = "str", maxiter = "int", disp = "bool", callback = "None"))),
     attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"),
+    selves = c("model"),
     model_file = FALSE),
   KaplanMeierFitter = list(r_class = "mojolearn_kaplan_meier_fitter", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
     values = c(alpha = "float", label = "str|None", ci_transform = "str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_cols = 1L, params = c(event_observed = "array|None", timeline = "array|None", entry = "array|None", label = "str|None", alpha = "float|None", ci_labels = "tuple|None", weights = "array|None")), fit_right_censoring = list(output = "self", shape = NULL, y_cols = 1L), predict = list(output = "result", shape = NULL, params = c(interpolate = "bool"), call = "result"), survival_function_at_times = list(output = "result", shape = NULL, params = c(label = "str|None", interpolate = "bool"), query = 1L, call = "result"), cumulative_density_at_times = list(output = "result", shape = NULL, params = c(label = "str|None", interpolate = "bool"), query = 2L, call = "result"), percentile = list(output = "result", shape = NULL, query = 3L, call = "result"), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL, y_cols = 1L, params = c(event_observed = "array|None", timeline = "array|None", entry = "array|None", label = "str|None", alpha = "float|None", ci_labels = "tuple|None", weights = "array|None")), fit_right_censoring = list(output = "self", shape = NULL, y_cols = 1L, params = c(event_observed = "array|None", timeline = "array|None", entry = "array|None", label = "str|None", alpha = "float|None", ci_labels = "tuple|None", weights = "array|None")), predict = list(output = "result", shape = NULL, params = c(interpolate = "bool"), call = "result"), survival_function_at_times = list(output = "result", shape = NULL, params = c(label = "str|None", interpolate = "bool"), query = 1L, call = "result"), cumulative_density_at_times = list(output = "result", shape = NULL, params = c(label = "str|None", interpolate = "bool"), query = 2L, call = "result"), percentile = list(output = "result", shape = NULL, query = 3L, call = "result"), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result")),
     attributes = c("timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_"),
     model_file = FALSE),
   CoxPHFitter = list(r_class = "mojolearn_cox_ph_fitter", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
@@ -1472,9 +2511,15 @@
     model_file = TRUE),
   RandomTreesEmbedding = list(r_class = "mojolearn_random_trees_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     values = c(n_estimators = "int", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_leaf_nodes = "int|None", min_impurity_decrease = "float", sparse_output = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L)),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "n_trees_", "n_output_features_", "forest_"),
+    states = c("forest_"),
     positions = c("apply"),
+    model_file = FALSE),
+  HostForest = list(r_class = "mojolearn_host_forest", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES", persistent = TRUE,
+    values = c(estimator = "str", offsets = "array", colid = "array", quesval = "array", left_child = "array", leaves = "array", n_features = "int", n_trees = "int", num_outputs = "int", classes = "array|None", device = "str|None", inference_engine = "str"),
+    methods = list(predict = list(output = "rows", shape = "[n]")),
+    attributes = c("n_features_in_"),
     model_file = FALSE),
   TSNE = list(r_class = "mojolearn_tsne", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TSNE",
     values = c(n_components = "int", perplexity = "float", early_exaggeration = "float", learning_rate = "float|str", max_iter = "int", init = "str|array", random_state = "int", post_exaggeration_learning_rate_factor = "float", verbose = "int", n_jobs = "int|None", device = "str|None", numeric_mode = "str|None"),
@@ -1572,7 +2617,7 @@
     model_file = FALSE),
   SparseCoder = list(r_class = "mojolearn_sparse_coder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     values = c(dictionary = "array", transform_algorithm = "str", transform_n_nonzero_coefs = "int|None", transform_alpha = "float|None", split_sign = "bool", n_jobs = "int|None", positive_code = "bool", transform_max_iter = "int", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("components_", "n_components_", "n_features_in_"),
     model_file = FALSE),
   SparsePCA = list(r_class = "mojolearn_sparse_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
@@ -1647,13 +2692,13 @@
     model_file = FALSE),
   BayesianRidge = list(r_class = "mojolearn_bayesian_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     values = c(max_iter = "int", tol = "float", alpha_1 = "float", alpha_2 = "float", lambda_1 = "float", lambda_2 = "float", alpha_init = "float|None", lambda_init = "float|None", compute_score = "bool", fit_intercept = "bool", copy_X = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]", params = c(return_std = "bool")), predict_std = list(output = "rows", shape = "[n]", call = "result", outputs = c("y_std", "y_mean")), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_", "sigma_", "X_scale_"),
     model_file = FALSE),
   ARDRegression = list(r_class = "mojolearn_ard_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     values = c(max_iter = "int", tol = "float", alpha_1 = "float", alpha_2 = "float", lambda_1 = "float", lambda_2 = "float", compute_score = "bool", threshold_lambda = "float", fit_intercept = "bool", copy_X = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "lambda_", "sigma_", "X_offset_"),
+    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "lambda_", "sigma_", "X_offset_", "X_scale_"),
     model_file = FALSE),
   Lars = list(r_class = "mojolearn_lars", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     values = c(fit_intercept = "bool", verbose = "bool", precompute = "bool|str", n_nonzero_coefs = "int", eps = "float", copy_X = "bool", fit_path = "bool", jitter = "float|None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
@@ -1697,12 +2742,12 @@
     model_file = FALSE),
   IsotonicRegression = list(r_class = "mojolearn_isotonic_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     values = c(y_min = "float|None", y_max = "float|None", increasing = "bool|str", out_of_bounds = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names"), fit_transform = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("increasing_", "X_min_", "X_max_", "n_features_in_", "X_thresholds_", "y_thresholds_"),
     model_file = FALSE),
   NearestCentroid = list(r_class = "mojolearn_nearest_centroid", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(metric = "str", shrink_threshold = "float|None", priors = "str|array", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n,c]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n,c]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 104L), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "centroids_", "deviations_", "within_class_std_dev_", "class_prior_", "n_features_in_"),
     model_file = FALSE),
   LocalOutlierFactor = list(r_class = "mojolearn_local_outlier_factor", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
@@ -1718,22 +2763,22 @@
     model_file = FALSE),
   KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(n_components = "int|None", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", kernel_params = "dict|None", alpha = "float", fit_inverse_transform = "bool", eigen_solver = "str", tol = "float", max_iter = "int|None", iterated_power = "int|str", remove_zero_eig = "bool", random_state = "int|None", copy_X = "bool", n_jobs = "int|None", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("eigenvalues_", "eigenvectors_", "n_features_in_"),
     model_file = FALSE),
   PolynomialCountSketch = list(r_class = "mojolearn_polynomial_count_sketch", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(gamma = "float", degree = "int", coef0 = "float", n_components = "int", random_state = "int|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("indexHash_", "bitHash_", "n_features_in_"),
     model_file = FALSE),
   AdditiveChi2Sampler = list(r_class = "mojolearn_additive_chi2_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(sample_steps = "int", sample_interval = "float|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_"),
     model_file = FALSE),
   SkewedChi2Sampler = list(r_class = "mojolearn_skewed_chi2_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(skewedness = "float", n_components = "int", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("random_weights_", "random_offset_", "n_features_in_"),
     model_file = FALSE),
   LabelPropagation = list(r_class = "mojolearn_label_propagation", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
@@ -1748,7 +2793,7 @@
     model_file = FALSE),
   KNNImputer = list(r_class = "mojolearn_knn_imputer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     values = c(missing_values = "float", n_neighbors = "int", weights = "str", metric = "str", copy = "bool", add_indicator = "bool", keep_empty_features = "bool", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_"),
     model_file = FALSE),
   SVGP = list(r_class = "mojolearn_svgp", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
@@ -1967,6 +3012,104 @@ com_bat <- function(batch_col, categorical_cols = NULL, continuous_cols = NULL, 
   .ml_model("ComBat", c(list(batch_col = batch_col, categorical_cols = categorical_cols, continuous_cols = continuous_cols, eb = eb, parametric = parametric, mean_only = mean_only, ref_batch = ref_batch, numeric_mode = numeric_mode, device = device), .ml_extra("com_bat", 7L, ...)))
 }
 
+#' Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).
+#'
+#' @param C Inverse regularization strength, > 0. (default 1.0)
+#' @param penalty The regularization term: 'l2' or None. (default "l2")
+#' @param tol Convergence tolerance of the solver. (default 0.0001)
+#' @param max_iter Maximum number of solver iterations. (default 1000)
+#' @param fit_intercept Whether to fit an (unpenalized) intercept. (default TRUE)
+#' @param clip_bounds Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1. (default c(0.001, 0.999))
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+logistic_regression_propensity_model <- function(C = 1.0, penalty = "l2", tol = 0.0001, max_iter = 1000, fit_intercept = TRUE, clip_bounds = c(0.001, 0.999), device = NULL) {
+  .ml_model("LogisticRegressionPropensityModel", c(list(C = C, penalty = penalty, tol = tol, max_iter = max_iter, fit_intercept = fit_intercept, clip_bounds = clip_bounds, device = device)))
+}
+
+#' Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
+#'
+#' @param estimand 'ate' or 'att'. (default "ate")
+#' @param weighting 'hajek', 'horvitz_thompson' or 'stabilized'. (default "hajek")
+#' @param propensity_model A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression(). (default NULL)
+#' @param clip_bounds Bounds the propensity scores are clipped to. (default c(0.001, 0.999))
+#' @param trim Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band. (default NULL)
+#' @param alpha The confidence interval has level 1 - alpha. (default 0.05)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+ipw_estimator <- function(estimand = "ate", weighting = "hajek", propensity_model = NULL, clip_bounds = c(0.001, 0.999), trim = NULL, alpha = 0.05, device = NULL) {
+  .ml_model("IPWEstimator", c(list(estimand = estimand, weighting = weighting, propensity_model = propensity_model, clip_bounds = clip_bounds, trim = trim, alpha = alpha, device = device)))
+}
+
+#' Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
+#'
+#' @param model_propensity A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression(). (default "auto")
+#' @param model_regression A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression(). (default "auto")
+#' @param model_final Must be None: the final model is the least-squares regression. (default NULL)
+#' @param featurizer Must be None. (default NULL)
+#' @param min_propensity Propensities are clipped to [min_propensity, 1 - min_propensity]. (default 1e-06)
+#' @param categories The treatment is 0 or 1. (default "auto")
+#' @param cv Number of cross-fitting folds. (default 2)
+#' @param mc_iters Must be None (one cross-fitting split). (default NULL)
+#' @param random_state Seed of the fold assignment; None uses 0, so a fit is reproducible. (default NULL)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+dr_learner <- function(..., model_propensity = "auto", model_regression = "auto", model_final = NULL, featurizer = NULL, min_propensity = 1e-06, categories = "auto", cv = 2, mc_iters = NULL, random_state = NULL, device = NULL) {
+  .ml_model("DRLearner", c(list(model_propensity = model_propensity, model_regression = model_regression, model_final = model_final, featurizer = featurizer, min_propensity = min_propensity, categories = categories, cv = cv, mc_iters = mc_iters, random_state = random_state, device = device), .ml_extra("dr_learner", 0L, ...)))
+}
+
+#' Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
+#'
+#' @param caliper Maximum distance in standard deviations of the score; None is no caliper. (default 0.2)
+#' @param replace Whether a control may be matched to several treated rows. (default FALSE)
+#' @param ratio Controls per treated row. (default 1)
+#' @param shuffle Order the treated rows by a shuffle (it decides ties between rows without replacement). (default TRUE)
+#' @param random_state Seed of the shuffled order; None uses 0, so a match is reproducible. (default NULL)
+#' @param n_jobs The host's cores are always used; must be -1. (default -1)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+nearest_neighbor_match <- function(caliper = 0.2, replace = FALSE, ratio = 1, shuffle = TRUE, random_state = NULL, n_jobs = -1, device = NULL) {
+  .ml_model("NearestNeighborMatch", c(list(caliper = caliper, replace = replace, ratio = ratio, shuffle = shuffle, random_state = random_state, n_jobs = n_jobs, device = device)))
+}
+
+#' S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).
+#'
+#' @param overall_model A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). (default NULL)
+#' @param categories The treatment is 0 or 1. (default "auto")
+#' @param allow_missing Must be False. (default FALSE)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+s_learner <- function(..., overall_model = NULL, categories = "auto", allow_missing = FALSE, device = NULL) {
+  .ml_model("SLearner", c(list(overall_model = overall_model, categories = categories, allow_missing = allow_missing, device = device), .ml_extra("s_learner", 0L, ...)))
+}
+
+#' T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
+#'
+#' @param models A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). (default NULL)
+#' @param categories The treatment is 0 or 1. (default "auto")
+#' @param allow_missing Must be False. (default FALSE)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+t_learner <- function(..., models = NULL, categories = "auto", allow_missing = FALSE, device = NULL) {
+  .ml_model("TLearner", c(list(models = models, categories = categories, allow_missing = allow_missing, device = device), .ml_extra("t_learner", 0L, ...)))
+}
+
+#' X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
+#'
+#' @param models Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). (default NULL)
+#' @param cate_models Models of the imputed effects, as models; None uses models. (default NULL)
+#' @param propensity_model A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression(). (default NULL)
+#' @param categories The treatment is 0 or 1. (default "auto")
+#' @param allow_missing Must be False. (default FALSE)
+#' @param device Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+x_learner <- function(..., models = NULL, cate_models = NULL, propensity_model = NULL, categories = "auto", allow_missing = FALSE, device = NULL) {
+  .ml_model("XLearner", c(list(models = models, cate_models = cate_models, propensity_model = propensity_model, categories = categories, allow_missing = allow_missing, device = device), .ml_extra("x_learner", 0L, ...)))
+}
+
 #' Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 #'
 #' @param alpha Overall penalty strength, >= 0. (default 1.0)
@@ -2042,6 +3185,69 @@ cholesky <- function(jitter = NULL, ..., numeric_mode = NULL, device = NULL) {
 #' @return an unfitted model; `fit()` returns the fitted one.
 cnn_classifier <- function(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size = 2, learning_rate = 0.01, momentum = 0.9, weight_decay = 0.0, batch_size = 32, max_iter = 10, shuffle = TRUE, random_state = 0, numeric_mode = NULL, optimizer = "sgd", dampening = 0.0, nesterov = FALSE, betas = c(0.9, 0.999), eps = 1e-08, device = NULL) {
   .ml_model("CNNClassifier", c(list(input_shape = input_shape, conv_channels = conv_channels, kernel_size = kernel_size, pool_size = pool_size, learning_rate = learning_rate, momentum = momentum, weight_decay = weight_decay, batch_size = batch_size, max_iter = max_iter, shuffle = shuffle, random_state = random_state, numeric_mode = numeric_mode, optimizer = optimizer, dampening = dampening, nesterov = nesterov, betas = betas, eps = eps, device = device)))
+}
+
+#' Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
+#'
+#' @param estimator The regressor. None uses LinearRegression(). With prefit=True it must already be fitted. (default NULL)
+#' @param confidence_level Target coverage, a float or a list of floats, each strictly between 0 and 1. (default 0.9)
+#' @param conformity_score 'absolute'. 'residual_normalized' is refused at conformalize (it needs a scale per row; use split_conformal_interval with sigma). (default "absolute")
+#' @param prefit True: the estimator is already fitted and fit is not called. (default TRUE)
+#' @param n_jobs Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. (default NULL)
+#' @param verbose Accepted for MAPIE compatibility. (default 0)
+#' @param random_state Accepted for MAPIE compatibility (the split method draws nothing). (default NULL)
+#' @param device Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+split_conformal_regressor <- function(estimator = NULL, confidence_level = 0.9, conformity_score = "absolute", prefit = TRUE, n_jobs = NULL, verbose = 0, random_state = NULL, ..., device = NULL) {
+  .ml_model("SplitConformalRegressor", c(list(estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, prefit = prefit, n_jobs = n_jobs, verbose = verbose, random_state = random_state, device = device), .ml_extra("split_conformal_regressor", 7L, ...)))
+}
+
+#' Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
+#'
+#' @param estimator The classifier. None uses LogisticRegression(). Its classes_ must be numeric. With prefit=True it must already be fitted. (default NULL)
+#' @param confidence_level Target coverage, a float or a list of floats, each strictly between 0 and 1. (default 0.9)
+#' @param conformity_score 'lac', 'aps' or 'raps', as in split_conformal_set. (default "lac")
+#' @param prefit True: the estimator is already fitted and fit is not called. (default TRUE)
+#' @param n_jobs Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. (default NULL)
+#' @param verbose Accepted for MAPIE compatibility. (default 0)
+#' @param random_state Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system. (default NULL)
+#' @param k_reg RAPS: the rank after which the penalty applies; None estimates it per level. (default NULL)
+#' @param lambda_reg RAPS: the penalty per rank past k_reg. (default 0.01)
+#' @param device Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+split_conformal_classifier <- function(estimator = NULL, confidence_level = 0.9, conformity_score = "lac", prefit = TRUE, n_jobs = NULL, verbose = 0, random_state = NULL, ..., k_reg = NULL, lambda_reg = 0.01, device = NULL) {
+  .ml_model("SplitConformalClassifier", c(list(estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, prefit = prefit, n_jobs = n_jobs, verbose = verbose, random_state = random_state, k_reg = k_reg, lambda_reg = lambda_reg, device = device), .ml_extra("split_conformal_classifier", 7L, ...)))
+}
+
+#' Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
+#'
+#' @param estimator The regressor. None uses LinearRegression(). (default NULL)
+#' @param confidence_level Target coverage, a float or a list of floats, each strictly between 0 and 1. (default 0.9)
+#' @param conformity_score 'absolute'. (default "absolute")
+#' @param method 'plus', 'minmax' or 'base'. (default "plus")
+#' @param cv The number of folds (at least 2), or -1 for leave-one-out (jackknife+). (default 5)
+#' @param n_jobs Accepted for MAPIE compatibility; the fold models are fitted one after another, each across every core. (default NULL)
+#' @param verbose Accepted for MAPIE compatibility. (default 0)
+#' @param random_state Seed of the fold shuffle; None draws a seed from the operating system. (default NULL)
+#' @param device Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+cross_conformal_regressor <- function(estimator = NULL, confidence_level = 0.9, conformity_score = "absolute", method = "plus", cv = 5, n_jobs = NULL, verbose = 0, random_state = NULL, ..., device = NULL) {
+  .ml_model("CrossConformalRegressor", c(list(estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, method = method, cv = cv, n_jobs = n_jobs, verbose = verbose, random_state = random_state, device = device), .ml_extra("cross_conformal_regressor", 8L, ...)))
+}
+
+#' Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
+#'
+#' @param estimator A QuantileRegressor (its quantile is set for each model), a list of three estimators [lower, upper, median], or None (QuantileRegressor(alpha=0.0)). (default NULL)
+#' @param confidence_level One level, strictly between 0 and 1. (default 0.9)
+#' @param prefit True: estimator is a list of three fitted estimators and fit is not called. (default FALSE)
+#' @param device Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimators run where their own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+conformalized_quantile_regressor <- function(estimator = NULL, confidence_level = 0.9, prefit = FALSE, ..., device = NULL) {
+  .ml_model("ConformalizedQuantileRegressor", c(list(estimator = estimator, confidence_level = confidence_level, prefit = prefit, device = device), .ml_extra("conformalized_quantile_regressor", 3L, ...)))
 }
 
 #' The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
@@ -2153,6 +3359,96 @@ ledoit_wolf <- function(..., store_precision = TRUE, assume_centered = FALSE, bl
 #' @return an unfitted model; `fit()` returns the fitted one.
 oas <- function(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL, device = NULL) {
   .ml_model("OAS", c(list(store_precision = store_precision, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device), .ml_extra("oas", 0L, ...)))
+}
+
+#' Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.
+#'
+#' @param batches the data the object is made from (Python's constructor takes it first).
+#' @param start_step The absolute training step of the first table row. (default 0)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+batch_feed <- function(batches, ..., start_step = 0) {
+  .ml_construct_input(.ml_model("BatchFeed", list(start_step = start_step)), "batches", batches)
+}
+
+#' Own positive float32 learning rates indexed by absolute training step.
+#'
+#' @param rates The positive learning rates of consecutive steps, kept as float32. (required)
+#' @param start_step The absolute training step of the first rate. (default 0)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+learning_rate_table <- function(rates, ..., start_step = 0) {
+  .ml_model("LearningRateTable", c(list(rates = rates, start_step = start_step), .ml_extra("learning_rate_table", 1L, ...)))
+}
+
+#' Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
+#'
+#' @param port The port to listen on (0: one the system chooses). (required)
+#' @param workers The number of worker connections to accept. (required)
+#' @param logical_shards The logical shards of one step (the workers own them between them, each exactly once). (required)
+#' @param steps The absolute step the run ends at (it starts at the workers' completed step). (required)
+#' @param host The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form). (default "0.0.0.0")
+#' @param on_step Not accepted (the core calls no language): read drain_events or log_path. (default NULL)
+#' @param timeout Seconds each worker frame may take. (default 3600.0)
+#' @param accept_timeout Seconds the listening socket waits. (default 3600.0)
+#' @param max_gradient_bytes The bound of one worker's gradient payload, in bytes. (default 2147483648)
+#' @param chained Fold along the chain of workers (each folds its block onto the prefix) instead of gathering every gradient. (default FALSE)
+#' @param log_path A file each agreed step is appended to, one JSON line each; None: no log. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+coordinator <- function(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step = NULL, timeout = 3600.0, accept_timeout = 3600.0, max_gradient_bytes = 2147483648, chained = FALSE, log_path = NULL) {
+  .ml_model("Coordinator", c(list(port = port, workers = workers, logical_shards = logical_shards, steps = steps, host = host, on_step = on_step, timeout = timeout, accept_timeout = accept_timeout, max_gradient_bytes = max_gradient_bytes, chained = chained, log_path = log_path), .ml_extra("coordinator", 0L, ...)))
+}
+
+#' Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.
+#'
+#' @param state A LanguageModelTrainer whose state (its state_dict()) the trainer starts from; it is copied once. (required)
+#' @param devices The physical device indices, distinct and nonnegative. (default c(0.0))
+#' @param logical_shards The microbatches of one step (1 .. 1024); their gradients are summed in order. (default 1)
+#' @param pool_optimizer Own the AdamW moments in disjoint device ranges ('replica' only); None: True for 'replica', False otherwise. (default NULL)
+#' @param schedule How the model is placed: 'replica', 'model_pool' or 'offload'; fixed at construction. (default "replica")
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+parallel_byte_language_model_trainer <- function(state, ..., devices = c(0.0), logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
+  .ml_model("ParallelByteLanguageModelTrainer", c(list(state = state, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule), .ml_extra("parallel_byte_language_model_trainer", 1L, ...)))
+}
+
+#' Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint.
+#'
+#' @param checkpoint The checkpoint file holding Python's checkpoint dict as JSON (Python's from_checkpoint takes the dict itself; a C caller names its file). (required)
+#' @param devices As the constructor's. (default c(0.0))
+#' @param pool_optimizer As the constructor's. (default NULL)
+#' @param schedule As the constructor's. (default "replica")
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a ParallelByteLanguageModelTrainer).
+parallel_byte_language_model_trainer_from_checkpoint <- function(checkpoint, ..., devices = c(0.0), pool_optimizer = NULL, schedule = "replica") {
+  .ml_construct_named("ParallelByteLanguageModelTrainer.from_checkpoint", "ParallelByteLanguageModelTrainer", list(checkpoint = checkpoint, devices = devices, pool_optimizer = pool_optimizer, schedule = schedule))
+}
+
+#' One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
+#'
+#' @param state A LanguageModelTrainer to start from when no trainer is given. (default NULL)
+#' @param shards The logical shards this worker owns (kept ascending). (required)
+#' @param batches The same logical batches on every worker. (required)
+#' @param address The coordinator's 'host:port'. (required)
+#' @param name The worker's name; None or '': the host name. (default NULL)
+#' @param device The device of the trainer built from state. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default 0)
+#' @param trainer A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False). (default NULL)
+#' @param connect_timeout Seconds to keep retrying the connection. (default 600.0)
+#' @param timeout Seconds each coordinator frame may take. (default 3600.0)
+#' @param chained The chained protocol (must match the coordinator's). (default FALSE)
+#' @param lr_for_step The learning rate of each step; None keeps the trainer's. (default NULL)
+#' @param on_commit Not accepted (the core calls no language): read drain_events or log_path. (default NULL)
+#' @param log_path A file each committed event is appended to, one JSON line each. (default NULL)
+#' @param checkpoint_dir The directory of the binary checkpoints (ckpt_<step>.blm). (default NULL)
+#' @param checkpoint_steps The committed steps after which a checkpoint is written (positive). (default c())
+#' @param expected_commits The JSON text of a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). (default NULL)
+#' @param retain_gradients Keep each applied summed gradient in its event (total_bytes). (default FALSE)
+#' @param hash_scheme How committed state and gradients are hashed. (default "sha256.v1")
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+worker <- function(state = NULL, ..., shards, batches, address, name = NULL, device = 0, trainer = NULL, connect_timeout = 600.0, timeout = 3600.0, chained = FALSE, lr_for_step = NULL, on_commit = NULL, log_path = NULL, checkpoint_dir = NULL, checkpoint_steps = c(), expected_commits = NULL, retain_gradients = FALSE, hash_scheme = "sha256.v1") {
+  .ml_model("Worker", c(list(state = state, shards = shards, batches = batches, address = address, name = name, device = device, trainer = trainer, connect_timeout = connect_timeout, timeout = timeout, chained = chained, lr_for_step = lr_for_step, on_commit = on_commit, log_path = log_path, checkpoint_dir = checkpoint_dir, checkpoint_steps = checkpoint_steps, expected_commits = expected_commits, retain_gradients = retain_gradients, hash_scheme = hash_scheme), .ml_extra("worker", 1L, ...)))
 }
 
 #' Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs.
@@ -2630,6 +3926,64 @@ multi_output_regressor <- function(estimator, ..., n_jobs = NULL, numeric_mode =
 #' @return an unfitted model; `fit()` returns the fitted one.
 multi_output_classifier <- function(estimator, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("MultiOutputClassifier", c(list(estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), .ml_extra("multi_output_classifier", 1L, ...)))
+}
+
+#' Exact SHAP values for mojolearn tree models.
+#'
+#' @param model A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel. (required)
+#' @param data Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights. (default NULL)
+#' @param model_output Only 'raw' (the raw model output is explained). (default "raw")
+#' @param feature_perturbation 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). (default "tree_path_dependent")
+#' @param feature_names Kept as the feature_names parameter. (default NULL)
+#' @param approximate Must be False (Saabas' approximation is not available). (default FALSE)
+#' @param link None or 'identity' (the raw output is explained). (default NULL)
+#' @param linearize_link Accepted; it only matters for a non-identity link. (default NULL)
+#' @param numeric_mode Numeric mode; None uses the model's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+tree_explainer <- function(model, data = NULL, model_output = "raw", feature_perturbation = "tree_path_dependent", feature_names = NULL, approximate = FALSE, link = NULL, linearize_link = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("TreeExplainer", c(list(model = model, data = data, model_output = model_output, feature_perturbation = feature_perturbation, feature_names = feature_names, approximate = approximate, link = link, linearize_link = linearize_link, numeric_mode = numeric_mode, device = device), .ml_extra("tree_explainer", 8L, ...)))
+}
+
+#' Model-agnostic Kernel SHAP values.
+#'
+#' @param model A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict. (required)
+#' @param data Background rows of shape (n_background, n_features) that stand in for missing features. (required)
+#' @param link 'identity' or 'logit', applied to the model output before it is explained. (default "identity")
+#' @param random_state Seed of the coalition sampling: None (seed 0) or a nonnegative int. (default NULL)
+#' @param numeric_mode Numeric mode; None uses the model's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+kernel_explainer <- function(model, data, ..., link = "identity", random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("KernelExplainer", c(list(model = model, data = data, link = link, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("kernel_explainer", 2L, ...)))
+}
+
+#' Model-agnostic Permutation SHAP values.
+#'
+#' @param model A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict. (required)
+#' @param data Background rows of shape (n_background, n_features) that stand in for missing features. (required)
+#' @param random_state Seed of the permutations: None (seed 0) or a nonnegative int. (default NULL)
+#' @param numeric_mode Numeric mode; None uses the model's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+permutation_explainer <- function(model, data, ..., random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("PermutationExplainer", c(list(model = model, data = data, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("permutation_explainer", 2L, ...)))
+}
+
+#' A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+#'
+#' @param model_file Path of the saved model (read by the core). (default NULL)
+#' @param model_str The model's text (XGBoost JSON or LightGBM text). (default NULL)
+#' @param format 'auto', 'xgboost' or 'lightgbm'. (default "auto")
+#' @param numeric_mode Numeric mode for this estimator; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where predictions run. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+imported_tree_model <- function(model_file = NULL, ..., model_str = NULL, format = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("ImportedTreeModel", c(list(model_file = model_file, model_str = model_str, format = format, numeric_mode = numeric_mode, device = device), .ml_extra("imported_tree_model", 1L, ...)))
 }
 
 #' Extra-trees classifier with scikit-learn's defaults.
@@ -3231,6 +4585,23 @@ experimental_two_level_feature_freq <- function(sources, learning_rate = 0.03, l
   .ml_model("ExperimentalTwoLevelFeatureFreq", c(list(sources = sources, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("experimental_two_level_feature_freq", 4L, ...)))
 }
 
+#' CPU inference for a saved gradient-boosting model.
+#'
+#' @param loss The loss the model was fitted with. (required)
+#' @param text The model text (GradientBoosting.model_). (required)
+#' @param n_features_in Number of input features; must agree with the model text. (required)
+#' @param approx_dim Number of raw outputs per row; must agree with the model text. (required)
+#' @param n_classes Number of classes of a classification model, or None. (default NULL)
+#' @param numeric_mode The numeric mode recorded with the model. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param bias The starting constant; must agree with the model text when given. (default NULL)
+#' @param estimator The class that saved the model. (default "GradientBoosting")
+#' @param category_map The model's category_map_ (a model fitted with cat_features). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+host_gbdt <- function(..., loss, text, n_features_in, approx_dim, n_classes = NULL, numeric_mode = NULL, bias = NULL, estimator = "GradientBoosting", category_map = NULL) {
+  .ml_model("HostGBDT", c(list(loss = loss, text = text, n_features_in = n_features_in, approx_dim = approx_dim, n_classes = n_classes, numeric_mode = numeric_mode, bias = bias, estimator = estimator, category_map = category_map), .ml_extra("host_gbdt", 0L, ...)))
+}
+
 #' A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 #'
 #' @param model 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'. (default "spherical")
@@ -3788,6 +5159,350 @@ linear_svr <- function(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insen
   .ml_model("LinearSVR", c(list(epsilon = epsilon, penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, verbose = verbose, numeric_mode = numeric_mode), .ml_extra("linear_svr", 0L, ...)))
 }
 
+#' Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
+#'
+#' @param batch Sequences per training step. (default 2)
+#' @param length Tokens per sequence, at most 8192. (default 32)
+#' @param d_model Model width; must equal n_heads * head_dim. (default 32)
+#' @param n_heads Attention heads; must be divisible by n_kv. (default 4)
+#' @param n_kv Key/value heads. (default 2)
+#' @param head_dim Width of each head; must be even. (default 8)
+#' @param intermediate MLP hidden width. (default 64)
+#' @param n_layers Number of decoder layers. (default 2)
+#' @param vocab_size Token vocabulary size (256 for bytes). (default 256)
+#' @param chunked_lm_head_v2 Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). (default FALSE)
+#' @return an unfitted model; `fit()` returns the fitted one.
+byte_language_model_config <- function(batch = 2, length = 32, d_model = 32, n_heads = 4, n_kv = 2, head_dim = 8, intermediate = 64, n_layers = 2, vocab_size = 256, chunked_lm_head_v2 = FALSE) {
+  .ml_model("ByteLanguageModelConfig", c(list(batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2)))
+}
+
+#' FP32 decoder language model trainer (AdamW, mean cross-entropy).
+#'
+#' @param parameters Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. (required)
+#' @param data_schedule The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. (required)
+#' @param lr AdamW learning rate. (default 0.001)
+#' @param betas AdamW moment decay rates, each in [0, 1) in float32. (default c(0.9, 0.999))
+#' @param eps AdamW epsilon (> 0). (default 1e-08)
+#' @param weight_decay AdamW decoupled weight decay (>= 0). (default 0.01)
+#' @param shape Model dimensions (a ByteLanguageModelConfig); None uses the defaults. (default NULL)
+#' @param resident Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). (default NULL)
+#' @param step_result What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). (default NULL)
+#' @param device Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+small_byte_language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
+  .ml_model("SmallByteLanguageModelTrainer", c(list(parameters = parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("small_byte_language_model_trainer", 1L, ...)))
+}
+
+#' Restore a trainer from a JSON checkpoint written by export_checkpoint.
+#'
+#' @param path The checkpoint file. (required)
+#' @param resident As for the constructor. (default NULL)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a SmallByteLanguageModelTrainer).
+small_byte_language_model_trainer_from_checkpoint <- function(path, ..., resident = NULL, device = NULL) {
+  .ml_construct_named("SmallByteLanguageModelTrainer.from_checkpoint", "SmallByteLanguageModelTrainer", list(path = path, resident = resident, device = device))
+}
+
+#' Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated).
+#'
+#' @param path The checkpoint file. (required)
+#' @param resident As for the constructor. (default NULL)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a SmallByteLanguageModelTrainer).
+small_byte_language_model_trainer_from_checkpoint_binary <- function(path, ..., resident = NULL, device = NULL) {
+  .ml_construct_named("SmallByteLanguageModelTrainer.from_checkpoint_binary", "SmallByteLanguageModelTrainer", list(path = path, resident = resident, device = device))
+}
+
+#' Restore a trainer from the bytes of a JSON checkpoint.
+#'
+#' @param encoded The checkpoint contents (its bytes, 0 .. 255 each). (required)
+#' @param resident As for the constructor. (default NULL)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a SmallByteLanguageModelTrainer).
+small_byte_language_model_trainer_from_checkpoint_bytes <- function(encoded, ..., resident = NULL, device = NULL) {
+  .ml_construct_named("SmallByteLanguageModelTrainer.from_checkpoint_bytes", "SmallByteLanguageModelTrainer", list(encoded = encoded, resident = resident, device = device))
+}
+
+#' Run a trained decoder language model on the CPU, with no GPU.
+#'
+#' @param parameters Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. (required)
+#' @param shape Model dimensions; None uses the defaults. (default NULL)
+#' @param threaded Use the multithreaded path (the same bits as the reference path). (default TRUE)
+#' @param threads Thread count; None means one per physical core. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+language_model_inference <- function(parameters, ..., shape = NULL, threaded = TRUE, threads = NULL) {
+  .ml_model("LanguageModelInference", c(list(parameters = parameters, shape = shape, threaded = threaded, threads = threads), .ml_extra("language_model_inference", 1L, ...)))
+}
+
+#' Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks.
+#'
+#' @param path The checkpoint file. (required)
+#' @param threaded As for the constructor. (default TRUE)
+#' @param threads As for the constructor. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a LanguageModelInference).
+language_model_inference_from_checkpoint <- function(path, ..., threaded = TRUE, threads = NULL) {
+  .ml_construct_named("LanguageModelInference.from_checkpoint", "LanguageModelInference", list(path = path, threaded = threaded, threads = threads))
+}
+
+#' A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
+#'
+#' @param plan What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields). (required)
+#' @param weights The weights by checkpoint name: the arrays of load_state_dict, in the plan's checkpoint_names() order, float32. (required)
+#' @param weight_format 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words. (default "float32")
+#' @param max_positions The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. (default NULL)
+#' @param device None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param numeric_profile The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+causal_lm <- function(plan, weights, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL) {
+  .ml_construct_with(.ml_model("CausalLM", list(plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile)), "load_state_dict", weights)
+}
+
+#' Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).
+#'
+#' @param path The checkpoint directory. (required)
+#' @param weight_format As for CausalLM. (default "float32")
+#' @param max_positions As for CausalLM. (default NULL)
+#' @param device As for CausalLM. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param numeric_profile As for CausalLM (a preset name or a per-part dict). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a CausalLM).
+causal_lm_load <- function(path, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL) {
+  .ml_construct_named("CausalLM.load", "CausalLM", list(path = path, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile))
+}
+
+#' Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
+#'
+#' @param plan What the model assembles from. (required)
+#' @param weights The weights by checkpoint name, as CausalLM's. (required)
+#' @param layer_devices One device index per checkpoint layer. (required)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+parallel_causal_lm <- function(plan, weights, ..., layer_devices) {
+  .ml_construct_with(.ml_model("ParallelCausalLM", list(plan = plan, layer_devices = layer_devices)), "load_state_dict", weights)
+}
+
+#' Load a checkpoint directory with one device index per layer.
+#'
+#' @param path The checkpoint directory. (required)
+#' @param layer_devices One device index per layer. (required)
+#' @param weight_format As for ParallelCausalLM. (default "float32")
+#' @param max_positions As for ParallelCausalLM. (default NULL)
+#' @param numeric_profile As for ParallelCausalLM. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a ParallelCausalLM).
+parallel_causal_lm_load <- function(path, ..., layer_devices, weight_format = "float32", max_positions = NULL, numeric_profile = NULL) {
+  .ml_construct_named("ParallelCausalLM.load", "ParallelCausalLM", list(path = path, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile))
+}
+
+#' The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
+#'
+#' @param batch_size Sequences. (required)
+#' @param max_tokens Positions. (required)
+#' @param layers The layer states as named arrays '<layer>.<attribute>' (Python's layer state attributes): '0.k_cache', '0.v_cache', '0.cached_tokens' (transformer); '0.conv_window', '0.h', '0.absolute_position', '0.profile_id' (Mamba-1); '0.conv_window', '0.h', '0.buffer_xbc', '0.buffer_dtraw', '0.buffered_tokens' (Mamba-2). Every array of every layer is required (float32, the layer's shape); a counter (one integer) left out takes the fresh state's value. (required)
+#' @param owner The model the state belongs to (held by the state). Required through the C library: its layers' shapes are the model's (None is refused naming CausalLM.allocate_state). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+causal_lm_state <- function(batch_size, max_tokens, layers, ..., owner = NULL) {
+  .ml_construct_with(.ml_model("CausalLMState", list(batch_size = batch_size, max_tokens = max_tokens, owner = owner)), "load_layers", layers)
+}
+
+#' A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+generation_stream <- function() {
+  .ml_model("GenerationStream", c(list()))
+}
+
+#' Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.
+#'
+#' @param path The checkpoint file or directory. (required)
+#' @return the object (a Checkpoint).
+checkpoint_open <- function(path) {
+  .ml_construct_named("Checkpoint.open", "Checkpoint", list(path = path))
+}
+
+#' One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
+#'
+#' @param path The .safetensors file. (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+safetensors_file <- function(path) {
+  .ml_model("SafetensorsFile", c(list(path = path)))
+}
+
+#' A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
+#'
+#' @param tokens Rank-ordered token bytes. (required)
+#' @param merges (left, right) byte pairs. (required)
+#' @param pattern A name in PATTERNS. (required)
+#' @param added {content: id}. (default NULL)
+#' @param normalizer None or 'NFC'. (default NULL)
+#' @param bos_ids Template ids before the text. (default NULL)
+#' @param eos_ids Template ids after the text. (default NULL)
+#' @param ignore_merges Whole-word lookup before merges. (default FALSE)
+#' @param source Where the tables came from. (default "<tokens>")
+#' @param device Where encoding and decoding run: None on this library's column; every device returns the same ids. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+tokenizer <- function(tokens, merges, ..., pattern, added = NULL, normalizer = NULL, bos_ids = NULL, eos_ids = NULL, ignore_merges = FALSE, source = "<tokens>", device = NULL) {
+  .ml_model("Tokenizer", c(list(tokens = tokens, merges = merges, pattern = pattern, added = added, normalizer = normalizer, bos_ids = bos_ids, eos_ids = eos_ids, ignore_merges = ignore_merges, source = source, device = device), .ml_extra("tokenizer", 2L, ...)))
+}
+
+#' Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.
+#'
+#' @param path A directory holding tokenizer.json, or the file. (required)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a Tokenizer).
+tokenizer_from_pretrained <- function(path, ..., device = NULL) {
+  .ml_construct_named("Tokenizer.from_pretrained", "Tokenizer", list(path = path, device = device))
+}
+
+#' A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
+#'
+#' @param data The config: the JSON text of its dict. (required)
+#' @param path The file the config came from (kept, not read). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+hf_config <- function(data, path = NULL) {
+  .ml_model("HFConfig", c(list(data = data, path = path)))
+}
+
+#' Read an HFConfig from config.json, or from the directory holding it.
+#'
+#' @param path config.json or the directory holding it. (required)
+#' @return the object (a HFConfig).
+hf_config_from_json <- function(path) {
+  .ml_construct_named("HFConfig.from_json", "HFConfig", list(path = path))
+}
+
+#' What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them).
+#'
+#' @param kind 'transformer', 'mamba1' or 'mamba2'. (default NULL)
+#' @param n_layers Layer count. (default NULL)
+#' @param d_model Hidden size. (default NULL)
+#' @param n_heads Attention heads (transformer). (default NULL)
+#' @param n_kv_heads Key/value heads (transformer). (default NULL)
+#' @param head_dim Head width (transformer). (default NULL)
+#' @param intermediate MLP width (transformer). (default NULL)
+#' @param vocab_size Vocabulary size. (default NULL)
+#' @param tie_embeddings The head is the embedding. (default NULL)
+#' @param norm_eps The final norm's epsilon. (default NULL)
+#' @param max_position_embeddings The config's position limit (transformer). (default NULL)
+#' @param embed_name The embedding's checkpoint name. (default NULL)
+#' @param norm_name The final norm's checkpoint name, or None. (default NULL)
+#' @param head_name The head's checkpoint name, or None when tied. (default NULL)
+#' @param model_type The config's model_type. (default NULL)
+#' @param block_options Every interface option with its value (transformer), as JSON text. (default NULL)
+#' @param block_kwargs Mamba-2's dt_limit, else empty, as JSON text. (default NULL)
+#' @param layer_map [block_key, checkpoint_name with '{i}', [begin, end] or null] entries, as JSON text. (default NULL)
+#' @param config The configuration, as JSON text. (default NULL)
+#' @param family [tokenizer, note], as JSON text. (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+model_plan <- function(kind = NULL, n_layers = NULL, d_model = NULL, n_heads = NULL, n_kv_heads = NULL, head_dim = NULL, intermediate = NULL, vocab_size = NULL, tie_embeddings = NULL, norm_eps = NULL, max_position_embeddings = NULL, embed_name = NULL, norm_name = NULL, head_name = NULL, model_type = NULL, block_options = NULL, block_kwargs = NULL, layer_map = NULL, config = NULL, family = NULL) {
+  .ml_model("ModelPlan", c(list(kind = kind, n_layers = n_layers, d_model = d_model, n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, intermediate = intermediate, vocab_size = vocab_size, tie_embeddings = tie_embeddings, norm_eps = norm_eps, max_position_embeddings = max_position_embeddings, embed_name = embed_name, norm_name = norm_name, head_name = head_name, model_type = model_type, block_options = block_options, block_kwargs = block_kwargs, layer_map = layer_map, config = config, family = family)))
+}
+
+#' One safetensors header entry: name, dtype, shape, begin / end (offsets into the data section), file, nbytes and size.
+#'
+#' @param name The tensor's name. (required)
+#' @param dtype The safetensors dtype spelling (F32, F16, BF16, I32, I64, or another the reader refuses at read). (required)
+#' @param shape The dimensions (an INTEGERS value for exact extents). (required)
+#' @param begin The first byte offset into the data section. (required)
+#' @param end The end byte offset (exclusive). (required)
+#' @param file The file the tensor is in, or None. (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+tensor_info <- function(name, dtype, shape, begin, end, file) {
+  .ml_model("TensorInfo", c(list(name = name, dtype = dtype, shape = shape, begin = begin, end = end, file = file)))
+}
+
+#' Byte-level BPE tokenizer in the GPT-2 format, over your vocabulary.
+#'
+#' @param ranks_file A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. (default NULL)
+#' @param device Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bpe_tokenizer <- function(ranks_file = NULL, ..., device = NULL) {
+  .ml_model("BpeTokenizer", c(list(ranks_file = ranks_file, device = device), .ml_extra("bpe_tokenizer", 1L, ...)))
+}
+
+#' Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present.
+#'
+#' @param path The rank file. (required)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a BpeTokenizer).
+bpe_tokenizer_from_ranks_file <- function(path, ..., device = NULL) {
+  .ml_construct_named("BpeTokenizer.from_ranks_file", "BpeTokenizer", list(path = path, device = device))
+}
+
+#' Load the two files of the GPT-2 format: encoder.json (token spelling to id) and vocab.bpe (the merge list).
+#'
+#' @param encoder_json encoder.json: token spelling to id. (required)
+#' @param vocab_bpe vocab.bpe: the merge list. (required)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a BpeTokenizer).
+bpe_tokenizer_from_files <- function(encoder_json, vocab_bpe, ..., device = NULL) {
+  .ml_construct_named("BpeTokenizer.from_files", "BpeTokenizer", list(encoder_json = encoder_json, vocab_bpe = vocab_bpe, device = device))
+}
+
+#' Build a tokenizer from a list of token byte strings; a token's rank (and id) is its index.
+#'
+#' @param tokens The token byte strings, the 256 single bytes among them. (required)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a BpeTokenizer).
+bpe_tokenizer_from_token_bytes <- function(tokens, ..., device = NULL) {
+  .ml_construct_named("BpeTokenizer.from_token_bytes", "BpeTokenizer", list(tokens = tokens, device = device))
+}
+
+#' Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine.
+#'
+#' @param vocab_size Number of ranks to train, including the 256 single bytes; at least 256. (default 32000)
+#' @param min_frequency Minimum pair count for a merge; at least 1. (default 2)
+#' @param backend Both 'auto' and 'mojo' name the compiled trainer. (default "auto")
+#' @param device Where training runs: None on this library's device; every device trains the same vocabulary. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+bpe_vocabulary_trainer <- function(vocab_size = 32000, min_frequency = 2, backend = "auto", ..., device = NULL) {
+  .ml_model("BpeVocabularyTrainer", c(list(vocab_size = vocab_size, min_frequency = min_frequency, backend = backend, device = device), .ml_extra("bpe_vocabulary_trainer", 3L, ...)))
+}
+
+#' A vocabulary trained by BpeVocabularyTrainer.train.
+#'
+#' @param tokens Token byte strings in rank order. (required)
+#' @param merges (left_id, right_id, new_id) in the order the merges were made. (required)
+#' @param stats Training statistics. (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+trained_bpe_vocabulary <- function(tokens, merges, stats) {
+  .ml_model("TrainedBpeVocabulary", c(list(tokens = tokens, merges = merges, stats = stats)))
+}
+
+#' A prepared corpus: cached token ids and the vocabulary they use.
+#'
+#' @param tokens_dir Directory holding tokens.i32 and manifest.json. (required)
+#' @param vocabulary_path The vocabulary's canonical rank file. (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+tokenized_corpus <- function(tokens_dir, vocabulary_path) {
+  .ml_model("TokenizedCorpus", c(list(tokens_dir = tokens_dir, vocabulary_path = vocabulary_path)))
+}
+
+#' Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
+#'
+#' @param tokens_dir A TokenizedCorpus tokens_dir. (required)
+#' @param batch Rows per batch. (required)
+#' @param length Tokens per row (each row holds length + 1 ids). (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+token_batches <- function(tokens_dir, batch, length) {
+  .ml_model("TokenBatches", c(list(tokens_dir = tokens_dir, batch = batch, length = length)))
+}
+
 #' Logistic regression classifier, solved by a quasi-Newton method.
 #'
 #' @param penalty The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. (default "l2")
@@ -4276,6 +5991,1103 @@ ivf_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, m
 #' @return an unfitted model; `fit()` returns the fitted one.
 nonlinear_mixed_effects <- function(model = "one_compartment", ..., method = "focei", theta = NULL, omega = NULL, sigma = NULL, eta = NULL, eta_model = "exponential", error = "proportional", covariates = NULL, max_iter = 200, tol = 1e-06, max_inner_iter = 50, covariance = TRUE, covariance_matrix = "sandwich", device = NULL, n_burn = 5, n_exploratory = 300, n_smoothing = 100, exploratory_alpha = 0.0, smoothing_alpha = 1.0, simulated_annealing = TRUE, n_annealing = NULL, annealing_factor = 0.97, n_chains = 1, n_kernel_iter = c(2.0, 2.0, 2.0), target_acceptance = 0.4, rw_step = 0.4, rw_init = 0.5, optimization_iter = 20, optimization_tol = 0.0001, n_fim_iter = 200, n_is_samples = 5000, is_df = 4, seed = 23456, theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL, covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL, parameterization = "clearance", dose_parameters = NULL) {
   .ml_model("NonlinearMixedEffects", c(list(model = model, method = method, theta = theta, omega = omega, sigma = sigma, eta = eta, eta_model = eta_model, error = error, covariates = covariates, max_iter = max_iter, tol = tol, max_inner_iter = max_inner_iter, covariance = covariance, covariance_matrix = covariance_matrix, device = device, n_burn = n_burn, n_exploratory = n_exploratory, n_smoothing = n_smoothing, exploratory_alpha = exploratory_alpha, smoothing_alpha = smoothing_alpha, simulated_annealing = simulated_annealing, n_annealing = n_annealing, annealing_factor = annealing_factor, n_chains = n_chains, n_kernel_iter = n_kernel_iter, target_acceptance = target_acceptance, rw_step = rw_step, rw_init = rw_init, optimization_iter = optimization_iter, optimization_tol = optimization_tol, n_fim_iter = n_fim_iter, n_is_samples = n_is_samples, is_df = is_df, seed = seed, theta_bounds = theta_bounds, theta_fixed = theta_fixed, covariate_bounds = covariate_bounds, covariate_fixed = covariate_fixed, omega_fixed = omega_fixed, sigma_fixed = sigma_fixed, parameterization = parameterization, dose_parameters = dose_parameters), .ml_extra("nonlinear_mixed_effects", 1L, ...)))
+}
+
+#' Build the estimator from a NONMEM control stream: the model, the estimation method and every initial estimate it sets; the keywords set any other constructor parameter.
+#'
+#' @param control_stream The control stream's text, or the path of its file. (required)
+#' @param device As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param method As for the constructor; None: the control stream's $ESTIMATION method. (default NULL)
+#' @param max_iter As for the constructor; None: the control stream's MAXEVAL, else 200. (default NULL)
+#' @param tol As for the constructor; None: the control stream's, else 1e-6. (default NULL)
+#' @param max_inner_iter As for the constructor. (default 50)
+#' @param covariance As for the constructor; None: whether the control stream has $COVARIANCE. (default NULL)
+#' @param covariance_matrix As for the constructor; None: the control stream's $COVARIANCE MATRIX. (default NULL)
+#' @param n_burn As for the constructor. (default 5)
+#' @param n_exploratory As for the constructor; None: the control stream's, else 300. (default NULL)
+#' @param n_smoothing As for the constructor; None: the control stream's, else 100. (default NULL)
+#' @param exploratory_alpha As for the constructor. (default 0.0)
+#' @param smoothing_alpha As for the constructor. (default 1.0)
+#' @param simulated_annealing As for the constructor. (default TRUE)
+#' @param n_annealing As for the constructor. (default NULL)
+#' @param annealing_factor As for the constructor. (default 0.97)
+#' @param n_chains As for the constructor; None: the control stream's, else 1. (default NULL)
+#' @param n_kernel_iter As for the constructor. (default c(2.0, 2.0, 2.0))
+#' @param target_acceptance As for the constructor. (default 0.4)
+#' @param rw_step As for the constructor. (default 0.4)
+#' @param rw_init As for the constructor. (default 0.5)
+#' @param optimization_iter As for the constructor. (default 20)
+#' @param optimization_tol As for the constructor. (default 0.0001)
+#' @param n_fim_iter As for the constructor. (default 200)
+#' @param n_is_samples As for the constructor; None: the control stream's, else 5000. (default NULL)
+#' @param is_df As for the constructor. (default 4)
+#' @param seed As for the constructor; None: the control stream's SEED, else 23456. (default NULL)
+#' @param model Set by the control stream; refused as a keyword. (default NULL)
+#' @param theta Set by the control stream; refused as a keyword. (default NULL)
+#' @param omega Set by the control stream; refused as a keyword. (default NULL)
+#' @param sigma Set by the control stream; refused as a keyword. (default NULL)
+#' @param eta Set by the control stream; refused as a keyword. (default NULL)
+#' @param eta_model Set by the control stream; refused as a keyword. (default NULL)
+#' @param error Set by the control stream; refused as a keyword. (default NULL)
+#' @param covariates Set by the control stream; refused as a keyword. (default NULL)
+#' @param theta_bounds Set by the control stream; refused as a keyword. (default NULL)
+#' @param theta_fixed Set by the control stream; refused as a keyword. (default NULL)
+#' @param covariate_bounds Set by the control stream; refused as a keyword. (default NULL)
+#' @param covariate_fixed Set by the control stream; refused as a keyword. (default NULL)
+#' @param omega_fixed Set by the control stream; refused as a keyword. (default NULL)
+#' @param sigma_fixed Set by the control stream; refused as a keyword. (default NULL)
+#' @param parameterization Set by the control stream; refused as a keyword. (default NULL)
+#' @param dose_parameters Set by the control stream; refused as a keyword. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a NonlinearMixedEffects).
+nonlinear_mixed_effects_from_nmtran <- function(control_stream, ..., device = NULL, method = NULL, max_iter = NULL, tol = NULL, max_inner_iter = 50, covariance = NULL, covariance_matrix = NULL, n_burn = 5, n_exploratory = NULL, n_smoothing = NULL, exploratory_alpha = 0.0, smoothing_alpha = 1.0, simulated_annealing = TRUE, n_annealing = NULL, annealing_factor = 0.97, n_chains = NULL, n_kernel_iter = c(2.0, 2.0, 2.0), target_acceptance = 0.4, rw_step = 0.4, rw_init = 0.5, optimization_iter = 20, optimization_tol = 0.0001, n_fim_iter = 200, n_is_samples = NULL, is_df = 4, seed = NULL, model = NULL, theta = NULL, omega = NULL, sigma = NULL, eta = NULL, eta_model = NULL, error = NULL, covariates = NULL, theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL, covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL, parameterization = NULL, dose_parameters = NULL) {
+  .ml_construct_named("NonlinearMixedEffects.from_nmtran", "NonlinearMixedEffects", list(control_stream = control_stream, device = device, method = method, max_iter = max_iter, tol = tol, max_inner_iter = max_inner_iter, covariance = covariance, covariance_matrix = covariance_matrix, n_burn = n_burn, n_exploratory = n_exploratory, n_smoothing = n_smoothing, exploratory_alpha = exploratory_alpha, smoothing_alpha = smoothing_alpha, simulated_annealing = simulated_annealing, n_annealing = n_annealing, annealing_factor = annealing_factor, n_chains = n_chains, n_kernel_iter = n_kernel_iter, target_acceptance = target_acceptance, rw_step = rw_step, rw_init = rw_init, optimization_iter = optimization_iter, optimization_tol = optimization_tol, n_fim_iter = n_fim_iter, n_is_samples = n_is_samples, is_df = is_df, seed = seed, model = model, theta = theta, omega = omega, sigma = sigma, eta = eta, eta_model = eta_model, error = error, covariates = covariates, theta_bounds = theta_bounds, theta_fixed = theta_fixed, covariate_bounds = covariate_bounds, covariate_fixed = covariate_fixed, omega_fixed = omega_fixed, sigma_fixed = sigma_fixed, parameterization = parameterization, dose_parameters = dose_parameters))
+}
+
+#' One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
+#'
+#' @param weights The weights under the reference parameter names (norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight), float32; d_model is read from norm.weight. (required)
+#' @param numeric_mode 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+mamba1_block <- function(weights, ..., numeric_mode = NULL, device = NULL) {
+  .ml_construct_with(.ml_model("Mamba1Block", list(numeric_mode = numeric_mode, device = device)), "load_state_dict", weights)
+}
+
+#' One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+#'
+#' @param weights The weights under the reference parameter names (block_norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, dt_bias, A_log, D, norm.weight, out_proj.weight), float32; d_model (a multiple of 32) is read from block_norm.weight. (required)
+#' @param dt_limit Clamp (lo, hi) applied to dt; None is (0.0, inf). (default NULL)
+#' @param numeric_mode 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+mamba2_block <- function(weights, ..., dt_limit = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_construct_with(.ml_model("Mamba2Block", list(dt_limit = dt_limit, numeric_mode = numeric_mode, device = device)), "load_state_dict", weights)
+}
+
+#' One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+#'
+#' @param weights The weights (block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), float32; d_model (a multiple of 32) is read from block_norm.weight. (required)
+#' @param numeric_mode 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+mamba3_block <- function(weights, ..., numeric_mode = NULL, device = NULL) {
+  .ml_construct_with(.ml_model("Mamba3Block", list(numeric_mode = numeric_mode, device = device)), "load_state_dict", weights)
+}
+
+#' One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
+#'
+#' @param weights float32 weights keyed by the Hugging Face names (input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight, and the optional tensors their options turn on). (required)
+#' @param n_heads Number of attention heads. Required, keyword-only. (required)
+#' @param n_kv_heads Key/value heads (grouped-query attention); None means n_heads. (default NULL)
+#' @param head_dim Head dimension; None means d_model // n_heads. (default NULL)
+#' @param window 0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots. (default 0)
+#' @param rope_theta RoPE base. (default 10000.0)
+#' @param rope_scaling None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n}. (default NULL)
+#' @param rope_dim Rotary dimensions (partial rotary); None means head_dim. (default NULL)
+#' @param max_positions Ceiling on absolute positions. (default 8192)
+#' @param qkv_bias q/k/v projection biases (Qwen2). (default FALSE)
+#' @param o_bias An output projection bias. (default FALSE)
+#' @param norm 'rmsnorm', 'layernorm' or 'rmsnorm_offset' (Gemma's 1 + w). (default "rmsnorm")
+#' @param norm_eps Normalization epsilon. (default 1e-06)
+#' @param norm_bias LayerNorm biases (with norm='layernorm'). (default FALSE)
+#' @param mlp MLP type. (default "swiglu")
+#' @param mlp_bias MLP biases. (default FALSE)
+#' @param qk_norm RMS-normalize queries and keys over head_dim before RoPE (Qwen3). (default FALSE)
+#' @param attn_softcap Tanh softcap of the attention scores (Gemma2). (default NULL)
+#' @param numeric_profile Arithmetic profile. None and 'fp32_v1' are float32. 'fixed15_v1' quantizes the projection weights once to 15-bit fixed point and is inference only. A dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'attn_scores': 'fp32_v1'}. (default NULL)
+#' @param numeric_mode 'identical' or 'fast'; None uses the library's mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object.
+transformer_block <- function(weights, ..., n_heads, n_kv_heads = NULL, head_dim = NULL, window = 0, rope_theta = 10000.0, rope_scaling = NULL, rope_dim = NULL, max_positions = 8192, qkv_bias = FALSE, o_bias = FALSE, norm = "rmsnorm", norm_eps = 1e-06, norm_bias = FALSE, mlp = "swiglu", mlp_bias = FALSE, qk_norm = FALSE, attn_softcap = NULL, numeric_profile = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_construct_with(.ml_model("TransformerBlock", list(n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, window = window, rope_theta = rope_theta, rope_scaling = rope_scaling, rope_dim = rope_dim, max_positions = max_positions, qkv_bias = qkv_bias, o_bias = o_bias, norm = norm, norm_eps = norm_eps, norm_bias = norm_bias, mlp = mlp, mlp_bias = mlp_bias, qk_norm = qk_norm, attn_softcap = attn_softcap, numeric_profile = numeric_profile, numeric_mode = numeric_mode, device = device)), "load_state_dict", weights)
+}
+
+#' Token-by-token decoding on one Mamba1Block and one Mamba1State.
+#'
+#' @param block The block (held by the session). (required)
+#' @param state The state to decode from (held by the session). (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba1_decode_session <- function(block, state) {
+  .ml_model("Mamba1DecodeSession", c(list(block = block, state = state)))
+}
+
+#' Token-by-token decoding on one Mamba2Block and one Mamba2State.
+#'
+#' @param block The block (held by the session). (required)
+#' @param state The state to decode from (held by the session). (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba2_decode_session <- function(block, state) {
+  .ml_model("Mamba2DecodeSession", c(list(block = block, state = state)))
+}
+
+#' Token-by-token decoding on one Mamba3Block and one Mamba3State.
+#'
+#' @param block The block (held by the session). (required)
+#' @param state The state to decode from (held by the session). (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba3_decode_session <- function(block, state) {
+  .ml_model("Mamba3DecodeSession", c(list(block = block, state = state)))
+}
+
+#' Decode session on one TransformerBlock and one TransformerState.
+#'
+#' @param block The block (held by the session). (required)
+#' @param state The state (held by the session). (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+transformer_decode_session <- function(block, state) {
+  .ml_model("TransformerDecodeSession", c(list(block = block, state = state)))
+}
+
+#' Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller.
+#'
+#' @param conv_window (B, d_inner, 4) float32. (required)
+#' @param h (B, d_inner, 16) float32. (required)
+#' @param profile_id The state profile (1: the plain profile every image serves). (default 1)
+#' @param absolute_position Tokens consumed so far. (default 0)
+#' @param affine_boundary The affine profile's piece (profile 2: no image serves it). (default NULL)
+#' @param affine_a The affine profile's piece. (default NULL)
+#' @param affine_b The affine profile's piece. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba1_state <- function(conv_window, h, ..., profile_id = 1, absolute_position = 0, affine_boundary = NULL, affine_a = NULL, affine_b = NULL) {
+  .ml_model("Mamba1State", c(list(conv_window = conv_window, h = h, profile_id = profile_id, absolute_position = absolute_position, affine_boundary = affine_boundary, affine_a = affine_a, affine_b = affine_b), .ml_extra("mamba1_state", 2L, ...)))
+}
+
+#' Recurrent state of a Mamba2Block, owned by the caller.
+#'
+#' @param conv_window (B, CD, 4) float32. (required)
+#' @param h (B, H, 64, 128) float32. (required)
+#' @param buffer_xbc (B, 256, CD) float32. (required)
+#' @param buffer_dtraw (B, 256, H) float32. (required)
+#' @param buffered_tokens Valid rows of the open chunk, in [0, 256). (default 0)
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba2_state <- function(conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens = 0) {
+  .ml_model("Mamba2State", c(list(conv_window = conv_window, h = h, buffer_xbc = buffer_xbc, buffer_dtraw = buffer_dtraw, buffered_tokens = buffered_tokens)))
+}
+
+#' Recurrent state of a Mamba3Block, owned by the caller.
+#'
+#' @param theta (B, H, 32) rotary angles. (required)
+#' @param h (B, H, 64, 128). (required)
+#' @param buffer_qrot (B, 64, H, 128). (required)
+#' @param buffer_krot (B, 64, H, 128). (required)
+#' @param buffer_v (B, 64, H, 64). (required)
+#' @param buffer_dt (B, 64, H). (required)
+#' @param buffer_sig (B, 64, H). (required)
+#' @param buffer_adt (B, 64, H). (required)
+#' @param pending_k (B, H, 128). (required)
+#' @param pending_v (B, H, 64). (required)
+#' @param buffered_tokens Valid buffer rows, in [0, 64]. (default 0)
+#' @param pending True when set_input_states supplied the state. (default FALSE)
+#' @return an unfitted model; `fit()` returns the fitted one.
+mamba3_state <- function(theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens = 0, pending = FALSE) {
+  .ml_model("Mamba3State", c(list(theta = theta, h = h, buffer_qrot = buffer_qrot, buffer_krot = buffer_krot, buffer_v = buffer_v, buffer_dt = buffer_dt, buffer_sig = buffer_sig, buffer_adt = buffer_adt, pending_k = pending_k, pending_v = pending_v, buffered_tokens = buffered_tokens, pending = pending)))
+}
+
+#' KV cache of a TransformerBlock, owned by the caller.
+#'
+#' @param batch_size Number of sequences. (required)
+#' @param n_kv_heads Key/value heads. (required)
+#' @param head_dim Head dimension. (required)
+#' @param max_tokens Maximum total positions per sequence. (required)
+#' @param k_cache Key cache, B * n_kv_heads * capacity * head_dim floats. (required)
+#' @param v_cache Value cache, same size. (required)
+#' @param cached_tokens Positions already held. (default 0)
+#' @param window Sliding-window size; 0 is full causal attention. (default 0)
+#' @return an unfitted model; `fit()` returns the fitted one.
+transformer_state <- function(batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens = 0, window = 0) {
+  .ml_model("TransformerState", c(list(batch_size = batch_size, n_kv_heads = n_kv_heads, head_dim = head_dim, max_tokens = max_tokens, k_cache = k_cache, v_cache = v_cache, cached_tokens = cached_tokens, window = window)))
+}
+
+#' 2-D convolution layer, as PyTorch's nn.Conv2d.
+#'
+#' @param in_channels Channels of the input. (required)
+#' @param out_channels Channels of the output. (required)
+#' @param kernel_size The window: an int or (height, width). (required)
+#' @param stride The step between windows. (default 1)
+#' @param padding An int, a pair, 'same' (stride 1) or 'valid'. (default 0)
+#' @param dilation The spacing between kernel taps. (default 1)
+#' @param groups Independent channel groups; groups == in_channels is a depthwise convolution. (default 1)
+#' @param bias Add a learned bias per output channel. (default TRUE)
+#' @param padding_mode 'zeros', 'reflect', 'replicate' or 'circular'. (default "zeros")
+#' @param random_state Seed of the initial weights; None draws one. (default 0)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+conv2d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Conv2d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' 1-D convolution layer, as PyTorch's nn.Conv1d.
+#'
+#' @param in_channels Channels of the input. (required)
+#' @param out_channels Channels of the output. (required)
+#' @param kernel_size The window length. (required)
+#' @param stride The step between windows. (default 1)
+#' @param padding An int, 'same' or 'valid'. (default 0)
+#' @param dilation The spacing between kernel taps. (default 1)
+#' @param groups Independent channel groups. (default 1)
+#' @param bias Add a learned bias per output channel. (default TRUE)
+#' @param padding_mode 'zeros', 'reflect', 'replicate' or 'circular'. (default "zeros")
+#' @param random_state Seed of the initial weights; None draws one. (default 0)
+#' @param input_shape (C, L) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+conv1d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Conv1d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' 2-D max pooling layer, as PyTorch's nn.MaxPool2d.
+#'
+#' @param kernel_size The window. (required)
+#' @param stride The step between windows; None is kernel_size. (default NULL)
+#' @param padding Implicit padding on both sides. (default 0)
+#' @param dilation The spacing between window taps. (default 1)
+#' @param ceil_mode Round the output size up. (default FALSE)
+#' @param count_include_pad Kept as given (it changes nothing in max pooling). (default TRUE)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+max_pool2d <- function(kernel_size, stride = NULL, padding = 0, dilation = 1, ceil_mode = FALSE, count_include_pad = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("MaxPool2d", c(list(kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, ceil_mode = ceil_mode, count_include_pad = count_include_pad, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
+#'
+#' @param kernel_size The window. (required)
+#' @param stride The step between windows; None is kernel_size. (default NULL)
+#' @param padding Implicit zero padding on both sides. (default 0)
+#' @param ceil_mode Round the output size up. (default FALSE)
+#' @param count_include_pad Count the zero padding in the divisor. (default TRUE)
+#' @param divisor_override Divide every window by this number instead. (default NULL)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+avg_pool2d <- function(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE, count_include_pad = TRUE, divisor_override = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AvgPool2d", c(list(kernel_size = kernel_size, stride = stride, padding = padding, ceil_mode = ceil_mode, count_include_pad = count_include_pad, divisor_override = divisor_override, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
+#'
+#' @param kernel_size The window length. (required)
+#' @param stride The step between windows; None is kernel_size. (default NULL)
+#' @param padding Implicit padding on both ends. (default 0)
+#' @param dilation The spacing between window taps. (default 1)
+#' @param ceil_mode Round the output size up. (default FALSE)
+#' @param input_shape (C, 1, L) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+max_pool1d <- function(kernel_size, stride = NULL, padding = 0, dilation = 1, ceil_mode = FALSE, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("MaxPool1d", c(list(kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, ceil_mode = ceil_mode, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
+#'
+#' @param kernel_size The window length. (required)
+#' @param stride The step between windows; None is kernel_size. (default NULL)
+#' @param padding Implicit zero padding on both ends. (default 0)
+#' @param ceil_mode Round the output size up. (default FALSE)
+#' @param count_include_pad Count the zero padding in the divisor. (default TRUE)
+#' @param input_shape (C, 1, L) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+avg_pool1d <- function(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE, count_include_pad = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AvgPool1d", c(list(kernel_size = kernel_size, stride = stride, padding = padding, ceil_mode = ceil_mode, count_include_pad = count_include_pad, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Batch normalization layer, as PyTorch's nn.BatchNorm2d.
+#'
+#' @param num_features Channels. (required)
+#' @param eps Added to the variance inside the square root. (default 1e-05)
+#' @param momentum Weight of the batch in the running statistics; None is the cumulative average. (default 0.1)
+#' @param affine Learn a scale and a shift per channel. (default TRUE)
+#' @param track_running_stats Keep running statistics for eval mode. (default TRUE)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+batch_norm2d <- function(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE, track_running_stats = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("BatchNorm2d", c(list(num_features = num_features, eps = eps, momentum = momentum, affine = affine, track_running_stats = track_running_stats, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Batch normalization layer, as PyTorch's nn.BatchNorm1d.
+#'
+#' @param num_features Channels. (required)
+#' @param eps Added to the variance inside the square root. (default 1e-05)
+#' @param momentum Weight of the batch in the running statistics; None is the cumulative average. (default 0.1)
+#' @param affine Learn a scale and a shift per channel. (default TRUE)
+#' @param track_running_stats Keep running statistics for eval mode. (default TRUE)
+#' @param input_shape (C, L) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+batch_norm1d <- function(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE, track_running_stats = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("BatchNorm1d", c(list(num_features = num_features, eps = eps, momentum = momentum, affine = affine, track_running_stats = track_running_stats, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Channel dropout layer, as PyTorch's nn.Dropout2d.
+#'
+#' @param p Probability that a channel is zeroed. (default 0.5)
+#' @param random_state Seed of the counter-based mask stream; None is 0. (default 0)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+dropout2d <- function(p = 0.5, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Dropout2d", c(list(p = p, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d.
+#'
+#' @param output_size Height and width of the output. (default 1)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+adaptive_avg_pool2d <- function(output_size = 1, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AdaptiveAvgPool2d", c(list(output_size = output_size, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.
+#'
+#' @param output_size Height and width of the output. (default 1)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+adaptive_max_pool2d <- function(output_size = 1, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("AdaptiveMaxPool2d", c(list(output_size = output_size, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' ResNet basic block, as torchvision's models.resnet.BasicBlock.
+#'
+#' @param inplanes Channels of the input. (required)
+#' @param planes Channels of the output. (required)
+#' @param stride Stride of the first convolution. (default 1)
+#' @param downsample Use the 1 x 1 convolution on the shortcut; None decides from the shapes. (default NULL)
+#' @param random_state Seed of the initial weights. (default 0)
+#' @param input_shape (C, H, W) of the rows transform takes. (default NULL)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+basic_block <- function(inplanes, planes, stride = 1, downsample = NULL, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("BasicBlock", c(list(inplanes = inplanes, planes = planes, stride = stride, downsample = downsample, random_state = random_state, input_shape = input_shape, numeric_mode = numeric_mode, device = device)))
+}
+
+#' Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
+#'
+#' @param seed Seed in [0, 2**64); a seed of 2**63 or more is given as its decimal text (a C int is an int64). (required)
+#' @param numeric_mode Numeric mode: None or this library's own. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the draws run: None on this library's device; every device returns the same values. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+generator <- function(seed, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("Generator", c(list(seed = seed, numeric_mode = numeric_mode, device = device), .ml_extra("generator", 2L, ...)))
+}
+
+#' Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
+#'
+#' @param in_channels Features per input node. (required)
+#' @param out_channels Features per output node. (required)
+#' @param improved Self loops of weight 2 (A + 2I). (default FALSE)
+#' @param add_self_loops Add the remaining self loops before normalizing. (default TRUE)
+#' @param normalize Apply the symmetric normalization. (default TRUE)
+#' @param bias Add a learned bias. (default TRUE)
+#' @param random_state Seed of the Glorot-uniform weight; None draws one from the OS. (default 0)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param cached Reuse the graph whenever the same edge arrays are passed, without reading their contents. (default FALSE)
+#' @param device Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+gcn_conv <- function(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL) {
+  .ml_model("GCNConv", c(list(in_channels = in_channels, out_channels = out_channels, improved = improved, add_self_loops = add_self_loops, normalize = normalize, bias = bias, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device)))
+}
+
+#' GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).
+#'
+#' @param in_channels Features per input node. (required)
+#' @param out_channels Features per output node. (required)
+#' @param aggr 'mean', 'sum', 'add' or 'max'. (default "mean")
+#' @param normalize L2-normalize every output row. (default FALSE)
+#' @param root_weight Add lin_r(x_i). (default TRUE)
+#' @param bias lin_l has a learned bias. (default TRUE)
+#' @param project Project the source features through relu(lin(x)) first. (default FALSE)
+#' @param random_state Seed of the weights; None draws one from the OS. (default 0)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param cached Reuse the graph whenever the same edge array is passed, without reading its contents. (default FALSE)
+#' @param device Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+sage_conv <- function(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE, bias = TRUE, project = FALSE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL) {
+  .ml_model("SAGEConv", c(list(in_channels = in_channels, out_channels = out_channels, aggr = aggr, normalize = normalize, root_weight = root_weight, bias = bias, project = project, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device)))
+}
+
+#' Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.
+#'
+#' @param hidden_size Model dimension D. (required)
+#' @param intermediate_size Expert hidden dimension F. (required)
+#' @param num_experts Number of experts E. (default 8)
+#' @param top_k Experts per token; 1 <= top_k <= num_experts. (default 2)
+#' @param norm_topk_prob Renormalize the kept routing probabilities. (default TRUE)
+#' @param hidden_act Expert activation; only 'silu'. (default "silu")
+#' @param random_state Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS. (default 0)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+mo_e_block <- function(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk_prob = TRUE, hidden_act = "silu", random_state = 0, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("MoEBlock", c(list(hidden_size = hidden_size, intermediate_size = intermediate_size, num_experts = num_experts, top_k = top_k, norm_topk_prob = norm_topk_prob, hidden_act = hidden_act, random_state = random_state, numeric_mode = numeric_mode, device = device), .ml_extra("mo_e_block", 8L, ...)))
+}
+
+#' Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.
+#'
+#' @param num_embeddings Number of rows V; at least 1. (required)
+#' @param embedding_dim Row width d; at least 1. (required)
+#' @param padding_idx Row whose gradient is always zero; within [-V, V). (default NULL)
+#' @param max_norm Only None. (default NULL)
+#' @param norm_type Only 2.0. (default 2.0)
+#' @param scale_grad_by_freq Only False. (default FALSE)
+#' @param sparse Only False (the gradient is the dense (V, d) array). (default FALSE)
+#' @param weight The table (num_embeddings, embedding_dim), required; copied to float32. (default NULL)
+#' @param plan How the backward groups the positions of each row; both plans give the same bits. (default "auto")
+#' @param numeric_mode Numeric mode. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+embedding <- function(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL, norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, weight = NULL, plan = "auto", ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("Embedding", c(list(num_embeddings = num_embeddings, embedding_dim = embedding_dim, padding_idx = padding_idx, max_norm = max_norm, norm_type = norm_type, scale_grad_by_freq = scale_grad_by_freq, sparse = sparse, weight = weight, plan = plan, numeric_mode = numeric_mode, device = device), .ml_extra("embedding", 9L, ...)))
+}
+
+#' Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained.
+#'
+#' @param embeddings The (V, d) table; copied to float32. (required)
+#' @param padding_idx Row whose gradient is always zero; within [-V, V). (default NULL)
+#' @param max_norm Only None. (default NULL)
+#' @param norm_type Only 2.0. (default 2.0)
+#' @param scale_grad_by_freq Only False. (default FALSE)
+#' @param sparse Only False. (default FALSE)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param plan The backward's plan. (default "auto")
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return the object (a Embedding).
+embedding_from_pretrained <- function(embeddings, padding_idx = NULL, max_norm = NULL, norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, numeric_mode = NULL, plan = "auto", device = NULL) {
+  .ml_construct_named("Embedding.from_pretrained", "Embedding", list(embeddings = embeddings, padding_idx = padding_idx, max_norm = max_norm, norm_type = norm_type, scale_grad_by_freq = scale_grad_by_freq, sparse = sparse, numeric_mode = numeric_mode, plan = plan, device = device))
+}
+
+#' A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.
+#'
+#' @param in_channels Channels of the input, checked against the layer's input when added. (required)
+#' @param out_channels Channels of the output. (required)
+#' @param kernel_size The window: an integer or (depth, height, width). (required)
+#' @param stride The step between windows. (default 1)
+#' @param padding An integer, a triple, 'valid' or 'same'. (default 0)
+#' @param dilation The spacing between kernel taps. (default 1)
+#' @param groups Channel groups. (default 1)
+#' @param bias Add a learned bias per output channel. (default TRUE)
+#' @param padding_mode 'zeros' (the other padding modes are refused). (default "zeros")
+#' @return an unfitted model; `fit()` returns the fitted one.
+conv3d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros") {
+  .ml_model("Conv3d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode)))
+}
+
+#' A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d.
+#'
+#' @param in_channels Channels of the input, checked against the layer's input when added. (required)
+#' @param out_channels Channels of the output. (required)
+#' @param kernel_size The square window. (required)
+#' @param stride The step between the input positions in the output. (default 1)
+#' @param padding Positions removed at both ends of each output axis. (default 0)
+#' @param output_padding Positions added at the end of each output axis, smaller than the stride. (default 0)
+#' @param groups Channel groups; divides out_channels. (default 1)
+#' @param bias Add a learned bias per output channel. (default TRUE)
+#' @param dilation The spacing between kernel taps. (default 1)
+#' @param padding_mode 'zeros'. (default "zeros")
+#' @return an unfitted model; `fit()` returns the fitted one.
+conv_transpose2d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, output_padding = 0, groups = 1, bias = TRUE, dilation = 1, padding_mode = "zeros") {
+  .ml_model("ConvTranspose2d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, output_padding = output_padding, groups = groups, bias = bias, dilation = dilation, padding_mode = padding_mode)))
+}
+
+#' A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d.
+#'
+#' @param in_channels Channels of the input, checked against the layer's input when added. (required)
+#' @param out_channels Channels of the output. (required)
+#' @param kernel_size The window: an integer or a triple. (required)
+#' @param stride The step between the input positions in the output. (default 1)
+#' @param padding Positions removed at both ends of each output axis. (default 0)
+#' @param output_padding Positions added at the end of each output axis, smaller than the stride (at most 127). (default 0)
+#' @param groups Channel groups; divides out_channels. (default 1)
+#' @param bias Add a learned bias per output channel. (default TRUE)
+#' @param dilation The spacing between kernel taps (at most 127). (default 1)
+#' @param padding_mode 'zeros'. (default "zeros")
+#' @return an unfitted model; `fit()` returns the fitted one.
+conv_transpose3d <- function(in_channels, out_channels, kernel_size, stride = 1, padding = 0, output_padding = 0, groups = 1, bias = TRUE, dilation = 1, padding_mode = "zeros") {
+  .ml_model("ConvTranspose3d", c(list(in_channels = in_channels, out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, output_padding = output_padding, groups = groups, bias = bias, dilation = dilation, padding_mode = padding_mode)))
+}
+
+#' An upsampling layer for Sequential.add, as PyTorch's nn.Upsample.
+#'
+#' @param size The output size of each spatial axis. (default NULL)
+#' @param scale_factor The factor of every spatial axis; give either size or scale_factor. (default NULL)
+#' @param mode 'nearest', 'linear', 'bilinear' or 'trilinear'. (default "nearest")
+#' @param align_corners With a linear mode: align the corner positions. (default NULL)
+#' @param recompute_scale_factor None or False: the scale of each axis is 1 / scale_factor. (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+upsample <- function(size = NULL, scale_factor = NULL, mode = "nearest", align_corners = NULL, recompute_scale_factor = NULL) {
+  .ml_model("Upsample", c(list(size = size, scale_factor = scale_factor, mode = mode, align_corners = align_corners, recompute_scale_factor = recompute_scale_factor)))
+}
+
+#' FourCastNet's adaptive Fourier neural operator block for Sequential.add.
+#'
+#' @param hidden_size Channels of the input (its last axis). (required)
+#' @param num_blocks Diagonal blocks of the MLP; divides hidden_size. (default 8)
+#' @param sparsity_threshold The soft shrinkage threshold. (default 0.01)
+#' @param hard_thresholding_fraction The fraction of frequency modes kept, in [0, 1]. (default 1)
+#' @param hidden_size_factor The MLP's hidden width per block, as a multiple of the block size. (default 1)
+#' @return an unfitted model; `fit()` returns the fitted one.
+afno2_d <- function(hidden_size, num_blocks = 8, sparsity_threshold = 0.01, hard_thresholding_fraction = 1, hidden_size_factor = 1) {
+  .ml_model("AFNO2D", c(list(hidden_size = hidden_size, num_blocks = num_blocks, sparsity_threshold = sparsity_threshold, hard_thresholding_fraction = hard_thresholding_fraction, hidden_size_factor = hidden_size_factor)))
+}
+
+#' Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+#'
+#' @param params float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group. (required)
+#' @param lr Learning rate. (default 0.001)
+#' @param momentum Momentum factor. (default 0.0)
+#' @param dampening Dampening of the momentum. (default 0.0)
+#' @param weight_decay L2 penalty, added to the gradient. (default 0.0)
+#' @param nesterov Nesterov momentum; needs momentum > 0 and dampening == 0. (default FALSE)
+#' @param lr_schedule ConstantLR, WarmupLinearLR or WarmupCosineLR (any built-in schedule); sets lr before every step. Read once here. (default NULL)
+#' @param accumulation_steps Microbatches combined by step_accumulated; a power of two >= 1. (default 1)
+#' @param maximize Maximize the objective (the gradient's sign flipped inside the step). (default FALSE)
+#' @param resident Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. (default NULL)
+#' @param numeric_mode Numeric mode: None or this library's own. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sgd <- function(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0, nesterov = FALSE, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("SGD", c(list(params = params, lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), .ml_extra("sgd", 10L, ...)))
+}
+
+#' Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+#'
+#' @param params float32 parameter arrays, updated in place; or parameter groups. (required)
+#' @param lr Learning rate. (default 0.001)
+#' @param betas Decay rates of the moments, each in [0, 1). (default c(0.9, 0.999))
+#' @param eps Added to sqrt(v). (default 1e-08)
+#' @param weight_decay L2 penalty, added to the gradient. (default 0.0)
+#' @param lr_schedule A built-in schedule; sets lr before every step. (default NULL)
+#' @param accumulation_steps A power of two >= 1. (default 1)
+#' @param maximize Maximize the objective. (default FALSE)
+#' @param resident Keep the state on the device (None or True). (default NULL)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+adam <- function(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("Adam", c(list(params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), .ml_extra("adam", 9L, ...)))
+}
+
+#' AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+#'
+#' @param params float32 parameter arrays, updated in place; or parameter groups. (required)
+#' @param lr Learning rate. (default 0.001)
+#' @param betas Decay rates of the moments, each in [0, 1). (default c(0.9, 0.999))
+#' @param eps Added to sqrt(v). (default 1e-08)
+#' @param weight_decay L2 penalty, added to the gradient. (default 0.01)
+#' @param lr_schedule A built-in schedule; sets lr before every step. (default NULL)
+#' @param accumulation_steps A power of two >= 1. (default 1)
+#' @param maximize Maximize the objective. (default FALSE)
+#' @param resident Keep the state on the device (None or True). (default NULL)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+adam_w <- function(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("AdamW", c(list(params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), .ml_extra("adam_w", 9L, ...)))
+}
+
+#' RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.01)
+#' @param alpha Smoothing constant. (default 0.99)
+#' @param eps Term added to the denominator. (default 1e-08)
+#' @param weight_decay L2 penalty. (default 0.0)
+#' @param momentum Momentum factor. (default 0.0)
+#' @param centered Normalize by the estimated gradient variance. (default FALSE)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+rm_sprop <- function(params, lr = 0.01, alpha = 0.99, eps = 1e-08, weight_decay = 0.0, momentum = 0.0, centered = FALSE, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("RMSprop", c(list(params = params, lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), .ml_extra("rm_sprop", 8L, ...)))
+}
+
+#' Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.01)
+#' @param lr_decay Learning-rate decay per step. (default 0.0)
+#' @param weight_decay L2 penalty. (default 0.0)
+#' @param initial_accumulator_value Starting value of the squared-gradient sum. (default 0.0)
+#' @param eps Term added to the denominator. (default 1e-10)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+adagrad <- function(params, lr = 0.01, lr_decay = 0.0, weight_decay = 0.0, initial_accumulator_value = 0.0, eps = 1e-10, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("Adagrad", c(list(params = params, lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), .ml_extra("adagrad", 7L, ...)))
+}
+
+#' Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.0001)
+#' @param betas Interpolation factor and momentum decay. (default c(0.9, 0.99))
+#' @param weight_decay Decoupled weight decay. (default 0.0)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lion <- function(params, lr = 0.0001, betas = c(0.9, 0.99), weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("Lion", c(list(params = params, lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), .ml_extra("lion", 5L, ...)))
+}
+
+#' Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+#'
+#' @param params float32 parameter arrays of one or two dimensions, updated in place. (required)
+#' @param lr Learning rate. (default 0.01)
+#' @param beta2_decay Decay of the second moment; <= 0. (default -0.8)
+#' @param eps (eps0 or None, eps1). (default NULL)
+#' @param d Clipping threshold of the update's RMS; >= 1. (default 1.0)
+#' @param weight_decay Decoupled weight decay; >= 0. (default 0.0)
+#' @param maximize Ascend the gradient. (default FALSE)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+adafactor <- function(params, lr = 0.01, beta2_decay = -0.8, eps = NULL, d = 1.0, weight_decay = 0.0, maximize = FALSE, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("Adafactor", c(list(params = params, lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), .ml_extra("adafactor", 8L, ...)))
+}
+
+#' LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.001)
+#' @param bias_correction Adam's bias correction. (default TRUE)
+#' @param betas Moment decays, each in [0, 1). (default c(0.9, 0.999))
+#' @param eps Term added to the denominator. (default 1e-06)
+#' @param weight_decay Weight decay. (default 0.01)
+#' @param grad_averaging Average the gradient into the first moment. (default TRUE)
+#' @param max_grad_norm Clip the global gradient norm to this value; None does not clip. (default 1.0)
+#' @param trust_clip Cap the trust ratio at 1. (default FALSE)
+#' @param always_adapt Apply the trust ratio also without weight decay. (default FALSE)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+lamb <- function(params, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06, weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE, always_adapt = FALSE, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("LAMB", c(list(params = params, lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), .ml_extra("lamb", 11L, ...)))
+}
+
+#' Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.002)
+#' @param betas Each in [0, 1). (default c(0.9, 0.999))
+#' @param eps Term added to the norm. (default 1e-08)
+#' @param weight_decay L2 penalty. (default 0.0)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+adamax <- function(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("Adamax", c(list(params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), .ml_extra("adamax", 6L, ...)))
+}
+
+#' NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+#'
+#' @param params float32 parameter arrays, updated in place. (required)
+#' @param lr Learning rate. (default 0.002)
+#' @param betas Moment decays. (default c(0.9, 0.999))
+#' @param eps Term added to the denominator. (default 1e-08)
+#' @param weight_decay Weight decay. (default 0.0)
+#' @param momentum_decay Momentum schedule decay; >= 0. (default 0.004)
+#' @param decoupled_weight_decay Decoupled (AdamW-style) weight decay. (default FALSE)
+#' @param numeric_mode Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+n_adam <- function(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, momentum_decay = 0.004, decoupled_weight_decay = FALSE, numeric_mode = NULL, ..., device = NULL) {
+  .ml_model("NAdam", c(list(params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), .ml_extra("n_adam", 8L, ...)))
+}
+
+#' One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
+#'
+#' @param params The group's parameters. (default NULL)
+#' @param layers Sequential: the layers whose parameters form the group. (default NULL)
+#' @param lr The group's learning rate. (default NULL)
+#' @param weight_decay The group's weight decay. (default NULL)
+#' @param momentum The group's momentum. (default NULL)
+#' @param dampening The group's dampening. (default NULL)
+#' @param nesterov The group's Nesterov flag. (default NULL)
+#' @param betas The group's betas. (default NULL)
+#' @param beta1 Session / Sequential spelling of betas[0]. (default NULL)
+#' @param beta2 Session / Sequential spelling of betas[1]. (default NULL)
+#' @param eps The group's eps. (default NULL)
+#' @param alpha rmsprop: the group's alpha. (default NULL)
+#' @param centered rmsprop: the group's centered flag. (default NULL)
+#' @param lr_decay adagrad: the group's lr_decay. (default NULL)
+#' @param initial_accumulator_value adagrad: the group's initial accumulator. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+param_group <- function(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL, momentum = NULL, dampening = NULL, nesterov = NULL, betas = NULL, beta1 = NULL, beta2 = NULL, eps = NULL, alpha = NULL, centered = NULL, lr_decay = NULL, initial_accumulator_value = NULL) {
+  .ml_model("ParamGroup", c(list(params = params, layers = layers, lr = lr, weight_decay = weight_decay, momentum = momentum, dampening = dampening, nesterov = nesterov, betas = betas, beta1 = beta1, beta2 = beta2, eps = eps, alpha = alpha, centered = centered, lr_decay = lr_decay, initial_accumulator_value = initial_accumulator_value), .ml_extra("param_group", 0L, ...)))
+}
+
+#' The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.
+#'
+#' @param base_lr Rate of steps 1 .. step_size; finite and >= 0. (required)
+#' @param step_size Steps between decays; >= 1. (required)
+#' @param gamma Decay factor; finite and >= 0. (default 0.1)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+step_lr <- function(base_lr, step_size, gamma = 0.1, ..., device = NULL) {
+  .ml_model("StepLR", c(list(base_lr = base_lr, step_size = step_size, gamma = gamma, device = device), .ml_extra("step_lr", 3L, ...)))
+}
+
+#' The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.
+#'
+#' @param base_lr Rate of step 1; finite and >= 0. (required)
+#' @param gamma Decay per step; finite and >= 0. (required)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+exponential_lr <- function(base_lr, gamma, ..., device = NULL) {
+  .ml_model("ExponentialLR", c(list(base_lr = base_lr, gamma = gamma, device = device), .ml_extra("exponential_lr", 2L, ...)))
+}
+
+#' The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
+#'
+#' @param max_lr Peak rate. (required)
+#' @param total_steps Steps of the cycle; >= 1. (required)
+#' @param pct_start Fraction of the cycle spent rising; in [0, 1]. (default 0.3)
+#' @param anneal_strategy 'cos' or 'linear'. (default "cos")
+#' @param div_factor Initial rate = max_lr / div_factor; nonzero. (default 25.0)
+#' @param final_div_factor Final rate = initial / final_div_factor; nonzero. (default 10000.0)
+#' @param three_phase Kept as given (the rates are the two-phase cycle's, as Python's). (default FALSE)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+one_cycle_lr <- function(max_lr, total_steps, pct_start = 0.3, anneal_strategy = "cos", div_factor = 25.0, final_div_factor = 10000.0, three_phase = FALSE, ..., device = NULL) {
+  .ml_model("OneCycleLR", c(list(max_lr = max_lr, total_steps = total_steps, pct_start = pct_start, anneal_strategy = anneal_strategy, div_factor = div_factor, final_div_factor = final_div_factor, three_phase = three_phase, device = device), .ml_extra("one_cycle_lr", 7L, ...)))
+}
+
+#' peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
+#'
+#' @param peak_lr The rate after warmup; finite and >= 0. (required)
+#' @param warmup_steps Warmup steps; >= 0. (default 0)
+#' @param total_steps Accepted and not used (as Python's ConstantLR). (default NULL)
+#' @param min_lr Accepted and not used (as Python's ConstantLR). (default 0.0)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+constant_lr <- function(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., device = NULL) {
+  .ml_model("ConstantLR", c(list(peak_lr = peak_lr, warmup_steps = warmup_steps, total_steps = total_steps, min_lr = min_lr, device = device), .ml_extra("constant_lr", 4L, ...)))
+}
+
+#' A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+#'
+#' @param peak_lr The peak rate; finite and >= 0. (required)
+#' @param warmup_steps Warmup steps; >= 0. (default 0)
+#' @param total_steps Last step of the decay (>= max(1, warmup_steps)), or None. (default NULL)
+#' @param min_lr The rate the decay ends at; finite and >= 0. (default 0.0)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+warmup_linear_lr <- function(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., device = NULL) {
+  .ml_model("WarmupLinearLR", c(list(peak_lr = peak_lr, warmup_steps = warmup_steps, total_steps = total_steps, min_lr = min_lr, device = device), .ml_extra("warmup_linear_lr", 4L, ...)))
+}
+
+#' A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+#'
+#' @param peak_lr The peak rate; finite and >= 0. (required)
+#' @param warmup_steps Warmup steps; >= 0. (default 0)
+#' @param total_steps Last step of the decay (>= max(1, warmup_steps)), or None. (default NULL)
+#' @param min_lr The rate the decay ends at; finite and >= 0. (default 0.0)
+#' @param device Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+warmup_cosine_lr <- function(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., device = NULL) {
+  .ml_model("WarmupCosineLR", c(list(peak_lr = peak_lr, warmup_steps = warmup_steps, total_steps = total_steps, min_lr = min_lr, device = device), .ml_extra("warmup_cosine_lr", 4L, ...)))
+}
+
+#' The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.
+#'
+#' @param cfg A dict as config() returns it. (required)
+#' @return the object (a ConstantLR).
+constant_lr_from_config <- function(cfg) {
+  .ml_construct_named("ConstantLR.from_config", "ConstantLR", list(cfg = cfg))
+}
+
+#' The schedule config() describes (the class its 'kind' names).
+#'
+#' @param cfg A dict as config() returns it. (required)
+#' @return the object (a WarmupLinearLR).
+warmup_linear_lr_from_config <- function(cfg) {
+  .ml_construct_named("WarmupLinearLR.from_config", "WarmupLinearLR", list(cfg = cfg))
+}
+
+#' The schedule config() describes (the class its 'kind' names).
+#'
+#' @param cfg A dict as config() returns it. (required)
+#' @return the object (a WarmupCosineLR).
+warmup_cosine_lr_from_config <- function(cfg) {
+  .ml_construct_named("WarmupCosineLR.from_config", "WarmupCosineLR", list(cfg = cfg))
+}
+
+#' scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
+#'
+#' @param n_hidden Nodes in each hidden layer. (default 128)
+#' @param n_latent Dimensionality of the latent space. (default 10)
+#' @param n_layers Hidden layers in the encoder and the decoder. (default 1)
+#' @param dropout_rate Dropout rate of the encoder's layers, in [0, 1) (checked by the model: 'SCVI: dropout_rate must be in [0, 1)'). (default 0.1)
+#' @param dispersion Inverse dispersion per gene, gene and batch, gene and label, or gene and cell. (default "gene")
+#' @param gene_likelihood The count distribution. (default "zinb")
+#' @param latent_distribution A normal latent space, or a logistic normal one. (default "normal")
+#' @param use_observed_lib_size Use each cell's observed log total count as its library size. (default TRUE)
+#' @param encode_covariates Give the batch to the encoder as well as the decoder. (default FALSE)
+#' @param deeply_inject_covariates Give the batch to every hidden layer, not only the first. (default TRUE)
+#' @param use_batch_norm Where batch normalization is used. (default "both")
+#' @param use_layer_norm Where layer normalization is used. (default "none")
+#' @param max_epochs Training epochs; None is min(round(20000 / n_cells * 400), 400). (default NULL)
+#' @param batch_size Cells per minibatch. (default 128)
+#' @param train_size Fraction of the cells used for training (None: 0.9). (default NULL)
+#' @param validation_size Fraction of the cells used for validation; None holds out every cell not trained on. (default NULL)
+#' @param shuffle_set_split Draw the training and validation cells at random rather than in order. (default TRUE)
+#' @param early_stopping Stop when the validation ELBO stops improving. (default FALSE)
+#' @param early_stopping_patience Epochs without improvement before stopping. (default 45)
+#' @param early_stopping_min_delta The improvement that counts. (default 0.0)
+#' @param check_val_every_n_epoch Evaluate the validation ELBO every this many epochs. (default NULL)
+#' @param lr Adam's learning rate. (default 0.001)
+#' @param weight_decay Adam's (L2) weight decay. (default 1e-06)
+#' @param eps Adam's epsilon. (default 0.01)
+#' @param n_epochs_kl_warmup Epochs over which the KL weight rises linearly. (default 400)
+#' @param n_steps_kl_warmup Minibatch steps of the warm-up, used when n_epochs_kl_warmup is None or 0. (default NULL)
+#' @param max_kl_weight The KL weight after the warm-up. (default 1.0)
+#' @param min_kl_weight The KL weight at the start of the warm-up. (default 0.0)
+#' @param warm_start Continue from the fitted parameters on the next fit. (default FALSE)
+#' @param random_state Seed of the initialization, the split, the dropout masks and the samples. (default 0)
+#' @param device None runs on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+scvi <- function(n_hidden = 128, n_latent = 10, n_layers = 1, dropout_rate = 0.1, dispersion = "gene", gene_likelihood = "zinb", latent_distribution = "normal", use_observed_lib_size = TRUE, encode_covariates = FALSE, deeply_inject_covariates = TRUE, use_batch_norm = "both", use_layer_norm = "none", max_epochs = NULL, batch_size = 128, train_size = NULL, validation_size = NULL, shuffle_set_split = TRUE, early_stopping = FALSE, early_stopping_patience = 45, early_stopping_min_delta = 0.0, check_val_every_n_epoch = NULL, lr = 0.001, weight_decay = 1e-06, eps = 0.01, n_epochs_kl_warmup = 400, n_steps_kl_warmup = NULL, max_kl_weight = 1.0, min_kl_weight = 0.0, warm_start = FALSE, random_state = 0, device = NULL) {
+  .ml_model("SCVI", c(list(n_hidden = n_hidden, n_latent = n_latent, n_layers = n_layers, dropout_rate = dropout_rate, dispersion = dispersion, gene_likelihood = gene_likelihood, latent_distribution = latent_distribution, use_observed_lib_size = use_observed_lib_size, encode_covariates = encode_covariates, deeply_inject_covariates = deeply_inject_covariates, use_batch_norm = use_batch_norm, use_layer_norm = use_layer_norm, max_epochs = max_epochs, batch_size = batch_size, train_size = train_size, validation_size = validation_size, shuffle_set_split = shuffle_set_split, early_stopping = early_stopping, early_stopping_patience = early_stopping_patience, early_stopping_min_delta = early_stopping_min_delta, check_val_every_n_epoch = check_val_every_n_epoch, lr = lr, weight_decay = weight_decay, eps = eps, n_epochs_kl_warmup = n_epochs_kl_warmup, n_steps_kl_warmup = n_steps_kl_warmup, max_kl_weight = max_kl_weight, min_kl_weight = min_kl_weight, warm_start = warm_start, random_state = random_state, device = device)))
+}
+
+#' Load a model written by SCVI.save, as scvi-tools' SCVI.load.
+#'
+#' @param dir_path The directory save wrote. (required)
+#' @param adata Must be None. (default NULL)
+#' @param prefix The prefix given to save. (default NULL)
+#' @param device None runs on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a SCVI).
+scvi_load <- function(dir_path, adata = NULL, ..., prefix = NULL, device = NULL) {
+  .ml_construct_named("SCVI.load", "SCVI", list(dir_path = dir_path, adata = adata, prefix = prefix, device = device))
+}
+
+#' A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
+#'
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param input_shape The shape of one sample, for example (channels, height, width); None takes it from X at fit. (default NULL)
+#' @param device None runs on this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+sequential <- function(numeric_mode = NULL, ..., input_shape = NULL, device = NULL) {
+  .ml_model("Sequential", c(list(numeric_mode = numeric_mode, input_shape = input_shape, device = device), .ml_extra("sequential", 1L, ...)))
+}
+
+#' Load a model saved with save_checkpoint or export.
+#'
+#' @param path A file written by save_checkpoint or export. (required)
+#' @param numeric_mode Numeric mode of the loaded model. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Device of the loaded model. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return the object (a Sequential).
+sequential_from_checkpoint <- function(path, numeric_mode = NULL, device = NULL) {
+  .ml_construct_named("Sequential.from_checkpoint", "Sequential", list(path = path, numeric_mode = numeric_mode, device = device))
+}
+
+#' Load a model saved with export (or save_checkpoint); the same as from_checkpoint.
+#'
+#' @param path A file written by export or save_checkpoint. (required)
+#' @param numeric_mode Numeric mode of the loaded model. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Device of the loaded model. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return the object (a Sequential).
+sequential_load <- function(path, numeric_mode = NULL, device = NULL) {
+  .ml_construct_named("Sequential.load", "Sequential", list(path = path, numeric_mode = numeric_mode, device = device))
+}
+
+#' Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential.
+#'
+#' @param in_channels Channels of each input image. (required)
+#' @param out_channels Classes (output channels) at every pixel. (required)
+#' @param size Height and width of the images, multiples of 2**depth; a (depth, height, width) triple builds the 3-D U-Net. (required)
+#' @param depth Number of poolings (and of upsamplings). (default 4)
+#' @param base_channels Channels of the first level; level l has base_channels * 2**l. (default 64)
+#' @param upsampling 'transposed', 'bilinear' (2-D) or 'trilinear' (3-D). (default "transposed")
+#' @param norm 'batch', 'group', 'instance' or None after each 3 x 3 convolution. (default "batch")
+#' @param num_groups Groups of norm='group'; divides base_channels. (default 8)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Device of the model, as for Sequential. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a Sequential).
+sequential_UNet <- function(in_channels, out_channels, size, ..., depth = 4, base_channels = 64, upsampling = "transposed", norm = "batch", num_groups = 8, numeric_mode = NULL, device = NULL) {
+  .ml_construct_named("UNet", "Sequential", list(in_channels = in_channels, out_channels = out_channels, size = size, depth = depth, base_channels = base_channels, upsampling = upsampling, norm = norm, num_groups = num_groups, numeric_mode = numeric_mode, device = device))
+}
+
+#' Build a decoder language model as a compiled Sequential.
+#'
+#' @param config The model's dimensions (a LanguageModelConfig); None uses LanguageModelConfig's defaults. (default NULL)
+#' @param parameters Initial weights by registry name, or one flat registry vector; None draws them at the first fit. (default NULL)
+#' @param lr AdamW's learning rate. (default 0.001)
+#' @param betas AdamW's (beta1, beta2). (default c(0.9, 0.999))
+#' @param eps AdamW's epsilon. (default 1e-08)
+#' @param weight_decay AdamW's weight decay. (default 0.01)
+#' @param numeric_mode Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Device of the model, as for Sequential. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ignore_index The target id that adds nothing to the token loss; None ignores no token. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a Sequential).
+sequential_LanguageModel <- function(config = NULL, ..., parameters = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, numeric_mode = NULL, device = NULL, ignore_index = NULL) {
+  .ml_construct_named("LanguageModel", "Sequential", list(config = config, parameters = parameters, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, ignore_index = ignore_index))
+}
+
+#' Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
+#'
+#' @param record Record each operation so backward can differentiate the composition. (default FALSE)
+#' @param numeric_mode Numeric mode: None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
+#' @param device Where the session runs: None on this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @return an unfitted model; `fit()` returns the fitted one.
+session <- function(record = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("Session", c(list(record = record, numeric_mode = numeric_mode, device = device)))
+}
+
+#' A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+program <- function() {
+  .ml_model("Program", c(list()))
+}
+
+#' A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+imported_program <- function() {
+  .ml_model("ImportedProgram", c(list()))
+}
+
+#' The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+graph_ir <- function() {
+  .ml_model("GraphIR", c(list()))
+}
+
+#' Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+distributed_program <- function() {
+  .ml_model("DistributedProgram", c(list()))
+}
+
+#' A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+partitioned_program <- function() {
+  .ml_model("PartitionedProgram", c(list()))
+}
+
+#' Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
+#'
+#' @param path The directory of batch shards. (required)
+#' @param batch_size Records per batch. (required)
+#' @param inputs The source fields each program input reads, in capture order (a TEXTS value through C). (default NULL)
+#' @param target 'targets' to train against the shards' targets, or None. (default NULL)
+#' @param shuffle Shuffle the batch order each epoch. (default TRUE)
+#' @param seed Seed of the batch order. (default 0)
+#' @param bucket_batches Batches per length bucket window. (default 1)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+batch_source <- function(path, batch_size, ..., inputs = NULL, target = NULL, shuffle = TRUE, seed = 0, bucket_batches = 1) {
+  .ml_model("BatchSource", c(list(path = path, batch_size = batch_size, inputs = inputs, target = target, shuffle = shuffle, seed = seed, bucket_batches = bucket_batches), .ml_extra("batch_source", 2L, ...)))
+}
+
+#' An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
+#'
+#' @param program The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective. (required)
+#' @return an unfitted model; `fit()` returns the fitted one.
+user_objective <- function(program) {
+  .ml_model("UserObjective", c(list(program = program)))
+}
+
+#' Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it.
+#'
+#' @param estimator A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle). (required)
+#' @param devices Distinct GPU indices, at most 64. (default c(0.0, 1.0))
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+parallel_forest_predictor <- function(estimator, ..., devices = c(0.0, 1.0)) {
+  .ml_model("ParallelForestPredictor", c(list(estimator = estimator, devices = devices), .ml_extra("parallel_forest_predictor", 1L, ...)))
+}
+
+#' Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own.
+#'
+#' @param estimator A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder). (required)
+#' @param devices Distinct device indices; each answers row blocks. (default c(0.0))
+#' @param rows_per_shard Number of query rows sent to a device at a time. (default 128)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+parallel_queries <- function(estimator, ..., devices = c(0.0), rows_per_shard = 128) {
+  .ml_model("ParallelQueries", c(list(estimator = estimator, devices = devices, rows_per_shard = rows_per_shard), .ml_extra("parallel_queries", 1L, ...)))
+}
+
+#' Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.
+#'
+#' @param estimator A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder). (required)
+#' @param devices Distinct device indices. (default c(0.0))
+#' @param reference_rows_per_shard Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks. (default NULL)
+#' @param query_rows_per_shard Number of query rows answered per block. (default 128)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+reference_sharded_neighbors <- function(estimator, ..., devices = c(0.0), reference_rows_per_shard = NULL, query_rows_per_shard = 128) {
+  .ml_model("ReferenceShardedNeighbors", c(list(estimator = estimator, devices = devices, reference_rows_per_shard = reference_rows_per_shard, query_rows_per_shard = query_rows_per_shard), .ml_extra("reference_sharded_neighbors", 1L, ...)))
+}
+
+#' Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
+#'
+#' @return an unfitted model; `fit()` returns the fitted one.
+distributed_ivf_index <- function() {
+  .ml_model("DistributedIVFIndex", c(list()))
+}
+
+#' Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`.
+#'
+#' @param index The fitted IVFIndex (its state handle): from_index's index, copied when the holder is made. (required)
+#' @param devices from_index's distinct device indices. (default c(0.0, 1.0))
+#' @param ... nothing positional: the parameters after it are given by name.
+#' @return the object (a DistributedIVFIndex).
+distributed_ivf_index_from_index <- function(index, ..., devices = c(0.0, 1.0)) {
+  .ml_construct_named("DistributedIVFIndex.from_index", "DistributedIVFIndex", list(index = index, devices = devices))
 }
 
 #' Partial least squares regression.
@@ -5814,6 +8626,26 @@ random_trees_embedding <- function(n_estimators = 100, ..., max_depth = 5, min_s
   .ml_model("RandomTreesEmbedding", c(list(n_estimators = n_estimators, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, sparse_output = sparse_output, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, numeric_mode = numeric_mode, device = device), .ml_extra("random_trees_embedding", 1L, ...)))
 }
 
+#' A saved random forest or extra-trees model that predicts on the CPU.
+#'
+#' @param estimator Name of the estimator class that saved the model. (required)
+#' @param offsets Tree offsets, int32. (required)
+#' @param colid Split feature of each node, int32. (required)
+#' @param quesval Split threshold of each node, float32. (required)
+#' @param left_child Left child of each node, int32. (required)
+#' @param leaves Leaf values, float32. (required)
+#' @param n_features Number of features. (required)
+#' @param n_trees Number of trees. (required)
+#' @param num_outputs Outputs per leaf. (required)
+#' @param classes Class labels (classifiers only). (default NULL)
+#' @param device The device recorded in the file. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param inference_engine 'sequential' or 'parallel_groves'. (default "sequential")
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+host_forest <- function(..., estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential") {
+  .ml_model("HostForest", c(list(estimator = estimator, offsets = offsets, colid = colid, quesval = quesval, left_child = left_child, leaves = leaves, n_features = n_features, n_trees = n_trees, num_outputs = num_outputs, classes = classes, device = device, inference_engine = inference_engine), .ml_extra("host_forest", 0L, ...)))
+}
+
 #' t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 #'
 #' @param n_components Dimension of the embedded space (1 or 2). (default 2)
@@ -6889,10 +9721,10 @@ svgp <- function(n_inducing = 32, ..., inducing_points = NULL, kernel_variance =
 
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)
 
-#' search_index of a fitted model (the Python method `search`)
+#' search_index of a model (the Python method `search`)
 search_index <- function(model, ...) UseMethod("search_index")
 
-search_index.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "search", X, y, keywords = list(...))
+search_index.mojolearn_model <- function(model, ...) .ml_apply_any(model, "search", ...)
 
 #' run: fit a model (the Python method `run`)
 run <- function(model, ...) UseMethod("run")
@@ -6902,250 +9734,717 @@ run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL,
   .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
 }
 
-#' get_samples of a fitted model (the Python method `get_samples`)
+#' get_samples of a model (the Python method `get_samples`)
 get_samples <- function(model, ...) UseMethod("get_samples")
 
-get_samples.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_samples", X, y, keywords = list(...))
+get_samples.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_samples", ...)
 
-#' get_extra_fields of a fitted model (the Python method `get_extra_fields`)
+#' get_extra_fields of a model (the Python method `get_extra_fields`)
 get_extra_fields <- function(model, ...) UseMethod("get_extra_fields")
 
-get_extra_fields.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_extra_fields", X, y, keywords = list(...))
+get_extra_fields.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_extra_fields", ...)
 
-#' summary_model of a fitted model (the Python method `summary`)
+#' summary_model of a model (the Python method `summary`)
 summary_model <- function(model, ...) UseMethod("summary_model")
 
-summary_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "summary", X, y, keywords = list(...))
+summary_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "summary", ...)
 
-#' predict_partial_hazard of a fitted model (the Python method `predict_partial_hazard`)
+#' predict_partial_hazard of a model (the Python method `predict_partial_hazard`)
 predict_partial_hazard <- function(model, ...) UseMethod("predict_partial_hazard")
 
-predict_partial_hazard.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_partial_hazard", X, y, keywords = list(...))
+predict_partial_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_partial_hazard", ...)
 
-#' predict_log_partial_hazard of a fitted model (the Python method `predict_log_partial_hazard`)
+#' predict_log_partial_hazard of a model (the Python method `predict_log_partial_hazard`)
 predict_log_partial_hazard <- function(model, ...) UseMethod("predict_log_partial_hazard")
 
-predict_log_partial_hazard.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_log_partial_hazard", X, y, keywords = list(...))
+predict_log_partial_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_log_partial_hazard", ...)
 
-#' solve_model of a fitted model (the Python method `solve`)
-solve_model <- function(model, ...) UseMethod("solve_model")
+#' estimate_ate: fit a model (the Python method `estimate_ate`)
+estimate_ate <- function(model, ...) UseMethod("estimate_ate")
 
-solve_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "solve", X, y, keywords = list(...))
+estimate_ate.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "estimate_ate", X, y, sample_weight, ...)$output
+}
 
-#' rvs of a fitted model (the Python method `rvs`)
-rvs <- function(model, ...) UseMethod("rvs")
-
-rvs.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "rvs", X, y, keywords = list(...))
-
-#' logpdf of a fitted model (the Python method `logpdf`)
-logpdf <- function(model, ...) UseMethod("logpdf")
-
-logpdf.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "logpdf", X, y, keywords = list(...))
-
-#' pdf of a fitted model (the Python method `pdf`)
-pdf <- function(model, ...) UseMethod("pdf")
-
-pdf.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "pdf", X, y, keywords = list(...))
-
-#' fit_corr_param of a fitted model (the Python method `fit_corr_param`)
-fit_corr_param <- function(model, ...) UseMethod("fit_corr_param")
-
-fit_corr_param.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "fit_corr_param", X, y, keywords = list(...))
-
-#' cdf of a fitted model (the Python method `cdf`)
-cdf <- function(model, ...) UseMethod("cdf")
-
-cdf.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "cdf", X, y, keywords = list(...))
-
-#' mahalanobis_model of a fitted model (the Python method `mahalanobis`)
-mahalanobis_model <- function(model, ...) UseMethod("mahalanobis_model")
-
-mahalanobis_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "mahalanobis", X, y, keywords = list(...))
-
-#' error_norm of a fitted model (the Python method `error_norm`)
-error_norm <- function(model, ...) UseMethod("error_norm")
-
-error_norm.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "error_norm", X, y, keywords = list(...))
-
-#' get_precision of a fitted model (the Python method `get_precision`)
-get_precision <- function(model, ...) UseMethod("get_precision")
-
-get_precision.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_precision", X, y, keywords = list(...))
-
-#' decision_function of a fitted model (the Python method `decision_function`)
-decision_function <- function(model, ...) UseMethod("decision_function")
-
-decision_function.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "decision_function", X, y, keywords = list(...))
-
-#' get_feature_names_out of a fitted model (the Python method `get_feature_names_out`)
-get_feature_names_out <- function(model, ...) UseMethod("get_feature_names_out")
-
-get_feature_names_out.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_feature_names_out", X, y, keywords = list(...))
-
-#' score_samples of a fitted model (the Python method `score_samples`)
-score_samples <- function(model, ...) UseMethod("score_samples")
-
-score_samples.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "score_samples", X, y, keywords = list(...))
-
-#' sample_model of a fitted model (the Python method `sample`)
-sample_model <- function(model, ...) UseMethod("sample_model")
-
-sample_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "sample", X, y, keywords = list(...))
-
-#' predict_log_proba of a fitted model (the Python method `predict_log_proba`)
-predict_log_proba <- function(model, ...) UseMethod("predict_log_proba")
-
-predict_log_proba.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_log_proba", X, y, keywords = list(...))
-
-#' predict_joint_log_proba of a fitted model (the Python method `predict_joint_log_proba`)
-predict_joint_log_proba <- function(model, ...) UseMethod("predict_joint_log_proba")
-
-predict_joint_log_proba.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_joint_log_proba", X, y, keywords = list(...))
-
-#' apply_model of a fitted model (the Python method `apply`)
-apply_model <- function(model, ...) UseMethod("apply_model")
-
-apply_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "apply", X, y, keywords = list(...))
-
-#' staged_predict of a fitted model (the Python method `staged_predict`)
-staged_predict <- function(model, ...) UseMethod("staged_predict")
-
-staged_predict.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "staged_predict", X, y, keywords = list(...))
-
-#' predict_with_leaves of a fitted model (the Python method `predict_with_leaves`)
-predict_with_leaves <- function(model, ...) UseMethod("predict_with_leaves")
-
-predict_with_leaves.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_with_leaves", X, y, keywords = list(...))
-
-#' forecast of a fitted model (the Python method `forecast`)
-forecast <- function(model, ...) UseMethod("forecast")
-
-forecast.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "forecast", X, y, keywords = list(...))
-
-#' simulate of a fitted model (the Python method `simulate`)
-simulate <- function(model, ...) UseMethod("simulate")
-
-simulate.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "simulate", X, y, keywords = list(...))
-
-#' get_level of a fitted model (the Python method `get_level`)
-get_level <- function(model, ...) UseMethod("get_level")
-
-get_level.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_level", X, y, keywords = list(...))
-
-#' get_trend of a fitted model (the Python method `get_trend`)
-get_trend <- function(model, ...) UseMethod("get_trend")
-
-get_trend.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_trend", X, y, keywords = list(...))
-
-#' get_season of a fitted model (the Python method `get_season`)
-get_season <- function(model, ...) UseMethod("get_season")
-
-get_season.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_season", X, y, keywords = list(...))
-
-#' predict_classes of a fitted model (the Python method `predict_classes`)
-predict_classes <- function(model, ...) UseMethod("predict_classes")
-
-predict_classes.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_classes", X, y, keywords = list(...))
-
-#' get_tree_leaf_counts of a fitted model (the Python method `get_tree_leaf_counts`)
-get_tree_leaf_counts <- function(model, ...) UseMethod("get_tree_leaf_counts")
-
-get_tree_leaf_counts.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_tree_leaf_counts", X, y, keywords = list(...))
-
-#' get_leaf_values of a fitted model (the Python method `get_leaf_values`)
-get_leaf_values <- function(model, ...) UseMethod("get_leaf_values")
-
-get_leaf_values.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_leaf_values", X, y, keywords = list(...))
-
-#' variogram of a fitted model (the Python method `variogram`)
-variogram <- function(model, ...) UseMethod("variogram")
-
-variogram.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "variogram", X, y, keywords = list(...))
-
-#' covariance of a fitted model (the Python method `covariance`)
-covariance <- function(model, ...) UseMethod("covariance")
-
-covariance.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "covariance", X, y, keywords = list(...))
-
-#' execute of a fitted model (the Python method `execute`)
-execute <- function(model, ...) UseMethod("execute")
-
-execute.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "execute", X, y, keywords = list(...))
-
-#' predict_std of a fitted model (the Python method `predict_std`)
-predict_std <- function(model, ...) UseMethod("predict_std")
-
-predict_std.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_std", X, y, keywords = list(...))
-
-#' predict_cov of a fitted model (the Python method `predict_cov`)
-predict_cov <- function(model, ...) UseMethod("predict_cov")
-
-predict_cov.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_cov", X, y, keywords = list(...))
-
-#' sample_y of a fitted model (the Python method `sample_y`)
-sample_y <- function(model, ...) UseMethod("sample_y")
-
-sample_y.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "sample_y", X, y, keywords = list(...))
-
-#' log_marginal_likelihood of a fitted model (the Python method `log_marginal_likelihood`)
-log_marginal_likelihood <- function(model, ...) UseMethod("log_marginal_likelihood")
-
-log_marginal_likelihood.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "log_marginal_likelihood", X, y, keywords = list(...))
-
-#' latent_mean_and_variance of a fitted model (the Python method `latent_mean_and_variance`)
-latent_mean_and_variance <- function(model, ...) UseMethod("latent_mean_and_variance")
-
-latent_mean_and_variance.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "latent_mean_and_variance", X, y, keywords = list(...))
-
-#' approximate_predict of a fitted model (the Python method `approximate_predict`)
-approximate_predict <- function(model, ...) UseMethod("approximate_predict")
-
-approximate_predict.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "approximate_predict", X, y, keywords = list(...))
-
-#' membership_vector of a fitted model (the Python method `membership_vector`)
-membership_vector <- function(model, ...) UseMethod("membership_vector")
-
-membership_vector.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "membership_vector", X, y, keywords = list(...))
-
-#' all_points_membership_vectors of a fitted model (the Python method `all_points_membership_vectors`)
-all_points_membership_vectors <- function(model, ...) UseMethod("all_points_membership_vectors")
-
-all_points_membership_vectors.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "all_points_membership_vectors", X, y, keywords = list(...))
-
-#' conf_int of a fitted model (the Python method `conf_int`)
+#' conf_int of a model (the Python method `conf_int`)
 conf_int <- function(model, ...) UseMethod("conf_int")
 
-conf_int.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "conf_int", X, y, keywords = list(...))
+conf_int.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conf_int", ...)
 
-#' cov_params of a fitted model (the Python method `cov_params`)
+#' effect of a model (the Python method `effect`)
+effect <- function(model, ...) UseMethod("effect")
+
+effect.mojolearn_model <- function(model, ...) .ml_apply_any(model, "effect", ...)
+
+#' ate of a model (the Python method `ate`)
+ate <- function(model, ...) UseMethod("ate")
+
+ate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ate", ...)
+
+#' ate_interval of a model (the Python method `ate_interval`)
+ate_interval <- function(model, ...) UseMethod("ate_interval")
+
+ate_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ate_interval", ...)
+
+#' att_interval of a model (the Python method `att_interval`)
+att_interval <- function(model, ...) UseMethod("att_interval")
+
+att_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "att_interval", ...)
+
+#' match of a model (the Python method `match`)
+match <- function(model, ...) UseMethod("match")
+
+match.mojolearn_model <- function(model, ...) .ml_apply_any(model, "match", ...)
+
+#' estimate_att of a model (the Python method `estimate_att`)
+estimate_att <- function(model, ...) UseMethod("estimate_att")
+
+estimate_att.mojolearn_model <- function(model, ...) .ml_apply_any(model, "estimate_att", ...)
+
+#' solve_model of a model (the Python method `solve`)
+solve_model <- function(model, ...) UseMethod("solve_model")
+
+solve_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "solve", ...)
+
+#' profile_jitter of a model (the Python method `profile_jitter`)
+profile_jitter <- function(model, ...) UseMethod("profile_jitter")
+
+profile_jitter.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_jitter", ...)
+
+#' conformalize of a model (the Python method `conformalize`)
+conformalize <- function(model, ...) UseMethod("conformalize")
+
+conformalize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conformalize", ...)
+
+#' predict_interval of a model (the Python method `predict_interval`)
+predict_interval <- function(model, ...) UseMethod("predict_interval")
+
+predict_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_interval", ...)
+
+#' predict_set of a model (the Python method `predict_set`)
+predict_set <- function(model, ...) UseMethod("predict_set")
+
+predict_set.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_set", ...)
+
+#' fit_conformalize of a model (the Python method `fit_conformalize`)
+fit_conformalize <- function(model, ...) UseMethod("fit_conformalize")
+
+fit_conformalize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_conformalize", ...)
+
+#' rvs of a model (the Python method `rvs`)
+rvs <- function(model, ...) UseMethod("rvs")
+
+rvs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rvs", ...)
+
+#' logpdf of a model (the Python method `logpdf`)
+logpdf <- function(model, ...) UseMethod("logpdf")
+
+logpdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logpdf", ...)
+
+#' pdf of a model (the Python method `pdf`)
+pdf <- function(model, ...) UseMethod("pdf")
+
+pdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pdf", ...)
+
+#' fit_corr_param of a model (the Python method `fit_corr_param`)
+fit_corr_param <- function(model, ...) UseMethod("fit_corr_param")
+
+fit_corr_param.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_corr_param", ...)
+
+#' cdf of a model (the Python method `cdf`)
+cdf <- function(model, ...) UseMethod("cdf")
+
+cdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cdf", ...)
+
+#' mahalanobis_model of a model (the Python method `mahalanobis`)
+mahalanobis_model <- function(model, ...) UseMethod("mahalanobis_model")
+
+mahalanobis_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mahalanobis", ...)
+
+#' error_norm of a model (the Python method `error_norm`)
+error_norm <- function(model, ...) UseMethod("error_norm")
+
+error_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "error_norm", ...)
+
+#' get_precision of a model (the Python method `get_precision`)
+get_precision <- function(model, ...) UseMethod("get_precision")
+
+get_precision.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_precision", ...)
+
+#' drain_events of a model (the Python method `drain_events`)
+drain_events <- function(model, ...) UseMethod("drain_events")
+
+drain_events.mojolearn_model <- function(model, ...) .ml_apply_any(model, "drain_events", ...)
+
+#' train_step of a model (the Python method `train_step`)
+train_step <- function(model, ...) UseMethod("train_step")
+
+train_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_step", ...)
+
+#' train_step_from of a model (the Python method `train_step_from`)
+train_step_from <- function(model, ...) UseMethod("train_step_from")
+
+train_step_from.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_step_from", ...)
+
+#' state_dict of a model (the Python method `state_dict`)
+state_dict <- function(model, ...) UseMethod("state_dict")
+
+state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "state_dict", ...)
+
+#' export_raw of a model (the Python method `export_raw`)
+export_raw <- function(model, ...) UseMethod("export_raw")
+
+export_raw.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_raw", ...)
+
+#' set_lr of a model (the Python method `set_lr`)
+set_lr <- function(model, ...) UseMethod("set_lr")
+
+set_lr.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_lr", ...)
+
+#' export_gradients of a model (the Python method `export_gradients`)
+export_gradients <- function(model, ...) UseMethod("export_gradients")
+
+export_gradients.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_gradients", ...)
+
+#' shard_gradient of a model (the Python method `shard_gradient`)
+shard_gradient <- function(model, ...) UseMethod("shard_gradient")
+
+shard_gradient.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shard_gradient", ...)
+
+#' apply_gradient of a model (the Python method `apply_gradient`)
+apply_gradient <- function(model, ...) UseMethod("apply_gradient")
+
+apply_gradient.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply_gradient", ...)
+
+#' fold_reset of a model (the Python method `fold_reset`)
+fold_reset <- function(model, ...) UseMethod("fold_reset")
+
+fold_reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_reset", ...)
+
+#' shard_gradient_fold of a model (the Python method `shard_gradient_fold`)
+shard_gradient_fold <- function(model, ...) UseMethod("shard_gradient_fold")
+
+shard_gradient_fold.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shard_gradient_fold", ...)
+
+#' fold_add of a model (the Python method `fold_add`)
+fold_add <- function(model, ...) UseMethod("fold_add")
+
+fold_add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_add", ...)
+
+#' fold_export of a model (the Python method `fold_export`)
+fold_export <- function(model, ...) UseMethod("fold_export")
+
+fold_export.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fold_export", ...)
+
+#' optimizer_ownership of a model (the Python method `optimizer_ownership`)
+optimizer_ownership <- function(model, ...) UseMethod("optimizer_ownership")
+
+optimizer_ownership.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_ownership", ...)
+
+#' model_ownership of a model (the Python method `model_ownership`)
+model_ownership <- function(model, ...) UseMethod("model_ownership")
+
+model_ownership.mojolearn_model <- function(model, ...) .ml_apply_any(model, "model_ownership", ...)
+
+#' checkpoint of a model (the Python method `checkpoint`)
+checkpoint <- function(model, ...) UseMethod("checkpoint")
+
+checkpoint.mojolearn_model <- function(model, ...) .ml_apply_any(model, "checkpoint", ...)
+
+#' close of a model (the Python method `close`)
+close <- function(model, ...) UseMethod("close")
+
+close.mojolearn_model <- function(model, ...) .ml_apply_any(model, "close", ...)
+
+#' decision_function of a model (the Python method `decision_function`)
+decision_function <- function(model, ...) UseMethod("decision_function")
+
+decision_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decision_function", ...)
+
+#' get_feature_names_out of a model (the Python method `get_feature_names_out`)
+get_feature_names_out <- function(model, ...) UseMethod("get_feature_names_out")
+
+get_feature_names_out.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_feature_names_out", ...)
+
+#' score_samples of a model (the Python method `score_samples`)
+score_samples <- function(model, ...) UseMethod("score_samples")
+
+score_samples.mojolearn_model <- function(model, ...) .ml_apply_any(model, "score_samples", ...)
+
+#' sample_model of a model (the Python method `sample`)
+sample_model <- function(model, ...) UseMethod("sample_model")
+
+sample_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sample", ...)
+
+#' predict_log_proba of a model (the Python method `predict_log_proba`)
+predict_log_proba <- function(model, ...) UseMethod("predict_log_proba")
+
+predict_log_proba.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_log_proba", ...)
+
+#' predict_joint_log_proba of a model (the Python method `predict_joint_log_proba`)
+predict_joint_log_proba <- function(model, ...) UseMethod("predict_joint_log_proba")
+
+predict_joint_log_proba.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_joint_log_proba", ...)
+
+#' get_support of a model (the Python method `get_support`)
+get_support <- function(model, ...) UseMethod("get_support")
+
+get_support.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_support", ...)
+
+#' get_support_indices of a model (the Python method `get_support_indices`)
+get_support_indices <- function(model, ...) UseMethod("get_support_indices")
+
+get_support_indices.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_support_indices", ...)
+
+#' shap_values of a model (the Python method `shap_values`)
+shap_values <- function(model, ...) UseMethod("shap_values")
+
+shap_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shap_values", ...)
+
+#' shap_interaction_values of a model (the Python method `shap_interaction_values`)
+shap_interaction_values <- function(model, ...) UseMethod("shap_interaction_values")
+
+shap_interaction_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shap_interaction_values", ...)
+
+#' apply_model of a model (the Python method `apply`)
+apply_model <- function(model, ...) UseMethod("apply_model")
+
+apply_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply", ...)
+
+#' staged_predict of a model (the Python method `staged_predict`)
+staged_predict <- function(model, ...) UseMethod("staged_predict")
+
+staged_predict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "staged_predict", ...)
+
+#' predict_with_leaves of a model (the Python method `predict_with_leaves`)
+predict_with_leaves <- function(model, ...) UseMethod("predict_with_leaves")
+
+predict_with_leaves.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_with_leaves", ...)
+
+#' forecast of a model (the Python method `forecast`)
+forecast <- function(model, ...) UseMethod("forecast")
+
+forecast.mojolearn_model <- function(model, ...) .ml_apply_any(model, "forecast", ...)
+
+#' simulate of a model (the Python method `simulate`)
+simulate <- function(model, ...) UseMethod("simulate")
+
+simulate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "simulate", ...)
+
+#' get_level of a model (the Python method `get_level`)
+get_level <- function(model, ...) UseMethod("get_level")
+
+get_level.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_level", ...)
+
+#' get_trend of a model (the Python method `get_trend`)
+get_trend <- function(model, ...) UseMethod("get_trend")
+
+get_trend.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_trend", ...)
+
+#' get_season of a model (the Python method `get_season`)
+get_season <- function(model, ...) UseMethod("get_season")
+
+get_season.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_season", ...)
+
+#' predict_classes of a model (the Python method `predict_classes`)
+predict_classes <- function(model, ...) UseMethod("predict_classes")
+
+predict_classes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_classes", ...)
+
+#' get_tree_leaf_counts of a model (the Python method `get_tree_leaf_counts`)
+get_tree_leaf_counts <- function(model, ...) UseMethod("get_tree_leaf_counts")
+
+get_tree_leaf_counts.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_tree_leaf_counts", ...)
+
+#' get_leaf_values of a model (the Python method `get_leaf_values`)
+get_leaf_values <- function(model, ...) UseMethod("get_leaf_values")
+
+get_leaf_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_leaf_values", ...)
+
+#' variogram of a model (the Python method `variogram`)
+variogram <- function(model, ...) UseMethod("variogram")
+
+variogram.mojolearn_model <- function(model, ...) .ml_apply_any(model, "variogram", ...)
+
+#' covariance of a model (the Python method `covariance`)
+covariance <- function(model, ...) UseMethod("covariance")
+
+covariance.mojolearn_model <- function(model, ...) .ml_apply_any(model, "covariance", ...)
+
+#' execute of a model (the Python method `execute`)
+execute <- function(model, ...) UseMethod("execute")
+
+execute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execute", ...)
+
+#' predict_std of a model (the Python method `predict_std`)
+predict_std <- function(model, ...) UseMethod("predict_std")
+
+predict_std.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_std", ...)
+
+#' predict_cov of a model (the Python method `predict_cov`)
+predict_cov <- function(model, ...) UseMethod("predict_cov")
+
+predict_cov.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cov", ...)
+
+#' sample_y of a model (the Python method `sample_y`)
+sample_y <- function(model, ...) UseMethod("sample_y")
+
+sample_y.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sample_y", ...)
+
+#' log_marginal_likelihood of a model (the Python method `log_marginal_likelihood`)
+log_marginal_likelihood <- function(model, ...) UseMethod("log_marginal_likelihood")
+
+log_marginal_likelihood.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_marginal_likelihood", ...)
+
+#' latent_mean_and_variance of a model (the Python method `latent_mean_and_variance`)
+latent_mean_and_variance <- function(model, ...) UseMethod("latent_mean_and_variance")
+
+latent_mean_and_variance.mojolearn_model <- function(model, ...) .ml_apply_any(model, "latent_mean_and_variance", ...)
+
+#' approximate_predict of a model (the Python method `approximate_predict`)
+approximate_predict <- function(model, ...) UseMethod("approximate_predict")
+
+approximate_predict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "approximate_predict", ...)
+
+#' membership_vector of a model (the Python method `membership_vector`)
+membership_vector <- function(model, ...) UseMethod("membership_vector")
+
+membership_vector.mojolearn_model <- function(model, ...) .ml_apply_any(model, "membership_vector", ...)
+
+#' all_points_membership_vectors of a model (the Python method `all_points_membership_vectors`)
+all_points_membership_vectors <- function(model, ...) UseMethod("all_points_membership_vectors")
+
+all_points_membership_vectors.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all_points_membership_vectors", ...)
+
+#' to_dict of a model (the Python method `to_dict`)
+to_dict <- function(model, ...) UseMethod("to_dict")
+
+to_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_dict", ...)
+
+#' parameter_registry of a model (the Python method `parameter_registry`)
+parameter_registry <- function(model, ...) UseMethod("parameter_registry")
+
+parameter_registry.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameter_registry", ...)
+
+#' train_steps of a model (the Python method `train_steps`)
+train_steps <- function(model, ...) UseMethod("train_steps")
+
+train_steps.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train_steps", ...)
+
+#' evaluate of a model (the Python method `evaluate`)
+evaluate <- function(model, ...) UseMethod("evaluate")
+
+evaluate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "evaluate", ...)
+
+#' logits of a model (the Python method `logits`)
+logits <- function(model, ...) UseMethod("logits")
+
+logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logits", ...)
+
+#' next_bytes of a model (the Python method `next_bytes`)
+next_bytes <- function(model, ...) UseMethod("next_bytes")
+
+next_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_bytes", ...)
+
+#' export_state of a model (the Python method `export_state`)
+export_state <- function(model, ...) UseMethod("export_state")
+
+export_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_state", ...)
+
+#' attention_stage_report of a model (the Python method `attention_stage_report`)
+attention_stage_report <- function(model, ...) UseMethod("attention_stage_report")
+
+attention_stage_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_stage_report", ...)
+
+#' run_metadata of a model (the Python method `run_metadata`)
+run_metadata <- function(model, ...) UseMethod("run_metadata")
+
+run_metadata.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_metadata", ...)
+
+#' load_parameters of a model (the Python method `load_parameters`)
+load_parameters <- function(model, ...) UseMethod("load_parameters")
+
+load_parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_parameters", ...)
+
+#' load_state_dict of a model (the Python method `load_state_dict`)
+load_state_dict <- function(model, ...) UseMethod("load_state_dict")
+
+load_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_state_dict", ...)
+
+#' save_checkpoint of a model (the Python method `save_checkpoint`)
+save_checkpoint <- function(model, ...) UseMethod("save_checkpoint")
+
+save_checkpoint.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_checkpoint", ...)
+
+#' export_checkpoint of a model (the Python method `export_checkpoint`)
+export_checkpoint <- function(model, ...) UseMethod("export_checkpoint")
+
+export_checkpoint.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_checkpoint", ...)
+
+#' export_checkpoint_binary of a model (the Python method `export_checkpoint_binary`)
+export_checkpoint_binary <- function(model, ...) UseMethod("export_checkpoint_binary")
+
+export_checkpoint_binary.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export_checkpoint_binary", ...)
+
+#' loss_bits of a model (the Python method `loss_bits`)
+loss_bits <- function(model, ...) UseMethod("loss_bits")
+
+loss_bits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss_bits", ...)
+
+#' loss of a model (the Python method `loss`)
+loss <- function(model, ...) UseMethod("loss")
+
+loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss", ...)
+
+#' parameters_sha256 of a model (the Python method `parameters_sha256`)
+parameters_sha256 <- function(model, ...) UseMethod("parameters_sha256")
+
+parameters_sha256.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameters_sha256", ...)
+
+#' forward of a model (the Python method `forward`)
+forward <- function(model, ...) UseMethod("forward")
+
+forward.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "forward"), ...)
+
+#' step of a model (the Python method `step`)
+step <- function(model, ...) UseMethod("step")
+
+step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step", ...)
+
+#' allocate_state of a model (the Python method `allocate_state`)
+allocate_state <- function(model, ...) UseMethod("allocate_state")
+
+allocate_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "allocate_state", ...)
+
+#' reset_state of a model (the Python method `reset_state`)
+reset_state <- function(model, ...) UseMethod("reset_state")
+
+reset_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reset_state", ...)
+
+#' generate of a model (the Python method `generate`)
+generate <- function(model, ...) UseMethod("generate")
+
+generate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "generate", ...)
+
+#' stream of a model (the Python method `stream`)
+stream <- function(model, ...) UseMethod("stream")
+
+stream.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stream", ...)
+
+#' generate_text of a model (the Python method `generate_text`)
+generate_text <- function(model, ...) UseMethod("generate_text")
+
+generate_text.mojolearn_model <- function(model, ...) .ml_apply_any(model, "generate_text", ...)
+
+#' stream_text of a model (the Python method `stream_text`)
+stream_text <- function(model, ...) UseMethod("stream_text")
+
+stream_text.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stream_text", ...)
+
+#' resume_generation of a model (the Python method `resume_generation`)
+resume_generation <- function(model, ...) UseMethod("resume_generation")
+
+resume_generation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "resume_generation", ...)
+
+#' parameters of a model (the Python method `parameters`)
+parameters <- function(model, ...) UseMethod("parameters")
+
+parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parameters", ...)
+
+#' named_parameters of a model (the Python method `named_parameters`)
+named_parameters <- function(model, ...) UseMethod("named_parameters")
+
+named_parameters.mojolearn_model <- function(model, ...) .ml_apply_any(model, "named_parameters", ...)
+
+#' vendor_used of a model (the Python method `vendor_used`)
+vendor_used <- function(model, ...) UseMethod("vendor_used")
+
+vendor_used.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vendor_used", ...)
+
+#' numeric_mode_used of a model (the Python method `numeric_mode_used`)
+numeric_mode_used <- function(model, ...) UseMethod("numeric_mode_used")
+
+numeric_mode_used.mojolearn_model <- function(model, ...) .ml_apply_any(model, "numeric_mode_used", ...)
+
+#' check of a model (the Python method `check`)
+check <- function(model, ...) UseMethod("check")
+
+check.mojolearn_model <- function(model, ...) .ml_apply_any(model, "check", ...)
+
+#' blocks of a model (the Python method `blocks`)
+blocks <- function(model, ...) UseMethod("blocks")
+
+blocks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "blocks", ...)
+
+#' load_layers of a model (the Python method `load_layers`)
+load_layers <- function(model, ...) UseMethod("load_layers")
+
+load_layers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_layers", ...)
+
+#' read of a model (the Python method `read`)
+read <- function(model, ...) UseMethod("read")
+
+read.mojolearn_model <- function(model, ...) .ml_apply_any(model, "read", ...)
+
+#' info of a model (the Python method `info`)
+info <- function(model, ...) UseMethod("info")
+
+info.mojolearn_model <- function(model, ...) .ml_apply_any(model, "info", ...)
+
+#' names of a model (the Python method `names`)
+names <- function(model, ...) UseMethod("names")
+
+names.mojolearn_model <- function(model, ...) .ml_apply_any(model, "names", ...)
+
+#' __contains__ of a model (the Python method `__contains__`)
+__contains__ <- function(model, ...) UseMethod("__contains__")
+
+__contains__.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "__contains__"), ...)
+
+#' encode of a model (the Python method `encode`)
+encode <- function(model, ...) UseMethod("encode")
+
+encode.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode", ...)
+
+#' encode_bytes of a model (the Python method `encode_bytes`)
+encode_bytes <- function(model, ...) UseMethod("encode_bytes")
+
+encode_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode_bytes", ...)
+
+#' decode of a model (the Python method `decode`)
+decode <- function(model, ...) UseMethod("decode")
+
+decode.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode", ...)
+
+#' decode_bytes of a model (the Python method `decode_bytes`)
+decode_bytes <- function(model, ...) UseMethod("decode_bytes")
+
+decode_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_bytes", ...)
+
+#' pretokenize of a model (the Python method `pretokenize`)
+pretokenize <- function(model, ...) UseMethod("pretokenize")
+
+pretokenize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pretokenize", ...)
+
+#' get of a model (the Python method `get`)
+get <- function(model, ...) UseMethod("get")
+
+get.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get", ...)
+
+#' keys of a model (the Python method `keys`)
+keys <- function(model, ...) UseMethod("keys")
+
+keys.mojolearn_model <- function(model, ...) .ml_apply_any(model, "keys", ...)
+
+#' layer_weights of a model (the Python method `layer_weights`)
+layer_weights <- function(model, ...) UseMethod("layer_weights")
+
+layer_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layer_weights", ...)
+
+#' checkpoint_names of a model (the Python method `checkpoint_names`)
+checkpoint_names <- function(model, ...) UseMethod("checkpoint_names")
+
+checkpoint_names.mojolearn_model <- function(model, ...) .ml_apply_any(model, "checkpoint_names", ...)
+
+#' encode_batch of a model (the Python method `encode_batch`)
+encode_batch <- function(model, ...) UseMethod("encode_batch")
+
+encode_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "encode_batch", ...)
+
+#' decode_bytes_batch of a model (the Python method `decode_bytes_batch`)
+decode_bytes_batch <- function(model, ...) UseMethod("decode_bytes_batch")
+
+decode_bytes_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_bytes_batch", ...)
+
+#' decode_batch of a model (the Python method `decode_batch`)
+decode_batch <- function(model, ...) UseMethod("decode_batch")
+
+decode_batch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_batch", ...)
+
+#' train of a model (the Python method `train`)
+train <- function(model, ...) UseMethod("train")
+
+train.mojolearn_model <- function(model, ...) .ml_apply_any(model, "train", ...)
+
+#' render_ranks of a model (the Python method `render_ranks`)
+render_ranks <- function(model, ...) UseMethod("render_ranks")
+
+render_ranks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "render_ranks", ...)
+
+#' render_tokenizer_json of a model (the Python method `render_tokenizer_json`)
+render_tokenizer_json <- function(model, ...) UseMethod("render_tokenizer_json")
+
+render_tokenizer_json.mojolearn_model <- function(model, ...) .ml_apply_any(model, "render_tokenizer_json", ...)
+
+#' write_ranks of a model (the Python method `write_ranks`)
+write_ranks <- function(model, ...) UseMethod("write_ranks")
+
+write_ranks.mojolearn_model <- function(model, ...) .ml_apply_any(model, "write_ranks", ...)
+
+#' write_tokenizer_json of a model (the Python method `write_tokenizer_json`)
+write_tokenizer_json <- function(model, ...) UseMethod("write_tokenizer_json")
+
+write_tokenizer_json.mojolearn_model <- function(model, ...) .ml_apply_any(model, "write_tokenizer_json", ...)
+
+#' tokenizer of a model (the Python method `tokenizer`)
+tokenizer <- function(model, ...) UseMethod("tokenizer")
+
+tokenizer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tokenizer", ...)
+
+#' batches of a model (the Python method `batches`)
+batches <- function(model, ...) UseMethod("batches")
+
+batches.mojolearn_model <- function(model, ...) .ml_apply_any(model, "batches", ...)
+
+#' ids of a model (the Python method `ids`)
+ids <- function(model, ...) UseMethod("ids")
+
+ids.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ids", ...)
+
+#' prefetch of a model (the Python method `prefetch`)
+prefetch <- function(model, ...) UseMethod("prefetch")
+
+prefetch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "prefetch", ...)
+
+#' describe of a model (the Python method `describe`)
+describe <- function(model, ...) UseMethod("describe")
+
+describe.mojolearn_model <- function(model, ...) .ml_apply_any(model, "describe", ...)
+
+#' data_schedule of a model (the Python method `data_schedule`)
+data_schedule <- function(model, ...) UseMethod("data_schedule")
+
+data_schedule.mojolearn_model <- function(model, ...) .ml_apply_any(model, "data_schedule", ...)
+
+#' cov_params of a model (the Python method `cov_params`)
 cov_params <- function(model, ...) UseMethod("cov_params")
 
-cov_params.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "cov_params", X, y, keywords = list(...))
+cov_params.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cov_params", ...)
 
-#' bic of a fitted model (the Python method `bic`)
+#' bic of a model (the Python method `bic`)
 bic <- function(model, ...) UseMethod("bic")
 
-bic.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "bic", X, y, keywords = list(...))
+bic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bic", ...)
 
-#' aic of a fitted model (the Python method `aic`)
+#' aic of a model (the Python method `aic`)
 aic <- function(model, ...) UseMethod("aic")
 
-aic.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "aic", X, y, keywords = list(...))
+aic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "aic", ...)
 
-#' kneighbors of a fitted model (the Python method `kneighbors`)
+#' kneighbors of a model (the Python method `kneighbors`)
 kneighbors <- function(model, ...) UseMethod("kneighbors")
 
-kneighbors.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "kneighbors", X, y, keywords = list(...))
+kneighbors.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kneighbors", ...)
 
-#' radius_neighbors of a fitted model (the Python method `radius_neighbors`)
+#' radius_neighbors of a model (the Python method `radius_neighbors`)
 radius_neighbors <- function(model, ...) UseMethod("radius_neighbors")
 
-radius_neighbors.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "radius_neighbors", X, y, keywords = list(...))
+radius_neighbors.mojolearn_model <- function(model, ...) .ml_apply_any(model, "radius_neighbors", ...)
 
-#' radius_neighbors_graph of a fitted model (the Python method `radius_neighbors_graph`)
+#' radius_neighbors_graph of a model (the Python method `radius_neighbors_graph`)
 radius_neighbors_graph <- function(model, ...) UseMethod("radius_neighbors_graph")
 
-radius_neighbors_graph.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "radius_neighbors_graph", X, y, keywords = list(...))
+radius_neighbors_graph.mojolearn_model <- function(model, ...) .ml_apply_any(model, "radius_neighbors_graph", ...)
 
 #' extend: fit a model (the Python method `extend`)
 extend <- function(model, ...) UseMethod("extend")
@@ -7155,85 +10454,1590 @@ extend.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NU
   .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ..., .partial = TRUE), method)
 }
 
-#' random of a fitted model (the Python method `random`)
-random <- function(model, ...) UseMethod("random")
+#' to_nmtran of a model (the Python method `to_nmtran`)
+to_nmtran <- function(model, ...) UseMethod("to_nmtran")
 
-random.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "random", X, y, keywords = list(...))
+to_nmtran.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_nmtran", ...)
 
-#' uniform of a fitted model (the Python method `uniform`)
+#' backward of a model (the Python method `backward`)
+backward <- function(model, ...) UseMethod("backward")
+
+backward.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "backward"), ...)
+
+#' decode_session of a model (the Python method `decode_session`)
+decode_session <- function(model, ...) UseMethod("decode_session")
+
+decode_session.mojolearn_model <- function(model, ...) .ml_apply_any(model, "decode_session", ...)
+
+#' session_info of a model (the Python method `session_info`)
+session_info <- function(model, ...) UseMethod("session_info")
+
+session_info.mojolearn_model <- function(model, ...) .ml_apply_any(model, "session_info", ...)
+
+#' set_input_states of a model (the Python method `set_input_states`)
+set_input_states <- function(model, ...) UseMethod("set_input_states")
+
+set_input_states.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_input_states", ...)
+
+#' values of a model (the Python method `values`)
+values <- function(model, ...) UseMethod("values")
+
+values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "values", ...)
+
+#' set_weights of a model (the Python method `set_weights`)
+set_weights <- function(model, ...) UseMethod("set_weights")
+
+set_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_weights", ...)
+
+#' pin_weights of a model (the Python method `pin_weights`)
+pin_weights <- function(model, ...) UseMethod("pin_weights")
+
+pin_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pin_weights", ...)
+
+#' unpin_weights of a model (the Python method `unpin_weights`)
+unpin_weights <- function(model, ...) UseMethod("unpin_weights")
+
+unpin_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "unpin_weights", ...)
+
+#' eval of a model (the Python method `eval`)
+eval <- function(model, ...) UseMethod("eval")
+
+eval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eval", ...)
+
+#' uniform of a model (the Python method `uniform`)
 uniform <- function(model, ...) UseMethod("uniform")
 
-uniform.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "uniform", X, y, keywords = list(...))
+uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "uniform", ...)
 
-#' normal of a fitted model (the Python method `normal`)
+#' normal of a model (the Python method `normal`)
 normal <- function(model, ...) UseMethod("normal")
 
-normal.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "normal", X, y, keywords = list(...))
+normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "normal", ...)
 
-#' standard_normal of a fitted model (the Python method `standard_normal`)
-standard_normal <- function(model, ...) UseMethod("standard_normal")
+#' kaiming_uniform of a model (the Python method `kaiming_uniform`)
+kaiming_uniform <- function(model, ...) UseMethod("kaiming_uniform")
 
-standard_normal.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "standard_normal", X, y, keywords = list(...))
+kaiming_uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kaiming_uniform", ...)
 
-#' exponential of a fitted model (the Python method `exponential`)
-exponential <- function(model, ...) UseMethod("exponential")
+#' xavier_uniform of a model (the Python method `xavier_uniform`)
+xavier_uniform <- function(model, ...) UseMethod("xavier_uniform")
 
-exponential.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "exponential", X, y, keywords = list(...))
+xavier_uniform.mojolearn_model <- function(model, ...) .ml_apply_any(model, "xavier_uniform", ...)
 
-#' standard_exponential of a fitted model (the Python method `standard_exponential`)
-standard_exponential <- function(model, ...) UseMethod("standard_exponential")
+#' kaiming_normal of a model (the Python method `kaiming_normal`)
+kaiming_normal <- function(model, ...) UseMethod("kaiming_normal")
 
-standard_exponential.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "standard_exponential", X, y, keywords = list(...))
+kaiming_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kaiming_normal", ...)
 
-#' gamma of a fitted model (the Python method `gamma`)
-gamma <- function(model, ...) UseMethod("gamma")
+#' xavier_normal of a model (the Python method `xavier_normal`)
+xavier_normal <- function(model, ...) UseMethod("xavier_normal")
 
-gamma.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "gamma", X, y, keywords = list(...))
+xavier_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "xavier_normal", ...)
 
-#' standard_gamma of a fitted model (the Python method `standard_gamma`)
-standard_gamma <- function(model, ...) UseMethod("standard_gamma")
+#' dropout of a model (the Python method `dropout`)
+dropout <- function(model, ...) UseMethod("dropout")
 
-standard_gamma.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "standard_gamma", X, y, keywords = list(...))
+dropout.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout", ...)
 
-#' integers of a fitted model (the Python method `integers`)
-integers <- function(model, ...) UseMethod("integers")
+#' dropout_backward of a model (the Python method `dropout_backward`)
+dropout_backward <- function(model, ...) UseMethod("dropout_backward")
 
-integers.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "integers", X, y, keywords = list(...))
+dropout_backward.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_backward", ...)
 
-#' permutation of a fitted model (the Python method `permutation`)
-permutation <- function(model, ...) UseMethod("permutation")
+#' next_stream of a model (the Python method `next_stream`)
+next_stream <- function(model, ...) UseMethod("next_stream")
 
-permutation.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "permutation", X, y, keywords = list(...))
+next_stream.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_stream", ...)
 
-#' state_dict of a fitted model (the Python method `state_dict`)
-state_dict <- function(model, ...) UseMethod("state_dict")
+#' set_cached of a model (the Python method `set_cached`)
+set_cached <- function(model, ...) UseMethod("set_cached")
 
-state_dict.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "state_dict", X, y, keywords = list(...))
+set_cached.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_cached", ...)
 
-#' load_state_dict of a fitted model (the Python method `load_state_dict`)
-load_state_dict <- function(model, ...) UseMethod("load_state_dict")
+#' to_device of a model (the Python method `to_device`)
+to_device <- function(model, ...) UseMethod("to_device")
 
-load_state_dict.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "load_state_dict", X, y, keywords = list(...))
+to_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to_device", ...)
 
-#' random_base2 of a fitted model (the Python method `random_base2`)
-random_base2 <- function(model, ...) UseMethod("random_base2")
+#' params_resident_available of a model (the Python method `params_resident_available`)
+params_resident_available <- function(model, ...) UseMethod("params_resident_available")
 
-random_base2.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "random_base2", X, y, keywords = list(...))
+params_resident_available.mojolearn_model <- function(model, ...) .ml_apply_any(model, "params_resident_available", ...)
 
-#' reset of a fitted model (the Python method `reset`)
+#' grads_to_device of a model (the Python method `grads_to_device`)
+grads_to_device <- function(model, ...) UseMethod("grads_to_device")
+
+grads_to_device.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grads_to_device", ...)
+
+#' set_lr_schedule of a model (the Python method `set_lr_schedule`)
+set_lr_schedule <- function(model, ...) UseMethod("set_lr_schedule")
+
+set_lr_schedule.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_lr_schedule", ...)
+
+#' set_t of a model (the Python method `set_t`)
+set_t <- function(model, ...) UseMethod("set_t")
+
+set_t.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_t", ...)
+
+#' set_exp_avg of a model (the Python method `set_exp_avg`)
+set_exp_avg <- function(model, ...) UseMethod("set_exp_avg")
+
+set_exp_avg.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_exp_avg", ...)
+
+#' set_exp_avg_sq of a model (the Python method `set_exp_avg_sq`)
+set_exp_avg_sq <- function(model, ...) UseMethod("set_exp_avg_sq")
+
+set_exp_avg_sq.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_exp_avg_sq", ...)
+
+#' set_state of a model (the Python method `set_state`)
+set_state <- function(model, ...) UseMethod("set_state")
+
+set_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_state", ...)
+
+#' lr_at of a model (the Python method `lr_at`)
+lr_at <- function(model, ...) UseMethod("lr_at")
+
+lr_at.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lr_at", ...)
+
+#' lr_values of a model (the Python method `lr_values`)
+lr_values <- function(model, ...) UseMethod("lr_values")
+
+lr_values.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lr_values", ...)
+
+#' bits_at of a model (the Python method `bits_at`)
+bits_at <- function(model, ...) UseMethod("bits_at")
+
+bits_at.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bits_at", ...)
+
+#' lrs of a model (the Python method `lrs`)
+lrs <- function(model, ...) UseMethod("lrs")
+
+lrs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lrs", ...)
+
+#' config of a model (the Python method `config`)
+config <- function(model, ...) UseMethod("config")
+
+config.mojolearn_model <- function(model, ...) .ml_apply_any(model, "config", ...)
+
+#' get_latent_representation of a model (the Python method `get_latent_representation`)
+get_latent_representation <- function(model, ...) UseMethod("get_latent_representation")
+
+get_latent_representation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_latent_representation", ...)
+
+#' get_normalized_expression of a model (the Python method `get_normalized_expression`)
+get_normalized_expression <- function(model, ...) UseMethod("get_normalized_expression")
+
+get_normalized_expression.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_normalized_expression", ...)
+
+#' posterior_predictive_sample of a model (the Python method `posterior_predictive_sample`)
+posterior_predictive_sample <- function(model, ...) UseMethod("posterior_predictive_sample")
+
+posterior_predictive_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "posterior_predictive_sample", ...)
+
+#' get_elbo of a model (the Python method `get_elbo`)
+get_elbo <- function(model, ...) UseMethod("get_elbo")
+
+get_elbo.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_elbo", ...)
+
+#' get_reconstruction_error of a model (the Python method `get_reconstruction_error`)
+get_reconstruction_error <- function(model, ...) UseMethod("get_reconstruction_error")
+
+get_reconstruction_error.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_reconstruction_error", ...)
+
+#' get_marginal_ll of a model (the Python method `get_marginal_ll`)
+get_marginal_ll <- function(model, ...) UseMethod("get_marginal_ll")
+
+get_marginal_ll.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_marginal_ll", ...)
+
+#' get_state of a model (the Python method `get_state`)
+get_state <- function(model, ...) UseMethod("get_state")
+
+get_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_state", ...)
+
+#' save of a model (the Python method `save`)
+save <- function(model, ...) UseMethod("save")
+
+save.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save", ...)
+
+#' residual_block of a model (the Python method `residual_block`)
+residual_block <- function(model, ...) UseMethod("residual_block")
+
+residual_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "residual_block", ...)
+
+#' parallel of a model (the Python method `parallel`)
+parallel <- function(model, ...) UseMethod("parallel")
+
+parallel.mojolearn_model <- function(model, ...) .ml_apply_any(model, "parallel", ...)
+
+#' gated of a model (the Python method `gated`)
+gated <- function(model, ...) UseMethod("gated")
+
+gated.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gated", ...)
+
+#' transformer_encoder of a model (the Python method `transformer_encoder`)
+transformer_encoder <- function(model, ...) UseMethod("transformer_encoder")
+
+transformer_encoder.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transformer_encoder", ...)
+
+#' transformer_decoder of a model (the Python method `transformer_decoder`)
+transformer_decoder <- function(model, ...) UseMethod("transformer_decoder")
+
+transformer_decoder.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transformer_decoder", ...)
+
+#' layers of a model (the Python method `layers`)
+layers <- function(model, ...) UseMethod("layers")
+
+layers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layers", ...)
+
+#' loss_and_grads of a model (the Python method `loss_and_grads`)
+loss_and_grads <- function(model, ...) UseMethod("loss_and_grads")
+
+loss_and_grads.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loss_and_grads", ...)
+
+#' apply_gradients of a model (the Python method `apply_gradients`)
+apply_gradients <- function(model, ...) UseMethod("apply_gradients")
+
+apply_gradients.mojolearn_model <- function(model, ...) .ml_apply_any(model, "apply_gradients", ...)
+
+#' next_tokens of a model (the Python method `next_tokens`)
+next_tokens <- function(model, ...) UseMethod("next_tokens")
+
+next_tokens.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_tokens", ...)
+
+#' to of a model (the Python method `to`)
+to <- function(model, ...) UseMethod("to")
+
+to.mojolearn_model <- function(model, ...) .ml_apply_any(model, "to", ...)
+
+#' export of a model (the Python method `export`)
+export <- function(model, ...) UseMethod("export")
+
+export.mojolearn_model <- function(model, ...) .ml_apply_any(model, "export", ...)
+
+#' sliding_window_inference of a model (the Python method `sliding_window_inference`)
+sliding_window_inference <- function(model, ...) UseMethod("sliding_window_inference")
+
+sliding_window_inference.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sliding_window_inference", ...)
+
+#' reset of a model (the Python method `reset`)
 reset <- function(model, ...) UseMethod("reset")
 
-reset.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "reset", X, y, keywords = list(...))
+reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reset", ...)
 
-#' fast_forward of a fitted model (the Python method `fast_forward`)
+#' free of a model (the Python method `free`)
+free <- function(model, ...) UseMethod("free")
+
+free.mojolearn_model <- function(model, ...) .ml_apply_any(model, "free", ...)
+
+#' gradient_report of a model (the Python method `gradient_report`)
+gradient_report <- function(model, ...) UseMethod("gradient_report")
+
+gradient_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gradient_report", ...)
+
+#' execution_profile_begin of a model (the Python method `execution_profile_begin`)
+execution_profile_begin <- function(model, ...) UseMethod("execution_profile_begin")
+
+execution_profile_begin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execution_profile_begin", ...)
+
+#' execution_profile_end of a model (the Python method `execution_profile_end`)
+execution_profile_end <- function(model, ...) UseMethod("execution_profile_end")
+
+execution_profile_end.mojolearn_model <- function(model, ...) .ml_apply_any(model, "execution_profile_end", ...)
+
+#' profile_reset of a model (the Python method `profile_reset`)
+profile_reset <- function(model, ...) UseMethod("profile_reset")
+
+profile_reset.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_reset", ...)
+
+#' profile_report of a model (the Python method `profile_report`)
+profile_report <- function(model, ...) UseMethod("profile_report")
+
+profile_report.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile_report", ...)
+
+#' tensor of a model (the Python method `tensor`)
+tensor <- function(model, ...) UseMethod("tensor")
+
+tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tensor", ...)
+
+#' state of a model (the Python method `state`)
+state <- function(model, ...) UseMethod("state")
+
+state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "state", ...)
+
+#' shape of a model (the Python method `shape`)
+shape <- function(model, ...) UseMethod("shape")
+
+shape.mojolearn_model <- function(model, ...) .ml_apply_any(model, "shape", ...)
+
+#' numpy of a model (the Python method `numpy`)
+numpy <- function(model, ...) UseMethod("numpy")
+
+numpy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "numpy", ...)
+
+#' scalar of a model (the Python method `scalar`)
+scalar <- function(model, ...) UseMethod("scalar")
+
+scalar.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scalar", ...)
+
+#' full of a model (the Python method `full`)
+full <- function(model, ...) UseMethod("full")
+
+full.mojolearn_model <- function(model, ...) .ml_apply_any(model, "full", ...)
+
+#' copy of a model (the Python method `copy`)
+copy <- function(model, ...) UseMethod("copy")
+
+copy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "copy", ...)
+
+#' detach of a model (the Python method `detach`)
+detach <- function(model, ...) UseMethod("detach")
+
+detach.mojolearn_model <- function(model, ...) .ml_apply_any(model, "detach", ...)
+
+#' matmul of a model (the Python method `matmul`)
+matmul <- function(model, ...) UseMethod("matmul")
+
+matmul.mojolearn_model <- function(model, ...) .ml_apply_any(model, "matmul", ...)
+
+#' add of a model (the Python method `add`)
+add <- function(model, ...) UseMethod("add")
+
+add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "add", ...)
+
+#' sub of a model (the Python method `sub`)
+sub <- function(model, ...) UseMethod("sub")
+
+sub.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sub", ...)
+
+#' mul of a model (the Python method `mul`)
+mul <- function(model, ...) UseMethod("mul")
+
+mul.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mul", ...)
+
+#' div of a model (the Python method `div`)
+div <- function(model, ...) UseMethod("div")
+
+div.mojolearn_model <- function(model, ...) .ml_apply_any(model, "div", ...)
+
+#' relu of a model (the Python method `relu`)
+relu <- function(model, ...) UseMethod("relu")
+
+relu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "relu", ...)
+
+#' sigmoid of a model (the Python method `sigmoid`)
+sigmoid <- function(model, ...) UseMethod("sigmoid")
+
+sigmoid.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sigmoid", ...)
+
+#' tanh of a model (the Python method `tanh`)
+tanh <- function(model, ...) UseMethod("tanh")
+
+tanh.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tanh", ...)
+
+#' exp of a model (the Python method `exp`)
+exp <- function(model, ...) UseMethod("exp")
+
+exp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exp", ...)
+
+#' log of a model (the Python method `log`)
+log <- function(model, ...) UseMethod("log")
+
+log.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log", ...)
+
+#' sqrt of a model (the Python method `sqrt`)
+sqrt <- function(model, ...) UseMethod("sqrt")
+
+sqrt.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sqrt", ...)
+
+#' scale_model of a model (the Python method `scale`)
+scale_model <- function(model, ...) UseMethod("scale_model")
+
+scale_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scale", ...)
+
+#' transpose of a model (the Python method `transpose`)
+transpose <- function(model, ...) UseMethod("transpose")
+
+transpose.mojolearn_model <- function(model, ...) .ml_apply_any(model, "transpose", ...)
+
+#' permute of a model (the Python method `permute`)
+permute <- function(model, ...) UseMethod("permute")
+
+permute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "permute", ...)
+
+#' reshape of a model (the Python method `reshape`)
+reshape <- function(model, ...) UseMethod("reshape")
+
+reshape.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reshape", ...)
+
+#' flatten of a model (the Python method `flatten`)
+flatten <- function(model, ...) UseMethod("flatten")
+
+flatten.mojolearn_model <- function(model, ...) .ml_apply_any(model, "flatten", ...)
+
+#' squeeze of a model (the Python method `squeeze`)
+squeeze <- function(model, ...) UseMethod("squeeze")
+
+squeeze.mojolearn_model <- function(model, ...) .ml_apply_any(model, "squeeze", ...)
+
+#' unsqueeze of a model (the Python method `unsqueeze`)
+unsqueeze <- function(model, ...) UseMethod("unsqueeze")
+
+unsqueeze.mojolearn_model <- function(model, ...) .ml_apply_any(model, "unsqueeze", ...)
+
+#' sum of a model (the Python method `sum`)
+sum <- function(model, ...) UseMethod("sum")
+
+sum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sum", ...)
+
+#' mean of a model (the Python method `mean`)
+mean <- function(model, ...) UseMethod("mean")
+
+mean.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mean", ...)
+
+#' max of a model (the Python method `max`)
+max <- function(model, ...) UseMethod("max")
+
+max.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max", ...)
+
+#' softmax of a model (the Python method `softmax`)
+softmax <- function(model, ...) UseMethod("softmax")
+
+softmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "softmax", ...)
+
+#' log_softmax of a model (the Python method `log_softmax`)
+log_softmax <- function(model, ...) UseMethod("log_softmax")
+
+log_softmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_softmax", ...)
+
+#' concat of a model (the Python method `concat`)
+concat <- function(model, ...) UseMethod("concat")
+
+concat.mojolearn_model <- function(model, ...) .ml_apply_any(model, "concat", ...)
+
+#' split_model of a model (the Python method `split`)
+split_model <- function(model, ...) UseMethod("split_model")
+
+split_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "split", ...)
+
+#' take of a model (the Python method `take`)
+take <- function(model, ...) UseMethod("take")
+
+take.mojolearn_model <- function(model, ...) .ml_apply_any(model, "take", ...)
+
+#' conv2d of a model (the Python method `conv2d`)
+conv2d <- function(model, ...) UseMethod("conv2d")
+
+conv2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv2d", ...)
+
+#' max_pool2d of a model (the Python method `max_pool2d`)
+max_pool2d <- function(model, ...) UseMethod("max_pool2d")
+
+max_pool2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool2d", ...)
+
+#' avg_pool2d of a model (the Python method `avg_pool2d`)
+avg_pool2d <- function(model, ...) UseMethod("avg_pool2d")
+
+avg_pool2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool2d", ...)
+
+#' erf of a model (the Python method `erf`)
+erf <- function(model, ...) UseMethod("erf")
+
+erf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "erf", ...)
+
+#' gelu of a model (the Python method `gelu`)
+gelu <- function(model, ...) UseMethod("gelu")
+
+gelu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gelu", ...)
+
+#' softplus of a model (the Python method `softplus`)
+softplus <- function(model, ...) UseMethod("softplus")
+
+softplus.mojolearn_model <- function(model, ...) .ml_apply_any(model, "softplus", ...)
+
+#' silu of a model (the Python method `silu`)
+silu <- function(model, ...) UseMethod("silu")
+
+silu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "silu", ...)
+
+#' leaky_relu of a model (the Python method `leaky_relu`)
+leaky_relu <- function(model, ...) UseMethod("leaky_relu")
+
+leaky_relu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "leaky_relu", ...)
+
+#' elu of a model (the Python method `elu`)
+elu <- function(model, ...) UseMethod("elu")
+
+elu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "elu", ...)
+
+#' hard_sigmoid of a model (the Python method `hard_sigmoid`)
+hard_sigmoid <- function(model, ...) UseMethod("hard_sigmoid")
+
+hard_sigmoid.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hard_sigmoid", ...)
+
+#' hard_swish of a model (the Python method `hard_swish`)
+hard_swish <- function(model, ...) UseMethod("hard_swish")
+
+hard_swish.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hard_swish", ...)
+
+#' clip of a model (the Python method `clip`)
+clip <- function(model, ...) UseMethod("clip")
+
+clip.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clip", ...)
+
+#' abs of a model (the Python method `abs`)
+abs <- function(model, ...) UseMethod("abs")
+
+abs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "abs", ...)
+
+#' floor of a model (the Python method `floor`)
+floor <- function(model, ...) UseMethod("floor")
+
+floor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "floor", ...)
+
+#' ceil of a model (the Python method `ceil`)
+ceil <- function(model, ...) UseMethod("ceil")
+
+ceil.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ceil", ...)
+
+#' round of a model (the Python method `round`)
+round <- function(model, ...) UseMethod("round")
+
+round.mojolearn_model <- function(model, ...) .ml_apply_any(model, "round", ...)
+
+#' sin of a model (the Python method `sin`)
+sin <- function(model, ...) UseMethod("sin")
+
+sin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sin", ...)
+
+#' cos of a model (the Python method `cos`)
+cos <- function(model, ...) UseMethod("cos")
+
+cos.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cos", ...)
+
+#' sign of a model (the Python method `sign`)
+sign <- function(model, ...) UseMethod("sign")
+
+sign.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sign", ...)
+
+#' reciprocal of a model (the Python method `reciprocal`)
+reciprocal <- function(model, ...) UseMethod("reciprocal")
+
+reciprocal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reciprocal", ...)
+
+#' pow of a model (the Python method `pow`)
+pow <- function(model, ...) UseMethod("pow")
+
+pow.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pow", ...)
+
+#' pow_scalar of a model (the Python method `pow_scalar`)
+pow_scalar <- function(model, ...) UseMethod("pow_scalar")
+
+pow_scalar.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pow_scalar", ...)
+
+#' minimum of a model (the Python method `minimum`)
+minimum <- function(model, ...) UseMethod("minimum")
+
+minimum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "minimum", ...)
+
+#' maximum of a model (the Python method `maximum`)
+maximum <- function(model, ...) UseMethod("maximum")
+
+maximum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "maximum", ...)
+
+#' where of a model (the Python method `where`)
+where <- function(model, ...) UseMethod("where")
+
+where.mojolearn_model <- function(model, ...) .ml_apply_any(model, "where", ...)
+
+#' equal of a model (the Python method `equal`)
+equal <- function(model, ...) UseMethod("equal")
+
+equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "equal", ...)
+
+#' not_equal of a model (the Python method `not_equal`)
+not_equal <- function(model, ...) UseMethod("not_equal")
+
+not_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "not_equal", ...)
+
+#' greater of a model (the Python method `greater`)
+greater <- function(model, ...) UseMethod("greater")
+
+greater.mojolearn_model <- function(model, ...) .ml_apply_any(model, "greater", ...)
+
+#' greater_equal of a model (the Python method `greater_equal`)
+greater_equal <- function(model, ...) UseMethod("greater_equal")
+
+greater_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "greater_equal", ...)
+
+#' less of a model (the Python method `less`)
+less <- function(model, ...) UseMethod("less")
+
+less.mojolearn_model <- function(model, ...) .ml_apply_any(model, "less", ...)
+
+#' less_equal of a model (the Python method `less_equal`)
+less_equal <- function(model, ...) UseMethod("less_equal")
+
+less_equal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "less_equal", ...)
+
+#' logical_not of a model (the Python method `logical_not`)
+logical_not <- function(model, ...) UseMethod("logical_not")
+
+logical_not.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_not", ...)
+
+#' logical_and of a model (the Python method `logical_and`)
+logical_and <- function(model, ...) UseMethod("logical_and")
+
+logical_and.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_and", ...)
+
+#' logical_or of a model (the Python method `logical_or`)
+logical_or <- function(model, ...) UseMethod("logical_or")
+
+logical_or.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_or", ...)
+
+#' expand of a model (the Python method `expand`)
+expand <- function(model, ...) UseMethod("expand")
+
+expand.mojolearn_model <- function(model, ...) .ml_apply_any(model, "expand", ...)
+
+#' argmax of a model (the Python method `argmax`)
+argmax <- function(model, ...) UseMethod("argmax")
+
+argmax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argmax", ...)
+
+#' pad of a model (the Python method `pad`)
+pad <- function(model, ...) UseMethod("pad")
+
+pad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pad", ...)
+
+#' any of a model (the Python method `any`)
+any <- function(model, ...) UseMethod("any")
+
+any.mojolearn_model <- function(model, ...) .ml_apply_any(model, "any", ...)
+
+#' all of a model (the Python method `all`)
+all <- function(model, ...) UseMethod("all")
+
+all.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all", ...)
+
+#' cumsum of a model (the Python method `cumsum`)
+cumsum <- function(model, ...) UseMethod("cumsum")
+
+cumsum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumsum", ...)
+
+#' index of a model (the Python method `index`)
+index <- function(model, ...) UseMethod("index")
+
+index.mojolearn_model <- function(model, ...) .ml_apply_any(model, "index", ...)
+
+#' linear of a model (the Python method `linear`)
+linear <- function(model, ...) UseMethod("linear")
+
+linear.mojolearn_model <- function(model, ...) .ml_apply_any(model, "linear", ...)
+
+#' layer_norm of a model (the Python method `layer_norm`)
+layer_norm <- function(model, ...) UseMethod("layer_norm")
+
+layer_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "layer_norm", ...)
+
+#' rms_norm of a model (the Python method `rms_norm`)
+rms_norm <- function(model, ...) UseMethod("rms_norm")
+
+rms_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rms_norm", ...)
+
+#' rotary of a model (the Python method `rotary`)
+rotary <- function(model, ...) UseMethod("rotary")
+
+rotary.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rotary", ...)
+
+#' mamba_block of a model (the Python method `mamba_block`)
+mamba_block <- function(model, ...) UseMethod("mamba_block")
+
+mamba_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mamba_block", ...)
+
+#' mamba_step of a model (the Python method `mamba_step`)
+mamba_step <- function(model, ...) UseMethod("mamba_step")
+
+mamba_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mamba_step", ...)
+
+#' attention_block of a model (the Python method `attention_block`)
+attention_block <- function(model, ...) UseMethod("attention_block")
+
+attention_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_block", ...)
+
+#' attention_step of a model (the Python method `attention_step`)
+attention_step <- function(model, ...) UseMethod("attention_step")
+
+attention_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention_step", ...)
+
+#' small_mlp of a model (the Python method `small_mlp`)
+small_mlp <- function(model, ...) UseMethod("small_mlp")
+
+small_mlp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "small_mlp", ...)
+
+#' lm_head_loss of a model (the Python method `lm_head_loss`)
+lm_head_loss <- function(model, ...) UseMethod("lm_head_loss")
+
+lm_head_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_head_loss", ...)
+
+#' lstm of a model (the Python method `lstm`)
+lstm <- function(model, ...) UseMethod("lstm")
+
+lstm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lstm", ...)
+
+#' gru of a model (the Python method `gru`)
+gru <- function(model, ...) UseMethod("gru")
+
+gru.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gru", ...)
+
+#' rnn of a model (the Python method `rnn`)
+rnn <- function(model, ...) UseMethod("rnn")
+
+rnn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rnn", ...)
+
+#' conv_block of a model (the Python method `conv_block`)
+conv_block <- function(model, ...) UseMethod("conv_block")
+
+conv_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_block", ...)
+
+#' conv_linear of a model (the Python method `conv_linear`)
+conv_linear <- function(model, ...) UseMethod("conv_linear")
+
+conv_linear.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_linear", ...)
+
+#' lm_embedding of a model (the Python method `lm_embedding`)
+lm_embedding <- function(model, ...) UseMethod("lm_embedding")
+
+lm_embedding.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_embedding", ...)
+
+#' lm_rows of a model (the Python method `lm_rows`)
+lm_rows <- function(model, ...) UseMethod("lm_rows")
+
+lm_rows.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_rows", ...)
+
+#' lm_pick of a model (the Python method `lm_pick`)
+lm_pick <- function(model, ...) UseMethod("lm_pick")
+
+lm_pick.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_pick", ...)
+
+#' lm_alive of a model (the Python method `lm_alive`)
+lm_alive <- function(model, ...) UseMethod("lm_alive")
+
+lm_alive.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lm_alive", ...)
+
+#' permutation of a model (the Python method `permutation`)
+permutation <- function(model, ...) UseMethod("permutation")
+
+permutation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "permutation", ...)
+
+#' gather_rows of a model (the Python method `gather_rows`)
+gather_rows <- function(model, ...) UseMethod("gather_rows")
+
+gather_rows.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gather_rows", ...)
+
+#' embedding of a model (the Python method `embedding`)
+embedding <- function(model, ...) UseMethod("embedding")
+
+embedding.mojolearn_model <- function(model, ...) .ml_apply_any(model, "embedding", ...)
+
+#' mse of a model (the Python method `mse`)
+mse <- function(model, ...) UseMethod("mse")
+
+mse.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mse", ...)
+
+#' mae of a model (the Python method `mae`)
+mae <- function(model, ...) UseMethod("mae")
+
+mae.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mae", ...)
+
+#' huber of a model (the Python method `huber`)
+huber <- function(model, ...) UseMethod("huber")
+
+huber.mojolearn_model <- function(model, ...) .ml_apply_any(model, "huber", ...)
+
+#' bce_with_logits of a model (the Python method `bce_with_logits`)
+bce_with_logits <- function(model, ...) UseMethod("bce_with_logits")
+
+bce_with_logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "bce_with_logits", ...)
+
+#' cross_entropy of a model (the Python method `cross_entropy`)
+cross_entropy <- function(model, ...) UseMethod("cross_entropy")
+
+cross_entropy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cross_entropy", ...)
+
+#' accuracy of a model (the Python method `accuracy`)
+accuracy <- function(model, ...) UseMethod("accuracy")
+
+accuracy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "accuracy", ...)
+
+#' log_loss of a model (the Python method `log_loss`)
+log_loss <- function(model, ...) UseMethod("log_loss")
+
+log_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_loss", ...)
+
+#' roc_auc of a model (the Python method `roc_auc`)
+roc_auc <- function(model, ...) UseMethod("roc_auc")
+
+roc_auc.mojolearn_model <- function(model, ...) .ml_apply_any(model, "roc_auc", ...)
+
+#' grad of a model (the Python method `grad`)
+grad <- function(model, ...) UseMethod("grad")
+
+grad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grad", ...)
+
+#' grad_tensor of a model (the Python method `grad_tensor`)
+grad_tensor <- function(model, ...) UseMethod("grad_tensor")
+
+grad_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "grad_tensor", ...)
+
+#' vjp of a model (the Python method `vjp`)
+vjp <- function(model, ...) UseMethod("vjp")
+
+vjp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp", ...)
+
+#' jvp of a model (the Python method `jvp`)
+jvp <- function(model, ...) UseMethod("jvp")
+
+jvp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "jvp", ...)
+
+#' hvp of a model (the Python method `hvp`)
+hvp <- function(model, ...) UseMethod("hvp")
+
+hvp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hvp", ...)
+
+#' capture of a model (the Python method `capture`)
+capture <- function(model, ...) UseMethod("capture")
+
+capture.mojolearn_model <- function(model, ...) .ml_apply_any(model, "capture", ...)
+
+#' scan of a model (the Python method `scan`)
+scan <- function(model, ...) UseMethod("scan")
+
+scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scan", ...)
+
+#' load_control of a model (the Python method `load_control`)
+load_control <- function(model, ...) UseMethod("load_control")
+
+load_control.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_control", ...)
+
+#' load_training of a model (the Python method `load_training`)
+load_training <- function(model, ...) UseMethod("load_training")
+
+load_training.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_training", ...)
+
+#' load_program of a model (the Python method `load_program`)
+load_program <- function(model, ...) UseMethod("load_program")
+
+load_program.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_program", ...)
+
+#' load_partitioned of a model (the Python method `load_partitioned`)
+load_partitioned <- function(model, ...) UseMethod("load_partitioned")
+
+load_partitioned.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_partitioned", ...)
+
+#' load_distributed of a model (the Python method `load_distributed`)
+load_distributed <- function(model, ...) UseMethod("load_distributed")
+
+load_distributed.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_distributed", ...)
+
+#' save_state of a model (the Python method `save_state`)
+save_state <- function(model, ...) UseMethod("save_state")
+
+save_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_state", ...)
+
+#' load_state of a model (the Python method `load_state`)
+load_state <- function(model, ...) UseMethod("load_state")
+
+load_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_state", ...)
+
+#' load_weights of a model (the Python method `load_weights`)
+load_weights <- function(model, ...) UseMethod("load_weights")
+
+load_weights.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_weights", ...)
+
+#' zero_grad of a model (the Python method `zero_grad`)
+zero_grad <- function(model, ...) UseMethod("zero_grad")
+
+zero_grad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "zero_grad", ...)
+
+#' optimizer of a model (the Python method `optimizer`)
+optimizer <- function(model, ...) UseMethod("optimizer")
+
+optimizer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer", ...)
+
+#' scheduler_step of a model (the Python method `scheduler_step`)
+scheduler_step <- function(model, ...) UseMethod("scheduler_step")
+
+scheduler_step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scheduler_step", ...)
+
+#' learning_rate of a model (the Python method `learning_rate`)
+learning_rate <- function(model, ...) UseMethod("learning_rate")
+
+learning_rate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "learning_rate", ...)
+
+#' optimizer_state of a model (the Python method `optimizer_state`)
+optimizer_state <- function(model, ...) UseMethod("optimizer_state")
+
+optimizer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_state", ...)
+
+#' load_optimizer_state of a model (the Python method `load_optimizer_state`)
+load_optimizer_state <- function(model, ...) UseMethod("load_optimizer_state")
+
+load_optimizer_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_optimizer_state", ...)
+
+#' attention of a model (the Python method `attention`)
+attention <- function(model, ...) UseMethod("attention")
+
+attention.mojolearn_model <- function(model, ...) .ml_apply_any(model, "attention", ...)
+
+#' param_group_optimizer of a model (the Python method `param_group_optimizer`)
+param_group_optimizer <- function(model, ...) UseMethod("param_group_optimizer")
+
+param_group_optimizer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "param_group_optimizer", ...)
+
+#' learning_rates of a model (the Python method `learning_rates`)
+learning_rates <- function(model, ...) UseMethod("learning_rates")
+
+learning_rates.mojolearn_model <- function(model, ...) .ml_apply_any(model, "learning_rates", ...)
+
+#' optimizer_state_dict of a model (the Python method `optimizer_state_dict`)
+optimizer_state_dict <- function(model, ...) UseMethod("optimizer_state_dict")
+
+optimizer_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "optimizer_state_dict", ...)
+
+#' load_optimizer_state_dict of a model (the Python method `load_optimizer_state_dict`)
+load_optimizer_state_dict <- function(model, ...) UseMethod("load_optimizer_state_dict")
+
+load_optimizer_state_dict.mojolearn_model <- function(model, ...) .ml_apply_any(model, "load_optimizer_state_dict", ...)
+
+#' scatter_add of a model (the Python method `scatter_add`)
+scatter_add <- function(model, ...) UseMethod("scatter_add")
+
+scatter_add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_add", ...)
+
+#' segment_sum of a model (the Python method `segment_sum`)
+segment_sum <- function(model, ...) UseMethod("segment_sum")
+
+segment_sum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_sum", ...)
+
+#' segment_mean of a model (the Python method `segment_mean`)
+segment_mean <- function(model, ...) UseMethod("segment_mean")
+
+segment_mean.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_mean", ...)
+
+#' segment_max of a model (the Python method `segment_max`)
+segment_max <- function(model, ...) UseMethod("segment_max")
+
+segment_max.mojolearn_model <- function(model, ...) .ml_apply_any(model, "segment_max", ...)
+
+#' custom_op of a model (the Python method `custom_op`)
+custom_op <- function(model, ...) UseMethod("custom_op")
+
+custom_op.mojolearn_model <- function(model, ...) .ml_apply_any(model, "custom_op", ...)
+
+#' custom of a model (the Python method `custom`)
+custom <- function(model, ...) UseMethod("custom")
+
+custom.mojolearn_model <- function(model, ...) .ml_apply_any(model, "custom", ...)
+
+#' interpolate of a model (the Python method `interpolate`)
+interpolate <- function(model, ...) UseMethod("interpolate")
+
+interpolate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "interpolate", ...)
+
+#' pixel_shuffle of a model (the Python method `pixel_shuffle`)
+pixel_shuffle <- function(model, ...) UseMethod("pixel_shuffle")
+
+pixel_shuffle.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pixel_shuffle", ...)
+
+#' pixel_unshuffle of a model (the Python method `pixel_unshuffle`)
+pixel_unshuffle <- function(model, ...) UseMethod("pixel_unshuffle")
+
+pixel_unshuffle.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pixel_unshuffle", ...)
+
+#' conv1d of a model (the Python method `conv1d`)
+conv1d <- function(model, ...) UseMethod("conv1d")
+
+conv1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv1d", ...)
+
+#' conv3d of a model (the Python method `conv3d`)
+conv3d <- function(model, ...) UseMethod("conv3d")
+
+conv3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv3d", ...)
+
+#' conv_transpose1d of a model (the Python method `conv_transpose1d`)
+conv_transpose1d <- function(model, ...) UseMethod("conv_transpose1d")
+
+conv_transpose1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose1d", ...)
+
+#' conv_transpose2d of a model (the Python method `conv_transpose2d`)
+conv_transpose2d <- function(model, ...) UseMethod("conv_transpose2d")
+
+conv_transpose2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose2d", ...)
+
+#' conv_transpose3d of a model (the Python method `conv_transpose3d`)
+conv_transpose3d <- function(model, ...) UseMethod("conv_transpose3d")
+
+conv_transpose3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv_transpose3d", ...)
+
+#' max_pool1d of a model (the Python method `max_pool1d`)
+max_pool1d <- function(model, ...) UseMethod("max_pool1d")
+
+max_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool1d", ...)
+
+#' avg_pool1d of a model (the Python method `avg_pool1d`)
+avg_pool1d <- function(model, ...) UseMethod("avg_pool1d")
+
+avg_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool1d", ...)
+
+#' max_pool3d of a model (the Python method `max_pool3d`)
+max_pool3d <- function(model, ...) UseMethod("max_pool3d")
+
+max_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max_pool3d", ...)
+
+#' avg_pool3d of a model (the Python method `avg_pool3d`)
+avg_pool3d <- function(model, ...) UseMethod("avg_pool3d")
+
+avg_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "avg_pool3d", ...)
+
+#' adaptive_avg_pool1d of a model (the Python method `adaptive_avg_pool1d`)
+adaptive_avg_pool1d <- function(model, ...) UseMethod("adaptive_avg_pool1d")
+
+adaptive_avg_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool1d", ...)
+
+#' adaptive_avg_pool2d of a model (the Python method `adaptive_avg_pool2d`)
+adaptive_avg_pool2d <- function(model, ...) UseMethod("adaptive_avg_pool2d")
+
+adaptive_avg_pool2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool2d", ...)
+
+#' adaptive_avg_pool3d of a model (the Python method `adaptive_avg_pool3d`)
+adaptive_avg_pool3d <- function(model, ...) UseMethod("adaptive_avg_pool3d")
+
+adaptive_avg_pool3d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_avg_pool3d", ...)
+
+#' adaptive_max_pool1d of a model (the Python method `adaptive_max_pool1d`)
+adaptive_max_pool1d <- function(model, ...) UseMethod("adaptive_max_pool1d")
+
+adaptive_max_pool1d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_max_pool1d", ...)
+
+#' adaptive_max_pool2d of a model (the Python method `adaptive_max_pool2d`)
+adaptive_max_pool2d <- function(model, ...) UseMethod("adaptive_max_pool2d")
+
+adaptive_max_pool2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "adaptive_max_pool2d", ...)
+
+#' sequence_mask of a model (the Python method `sequence_mask`)
+sequence_mask <- function(model, ...) UseMethod("sequence_mask")
+
+sequence_mask.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sequence_mask", ...)
+
+#' topk of a model (the Python method `topk`)
+topk <- function(model, ...) UseMethod("topk")
+
+topk.mojolearn_model <- function(model, ...) .ml_apply_any(model, "topk", ...)
+
+#' gather of a model (the Python method `gather`)
+gather <- function(model, ...) UseMethod("gather")
+
+gather.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gather", ...)
+
+#' logsumexp of a model (the Python method `logsumexp`)
+logsumexp <- function(model, ...) UseMethod("logsumexp")
+
+logsumexp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logsumexp", ...)
+
+#' flip of a model (the Python method `flip`)
+flip <- function(model, ...) UseMethod("flip")
+
+flip.mojolearn_model <- function(model, ...) .ml_apply_any(model, "flip", ...)
+
+#' einsum of a model (the Python method `einsum`)
+einsum <- function(model, ...) UseMethod("einsum")
+
+einsum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "einsum", ...)
+
+#' stack of a model (the Python method `stack`)
+stack <- function(model, ...) UseMethod("stack")
+
+stack.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stack", ...)
+
+#' slice of a model (the Python method `slice`)
+slice <- function(model, ...) UseMethod("slice")
+
+slice.mojolearn_model <- function(model, ...) .ml_apply_any(model, "slice", ...)
+
+#' index_select of a model (the Python method `index_select`)
+index_select <- function(model, ...) UseMethod("index_select")
+
+index_select.mojolearn_model <- function(model, ...) .ml_apply_any(model, "index_select", ...)
+
+#' roll of a model (the Python method `roll`)
+roll <- function(model, ...) UseMethod("roll")
+
+roll.mojolearn_model <- function(model, ...) .ml_apply_any(model, "roll", ...)
+
+#' tile of a model (the Python method `tile`)
+tile <- function(model, ...) UseMethod("tile")
+
+tile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tile", ...)
+
+#' repeat of a model (the Python method `repeat`)
+repeat <- function(model, ...) UseMethod("repeat")
+
+repeat.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat", ...)
+
+#' repeat_interleave of a model (the Python method `repeat_interleave`)
+repeat_interleave <- function(model, ...) UseMethod("repeat_interleave")
+
+repeat_interleave.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat_interleave", ...)
+
+#' tril of a model (the Python method `tril`)
+tril <- function(model, ...) UseMethod("tril")
+
+tril.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tril", ...)
+
+#' triu of a model (the Python method `triu`)
+triu <- function(model, ...) UseMethod("triu")
+
+triu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "triu", ...)
+
+#' masked_fill of a model (the Python method `masked_fill`)
+masked_fill <- function(model, ...) UseMethod("masked_fill")
+
+masked_fill.mojolearn_model <- function(model, ...) .ml_apply_any(model, "masked_fill", ...)
+
+#' clamp of a model (the Python method `clamp`)
+clamp <- function(model, ...) UseMethod("clamp")
+
+clamp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clamp", ...)
+
+#' logical_xor of a model (the Python method `logical_xor`)
+logical_xor <- function(model, ...) UseMethod("logical_xor")
+
+logical_xor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logical_xor", ...)
+
+#' one_hot of a model (the Python method `one_hot`)
+one_hot <- function(model, ...) UseMethod("one_hot")
+
+one_hot.mojolearn_model <- function(model, ...) .ml_apply_any(model, "one_hot", ...)
+
+#' min of a model (the Python method `min`)
+min <- function(model, ...) UseMethod("min")
+
+min.mojolearn_model <- function(model, ...) .ml_apply_any(model, "min", ...)
+
+#' argmin of a model (the Python method `argmin`)
+argmin <- function(model, ...) UseMethod("argmin")
+
+argmin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argmin", ...)
+
+#' var_model of a model (the Python method `var`)
+var_model <- function(model, ...) UseMethod("var_model")
+
+var_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "var", ...)
+
+#' std of a model (the Python method `std`)
+std <- function(model, ...) UseMethod("std")
+
+std.mojolearn_model <- function(model, ...) .ml_apply_any(model, "std", ...)
+
+#' sort_model of a model (the Python method `sort`)
+sort_model <- function(model, ...) UseMethod("sort_model")
+
+sort_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sort", ...)
+
+#' argsort of a model (the Python method `argsort`)
+argsort <- function(model, ...) UseMethod("argsort")
+
+argsort.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argsort", ...)
+
+#' cumprod of a model (the Python method `cumprod`)
+cumprod <- function(model, ...) UseMethod("cumprod")
+
+cumprod.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumprod", ...)
+
+#' cummax of a model (the Python method `cummax`)
+cummax <- function(model, ...) UseMethod("cummax")
+
+cummax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummax", ...)
+
+#' cummin of a model (the Python method `cummin`)
+cummin <- function(model, ...) UseMethod("cummin")
+
+cummin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummin", ...)
+
+#' scatter of a model (the Python method `scatter`)
+scatter <- function(model, ...) UseMethod("scatter")
+
+scatter.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter", ...)
+
+#' scatter_reduce of a model (the Python method `scatter_reduce`)
+scatter_reduce <- function(model, ...) UseMethod("scatter_reduce")
+
+scatter_reduce.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_reduce", ...)
+
+#' neg of a model (the Python method `neg`)
+neg <- function(model, ...) UseMethod("neg")
+
+neg.mojolearn_model <- function(model, ...) .ml_apply_any(model, "neg", ...)
+
+#' square of a model (the Python method `square`)
+square <- function(model, ...) UseMethod("square")
+
+square.mojolearn_model <- function(model, ...) .ml_apply_any(model, "square", ...)
+
+#' rsqrt of a model (the Python method `rsqrt`)
+rsqrt <- function(model, ...) UseMethod("rsqrt")
+
+rsqrt.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rsqrt", ...)
+
+#' outer of a model (the Python method `outer`)
+outer <- function(model, ...) UseMethod("outer")
+
+outer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "outer", ...)
+
+#' arange of a model (the Python method `arange`)
+arange <- function(model, ...) UseMethod("arange")
+
+arange.mojolearn_model <- function(model, ...) .ml_apply_any(model, "arange", ...)
+
+#' eye of a model (the Python method `eye`)
+eye <- function(model, ...) UseMethod("eye")
+
+eye.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eye", ...)
+
+#' scatter_nd of a model (the Python method `scatter_nd`)
+scatter_nd <- function(model, ...) UseMethod("scatter_nd")
+
+scatter_nd.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scatter_nd", ...)
+
+#' non_max_suppression of a model (the Python method `non_max_suppression`)
+non_max_suppression <- function(model, ...) UseMethod("non_max_suppression")
+
+non_max_suppression.mojolearn_model <- function(model, ...) .ml_apply_any(model, "non_max_suppression", ...)
+
+#' lgamma of a model (the Python method `lgamma`)
+lgamma <- function(model, ...) UseMethod("lgamma")
+
+lgamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lgamma", ...)
+
+#' digamma of a model (the Python method `digamma`)
+digamma <- function(model, ...) UseMethod("digamma")
+
+digamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "digamma", ...)
+
+#' randn_like of a model (the Python method `randn_like`)
+randn_like <- function(model, ...) UseMethod("randn_like")
+
+randn_like.mojolearn_model <- function(model, ...) .ml_apply_any(model, "randn_like", ...)
+
+#' nb_log_prob of a model (the Python method `nb_log_prob`)
+nb_log_prob <- function(model, ...) UseMethod("nb_log_prob")
+
+nb_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nb_log_prob", ...)
+
+#' zinb_log_prob of a model (the Python method `zinb_log_prob`)
+zinb_log_prob <- function(model, ...) UseMethod("zinb_log_prob")
+
+zinb_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "zinb_log_prob", ...)
+
+#' poisson_log_prob of a model (the Python method `poisson_log_prob`)
+poisson_log_prob <- function(model, ...) UseMethod("poisson_log_prob")
+
+poisson_log_prob.mojolearn_model <- function(model, ...) .ml_apply_any(model, "poisson_log_prob", ...)
+
+#' gamma_sample of a model (the Python method `gamma_sample`)
+gamma_sample <- function(model, ...) UseMethod("gamma_sample")
+
+gamma_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma_sample", ...)
+
+#' poisson_sample of a model (the Python method `poisson_sample`)
+poisson_sample <- function(model, ...) UseMethod("poisson_sample")
+
+poisson_sample.mojolearn_model <- function(model, ...) .ml_apply_any(model, "poisson_sample", ...)
+
+#' fft_model of a model (the Python method `fft`)
+fft_model <- function(model, ...) UseMethod("fft_model")
+
+fft_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fft", ...)
+
+#' ifft of a model (the Python method `ifft`)
+ifft <- function(model, ...) UseMethod("ifft")
+
+ifft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifft", ...)
+
+#' rfft of a model (the Python method `rfft`)
+rfft <- function(model, ...) UseMethod("rfft")
+
+rfft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfft", ...)
+
+#' irfft of a model (the Python method `irfft`)
+irfft <- function(model, ...) UseMethod("irfft")
+
+irfft.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfft", ...)
+
+#' fftn of a model (the Python method `fftn`)
+fftn <- function(model, ...) UseMethod("fftn")
+
+fftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fftn", ...)
+
+#' ifftn of a model (the Python method `ifftn`)
+ifftn <- function(model, ...) UseMethod("ifftn")
+
+ifftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifftn", ...)
+
+#' rfftn of a model (the Python method `rfftn`)
+rfftn <- function(model, ...) UseMethod("rfftn")
+
+rfftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfftn", ...)
+
+#' irfftn of a model (the Python method `irfftn`)
+irfftn <- function(model, ...) UseMethod("irfftn")
+
+irfftn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfftn", ...)
+
+#' fft2 of a model (the Python method `fft2`)
+fft2 <- function(model, ...) UseMethod("fft2")
+
+fft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fft2", ...)
+
+#' ifft2 of a model (the Python method `ifft2`)
+ifft2 <- function(model, ...) UseMethod("ifft2")
+
+ifft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ifft2", ...)
+
+#' rfft2 of a model (the Python method `rfft2`)
+rfft2 <- function(model, ...) UseMethod("rfft2")
+
+rfft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rfft2", ...)
+
+#' irfft2 of a model (the Python method `irfft2`)
+irfft2 <- function(model, ...) UseMethod("irfft2")
+
+irfft2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "irfft2", ...)
+
+#' afno2d of a model (the Python method `afno2d`)
+afno2d <- function(model, ...) UseMethod("afno2d")
+
+afno2d.mojolearn_model <- function(model, ...) .ml_apply_any(model, "afno2d", ...)
+
+#' batch_norm of a model (the Python method `batch_norm`)
+batch_norm <- function(model, ...) UseMethod("batch_norm")
+
+batch_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "batch_norm", ...)
+
+#' group_norm of a model (the Python method `group_norm`)
+group_norm <- function(model, ...) UseMethod("group_norm")
+
+group_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "group_norm", ...)
+
+#' instance_norm of a model (the Python method `instance_norm`)
+instance_norm <- function(model, ...) UseMethod("instance_norm")
+
+instance_norm.mojolearn_model <- function(model, ...) .ml_apply_any(model, "instance_norm", ...)
+
+#' prelu of a model (the Python method `prelu`)
+prelu <- function(model, ...) UseMethod("prelu")
+
+prelu.mojolearn_model <- function(model, ...) .ml_apply_any(model, "prelu", ...)
+
+#' mish of a model (the Python method `mish`)
+mish <- function(model, ...) UseMethod("mish")
+
+mish.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mish", ...)
+
+#' multi_head_attention of a model (the Python method `multi_head_attention`)
+multi_head_attention <- function(model, ...) UseMethod("multi_head_attention")
+
+multi_head_attention.mojolearn_model <- function(model, ...) .ml_apply_any(model, "multi_head_attention", ...)
+
+#' positional_encoding of a model (the Python method `positional_encoding`)
+positional_encoding <- function(model, ...) UseMethod("positional_encoding")
+
+positional_encoding.mojolearn_model <- function(model, ...) .ml_apply_any(model, "positional_encoding", ...)
+
+#' smooth_l1_loss of a model (the Python method `smooth_l1_loss`)
+smooth_l1_loss <- function(model, ...) UseMethod("smooth_l1_loss")
+
+smooth_l1_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "smooth_l1_loss", ...)
+
+#' nll_loss of a model (the Python method `nll_loss`)
+nll_loss <- function(model, ...) UseMethod("nll_loss")
+
+nll_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nll_loss", ...)
+
+#' kl_div of a model (the Python method `kl_div`)
+kl_div <- function(model, ...) UseMethod("kl_div")
+
+kl_div.mojolearn_model <- function(model, ...) .ml_apply_any(model, "kl_div", ...)
+
+#' binary_cross_entropy_with_logits of a model (the Python method `binary_cross_entropy_with_logits`)
+binary_cross_entropy_with_logits <- function(model, ...) UseMethod("binary_cross_entropy_with_logits")
+
+binary_cross_entropy_with_logits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "binary_cross_entropy_with_logits", ...)
+
+#' ctc_loss of a model (the Python method `ctc_loss`)
+ctc_loss <- function(model, ...) UseMethod("ctc_loss")
+
+ctc_loss.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ctc_loss", ...)
+
+#' selective_scan of a model (the Python method `selective_scan`)
+selective_scan <- function(model, ...) UseMethod("selective_scan")
+
+selective_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "selective_scan", ...)
+
+#' ssd_scan of a model (the Python method `ssd_scan`)
+ssd_scan <- function(model, ...) UseMethod("ssd_scan")
+
+ssd_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ssd_scan", ...)
+
+#' trapezoid_scan of a model (the Python method `trapezoid_scan`)
+trapezoid_scan <- function(model, ...) UseMethod("trapezoid_scan")
+
+trapezoid_scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "trapezoid_scan", ...)
+
+#' nn_conv of a model (the Python method `nn_conv`)
+nn_conv <- function(model, ...) UseMethod("nn_conv")
+
+nn_conv.mojolearn_model <- function(model, ...) .ml_apply_any(model, "nn_conv", ...)
+
+#' dmpnn of a model (the Python method `dmpnn`)
+dmpnn <- function(model, ...) UseMethod("dmpnn")
+
+dmpnn.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dmpnn", ...)
+
+#' mesh_block of a model (the Python method `mesh_block`)
+mesh_block <- function(model, ...) UseMethod("mesh_block")
+
+mesh_block.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mesh_block", ...)
+
+#' inspect of a model (the Python method `inspect`)
+inspect <- function(model, ...) UseMethod("inspect")
+
+inspect.mojolearn_model <- function(model, ...) .ml_apply_any(model, "inspect", ...)
+
+#' profile of a model (the Python method `profile`)
+profile <- function(model, ...) UseMethod("profile")
+
+profile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile", ...)
+
+#' run_if of a model (the Python method `run_if`)
+run_if <- function(model, ...) UseMethod("run_if")
+
+run_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_if", ...)
+
+#' run_dynamic of a model (the Python method `run_dynamic`)
+run_dynamic <- function(model, ...) UseMethod("run_dynamic")
+
+run_dynamic.mojolearn_model <- function(model, ...) .ml_apply_any(model, "run_dynamic", ...)
+
+#' vjp_if of a model (the Python method `vjp_if`)
+vjp_if <- function(model, ...) UseMethod("vjp_if")
+
+vjp_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp_if", ...)
+
+#' vjp_while of a model (the Python method `vjp_while`)
+vjp_while <- function(model, ...) UseMethod("vjp_while")
+
+vjp_while.mojolearn_model <- function(model, ...) .ml_apply_any(model, "vjp_while", ...)
+
+#' while_loop of a model (the Python method `while_loop`)
+while_loop <- function(model, ...) UseMethod("while_loop")
+
+while_loop.mojolearn_model <- function(model, ...) .ml_apply_any(model, "while_loop", ...)
+
+#' fit_if of a model (the Python method `fit_if`)
+fit_if <- function(model, ...) UseMethod("fit_if")
+
+fit_if.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fit_if", ...)
+
+#' partition of a model (the Python method `partition`)
+partition <- function(model, ...) UseMethod("partition")
+
+partition.mojolearn_model <- function(model, ...) .ml_apply_any(model, "partition", ...)
+
+#' distribute of a model (the Python method `distribute`)
+distribute <- function(model, ...) UseMethod("distribute")
+
+distribute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "distribute", ...)
+
+#' save_control of a model (the Python method `save_control`)
+save_control <- function(model, ...) UseMethod("save_control")
+
+save_control.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_control", ...)
+
+#' save_training of a model (the Python method `save_training`)
+save_training <- function(model, ...) UseMethod("save_training")
+
+save_training.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save_training", ...)
+
+#' io of a model (the Python method `io`)
+io <- function(model, ...) UseMethod("io")
+
+io.mojolearn_model <- function(model, ...) .ml_apply_any(model, "io", ...)
+
+#' data_bytes of a model (the Python method `data_bytes`)
+data_bytes <- function(model, ...) UseMethod("data_bytes")
+
+data_bytes.mojolearn_model <- function(model, ...) .ml_apply_any(model, "data_bytes", ...)
+
+#' residency of a model (the Python method `residency`)
+residency <- function(model, ...) UseMethod("residency")
+
+residency.mojolearn_model <- function(model, ...) .ml_apply_any(model, "residency", ...)
+
+#' next_records of a model (the Python method `next_records`)
+next_records <- function(model, ...) UseMethod("next_records")
+
+next_records.mojolearn_model <- function(model, ...) .ml_apply_any(model, "next_records", ...)
+
+#' query of a model (the Python method `query`)
+query <- function(model, ...) UseMethod("query")
+
+query.mojolearn_model <- function(model, ...) .ml_apply_any(model, "query", ...)
+
+#' random of a model (the Python method `random`)
+random <- function(model, ...) UseMethod("random")
+
+random.mojolearn_model <- function(model, ...) .ml_apply_any(model, "random", ...)
+
+#' standard_normal of a model (the Python method `standard_normal`)
+standard_normal <- function(model, ...) UseMethod("standard_normal")
+
+standard_normal.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_normal", ...)
+
+#' exponential of a model (the Python method `exponential`)
+exponential <- function(model, ...) UseMethod("exponential")
+
+exponential.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exponential", ...)
+
+#' standard_exponential of a model (the Python method `standard_exponential`)
+standard_exponential <- function(model, ...) UseMethod("standard_exponential")
+
+standard_exponential.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_exponential", ...)
+
+#' gamma of a model (the Python method `gamma`)
+gamma <- function(model, ...) UseMethod("gamma")
+
+gamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma", ...)
+
+#' standard_gamma of a model (the Python method `standard_gamma`)
+standard_gamma <- function(model, ...) UseMethod("standard_gamma")
+
+standard_gamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_gamma", ...)
+
+#' integers of a model (the Python method `integers`)
+integers <- function(model, ...) UseMethod("integers")
+
+integers.mojolearn_model <- function(model, ...) .ml_apply_any(model, "integers", ...)
+
+#' random_base2 of a model (the Python method `random_base2`)
+random_base2 <- function(model, ...) UseMethod("random_base2")
+
+random_base2.mojolearn_model <- function(model, ...) .ml_apply_any(model, "random_base2", ...)
+
+#' fast_forward of a model (the Python method `fast_forward`)
 fast_forward <- function(model, ...) UseMethod("fast_forward")
 
-fast_forward.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "fast_forward", X, y, keywords = list(...))
-
-#' decode of a fitted model (the Python method `decode`)
-decode <- function(model, ...) UseMethod("decode")
-
-decode.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "decode", X, y, keywords = list(...))
+fast_forward.mojolearn_model <- function(model, ...) .ml_apply_any(model, "fast_forward", ...)
 
 #' filter_model: fit a model (the Python method `filter`)
 filter_model <- function(model, ...) UseMethod("filter_model")
@@ -7243,40 +12047,40 @@ filter_model.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weigh
   .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
 }
 
-#' reconstruct of a fitted model (the Python method `reconstruct`)
+#' hidden_sequence of a model (the Python method `hidden_sequence`)
+hidden_sequence <- function(model, ...) UseMethod("hidden_sequence")
+
+hidden_sequence.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hidden_sequence", ...)
+
+#' reconstruct of a model (the Python method `reconstruct`)
 reconstruct <- function(model, ...) UseMethod("reconstruct")
 
-reconstruct.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "reconstruct", X, y, keywords = list(...))
+reconstruct.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reconstruct", ...)
 
-#' pseudotime of a fitted model (the Python method `pseudotime`)
+#' pseudotime of a model (the Python method `pseudotime`)
 pseudotime <- function(model, ...) UseMethod("pseudotime")
 
-pseudotime.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "pseudotime", X, y, keywords = list(...))
+pseudotime.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pseudotime", ...)
 
-#' split_model of a fitted model (the Python method `split`)
-split_model <- function(model, ...) UseMethod("split_model")
-
-split_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "split", X, y, keywords = list(...))
-
-#' get_n_splits of a fitted model (the Python method `get_n_splits`)
+#' get_n_splits of a model (the Python method `get_n_splits`)
 get_n_splits <- function(model, ...) UseMethod("get_n_splits")
 
-get_n_splits.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_n_splits", X, y, keywords = list(...))
+get_n_splits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_n_splits", ...)
 
-#' smooth_model of a fitted model (the Python method `smooth`)
+#' smooth_model of a model (the Python method `smooth`)
 smooth_model <- function(model, ...) UseMethod("smooth_model")
 
-smooth_model.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "smooth", X, y, keywords = list(...))
+smooth_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "smooth", ...)
 
-#' loglikelihood of a fitted model (the Python method `loglikelihood`)
+#' loglikelihood of a model (the Python method `loglikelihood`)
 loglikelihood <- function(model, ...) UseMethod("loglikelihood")
 
-loglikelihood.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "loglikelihood", X, y, keywords = list(...))
+loglikelihood.mojolearn_model <- function(model, ...) .ml_apply_any(model, "loglikelihood", ...)
 
-#' filter_information of a fitted model (the Python method `filter_information`)
+#' filter_information of a model (the Python method `filter_information`)
 filter_information <- function(model, ...) UseMethod("filter_information")
 
-filter_information.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "filter_information", X, y, keywords = list(...))
+filter_information.mojolearn_model <- function(model, ...) .ml_apply_any(model, "filter_information", ...)
 
 #' fit_right_censoring: fit a model (the Python method `fit_right_censoring`)
 fit_right_censoring <- function(model, ...) UseMethod("fit_right_censoring")
@@ -7286,112 +12090,116 @@ fit_right_censoring.mojolearn_model <- function(model, X = NULL, y = NULL, sampl
   .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...), method)
 }
 
-#' survival_function_at_times of a fitted model (the Python method `survival_function_at_times`)
+#' survival_function_at_times of a model (the Python method `survival_function_at_times`)
 survival_function_at_times <- function(model, ...) UseMethod("survival_function_at_times")
 
-survival_function_at_times.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "survival_function_at_times", X, y, keywords = list(...))
+survival_function_at_times.mojolearn_model <- function(model, ...) .ml_apply_any(model, "survival_function_at_times", ...)
 
-#' cumulative_density_at_times of a fitted model (the Python method `cumulative_density_at_times`)
+#' cumulative_density_at_times of a model (the Python method `cumulative_density_at_times`)
 cumulative_density_at_times <- function(model, ...) UseMethod("cumulative_density_at_times")
 
-cumulative_density_at_times.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "cumulative_density_at_times", X, y, keywords = list(...))
+cumulative_density_at_times.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumulative_density_at_times", ...)
 
-#' percentile of a fitted model (the Python method `percentile`)
+#' percentile of a model (the Python method `percentile`)
 percentile <- function(model, ...) UseMethod("percentile")
 
-percentile.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "percentile", X, y, keywords = list(...))
+percentile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "percentile", ...)
 
-#' at_risk_counts of a fitted model (the Python method `at_risk_counts`)
+#' at_risk_counts of a model (the Python method `at_risk_counts`)
 at_risk_counts <- function(model, ...) UseMethod("at_risk_counts")
 
-at_risk_counts.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "at_risk_counts", X, y, keywords = list(...))
+at_risk_counts.mojolearn_model <- function(model, ...) .ml_apply_any(model, "at_risk_counts", ...)
 
-#' predict_cumulative_hazard of a fitted model (the Python method `predict_cumulative_hazard`)
+#' predict_cumulative_hazard of a model (the Python method `predict_cumulative_hazard`)
 predict_cumulative_hazard <- function(model, ...) UseMethod("predict_cumulative_hazard")
 
-predict_cumulative_hazard.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_cumulative_hazard", X, y, keywords = list(...))
+predict_cumulative_hazard.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_hazard", ...)
 
-#' predict_survival_function of a fitted model (the Python method `predict_survival_function`)
+#' predict_survival_function of a model (the Python method `predict_survival_function`)
 predict_survival_function <- function(model, ...) UseMethod("predict_survival_function")
 
-predict_survival_function.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_survival_function", X, y, keywords = list(...))
+predict_survival_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_survival_function", ...)
 
-#' predict_median of a fitted model (the Python method `predict_median`)
+#' predict_median of a model (the Python method `predict_median`)
 predict_median <- function(model, ...) UseMethod("predict_median")
 
-predict_median.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_median", X, y, keywords = list(...))
+predict_median.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_median", ...)
 
-#' predict_percentile of a fitted model (the Python method `predict_percentile`)
+#' predict_percentile of a model (the Python method `predict_percentile`)
 predict_percentile <- function(model, ...) UseMethod("predict_percentile")
 
-predict_percentile.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_percentile", X, y, keywords = list(...))
+predict_percentile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_percentile", ...)
 
-#' predict_expectation of a fitted model (the Python method `predict_expectation`)
+#' predict_expectation of a model (the Python method `predict_expectation`)
 predict_expectation <- function(model, ...) UseMethod("predict_expectation")
 
-predict_expectation.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_expectation", X, y, keywords = list(...))
+predict_expectation.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_expectation", ...)
 
-#' log_likelihood_ratio_test of a fitted model (the Python method `log_likelihood_ratio_test`)
+#' log_likelihood_ratio_test of a model (the Python method `log_likelihood_ratio_test`)
 log_likelihood_ratio_test <- function(model, ...) UseMethod("log_likelihood_ratio_test")
 
-log_likelihood_ratio_test.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "log_likelihood_ratio_test", X, y, keywords = list(...))
+log_likelihood_ratio_test.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log_likelihood_ratio_test", ...)
 
-#' predict_cumulative_incidence of a fitted model (the Python method `predict_cumulative_incidence`)
+#' predict_cumulative_incidence of a model (the Python method `predict_cumulative_incidence`)
 predict_cumulative_incidence <- function(model, ...) UseMethod("predict_cumulative_incidence")
 
-predict_cumulative_incidence.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_cumulative_incidence", X, y, keywords = list(...))
+predict_cumulative_incidence.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_incidence", ...)
 
-#' predict_cumulative_hazard_function of a fitted model (the Python method `predict_cumulative_hazard_function`)
+#' predict_cumulative_hazard_function of a model (the Python method `predict_cumulative_hazard_function`)
 predict_cumulative_hazard_function <- function(model, ...) UseMethod("predict_cumulative_hazard_function")
 
-predict_cumulative_hazard_function.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_cumulative_hazard_function", X, y, keywords = list(...))
+predict_cumulative_hazard_function.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_cumulative_hazard_function", ...)
 
-#' get_depth of a fitted model (the Python method `get_depth`)
+#' get_depth of a model (the Python method `get_depth`)
 get_depth <- function(model, ...) UseMethod("get_depth")
 
-get_depth.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_depth", X, y, keywords = list(...))
+get_depth.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_depth", ...)
 
-#' get_n_leaves of a fitted model (the Python method `get_n_leaves`)
+#' get_n_leaves of a model (the Python method `get_n_leaves`)
 get_n_leaves <- function(model, ...) UseMethod("get_n_leaves")
 
-get_n_leaves.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_n_leaves", X, y, keywords = list(...))
+get_n_leaves.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_n_leaves", ...)
 
-#' get_covariance of a fitted model (the Python method `get_covariance`)
+#' get_covariance of a model (the Python method `get_covariance`)
 get_covariance <- function(model, ...) UseMethod("get_covariance")
 
-get_covariance.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "get_covariance", X, y, keywords = list(...))
+get_covariance.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_covariance", ...)
 
-#' perplexity of a fitted model (the Python method `perplexity`)
+#' perplexity of a model (the Python method `perplexity`)
 perplexity <- function(model, ...) UseMethod("perplexity")
 
-perplexity.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "perplexity", X, y, keywords = list(...))
+perplexity.mojolearn_model <- function(model, ...) .ml_apply_any(model, "perplexity", ...)
 
-#' reconstruction_error of a fitted model (the Python method `reconstruction_error`)
+#' reconstruction_error of a model (the Python method `reconstruction_error`)
 reconstruction_error <- function(model, ...) UseMethod("reconstruction_error")
 
-reconstruction_error.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "reconstruction_error", X, y, keywords = list(...))
+reconstruction_error.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reconstruction_error", ...)
 
-#' recommend of a fitted model (the Python method `recommend`)
+#' recommend of a model (the Python method `recommend`)
 recommend <- function(model, ...) UseMethod("recommend")
 
-recommend.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "recommend", X, y, keywords = list(...))
+recommend.mojolearn_model <- function(model, ...) .ml_apply_any(model, "recommend", ...)
 
-#' similar_items of a fitted model (the Python method `similar_items`)
+#' similar_items of a model (the Python method `similar_items`)
 similar_items <- function(model, ...) UseMethod("similar_items")
 
-similar_items.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "similar_items", X, y, keywords = list(...))
+similar_items.mojolearn_model <- function(model, ...) .ml_apply_any(model, "similar_items", ...)
 
-#' predict_f of a fitted model (the Python method `predict_f`)
+#' predict_f of a model (the Python method `predict_f`)
 predict_f <- function(model, ...) UseMethod("predict_f")
 
-predict_f.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_f", X, y, keywords = list(...))
+predict_f.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_f", ...)
 
-#' predict_y of a fitted model (the Python method `predict_y`)
+#' predict_y of a model (the Python method `predict_y`)
 predict_y <- function(model, ...) UseMethod("predict_y")
 
-predict_y.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, "predict_y", X, y, keywords = list(...))
+predict_y.mojolearn_model <- function(model, ...) .ml_apply_any(model, "predict_y", ...)
 
 # ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes only
+
+`$.mojolearn_batch_feed` <- function(x, name) .ml_dollar(x, name, "call")
+
+`$.mojolearn_learning_rate_table` <- function(x, name) .ml_dollar(x, name, "call")
 
 `$.mojolearn_real_sht` <- function(x, name) .ml_dollar(x, name, "__call__")
 
@@ -7400,6 +12208,8 @@ predict_y.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(
 `$.mojolearn_real_vector_sht` <- function(x, name) .ml_dollar(x, name, "__call__")
 
 `$.mojolearn_inverse_real_vector_sht` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`[[.mojolearn_hf_config` <- function(x, i, ...) .ml_getitem(x, "getitem", "key", i)
 
 `[[.mojolearn_wavelet_packet` <- function(x, i, ...) .ml_getitem(x, "__getitem__", "path", i)
 
@@ -7484,15 +12294,26 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "survival.survival_along_path" = list(arrays = c("path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"), values = c(), outputs = c(cumulative_hazard = "data", survival_function = "data")),
   "survival.concordance_index_time_varying" = list(arrays = c("start", "stop", "event", "predicted_scores", "strata"), values = c(), outputs = c(concordance_index = "scalar")),
   "survival.cox_elastic_net_path" = list(arrays = c("X", "durations", "event_observed", "alphas", "penalty_factor", "weights", "strata", "entry"), values = c(n_alphas = "int", alpha_min_ratio = "int|float|None", l1_ratio = "int|float", normalize = "bool", tol = "int|float", max_iter = "int", ties = "str"), outputs = c(alphas_ = "data", coef_path = "data", deviance_ratio = "data", log_likelihood = "data", n_iter = "data", n_nonzero = "data", converged = "data")),
-  "causal.compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), values = c(p_model = "estimator|None", calibrate_p = "bool", clip_bounds = "tuple|list|array", device = "str|None"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar")),
+  "causal.compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), values = c(p_model = "estimator|None", calibrate_p = "bool", clip_bounds = "tuple|list|array", device = "str|None"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar")),
   "causal.trim_propensity" = list(arrays = c("propensity"), values = c(method = "str", bounds = "tuple|list|array|str|None", device = "str|None"), outputs = c(keep = "array", band = "array")),
-  "causal.overlap_diagnostics" = list(arrays = c("X", "treatment", "propensity"), values = c(device = "str|None"), outputs = c(propensity_min = "array", propensity_max = "array", propensity_mean = "array", common_support = "array", n_outside_support = "scalar", effective_sample_size = "array", smd_unweighted = "data", smd_weighted = "data")),
+  "causal.overlap_diagnostics" = list(arrays = c("X", "treatment", "propensity"), values = c(device = "str|None"), outputs = c(propensity_min = "array", propensity_max = "array", propensity_mean = "array", common_support = "array", n_outside_support = "scalar", effective_sample_size = "array", smd_unweighted = "data", smd_weighted = "data"), result_class = list(r_class = "mojolearn_overlap_result", parts = list())),
   "causal.uplift_curve" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
   "causal.qini_curve" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
   "causal.perfect_uplift_curve" = list(arrays = c("y_true", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
   "causal.perfect_qini_curve" = list(arrays = c("y_true", "treatment"), values = c(negative_effect = "bool", device = "str|None"), outputs = c(x = "data", y = "data")),
   "causal.uplift_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(score = "scalar")),
   "causal.qini_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), values = c(negative_effect = "bool", device = "str|None"), outputs = c(score = "scalar")),
+  "compute_propensity_score" = list(arrays = c("X", "treatment", "X_pred", "treatment_pred"), values = c(p_model = "estimator|None", calibrate_p = "bool", clip_bounds = "tuple|list|array", device = "str|None"), outputs = c(p = "array", coef_ = "array", intercept_ = "scalar", n_iter_ = "scalar", n_features_in_ = "scalar", p_model = "scalar")),
+  "trim_propensity" = list(arrays = c("propensity"), values = c(method = "str", bounds = "tuple|list|array|str|None", device = "str|None"), outputs = c(keep = "array", band = "array")),
+  "overlap_diagnostics" = list(arrays = c("X", "treatment", "propensity"), values = c(device = "str|None"), outputs = c(propensity_min = "array", propensity_max = "array", propensity_mean = "array", common_support = "array", n_outside_support = "scalar", effective_sample_size = "array", smd_unweighted = "data", smd_weighted = "data"), result_class = list(r_class = "mojolearn_overlap_result", parts = list())),
+  "uplift_curve" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
+  "qini_curve" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
+  "perfect_uplift_curve" = list(arrays = c("y_true", "treatment"), values = c(device = "str|None"), outputs = c(x = "data", y = "data")),
+  "perfect_qini_curve" = list(arrays = c("y_true", "treatment"), values = c(negative_effect = "bool", device = "str|None"), outputs = c(x = "data", y = "data")),
+  "uplift_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), values = c(device = "str|None"), outputs = c(score = "scalar")),
+  "qini_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), values = c(negative_effect = "bool", device = "str|None"), outputs = c(score = "scalar")),
+  "check" = list(arrays = c("X", "fit"), values = c(estimator = "estimator", method = "str|None", fit_both = "bool", max_rows = "int|None", library = "str|None"), outputs = c(value = "data"), lists = c("fit"), texts = list("value" = "json")),
+  "recipe" = list(arrays = c("X", "y", "X_test"), values = c(model = "estimator", data = "dict|None", fit_params = "dict|None", method = "str|None", predict_on = "str|None", score = "bool", digest = "bool", parameters = "bool|list|None", path = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
   "chem.read_smiles" = list(arrays = c("smiles"), values = c(), outputs = c(n_molecules = "scalar", atom_ptr = "array", atomic_num = "data", formal_charge = "data", is_aromatic = "data", num_hs = "data", isotope = "data", bond_ptr = "array", bond_begin = "data", bond_end = "data", bond_type = "data")),
   "chem.morgan_fingerprint" = list(arrays = c("molecules"), values = c(radius = "int", fp_size = "int", count = "bool|int", include_chirality = "bool|int", include_redundant_environments = "bool|int", device = "str|None"), outputs = c(fingerprints = "array", counts = "array")),
   "chem.path_fingerprint" = list(arrays = c("molecules"), values = c(min_path = "int", max_path = "int", fp_size = "int", count = "bool|int", branched_paths = "bool|int", device = "str|None"), outputs = c(fingerprints = "array", counts = "array")),
@@ -7515,6 +12336,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.ledoit_wolf_shrinkage" = list(arrays = c("X"), values = c(assume_centered = "bool", block_size = "int"), outputs = c(shrinkage = "scalar")),
   "covariance.oas" = list(arrays = c("X"), values = c(assume_centered = "bool"), outputs = c(shrunk_cov = "array", shrinkage = "scalar")),
   "covariance.log_likelihood" = list(arrays = c("emp_cov", "precision"), values = c(), outputs = c(log_likelihood = "scalar")),
+  "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), values = c(device = "str|None"), outputs = c(total = "data"), lists = c("gradients")),
+  "cross_vendor.fold_pair" = list(arrays = c("total", "shard"), values = c(device = "str|None"), outputs = c(total = "data")),
+  "cross_vendor.state_hash" = list(arrays = c("state"), values = c(), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
   "lu_factor" = list(arrays = c("a"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(lu = "data", piv = "data", singular = "data", pair = "data", a = "data")),
   "lu_solve" = list(arrays = c("lu", "piv", "b"), values = c(lu_and_piv = "int|None", trans = "int|float|bool", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data")),
   "solve" = list(arrays = c("a", "b"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", singular = "data")),
@@ -7555,6 +12379,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "ripley" = list(arrays = c("coords", "clusters", "support"), values = c(mode = "str", metric = "str", n_neigh = "int", n_simulations = "int", n_observations = "int", max_dist = "float|int|None", n_steps = "int", seed = "int|None", area = "float|int|None", edge_correction = "str|None", window = "str|tuple|list|array|None", numeric_mode = "str|None", device = "str|None"), outputs = c(F_stat = "data", G_stat = "data", L_stat = "data", K_stat = "data", sims_stat = "data", bins = "data", pvalues = "data", clusters = "data", area = "data")),
   "nhood_enrichment" = list(arrays = c("clusters", "connectivities", "libraries"), values = c(n_perms = "int", numba_parallel = "bool", seed = "int|None", n_jobs = "int|None", backend = "str", show_progress_bar = "bool", normalization = "str", min_cell_count = "int", handle_nan = "str", numeric_mode = "str|None", device = "str|None"), outputs = c(zscore = "data", count = "data")),
   "co_occurrence" = list(arrays = c("coords", "clusters"), values = c(interval = "int|list|tuple|array", n_splits = "int|None", n_jobs = "int|None", backend = "str", show_progress_bar = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(occ = "data", interval = "data")),
+  "host_model" = list(arrays = c(), values = c(path = "str"), outputs = c(model = "scalar")),
+  "host_predict" = list(arrays = c("X"), values = c(path = "str"), outputs = c(value = "data")),
+  "host_predict_proba" = list(arrays = c("X"), values = c(path = "str"), outputs = c(value = "data")),
   "image.resize" = list(arrays = c("image"), values = c(output_shape = "list|tuple|array", order = "int|None", mode = "str", cval = "int|float", clip = "bool", preserve_range = "bool", anti_aliasing = "bool|None", anti_aliasing_sigma = "int|float|list|tuple|None", convention = "str", resample = "str|int|None", box = "list|tuple|None", reducing_gap = "int|float|None", numeric_mode = "str|None", device = "str|None"), outputs = c(out = "data")),
   "image.rescale" = list(arrays = c("image"), values = c(scale = "int|float|list|tuple", order = "int|None", mode = "str", cval = "int|float", clip = "bool", preserve_range = "bool", anti_aliasing = "bool|None", anti_aliasing_sigma = "int|float|list|tuple|None", channel_axis = "int|None", numeric_mode = "str|None", device = "str|None"), outputs = c(out = "data")),
   "image.zoom" = list(arrays = c("input"), values = c(zoom = "int|float|list|tuple", output = "None|array", order = "int", mode = "str", cval = "int|float", prefilter = "bool", grid_mode = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(out = "data")),
@@ -7588,6 +12415,16 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg_fast.from_bf16" = list(arrays = c("bits"), values = c(), outputs = c(values = "data")),
   "linalg_fast.matmul_bf16" = list(arrays = c("a", "b"), values = c(transpose_a = "bool", transpose_b = "bool"), outputs = c(product = "array")),
   "matmul" = list(arrays = c("a", "b"), values = c(transpose_a = "bool", transpose_b = "bool", identical = "bool", device = "str|None"), outputs = c(product = "array")),
+  "SmallByteLanguageModelTrainer.parameter_registry" = list(arrays = c(), values = c(shape = "estimator|None"), outputs = c(registry = "data"), texts = list("registry" = "json")),
+  "LanguageModelTrainer.parameter_registry" = list(arrays = c(), values = c(shape = "estimator|None"), outputs = c(registry = "data"), texts = list("registry" = "json")),
+  "lm_corpus.prepare" = list(arrays = c(), values = c(corpus = "str", vocab = "str|tuple|estimator|None", cache_dir = "str|None", vocab_size = "int", min_frequency = "int", vocab_sample_bytes = "int", document_bytes = "int", batch_documents = "int", progress = "None", device = "str|None"), outputs = c(corpus = "scalar")),
+  "lm_corpus.require_vocabulary" = list(arrays = c(), values = c(model = "dict|estimator", tokenizer = "estimator"), outputs = c(tokenizer = "scalar")),
+  "lm_corpus.tokenizer_for" = list(arrays = c(), values = c(model = "dict|estimator", vocabulary = "str|tuple|estimator"), outputs = c(tokenizer = "scalar")),
+  "models.plan_for" = list(arrays = c(), values = c(config = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "models.catalog" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "models.verify_catalog_entry" = list(arrays = c("inputs"), values = c(name = "str", source = "estimator|str|None", numeric_mode = "str|None", cache = "str|None", device = "str|None"), outputs = c(value = "data"), lists = c("inputs"), texts = list("value" = "json")),
+  "models.tokenizer.pattern_name" = list(arrays = c(), values = c(regex = "None|array|list|float|int|str|bool|dict|tuple"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "models.tokenizer.pretokenize" = list(arrays = c("data"), values = c(pattern = "str", device = "str|None"), outputs = c(offsets = "data")),
   "lowbit.pack" = list(arrays = c("weights"), values = c(fmt = "str", device = "str|None"), outputs = c(weights = "data"), lists = c("weights"), named = c("weights")),
   "lowbit.unpack" = list(arrays = c("weights"), values = c(what = "str", device = "str|None"), outputs = c(weights = "data", format = "data"), lists = c("weights"), named = c("weights")),
   "lowbit.materialize" = list(arrays = c("weights"), values = c(what = "str", device = "str|None"), outputs = c(weights = "data", format = "data"), lists = c("weights"), named = c("weights")),
@@ -7716,6 +12553,12 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.train_test_split" = list(arrays = c("arrays", "stratify"), values = c(test_size = "float|int|None", train_size = "float|int|None", random_state = "int|None", shuffle = "bool", device = "str|None"), outputs = c(train = "data", test = "data"), lists = c("arrays")),
   "model_selection.get_scorer_names" = list(arrays = c(), values = c(), outputs = c(names = "data")),
   "model_selection.get_scorer" = list(arrays = c(), values = c(scoring = "str|estimator|None"), outputs = c(scorer = "scalar")),
+  "model_selection.cross_validate" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", scoring = "str|estimator|None", cv = "int|estimator|None", n_jobs = "int|None", return_train_score = "bool", return_estimator = "bool", return_indices = "bool", error_score = "str|float|None", device = "str|None"), outputs = c(fit_time = "data", score_time = "data", test_score = "data", train_score = "data", estimator = "data", estimator_family = "data", indices_train = "data", indices_train_ends = "data", indices_test = "data", indices_test_ends = "data")),
+  "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", n_jobs = "int|None", method = "str", device = "str|None"), outputs = c(predictions = "data")),
+  "model_selection.validation_curve" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", param_name = "str", param_range = "list|tuple|array", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", error_score = "str|float|None", device = "str|None"), outputs = c(train_scores = "data", test_scores = "data")),
+  "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", train_sizes = "list|tuple|array", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", shuffle = "bool", random_state = "int|None", error_score = "str|float|None", return_times = "bool", device = "str|None"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
+  "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", n_permutations = "int", n_jobs = "int|None", random_state = "int|None", verbose = "int", scoring = "str|estimator|None", fit_params = "dict|None", params = "dict|None", device = "str|None"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),
+  "cross_val_score" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", error_score = "str|float", device = "str|None"), outputs = c(scores = "data")),
   "neuralops.gcn_conv" = list(arrays = c("x", "edge_index", "weight", "bias", "edge_weight"), values = c(improved = "bool", add_self_loops = "bool", normalize = "bool", device = "str|None"), outputs = c(y = "data")),
   "neuralops.gcn_conv_backward" = list(arrays = c("grad_out", "x", "edge_index", "weight", "edge_weight"), values = c(bias = "bool", improved = "bool", add_self_loops = "bool", normalize = "bool", device = "str|None"), outputs = c(grad_x = "data", grad_weight = "data", grad_bias = "data")),
   "neuralops.sage_conv" = list(arrays = c("x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight"), values = c(device = "str|None"), outputs = c(y = "data")),
@@ -7732,9 +12575,71 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "neuralops.spectral_conv2d_backward" = list(arrays = c("grad_out", "x", "weight"), values = c(device = "str|None"), outputs = c(grad_x = "data", grad_weight = "data")),
   "neuralops.deeponet" = list(arrays = c("u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases"), values = c(bias = "int|float", activation = "str", device = "str|None"), outputs = c(out = "data"), lists = c("branch_weights", "branch_biases", "trunk_weights", "trunk_biases")),
   "neuralops.deeponet_backward" = list(arrays = c("grad_out", "u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases"), values = c(bias = "int|float", activation = "str", device = "str|None"), outputs = c(branch_weights = "data", branch_biases = "data", trunk_weights = "data", trunk_biases = "data", grad_bias = "data"), lists = c("branch_weights", "branch_biases", "trunk_weights", "trunk_biases")),
-  "optimize.solve_qp" = list(arrays = c("P", "q", "A", "l", "u"), values = c(rho = "float", sigma = "float", alpha = "float", eps_abs = "float", eps_rel = "float", eps_prim_inf = "float", eps_dual_inf = "float", max_iter = "int", scaling = "int", adaptive_rho = "bool", adaptive_rho_interval = "int", adaptive_rho_tolerance = "float", check_termination = "int", polish = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", y = "data", status = "data", status_val = "data", iter = "data", obj_val = "data", pri_res = "data", dua_res = "data", rho_estimate = "data")),
-  "optimize.linprog" = list(arrays = c("c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds"), values = c(method = "str", callback = "None", options = "dict|None", x0 = "None", integrality = "int|None", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", slack = "data", con = "data", ineqlin_marginals = "data", eqlin_marginals = "data")),
-  "optimize.minimize" = list(arrays = c("x0", "args_0", "args_1", "constraints", "bounds", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"), values = c(fun = "str|None", args_2 = "float|None", method = "str", jac = "bool|None", tol = "float|None", options = "dict|None", user_objective = "str|None", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", jac = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", nfev = "data")),
+  "import_model" = list(arrays = c(), values = c(source = "estimator|str", shapes = "dict|None", numeric_mode = "str|None", device = "str|None"), outputs = c(program = "state"), states = c("program" = "ImportedProgram")),
+  "importers.supported_ops" = list(arrays = c(), values = c(), outputs = c(op = "data", subset = "data", count = "data")),
+  "importers.onnx.read" = list(arrays = c(), values = c(path = "str", binding = "None"), outputs = c(graph = "state"), states = c("graph" = "GraphIR")),
+  "ops.gradcheck" = list(arrays = c("inputs"), values = c(forward = "estimator", backward = "estimator", saved = "list", outputs = "int|None", expected = "estimator|None", eps = "float", atol = "float", rtol = "float", seed = "int", raise_exception = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(passed = "scalar", report = "data"), lists = c("inputs"), texts = list("report" = "json")),
+  "ops.BatchSource.seal" = list(arrays = c(), values = c(path = "str"), outputs = c(result = "scalar")),
+  "training.linear_forward" = list(arrays = c("a", "weight"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(y = "data")),
+  "training.linear_backward" = list(arrays = c("dc", "a", "weight"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(da = "data", dweight = "data")),
+  "training.rms_norm_forward" = list(arrays = c("x", "weight"), values = c(eps = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(y = "data")),
+  "training.rms_norm_backward" = list(arrays = c("dy", "x", "weight"), values = c(eps = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(dx = "data", dweight = "data")),
+  "training.embedding_forward" = list(arrays = c("weight", "ids"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(y = "data")),
+  "training.embedding_backward" = list(arrays = c("dy", "ids"), values = c(vocab = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(dweight = "data")),
+  "training.accumulation_is_aligned" = list(arrays = c(), values = c(tokens = "int", accumulation_steps = "int", numeric_mode = "str|None"), outputs = c(aligned = "data")),
+  "training.accumulate_grads" = list(arrays = c("microbatch_grads"), values = c(tokens = "int|None", numeric_mode = "str|None", device = "str|None"), outputs = c(combined = "data"), lists = c("microbatch_grads"), named = c("microbatch_grads")),
+  "training.chunked_lm_head_loss" = list(arrays = c("hidden", "weight", "targets"), values = c(return_grad = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(loss = "data", d_hidden = "data", d_weight = "data")),
+  "training.mlp_inference_sessions" = list(arrays = c("inputs", "weight1", "bias1", "weight2", "bias2"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(logits = "data"), lists = c("inputs")),
+  "training.residual_dropout" = list(arrays = c("values", "residual"), values = c(p = "float", seed = "int|str", stream = "int", offset = "int", device = "str|None"), outputs = c(y = "data")),
+  "training.residual_dropout_backward" = list(arrays = c("gradient"), values = c(p = "float", seed = "int|str", stream = "int", offset = "int", device = "str|None"), outputs = c(d_values = "data", d_residual = "data")),
+  "training.numeric_mode_used" = list(arrays = c(), values = c(numeric_mode = "str|None"), outputs = c(value = "data")),
+  "training.vendor_used" = list(arrays = c(), values = c(numeric_mode = "str|None"), outputs = c(value = "data")),
+  "clip_grad_norm_" = list(arrays = c("grads"), values = c(max_norm = "float", norm_type = "float", error_if_nonfinite = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(total_norm = "data"), lists = c("grads")),
+  "cross_entropy" = list(arrays = c("logits", "targets"), values = c(ignore_index = "int", reduction = "str", label_smoothing = "float", num_items = "int|None", return_grad = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(loss = "data", dlogits = "data")),
+  "layer_norm_forward" = list(arrays = c("x", "weight", "bias"), values = c(normalized_shape = "int|tuple|list|None", eps = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(y = "data")),
+  "layer_norm_backward" = list(arrays = c("dy", "x", "weight", "bias"), values = c(normalized_shape = "int|tuple|list|None", eps = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(dx = "data", dweight = "data", dbias = "data")),
+  "optimize.solve_qp" = list(arrays = c("P", "q", "A", "l", "u"), values = c(rho = "float", sigma = "float", alpha = "float", eps_abs = "float", eps_rel = "float", eps_prim_inf = "float", eps_dual_inf = "float", max_iter = "int", scaling = "int", adaptive_rho = "bool", adaptive_rho_interval = "int", adaptive_rho_tolerance = "float", check_termination = "int", polish = "bool", verbose = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", y = "data", status = "data", status_val = "data", iter = "data", obj_val = "data", pri_res = "data", dua_res = "data", rho_estimate = "data"), result_class = list(r_class = "mojolearn_qp_result", parts = list(list(attribute = "info", r_class = "mojolearn_qp_info", fields = c("status" = "status", "status_val" = "status_val", "iter" = "iter", "obj_val" = "obj_val", "pri_res" = "pri_res", "dua_res" = "dua_res", "rho_estimate" = "rho_estimate"))))),
+  "optimize.linprog" = list(arrays = c("c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds"), values = c(method = "str", callback = "None", options = "dict|None", x0 = "None", integrality = "int|None", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", slack = "data", con = "data", ineqlin_marginals = "data", eqlin_marginals = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list(list(attribute = "ineqlin", r_class = "mojolearn_optimize_result", fields = c("residual" = "slack", "marginals" = "ineqlin_marginals")), list(attribute = "eqlin", r_class = "mojolearn_optimize_result", fields = c("residual" = "con", "marginals" = "eqlin_marginals")))), texts = list("success" = "bool")),
+  "optimize.minimize" = list(arrays = c("x0", "args_0", "args_1", "constraints", "bounds", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"), values = c(fun = "str|None", args_2 = "float|None", method = "str", jac = "bool|None", tol = "float|None", options = "dict|None", user_objective = "estimator|None", numeric_mode = "str|None", device = "str|None"), outputs = c(x = "data", jac = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", nfev = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list()), texts = list("success" = "bool")),
+  "parallel_classical.fit_logistic" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_exponential_smoothing" = list(arrays = c(), values = c(estimator = "estimator", devices = "list|tuple", series_per_shard = "int"), outputs = c()),
+  "parallel_classical.fit_gram_estimator" = list(arrays = c("X", "y", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_arima" = list(arrays = c("y"), values = c(estimator = "estimator", devices = "list|tuple", series_per_shard = "int", exog = "array|None"), outputs = c()),
+  "parallel_classical.fit_kmeans" = list(arrays = c("X", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_coordinate_descent" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_svm" = list(arrays = c("X", "y", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.predict_svm" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", method = "str"), outputs = c(result = "data")),
+  "parallel_classical.fit_gaussian_process" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.predict_gaussian_process" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", return_std = "bool"), outputs = c(mean = "data", std = "data")),
+  "parallel_classical.fit_dbscan" = list(arrays = c("X", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_gaussian_mixture" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.predict_gaussian_mixture" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", method = "str"), outputs = c(result = "data")),
+  "parallel_classical.bootstrap" = list(arrays = c("data"), values = c(devices = "list|tuple", statistic = "str|int", n_resamples = "int", confidence_level = "float|int", method = "str|int", alternative = "str|int", random_state = "int", q_or_prop = "float|int", r_first = "int", numeric_mode = "str|None", paired = "bool"), outputs = c(point_estimate = "scalar", distribution = "array", sorted_distribution = "array", standard_error = "scalar", confidence_interval = "array", order_low = "scalar", order_high = "scalar"), lists = c("data")),
+  "parallel_classical.permutation_test" = list(arrays = c("x", "y"), values = c(devices = "list|tuple", statistic = "str|int", n_resamples = "int", alternative = "str|int", random_state = "int", r_first = "int", numeric_mode = "str|None", permutation_type = "str"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar")),
+  "parallel_classical.monte_carlo_integrate" = list(arrays = c(), values = c(integrand = "str|int", lower = "list|tuple|array", upper = "list|tuple|array", n_samples = "int", devices = "list|tuple", random_state = "int", i_first = "int", numeric_mode = "str|None"), outputs = c(integral = "scalar", mean = "scalar", volume = "scalar", closed_form = "scalar")),
+  "parallel_classical.fit_hdbscan" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.fit_cholesky" = list(arrays = c("A"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.solve_cholesky" = list(arrays = c("B"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(x = "data")),
+  "parallel_classical.fit_kernel_method" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c()),
+  "parallel_classical.apply_kernel_method" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(result = "data")),
+  "parallel_classical.transform_rbf_sampler" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", rows_per_shard = "int"), outputs = c(result = "data")),
+  "parallel_ensemble.fit_boosting" = list(arrays = c("X", "y", "sample_weight", "eval_X", "eval_y", "eval_group_id"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_ensemble.fit_forest" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple", trees_per_shard = "int"), outputs = c(estimator = "scalar")),
+  "parallel_ensemble.fit_isolation_forest" = list(arrays = c("X", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_ensemble.score_isolation_forest" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", method = "str"), outputs = c(value = "data")),
+  "parallel_ensemble.fit_ordered_rmse" = list(arrays = c("X", "y", "permutation", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_ensemble.fit_feature_freq" = list(arrays = c("X", "y", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_forecasting.predict_arima" = list(arrays = c("exog"), values = c(estimator = "estimator", start = "int", end = "int|None", devices = "list|tuple", series_per_shard = "int"), outputs = c(value = "data")),
+  "parallel_forecasting.forecast_arima" = list(arrays = c("exog"), values = c(estimator = "estimator", steps = "int", devices = "list|tuple", series_per_shard = "int"), outputs = c(value = "data")),
+  "parallel_forecasting.predict_exponential_smoothing" = list(arrays = c(), values = c(estimator = "estimator", start = "int", end = "int", index = "int|None", devices = "list|tuple", series_per_shard = "int"), outputs = c(value = "data")),
+  "parallel_forecasting.forecast_exponential_smoothing" = list(arrays = c(), values = c(estimator = "estimator", h = "int", index = "int|None", devices = "list|tuple", series_per_shard = "int"), outputs = c(value = "data")),
+  "parallel_gaussian_process.fit_gaussian_process_classifier" = list(arrays = c("X", "y"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_gaussian_process.predict_gaussian_process_classifier" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", method = "str"), outputs = c(value = "data")),
+  "parallel_graph.fit_graph" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(estimator = "scalar")),
+  "parallel_graph.transform_umap" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple"), outputs = c(value = "data")),
+  "parallel_model_selection.cross_val_score" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", devices = "list|tuple", cv = "int|estimator|None", scoring = "str|estimator|None", error_score = "str|float|int|bool"), outputs = c(scores = "data")),
+  "parallel_preprocessing.fit_scaler" = list(arrays = c("X", "sample_weight"), values = c(estimator = "estimator", devices = "list|tuple", columns_per_shard = "int"), outputs = c(estimator = "scalar")),
+  "parallel_preprocessing.transform_scaler" = list(arrays = c("X"), values = c(estimator = "estimator", devices = "list|tuple", columns_per_shard = "int", inverse = "bool"), outputs = c(value = "data")),
   "pde.heat" = list(arrays = c("u0"), values = c(diffusivity = "float", dt = "float", steps = "int", dx = "float|tuple|list", bc = "str", bc_value = "float", method = "str", iterations = "int", device = "str|None"), outputs = c(u = "data")),
   "pde.advection" = list(arrays = c("u0"), values = c(velocity = "float|tuple|list", dt = "float", steps = "int", dx = "float|tuple|list", bc = "str", bc_value = "float", scheme = "str", device = "str|None"), outputs = c(u = "data")),
   "pde.wave" = list(arrays = c("u0", "v0"), values = c(speed = "float", dt = "float", steps = "int", dx = "float|tuple|list", bc = "str", bc_value = "float", device = "str|None"), outputs = c(u = "data")),
@@ -7747,15 +12652,15 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "pharmacometrics.npde" = list(arrays = c("observed", "simulated", "ids"), values = c(decorr_method = "str", lloq = "float|None", cens_method = "str", ties = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(npde = "array", npd = "array", pde = "array", pd = "array", npde_tests = "array", npd_tests = "array")),
   "pharmacometrics.expm" = list(arrays = c("A"), values = c(numeric_mode = "str|None", device = "str|None"), outputs = c(expm = "data")),
   "pharmacometrics.expm_multiply" = list(arrays = c("A", "B", "u"), values = c(start = "float|None", stop = "float|None", num = "int|None", endpoint = "bool|None", traceA = "float|None", t = "float|array|None", numeric_mode = "str|None", device = "str|None"), outputs = c(values = "data")),
-  "pharmacometrics.read_nmtran" = list(arrays = c(), values = c(control_stream = "str"), outputs = c(value = "data")),
+  "pharmacometrics.read_nmtran" = list(arrays = c(), values = c(control_stream = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
   "pharmadev.nca" = list(arrays = c("conc", "time", "subject", "dose", "duration"), values = c(route = "str", auc_method = "str", min_hl_points = "int", adj_r_squared_factor = "float", allow_tmax_in_half_life = "bool", first_tmax = "bool", numeric_mode = "str|None", device = "str|None"), outputs = c(cmax = "data", tmax = "data", tlast = "data", clast_obs = "data", auclast = "data", aumclast = "data", lambda_z = "data", r_squared = "data", adj_r_squared = "data", lambda_z_intercept = "data", lambda_z_time_first = "data", span_ratio = "data", half_life = "data", clast_pred = "data", aucinf_obs = "data", aucinf_pred = "data", aucpext_obs = "data", aucpext_pred = "data", aumcinf_obs = "data", aumcinf_pred = "data", mrt_obs = "data", cl_obs = "data", vz_obs = "data", vss_obs = "data", lambda_z_n_points = "data", subject = "data")),
-  "pharmadev.bioequivalence" = list(arrays = c("test", "reference", "sequence"), values = c(design = "str", alpha = "float", theta1 = "float", theta2 = "float|None", device = "str|None"), outputs = c(point_estimate = "data", ci_lower = "data", ci_upper = "data", p_lower = "data", p_upper = "data", p_value = "data", log_difference = "data", se = "data", df = "data", mse = "data", cv = "data", bioequivalent = "data")),
-  "pharmadev.drm" = list(arrays = c("dose", "response", "curveid", "weights", "start"), values = c(fct = "str", max_it = "int", rel_tol = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(coefficients = "data", standard_errors = "data", rss = "data", sigma = "data", status = "data", n_iter = "data", df = "data", converged = "data", curveid = "data")),
+  "pharmadev.bioequivalence" = list(arrays = c("test", "reference", "sequence"), values = c(design = "str", alpha = "float", theta1 = "float", theta2 = "float|None", device = "str|None"), outputs = c(point_estimate = "data", ci_lower = "data", ci_upper = "data", p_lower = "data", p_upper = "data", p_value = "data", log_difference = "data", se = "data", df = "data", mse = "data", cv = "data", bioequivalent = "data"), texts = list("bioequivalent" = "uint8")),
+  "pharmadev.drm" = list(arrays = c("dose", "response", "curveid", "weights", "start"), values = c(fct = "str", max_it = "int", rel_tol = "float", numeric_mode = "str|None", device = "str|None"), outputs = c(coefficients = "data", standard_errors = "data", rss = "data", sigma = "data", status = "data", n_iter = "data", df = "data", converged = "data", curveid = "data"), texts = list("converged" = "uint8")),
   "pharmadev.pbpk_simulate" = list(arrays = c("time", "amt", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "volumes", "flows", "partition_coefficients", "blood_to_plasma", "fraction_unbound", "hepatic_clint", "renal_clearance", "ka", "vmax", "km", "bioavailability", "lag", "initial"), values = c(method = "str", rtol = "float", atol = "float", max_step = "float", first_step = "float|None", dense_output = "bool", max_steps = "int", ss_rtol = "float", ss_atol = "float", max_ss_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(amounts = "data", concentrations = "data", nfev = "data", njev = "data", nlu = "data", nsteps = "data", subject = "data")),
-  "portfolio.min_variance" = list(arrays = c("cov", "mu", "weight_bounds_lower", "weight_bounds_upper"), values = c(budget = "float", risk_free_rate = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data")),
-  "portfolio.mean_variance" = list(arrays = c("mu", "cov", "target_return", "weight_bounds_lower", "weight_bounds_upper"), values = c(risk_aversion = "float", budget = "float", risk_free_rate = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data")),
-  "portfolio.max_sharpe" = list(arrays = c("mu", "cov", "weight_bounds_lower", "weight_bounds_upper"), values = c(risk_free_rate = "float", budget = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data")),
-  "portfolio.risk_parity" = list(arrays = c("cov", "risk_budget", "mu"), values = c(risk_free_rate = "float", tol = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data")),
+  "portfolio.min_variance" = list(arrays = c("cov", "mu", "weight_bounds_lower", "weight_bounds_upper"), values = c(budget = "float", risk_free_rate = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data"), result_class = list(r_class = "mojolearn_portfolio_result", parts = list())),
+  "portfolio.mean_variance" = list(arrays = c("mu", "cov", "target_return", "weight_bounds_lower", "weight_bounds_upper"), values = c(risk_aversion = "float", budget = "float", risk_free_rate = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data"), result_class = list(r_class = "mojolearn_portfolio_result", parts = list())),
+  "portfolio.max_sharpe" = list(arrays = c("mu", "cov", "weight_bounds_lower", "weight_bounds_upper"), values = c(risk_free_rate = "float", budget = "float", eps_abs = "float", eps_rel = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data"), result_class = list(r_class = "mojolearn_portfolio_result", parts = list())),
+  "portfolio.risk_parity" = list(arrays = c("cov", "risk_budget", "mu"), values = c(risk_free_rate = "float", tol = "float", max_iter = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(weights = "data", risk_contributions = "data", status = "data", status_val = "data", iterations = "data", expected_return = "data", variance = "data", volatility = "data", sharpe_ratio = "data"), result_class = list(r_class = "mojolearn_portfolio_result", parts = list())),
   "portfolio.min_cvar" = list(arrays = c("returns", "mu", "A_ub", "b_ub"), values = c(beta = "float", weight_bounds = "tuple|list|array", budget = "float", market_neutral = "bool", eps_abs = "float", eps_rel = "float", max_iter = "int"), outputs = c(weights = "array", expected_return = "scalar", cvar = "scalar", var = "scalar", status_val = "scalar", iterations = "scalar", budget_residual = "scalar", bound_residual = "scalar", target_residual = "scalar", linear_residual = "scalar")),
   "portfolio.cvar_efficient_return" = list(arrays = c("returns", "mu", "A_ub", "b_ub"), values = c(target_return = "float", beta = "float", weight_bounds = "tuple|list|array", budget = "float", market_neutral = "bool", eps_abs = "float", eps_rel = "float", max_iter = "int"), outputs = c(weights = "array", expected_return = "scalar", cvar = "scalar", var = "scalar", status_val = "scalar", iterations = "scalar", budget_residual = "scalar", bound_residual = "scalar", target_residual = "scalar", linear_residual = "scalar")),
   "portfolio.cvar_efficient_risk" = list(arrays = c("returns", "mu", "A_ub", "b_ub"), values = c(target_cvar = "float", beta = "float", weight_bounds = "tuple|list|array", budget = "float", market_neutral = "bool", eps_abs = "float", eps_rel = "float", max_iter = "int"), outputs = c(weights = "array", expected_return = "scalar", cvar = "scalar", var = "scalar", status_val = "scalar", iterations = "scalar", budget_residual = "scalar", bound_residual = "scalar", target_residual = "scalar", linear_residual = "scalar")),
@@ -7768,23 +12673,25 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "mutual_info_regression" = list(arrays = c("X", "y"), values = c(discrete_features = "str|bool|array|list", n_neighbors = "int|float|bool", copy = "bool", random_state = "int|float|bool|None", n_jobs = "int|None", device = "str|None"), outputs = c(mi = "array")),
   "rankdata" = list(arrays = c("a"), values = c(method = "str", axis = "int|None", nan_policy = "str", device = "str|None"), outputs = c(ranks = "data")),
   "rank_genes_groups" = list(arrays = c("X", "groupby"), values = c(method = "str", reference = "str|int|float|bool", tie_correct = "bool", corr_method = "str", device = "str|None", n_genes = "int|None", rankby_abs = "bool", pts = "bool", groups = "str|list|array"), outputs = c(groups = "data", names = "data", scores = "data", pvals = "data", pvals_adj = "data", logfoldchanges = "data", pts = "data", pts_groups = "data", pts_rest = "data")),
-  "resample.bootstrap" = list(arrays = c("data"), values = c(statistic = "str|int", n_resamples = "int", confidence_level = "float|int", method = "str|int", alternative = "str|int", random_state = "int", q_or_prop = "float|int", r_first = "int", numeric_mode = "str|None", paired = "bool", device = "str|None"), outputs = c(point_estimate = "scalar", distribution = "array", sorted_distribution = "array", standard_error = "scalar", confidence_interval = "array", order_low = "scalar", order_high = "scalar"), lists = c("data")),
-  "resample.permutation_test" = list(arrays = c("x", "y"), values = c(statistic = "str|int", n_resamples = "int", alternative = "str|int", random_state = "int", r_first = "int", numeric_mode = "str|None", permutation_type = "str", device = "str|None"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar")),
-  "resample.monte_carlo_integrate" = list(arrays = c(), values = c(integrand = "str|int", lower = "list|tuple|array", upper = "list|tuple|array", n_samples = "int", random_state = "int", i_first = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(integral = "scalar", mean = "scalar", volume = "scalar", closed_form = "scalar")),
+  "resample.bootstrap" = list(arrays = c("data"), values = c(statistic = "str|int", n_resamples = "int", confidence_level = "float|int", method = "str|int", alternative = "str|int", random_state = "int", q_or_prop = "float|int", r_first = "int", numeric_mode = "str|None", paired = "bool", device = "str|None"), outputs = c(point_estimate = "scalar", distribution = "array", sorted_distribution = "array", standard_error = "scalar", confidence_interval = "array", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
+  "resample.permutation_test" = list(arrays = c("x", "y"), values = c(statistic = "str|int", n_resamples = "int", alternative = "str|int", random_state = "int", r_first = "int", numeric_mode = "str|None", permutation_type = "str", device = "str|None"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
+  "resample.monte_carlo_integrate" = list(arrays = c(), values = c(integrand = "str|int", lower = "list|tuple|array", upper = "list|tuple|array", n_samples = "int", random_state = "int", i_first = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(integral = "scalar", mean = "scalar", volume = "scalar", closed_form = "scalar"), result_class = list(r_class = "mojolearn_monte_carlo_result", parts = list())),
   "resample.resample_indices" = list(arrays = c(), values = c(n = "int", n_samples = "int|None", replace = "bool", random_state = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(indices = "array")),
   "resample.resample" = list(arrays = c("arrays"), values = c(replace = "bool", n_samples = "int|None", random_state = "int", stratify = "array|None", sample_weight = "array|None", numeric_mode = "str|None", device = "str|None"), outputs = c(resampled = "data"), lists = c("arrays")),
-  "numeric_mode" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "vendor" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "gpu_arch" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "gpu_arch_how" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "runtime_report" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "numeric_profile" = list(arrays = c(), values = c(use = "str"), outputs = c(value = "data")),
-  "set_numeric_profile" = list(arrays = c(), values = c(name = "str", use = "str"), outputs = c(value = "data")),
-  "numeric_profiles" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "numeric_profile_measured" = list(arrays = c(), values = c(profile = "str", vendor = "str|None"), outputs = c(value = "data")),
-  "activity_begin" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "activity_end" = list(arrays = c(), values = c(), outputs = c(value = "data")),
-  "check_verdict" = list(arrays = c("gpu", "cpu"), values = c(), outputs = c(value = "data"), lists = c("gpu", "cpu")),
+  "numeric_mode" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "vendor" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "gpu_arch" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "gpu_arch_how" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "runtime_report" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "numeric_profile" = list(arrays = c(), values = c(use = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "set_numeric_profile" = list(arrays = c(), values = c(name = "str", use = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "numeric_profiles" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "numeric_profile_measured" = list(arrays = c(), values = c(profile = "str", vendor = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "digest" = list(arrays = c("value", "items"), values = c(structure = "str|None"), outputs = c(value = "data"), lists = c("items"), texts = list("value" = "json")),
+  "set_numeric_mode" = list(arrays = c(), values = c(mode = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "activity_begin" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "activity_end" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "check_verdict" = list(arrays = c("gpu", "cpu"), values = c(), outputs = c(value = "data"), lists = c("gpu", "cpu"), texts = list("value" = "json")),
   "woe_binning" = list(arrays = c("X", "y", "special_codes"), values = c(dtype = "str|None|list", prebinning_method = "str", max_n_prebins = "int", min_prebin_size = "int|float", min_n_bins = "int|None", max_n_bins = "int|None", min_bin_size = "int|float|None", max_bin_size = "int|float|None", min_bin_n_nonevent = "int|None", max_bin_n_nonevent = "int|None", min_bin_n_event = "int|None", max_bin_n_event = "int|None", monotonic_trend = "str|None", min_event_rate_diff = "int|float", cat_cutoff = "int|float|None", divergence = "str", solver = "str", max_pvalue = "int|float|None", gamma = "int|float", user_splits = "list|array|None", cat_unknown = "int|float|str|None", class_weight = "str|dict|None", outlier_detector = "str|None", split_digits = "int|None", outlier_params = "dict|None", user_splits_fixed = "list|array|None", max_pvalue_policy = "str", mip_solver = "str", time_limit = "int|float", verbose = "bool", device = "str|None"), outputs = c(n_features = "data", max_n_bins = "data", dtype = "data", n_bins = "data", n_prebins = "data", n_valid = "data", splits = "data", n_splits = "data", categories = "data", category_bins = "data", n_categories = "data", status = "data", monotonic_trend = "data", count = "data", event = "data", non_event = "data", event_rate = "data", woe = "data", iv = "data", js = "data", total_iv = "data", total_js = "data", "_binning" = "data")),
   "woe_transform" = list(arrays = c("X", "binning"), values = c(metric = "str", metric_special = "int|float|str", metric_missing = "int|float|str", show_digits = "int", check_input = "bool", device = "str|None"), outputs = c(transformed = "data", indices = "data")),
   "select_features_by_iv" = list(arrays = c("binning"), values = c(min_iv = "int|float", max_iv = "int|float|None", top = "int|None", device = "str|None"), outputs = c(indices = "data")),
@@ -7861,11 +12768,15 @@ causal <- new.env(parent = emptyenv())
 chem <- new.env(parent = emptyenv())
 conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
+cross_vendor <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
 fft_fns <- new.env(parent = emptyenv())
 image_fns <- new.env(parent = emptyenv())
 linalg <- new.env(parent = emptyenv())
 linalg_fast <- new.env(parent = emptyenv())
+lm_corpus <- new.env(parent = emptyenv())
+models <- new.env(parent = emptyenv())
+models_tokenizer <- new.env(parent = emptyenv())
 lowbit <- new.env(parent = emptyenv())
 manifold <- new.env(parent = emptyenv())
 mcrisk <- new.env(parent = emptyenv())
@@ -7873,17 +12784,26 @@ medimg <- new.env(parent = emptyenv())
 metrics <- new.env(parent = emptyenv())
 model_selection <- new.env(parent = emptyenv())
 neuralops <- new.env(parent = emptyenv())
+importers <- new.env(parent = emptyenv())
+importers_onnx <- new.env(parent = emptyenv())
+ops <- new.env(parent = emptyenv())
+training <- new.env(parent = emptyenv())
 optimize_fns <- new.env(parent = emptyenv())
+parallel_classical <- new.env(parent = emptyenv())
+parallel_ensemble <- new.env(parent = emptyenv())
+parallel_forecasting <- new.env(parent = emptyenv())
+parallel_gaussian_process <- new.env(parent = emptyenv())
+parallel_graph <- new.env(parent = emptyenv())
+parallel_model_selection <- new.env(parent = emptyenv())
+parallel_preprocessing <- new.env(parent = emptyenv())
 pde <- new.env(parent = emptyenv())
 pharmacometrics <- new.env(parent = emptyenv())
 pharmadev <- new.env(parent = emptyenv())
 portfolio <- new.env(parent = emptyenv())
 resample <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
-models <- new.env(parent = emptyenv())
 models_config <- new.env(parent = emptyenv())
 models_safetensors <- new.env(parent = emptyenv())
-cross_vendor <- new.env(parent = emptyenv())
 
 # Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 refine <- function(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclidean", ..., device = NULL) .ml_function_call("refine", list(dataset = dataset, queries = queries, candidates = candidates), list(k = k, numeric_mode = numeric_mode, metric = metric, device = device), list(...))
@@ -8056,6 +12976,39 @@ causal$uplift_auc_score <- function(y_true, uplift, treatment, ..., device = NUL
 # The area under the Qini curve, normalized by the perfect Qini curve's.
 causal$qini_auc_score <- function(y_true, uplift, treatment, negative_effect = TRUE, ..., device = NULL) .ml_function_call("causal.qini_auc_score", list(y_true = y_true, uplift = uplift, treatment = treatment), list(negative_effect = negative_effect, device = device), list(...))
 
+# Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+compute_propensity_score <- function(X, treatment, p_model = NULL, X_pred = NULL, treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999), device = NULL, ...) .ml_function_call("compute_propensity_score", list(X = X, treatment = treatment, X_pred = X_pred, treatment_pred = treatment_pred), list(p_model = p_model, calibrate_p = calibrate_p, clip_bounds = clip_bounds, device = device), list(...))
+
+# Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
+trim_propensity <- function(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device = NULL) .ml_function_call("trim_propensity", list(propensity = propensity), list(method = method, bounds = bounds, device = device), list(...))
+
+# Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+overlap_diagnostics <- function(X = NULL, treatment, propensity, ..., device = NULL) .ml_function_call("overlap_diagnostics", list(X = X, treatment = treatment, propensity = propensity), list(device = device), list(...))
+
+# The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+uplift_curve <- function(y_true, uplift, treatment, ..., device = NULL) .ml_function_call("uplift_curve", list(y_true = y_true, uplift = uplift, treatment = treatment), list(device = device), list(...))
+
+# The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+qini_curve <- function(y_true, uplift, treatment, ..., device = NULL) .ml_function_call("qini_curve", list(y_true = y_true, uplift = uplift, treatment = treatment), list(device = device), list(...))
+
+# The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+perfect_uplift_curve <- function(y_true, treatment, ..., device = NULL) .ml_function_call("perfect_uplift_curve", list(y_true = y_true, treatment = treatment), list(device = device), list(...))
+
+# The Qini curve of the perfect ranking.
+perfect_qini_curve <- function(y_true, treatment, negative_effect = TRUE, ..., device = NULL) .ml_function_call("perfect_qini_curve", list(y_true = y_true, treatment = treatment), list(negative_effect = negative_effect, device = device), list(...))
+
+# The area under the uplift curve, normalized by the perfect curve's.
+uplift_auc_score <- function(y_true, uplift, treatment, ..., device = NULL) .ml_function_call("uplift_auc_score", list(y_true = y_true, uplift = uplift, treatment = treatment), list(device = device), list(...))
+
+# The area under the Qini curve, normalized by the perfect Qini curve's.
+qini_auc_score <- function(y_true, uplift, treatment, negative_effect = TRUE, ..., device = NULL) .ml_function_call("qini_auc_score", list(y_true = y_true, uplift = uplift, treatment = treatment), list(negative_effect = negative_effect, device = device), list(...))
+
+# Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+check <- function(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE, max_rows = NULL, library = NULL) .ml_function_call("check", list(X = X, fit = fit), list(estimator = estimator, method = method, fit_both = fit_both, max_rows = max_rows, library = library), list(...))
+
+# Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
+recipe <- function(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = NULL, method = "predict", predict_on = NULL, score = FALSE, digest = TRUE, parameters = NULL, path = NULL) .ml_function_call("recipe", list(X = X, y = y, X_test = X_test), list(model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path), list(...))
+
 # Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 chem$read_smiles <- function(smiles, ...) .ml_function_call("chem.read_smiles", list(smiles = smiles), list(), list(...))
 
@@ -8122,11 +13075,20 @@ covariance$oas <- function(X, ..., assume_centered = FALSE) .ml_function_call("c
 # The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 covariance$log_likelihood <- function(emp_cov, precision, ...) .ml_function_call("covariance.log_likelihood", list(emp_cov = emp_cov, precision = precision), list(), list(...))
 
+# Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
+cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, device = NULL) .ml_function_call("cross_vendor.ordered_fold", list(gradients = gradients, prefix = prefix), list(device = device), list(...))
+
+# Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
+cross_vendor$fold_pair <- function(total, shard, ..., device = NULL) .ml_function_call("cross_vendor.fold_pair", list(total = total, shard = shard), list(device = device), list(...))
+
+# SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+cross_vendor$state_hash <- function(state, ...) .ml_function_call("cross_vendor.state_hash", list(state = state), list(), list(...))
+
 # LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
 lu_factor <- function(a, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lu_factor", list(a = a), list(numeric_mode = numeric_mode, device = device), list(...))
 
 # Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-lu_solve <- function(lu_and_piv = NULL, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, b = b), list(lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device), list(...))
+lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, b = b), list(lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device), list(...))
 
 # Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
 solve <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device), list(...))
@@ -8242,6 +13204,15 @@ nhood_enrichment <- function(clusters, connectivities, ..., libraries = NULL, n_
 # Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 co_occurrence <- function(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NULL, backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL) .ml_function_call("co_occurrence", list(coords = coords, clusters = clusters), list(interval = interval, n_splits = n_splits, n_jobs = n_jobs, backend = backend, show_progress_bar = show_progress_bar, numeric_mode = numeric_mode, device = device), list(...))
 
+# Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
+host_model <- function(path, ...) .ml_function_call("host_model", list(), list(path = path), list(...))
+
+# Predict on the CPU with a saved model: host_model(path).predict(X).
+host_predict <- function(path, X, ...) .ml_function_call("host_predict", list(X = X), list(path = path), list(...))
+
+# Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
+host_predict_proba <- function(path, X, ...) .ml_function_call("host_predict_proba", list(X = X), list(path = path), list(...))
+
 # Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 image_fns$resize <- function(image, output_shape, order = NULL, mode = "reflect", cval = 0.0, clip = TRUE, preserve_range = FALSE, anti_aliasing = NULL, anti_aliasing_sigma = NULL, ..., convention = "skimage", resample = NULL, box = NULL, reducing_gap = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("image.resize", list(image = image), list(output_shape = output_shape, order = order, mode = mode, cval = cval, clip = clip, preserve_range = preserve_range, anti_aliasing = anti_aliasing, anti_aliasing_sigma = anti_aliasing_sigma, convention = convention, resample = resample, box = box, reducing_gap = reducing_gap, numeric_mode = numeric_mode, device = device), list(...))
 
@@ -8340,6 +13311,36 @@ linalg_fast$matmul_bf16 <- function(a, b, ..., transpose_a = FALSE, transpose_b 
 
 # Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
 matmul <- function(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL) .ml_function_call("matmul", list(a = a, b = b), list(transpose_a = transpose_a, transpose_b = transpose_b, identical = identical, device = device), list(...))
+
+# Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
+SmallByteLanguageModelTrainer.parameter_registry <- function(shape = NULL, ...) .ml_function_call("SmallByteLanguageModelTrainer.parameter_registry", list(), list(shape = shape), list(...))
+
+# Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+LanguageModelTrainer.parameter_registry <- function(shape = NULL, ...) .ml_function_call("LanguageModelTrainer.parameter_registry", list(), list(shape = shape), list(...))
+
+# Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
+lm_corpus$prepare <- function(corpus, ..., vocab = NULL, cache_dir = NULL, vocab_size = 50256, min_frequency = 2, vocab_sample_bytes = 10000000, document_bytes = 1048576, batch_documents = 16, progress = NULL, device = NULL) .ml_function_call("lm_corpus.prepare", list(), list(corpus = corpus, vocab = vocab, cache_dir = cache_dir, vocab_size = vocab_size, min_frequency = min_frequency, vocab_sample_bytes = vocab_sample_bytes, document_bytes = document_bytes, batch_documents = batch_documents, progress = progress, device = device), list(...))
+
+# Check that tokenizer is the vocabulary model was trained on, and return it.
+lm_corpus$require_vocabulary <- function(model, tokenizer, ...) .ml_function_call("lm_corpus.require_vocabulary", list(), list(model = model, tokenizer = tokenizer), list(...))
+
+# A tokenizer for vocabulary, checked against the vocabulary model was trained on.
+lm_corpus$tokenizer_for <- function(model, vocabulary, ...) .ml_function_call("lm_corpus.tokenizer_for", list(), list(model = model, vocabulary = vocabulary), list(...))
+
+# The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
+models$plan_for <- function(config, ...) .ml_function_call("models.plan_for", list(), list(config = config), list(...))
+
+# The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).
+models$catalog <- function(...) .ml_function_call("models.catalog", list(), list(), list(...))
+
+# Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one.
+models$verify_catalog_entry <- function(name, ..., source = NULL, inputs = NULL, numeric_mode = NULL, cache = NULL, device = NULL) .ml_function_call("models.verify_catalog_entry", list(inputs = inputs), list(name = name, source = source, numeric_mode = numeric_mode, cache = cache, device = device), list(...))
+
+# The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.
+models_tokenizer$pattern_name <- function(regex, ...) .ml_function_call("models.tokenizer.pattern_name", list(), list(regex = regex), list(...))
+
+# Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
+models_tokenizer$pretokenize <- function(data, pattern, ..., device = NULL) .ml_function_call("models.tokenizer.pretokenize", list(data = data), list(pattern = pattern, device = device), list(...))
 
 # Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 lowbit$pack <- function(weights = NULL, fmt, ..., device = NULL) .ml_function_call("lowbit.pack", list(weights = weights), list(fmt = fmt, device = device), list(...))
@@ -8725,6 +13726,24 @@ model_selection$get_scorer_names <- function(...) .ml_function_call("model_selec
 # The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 model_selection$get_scorer <- function(scoring, ...) .ml_function_call("model_selection.get_scorer", list(), list(scoring = scoring), list(...))
 
+# Evaluate one or more scores by cross-validation, with fit and score times.
+model_selection$cross_validate <- function(estimator, X, y = NULL, ..., groups = NULL, scoring = NULL, cv = NULL, n_jobs = NULL, return_train_score = FALSE, return_estimator = FALSE, return_indices = FALSE, error_score = NULL, device = NULL) .ml_function_call("model_selection.cross_validate", list(X = X, y = y, groups = groups), list(estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, return_train_score = return_train_score, return_estimator = return_estimator, return_indices = return_indices, error_score = error_score, device = device), list(...))
+
+# Return each row's prediction from the fold that held it out.
+model_selection$cross_val_predict <- function(estimator, X, y = NULL, ..., groups = NULL, cv = NULL, n_jobs = NULL, method = "predict", device = NULL) .ml_function_call("model_selection.cross_val_predict", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, n_jobs = n_jobs, method = method, device = device), list(...))
+
+# Training and test scores for each value of one parameter.
+model_selection$validation_curve <- function(estimator, X, y, ..., param_name, param_range, groups = NULL, cv = NULL, scoring = NULL, n_jobs = NULL, error_score = NULL, device = NULL) .ml_function_call("model_selection.validation_curve", list(X = X, y = y, groups = groups), list(estimator = estimator, param_name = param_name, param_range = param_range, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device), list(...))
+
+# Training and test scores for growing training-set sizes.
+model_selection$learning_curve <- function(estimator, X, y, ..., groups = NULL, train_sizes = c(0.1, 0.325, 0.55, 0.775, 1.0), cv = NULL, scoring = NULL, n_jobs = NULL, shuffle = FALSE, random_state = NULL, error_score = NULL, return_times = FALSE, device = NULL) .ml_function_call("model_selection.learning_curve", list(X = X, y = y, groups = groups), list(estimator = estimator, train_sizes = train_sizes, cv = cv, scoring = scoring, n_jobs = n_jobs, shuffle = shuffle, random_state = random_state, error_score = error_score, return_times = return_times, device = device), list(...))
+
+# Test the significance of a cross-validated score by permuting y.
+model_selection$permutation_test_score <- function(estimator, X, y, ..., groups = NULL, cv = NULL, n_permutations = 100, n_jobs = NULL, random_state = 0, verbose = 0, scoring = NULL, fit_params = NULL, params = NULL, device = NULL) .ml_function_call("model_selection.permutation_test_score", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, n_permutations = n_permutations, n_jobs = n_jobs, random_state = random_state, verbose = verbose, scoring = scoring, fit_params = fit_params, params = params, device = device), list(...))
+
+# Evaluate an estimator by cross-validation and return one score per fold.
+cross_val_score <- function(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL, n_jobs = NULL, error_score = "raise", device = NULL) .ml_function_call("cross_val_score", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device), list(...))
+
 # Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv", list(x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), list(improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device), list(...))
 
@@ -8732,7 +13751,7 @@ neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_wei
 neuralops$gcn_conv_backward <- function(grad_out, x, edge_index, weight, ..., bias = TRUE, edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv_backward", list(grad_out = grad_out, x = x, edge_index = edge_index, weight = weight, edge_weight = edge_weight), list(bias = bias, improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device), list(...))
 
 # GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
-neuralops$sage_conv <- function(x, edge_index, lin_l_weight, lin_l_bias = NULL, lin_r_weight, ..., device = NULL) .ml_function_call("neuralops.sage_conv", list(x = x, edge_index = edge_index, lin_l_weight = lin_l_weight, lin_l_bias = lin_l_bias, lin_r_weight = lin_r_weight), list(device = device), list(...))
+neuralops$sage_conv <- function(x, edge_index, lin_l_weight, lin_l_bias, lin_r_weight, ..., device = NULL) .ml_function_call("neuralops.sage_conv", list(x = x, edge_index = edge_index, lin_l_weight = lin_l_weight, lin_l_bias = lin_l_bias, lin_r_weight = lin_r_weight), list(device = device), list(...))
 
 # The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
 neuralops$sage_conv_backward <- function(grad_out, x, edge_index, lin_l_weight, lin_r_weight, ..., bias = TRUE, device = NULL) .ml_function_call("neuralops.sage_conv_backward", list(grad_out = grad_out, x = x, edge_index = edge_index, lin_l_weight = lin_l_weight, lin_r_weight = lin_r_weight), list(bias = bias, device = device), list(...))
@@ -8773,6 +13792,75 @@ neuralops$deeponet <- function(u, y, branch_weights, branch_biases, trunk_weight
 # The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 neuralops$deeponet_backward <- function(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias = 0.0, ..., activation = "relu", device = NULL) .ml_function_call("neuralops.deeponet_backward", list(grad_out = grad_out, u = u, y = y, branch_weights = branch_weights, branch_biases = branch_biases, trunk_weights = trunk_weights, trunk_biases = trunk_biases), list(bias = bias, activation = activation, device = device), list(...))
 
+# Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
+import_model <- function(source, ..., shapes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("import_model", list(), list(source = source, shapes = shapes, numeric_mode = numeric_mode, device = device), list(...))
+
+# The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
+importers$supported_ops <- function(...) .ml_function_call("importers.supported_ops", list(), list(), list(...))
+
+# Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
+importers_onnx$read <- function(path, binding = NULL, ...) .ml_function_call("importers.onnx.read", list(), list(path = path, binding = binding), list(...))
+
+# Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
+ops$gradcheck <- function(forward, backward, inputs, ..., saved = c(), outputs = NULL, expected = NULL, eps = 0.005, atol = 1e-05, rtol = 0.01, seed = 0, raise_exception = TRUE, numeric_mode = NULL, device = NULL) .ml_function_call("ops.gradcheck", list(inputs = inputs), list(forward = forward, backward = backward, saved = saved, outputs = outputs, expected = expected, eps = eps, atol = atol, rtol = rtol, seed = seed, raise_exception = raise_exception, numeric_mode = numeric_mode, device = device), list(...))
+
+# Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
+ops$BatchSource.seal <- function(path, ...) .ml_function_call("ops.BatchSource.seal", list(), list(path = path), list(...))
+
+# Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+training$linear_forward <- function(a, weight, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.linear_forward", list(a = a, weight = weight), list(numeric_mode = numeric_mode, device = device), list(...))
+
+# Gradients (da, dweight) of linear_forward.
+training$linear_backward <- function(dc, a, weight, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.linear_backward", list(dc = dc, a = a, weight = weight), list(numeric_mode = numeric_mode, device = device), list(...))
+
+# RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+training$rms_norm_forward <- function(x, weight, eps, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.rms_norm_forward", list(x = x, weight = weight), list(eps = eps, numeric_mode = numeric_mode, device = device), list(...))
+
+# Gradients (dx, dweight) of rms_norm_forward.
+training$rms_norm_backward <- function(dy, x, weight, eps, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.rms_norm_backward", list(dy = dy, x = x, weight = weight), list(eps = eps, numeric_mode = numeric_mode, device = device), list(...))
+
+# Embedding lookup: weight[ids].
+training$embedding_forward <- function(weight, ids, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.embedding_forward", list(weight = weight, ids = ids), list(numeric_mode = numeric_mode, device = device), list(...))
+
+# Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.
+training$embedding_backward <- function(dy, ids, vocab, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.embedding_backward", list(dy = dy, ids = ids), list(vocab = vocab, numeric_mode = numeric_mode, device = device), list(...))
+
+# Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.
+training$accumulation_is_aligned <- function(tokens, accumulation_steps, numeric_mode = NULL, ...) .ml_function_call("training.accumulation_is_aligned", list(), list(tokens = tokens, accumulation_steps = accumulation_steps, numeric_mode = numeric_mode), list(...))
+
+# Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
+training$accumulate_grads <- function(microbatch_grads, tokens, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.accumulate_grads", list(microbatch_grads = microbatch_grads), list(tokens = tokens, numeric_mode = numeric_mode, device = device), list(...))
+
+# Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
+training$chunked_lm_head_loss <- function(hidden, weight, targets, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("training.chunked_lm_head_loss", list(hidden = hidden, weight = weight, targets = targets), list(return_grad = return_grad, numeric_mode = numeric_mode, device = device), list(...))
+
+# Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
+training$mlp_inference_sessions <- function(inputs, weight1, bias1, weight2, bias2, numeric_mode = "identical", ..., device = NULL) .ml_function_call("training.mlp_inference_sessions", list(inputs = inputs, weight1 = weight1, bias1 = bias1, weight2 = weight2, bias2 = bias2), list(numeric_mode = numeric_mode, device = device), list(...))
+
+# residual + dropout(values) as one explicit identical-mode layer.
+training$residual_dropout <- function(values, residual, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL) .ml_function_call("training.residual_dropout", list(values = values, residual = residual), list(p = p, seed = seed, stream = stream, offset = offset, device = device), list(...))
+
+# (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
+training$residual_dropout_backward <- function(gradient, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL) .ml_function_call("training.residual_dropout_backward", list(gradient = gradient), list(p = p, seed = seed, stream = stream, offset = offset, device = device), list(...))
+
+# The numeric mode the training functions of this library run in ('identical' or 'fast').
+training$numeric_mode_used <- function(numeric_mode = NULL, ...) .ml_function_call("training.numeric_mode_used", list(), list(numeric_mode = numeric_mode), list(...))
+
+# The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
+training$vendor_used <- function(numeric_mode = NULL, ...) .ml_function_call("training.vendor_used", list(), list(numeric_mode = numeric_mode), list(...))
+
+# Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+clip_grad_norm_ <- function(grads, max_norm, norm_type = 2.0, error_if_nonfinite = TRUE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("clip_grad_norm_", list(grads = grads), list(max_norm = max_norm, norm_type = norm_type, error_if_nonfinite = error_if_nonfinite, numeric_mode = numeric_mode, device = device), list(...))
+
+# Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+cross_entropy <- function(logits, targets, ignore_index = -100, reduction = "mean", label_smoothing = 0.0, num_items = NULL, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("cross_entropy", list(logits = logits, targets = targets), list(ignore_index = ignore_index, reduction = reduction, label_smoothing = label_smoothing, num_items = num_items, return_grad = return_grad, numeric_mode = numeric_mode, device = device), list(...))
+
+# Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
+layer_norm_forward <- function(x, normalized_shape = NULL, weight = NULL, bias = NULL, eps = 1e-05, numeric_mode = NULL, ..., device = NULL) .ml_function_call("layer_norm_forward", list(x = x, weight = weight, bias = bias), list(normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), list(...))
+
+# Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
+layer_norm_backward <- function(dy, x, normalized_shape = NULL, weight = NULL, bias = NULL, eps = 1e-05, numeric_mode = NULL, ..., device = NULL) .ml_function_call("layer_norm_backward", list(dy = dy, x = x, weight = weight, bias = bias), list(normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), list(...))
+
 # The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
 optimize_fns$solve_qp <- function(P, q, A = NULL, l = NULL, u = NULL, ..., rho = 0.1, sigma = 1e-06, alpha = 1.6, eps_abs = 0.001, eps_rel = 0.001, eps_prim_inf = 0.0001, eps_dual_inf = 0.0001, max_iter = 4000, scaling = 10, adaptive_rho = TRUE, adaptive_rho_interval = 25, adaptive_rho_tolerance = 5.0, check_termination = 25, polish = FALSE, verbose = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.solve_qp", list(P = P, q = q, A = A, l = l, u = u), list(rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), list(...))
 
@@ -8780,7 +13868,124 @@ optimize_fns$solve_qp <- function(P, q, A = NULL, l = NULL, u = NULL, ..., rho =
 optimize_fns$linprog <- function(c, A_ub = NULL, b_ub = NULL, A_eq = NULL, b_eq = NULL, bounds = NULL, method = "simplex", callback = NULL, options = NULL, x0 = NULL, integrality = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.linprog", list(c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), list(method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device), list(...))
 
 # Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
-optimize_fns$minimize <- function(fun = NULL, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = "L-BFGS-B", jac = NULL, bounds = NULL, tol = NULL, options = NULL, ..., constraints = NULL, user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.minimize", list(x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), list(fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), list(...))
+optimize_fns$minimize <- function(fun, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = "L-BFGS-B", jac = NULL, bounds = NULL, tol = NULL, options = NULL, ..., constraints = NULL, user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.minimize", list(x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), list(fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), list(...))
+
+# Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_logistic <- function(estimator, X, y, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_logistic", list(X = X, y = y), list(estimator = estimator, devices = devices), list(...))
+
+# Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
+parallel_classical$fit_exponential_smoothing <- function(estimator, ..., devices = c(0.0), series_per_shard = 1) .ml_function_call("parallel_classical.fit_exponential_smoothing", list(), list(estimator = estimator, devices = devices, series_per_shard = series_per_shard), list(...))
+
+# Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_gram_estimator <- function(estimator, X, y = NULL, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_classical.fit_gram_estimator", list(X = X, y = y, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
+parallel_classical$fit_arima <- function(estimator, y, ..., devices = c(0.0), series_per_shard = 1, exog = NULL) .ml_function_call("parallel_classical.fit_arima", list(y = y), list(estimator = estimator, devices = devices, series_per_shard = series_per_shard, exog = exog), list(...))
+
+# Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_kmeans <- function(estimator, X, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_classical.fit_kmeans", list(X = X, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_coordinate_descent <- function(estimator, X, y, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_coordinate_descent", list(X = X, y = y), list(estimator = estimator, devices = devices), list(...))
+
+# Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_svm <- function(estimator, X, y, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_classical.fit_svm", list(X = X, y = y, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
+parallel_classical$predict_svm <- function(estimator, X, ..., devices = c(0.0), method = "predict") .ml_function_call("parallel_classical.predict_svm", list(X = X), list(estimator = estimator, devices = devices, method = method), list(...))
+
+# Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_gaussian_process <- function(estimator, X, y, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_gaussian_process", list(X = X, y = y), list(estimator = estimator, devices = devices), list(...))
+
+# Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
+parallel_classical$predict_gaussian_process <- function(estimator, X, ..., devices = c(0.0), return_std = FALSE) .ml_function_call("parallel_classical.predict_gaussian_process", list(X = X), list(estimator = estimator, devices = devices, return_std = return_std), list(...))
+
+# Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_dbscan <- function(estimator, X, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_classical.fit_dbscan", list(X = X, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_gaussian_mixture <- function(estimator, X, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_gaussian_mixture", list(X = X), list(estimator = estimator, devices = devices), list(...))
+
+# Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
+parallel_classical$predict_gaussian_mixture <- function(estimator, X, ..., devices = c(0.0), method = "predict") .ml_function_call("parallel_classical.predict_gaussian_mixture", list(X = X), list(estimator = estimator, devices = devices, method = method), list(...))
+
+# resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+parallel_classical$bootstrap <- function(data, ..., devices = c(0.0), statistic = "mean", n_resamples = 9999, confidence_level = 0.95, method = "percentile", alternative = "two-sided", random_state = 0, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, paired = TRUE) .ml_function_call("parallel_classical.bootstrap", list(data = data), list(devices = devices, statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired), list(...))
+
+# resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+parallel_classical$permutation_test <- function(x, y, ..., devices = c(0.0), statistic = "diff_means", n_resamples = 9999, alternative = "two-sided", random_state = 0, r_first = 0, numeric_mode = NULL, permutation_type = "independent") .ml_function_call("parallel_classical.permutation_test", list(x = x, y = y), list(devices = devices, statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type), list(...))
+
+# resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+parallel_classical$monte_carlo_integrate <- function(integrand, lower, upper, n_samples, ..., devices = c(0.0), random_state = 0, i_first = 0, numeric_mode = NULL) .ml_function_call("parallel_classical.monte_carlo_integrate", list(), list(integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, devices = devices, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode), list(...))
+
+# Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_hdbscan <- function(estimator, X, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_hdbscan", list(X = X), list(estimator = estimator, devices = devices), list(...))
+
+# Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_cholesky <- function(estimator, A, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_cholesky", list(A = A), list(estimator = estimator, devices = devices), list(...))
+
+# Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
+parallel_classical$solve_cholesky <- function(estimator, B, ..., devices = c(0.0)) .ml_function_call("parallel_classical.solve_cholesky", list(B = B), list(estimator = estimator, devices = devices), list(...))
+
+# Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
+parallel_classical$fit_kernel_method <- function(estimator, X, y = NULL, ..., devices = c(0.0)) .ml_function_call("parallel_classical.fit_kernel_method", list(X = X, y = y), list(estimator = estimator, devices = devices), list(...))
+
+# KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
+parallel_classical$apply_kernel_method <- function(estimator, X, ..., devices = c(0.0)) .ml_function_call("parallel_classical.apply_kernel_method", list(X = X), list(estimator = estimator, devices = devices), list(...))
+
+# RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
+parallel_classical$transform_rbf_sampler <- function(estimator, X, ..., devices = c(0.0), rows_per_shard = 4096) .ml_function_call("parallel_classical.transform_rbf_sampler", list(X = X), list(estimator = estimator, devices = devices, rows_per_shard = rows_per_shard), list(...))
+
+# Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
+parallel_ensemble$fit_boosting <- function(estimator, X, y, ..., devices = c(0.0), sample_weight = NULL, eval_X = NULL, eval_y = NULL, eval_group_id = NULL) .ml_function_call("parallel_ensemble.fit_boosting", list(X = X, y = y, sample_weight = sample_weight, eval_X = eval_X, eval_y = eval_y, eval_group_id = eval_group_id), list(estimator = estimator, devices = devices), list(...))
+
+# Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
+parallel_ensemble$fit_forest <- function(estimator, X, y, ..., devices = c(0.0), trees_per_shard = 1) .ml_function_call("parallel_ensemble.fit_forest", list(X = X, y = y), list(estimator = estimator, devices = devices, trees_per_shard = trees_per_shard), list(...))
+
+# Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
+parallel_ensemble$fit_isolation_forest <- function(estimator, X, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_ensemble.fit_isolation_forest", list(X = X, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
+parallel_ensemble$score_isolation_forest <- function(estimator, X, ..., devices = c(0.0), method = "score_samples") .ml_function_call("parallel_ensemble.score_isolation_forest", list(X = X), list(estimator = estimator, devices = devices, method = method), list(...))
+
+# Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
+parallel_ensemble$fit_ordered_rmse <- function(estimator, X, y, ..., permutation, devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_ensemble.fit_ordered_rmse", list(X = X, y = y, permutation = permutation, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
+parallel_ensemble$fit_feature_freq <- function(estimator, X, y, ..., devices = c(0.0), sample_weight = NULL) .ml_function_call("parallel_ensemble.fit_feature_freq", list(X = X, y = y, sample_weight = sample_weight), list(estimator = estimator, devices = devices), list(...))
+
+# Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
+parallel_forecasting$predict_arima <- function(estimator, start = 0, end = NULL, ..., exog = NULL, devices = c(0.0), series_per_shard = 1) .ml_function_call("parallel_forecasting.predict_arima", list(exog = exog), list(estimator = estimator, start = start, end = end, devices = devices, series_per_shard = series_per_shard), list(...))
+
+# Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
+parallel_forecasting$forecast_arima <- function(estimator, steps, ..., exog = NULL, devices = c(0.0), series_per_shard = 1) .ml_function_call("parallel_forecasting.forecast_arima", list(exog = exog), list(estimator = estimator, steps = steps, devices = devices, series_per_shard = series_per_shard), list(...))
+
+# Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
+parallel_forecasting$predict_exponential_smoothing <- function(estimator, start, end, ..., index = NULL, devices = c(0.0), series_per_shard = 1) .ml_function_call("parallel_forecasting.predict_exponential_smoothing", list(), list(estimator = estimator, start = start, end = end, index = index, devices = devices, series_per_shard = series_per_shard), list(...))
+
+# Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
+parallel_forecasting$forecast_exponential_smoothing <- function(estimator, h = 1, ..., index = NULL, devices = c(0.0), series_per_shard = 1) .ml_function_call("parallel_forecasting.forecast_exponential_smoothing", list(), list(estimator = estimator, h = h, index = index, devices = devices, series_per_shard = series_per_shard), list(...))
+
+# Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
+parallel_gaussian_process$fit_gaussian_process_classifier <- function(estimator, X, y, ..., devices = c(0.0)) .ml_function_call("parallel_gaussian_process.fit_gaussian_process_classifier", list(X = X, y = y), list(estimator = estimator, devices = devices), list(...))
+
+# Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
+parallel_gaussian_process$predict_gaussian_process_classifier <- function(estimator, X, ..., devices = c(0.0), method = "predict") .ml_function_call("parallel_gaussian_process.predict_gaussian_process_classifier", list(X = X), list(estimator = estimator, devices = devices, method = method), list(...))
+
+# Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
+parallel_graph$fit_graph <- function(estimator, X, ..., devices = c(0.0)) .ml_function_call("parallel_graph.fit_graph", list(X = X), list(estimator = estimator, devices = devices), list(...))
+
+# Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
+parallel_graph$transform_umap <- function(estimator, X, ..., devices = c(0.0)) .ml_function_call("parallel_graph.transform_umap", list(X = X), list(estimator = estimator, devices = devices), list(...))
+
+# Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
+parallel_model_selection$cross_val_score <- function(estimator, X, y, ..., devices, cv = NULL, scoring = NULL, groups = NULL, error_score = "raise") .ml_function_call("parallel_model_selection.cross_val_score", list(X = X, y = y, groups = groups), list(estimator = estimator, devices = devices, cv = cv, scoring = scoring, error_score = error_score), list(...))
+
+# Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
+parallel_preprocessing$fit_scaler <- function(estimator, X, ..., devices = c(0.0), columns_per_shard = 16, sample_weight = NULL) .ml_function_call("parallel_preprocessing.fit_scaler", list(X = X, sample_weight = sample_weight), list(estimator = estimator, devices = devices, columns_per_shard = columns_per_shard), list(...))
+
+# Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
+parallel_preprocessing$transform_scaler <- function(estimator, X, ..., devices = c(0.0), columns_per_shard = 16, inverse = FALSE) .ml_function_call("parallel_preprocessing.transform_scaler", list(X = X), list(estimator = estimator, devices = devices, columns_per_shard = columns_per_shard, inverse = inverse), list(...))
 
 # The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
 pde$heat <- function(u0, ..., diffusivity, dt, steps, dx = 1.0, bc = "periodic", bc_value = 0.0, method = "explicit", iterations = 20, device = NULL) .ml_function_call("pde.heat", list(u0 = u0), list(diffusivity = diffusivity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, method = method, iterations = iterations, device = device), list(...))
@@ -8922,6 +14127,12 @@ numeric_profiles <- function(...) .ml_function_call("numeric_profiles", list(), 
 
 # Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
 numeric_profile_measured <- function(profile, vendor = NULL, ...) .ml_function_call("numeric_profile_measured", list(), list(profile = profile, vendor = vendor), list(...))
+
+# The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
+digest <- function(value = NULL, ...) .ml_function_call("digest", list(value = value), list(structure = structure), list(...))
+
+# Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.
+set_numeric_mode <- function(mode, ...) .ml_function_call("set_numeric_mode", list(), list(mode = mode), list(...))
 
 # Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
 activity_begin <- function(...) .ml_function_call("activity_begin", list(), list(), list(...))
@@ -9187,11 +14398,15 @@ lockEnvironment(causal, bindings = TRUE)
 lockEnvironment(chem, bindings = TRUE)
 lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
+lockEnvironment(cross_vendor, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
 lockEnvironment(fft_fns, bindings = TRUE)
 lockEnvironment(image_fns, bindings = TRUE)
 lockEnvironment(linalg, bindings = TRUE)
 lockEnvironment(linalg_fast, bindings = TRUE)
+lockEnvironment(lm_corpus, bindings = TRUE)
+lockEnvironment(models, bindings = TRUE)
+lockEnvironment(models_tokenizer, bindings = TRUE)
 lockEnvironment(lowbit, bindings = TRUE)
 lockEnvironment(manifold, bindings = TRUE)
 lockEnvironment(mcrisk, bindings = TRUE)
@@ -9199,17 +14414,26 @@ lockEnvironment(medimg, bindings = TRUE)
 lockEnvironment(metrics, bindings = TRUE)
 lockEnvironment(model_selection, bindings = TRUE)
 lockEnvironment(neuralops, bindings = TRUE)
+lockEnvironment(importers, bindings = TRUE)
+lockEnvironment(importers_onnx, bindings = TRUE)
+lockEnvironment(ops, bindings = TRUE)
+lockEnvironment(training, bindings = TRUE)
 lockEnvironment(optimize_fns, bindings = TRUE)
+lockEnvironment(parallel_classical, bindings = TRUE)
+lockEnvironment(parallel_ensemble, bindings = TRUE)
+lockEnvironment(parallel_forecasting, bindings = TRUE)
+lockEnvironment(parallel_gaussian_process, bindings = TRUE)
+lockEnvironment(parallel_graph, bindings = TRUE)
+lockEnvironment(parallel_model_selection, bindings = TRUE)
+lockEnvironment(parallel_preprocessing, bindings = TRUE)
 lockEnvironment(pde, bindings = TRUE)
 lockEnvironment(pharmacometrics, bindings = TRUE)
 lockEnvironment(pharmadev, bindings = TRUE)
 lockEnvironment(portfolio, bindings = TRUE)
 lockEnvironment(resample, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)
-lockEnvironment(models, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
-lockEnvironment(cross_vendor, bindings = TRUE)
 
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/mojolearn_glue.c ml_verify)

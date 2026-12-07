@@ -6,18 +6,14 @@
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 #   causal.overlap_diagnostics: Python: its required argument treatment follows an optional one
-#   lu_solve: Python: its required argument b follows an optional one
-#   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   lowbit.pack: Python: its required argument fmt follows an optional one
-#   neuralops.sage_conv: Python: its required argument lin_r_weight follows an optional one
-#   optimize.minimize: Python: its required argument x0 follows an optional one
-#   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
-#   signal.idwt: Python: its required argument wavelet follows an optional one
+#   overlap_diagnostics: Python: its required argument treatment follows an optional one
+#   SmallByteLanguageModelTrainer.parameter_registry: Python: the function 'SmallByteLanguageModelTrainer.parameter_registry' is not a Python identifier
+#   LanguageModelTrainer.parameter_registry: Python: the function 'LanguageModelTrainer.parameter_registry' is not a Python identifier
+#   ops.BatchSource.seal: Python: the function 'BatchSource.seal' is not a Python identifier
 """The public functions of mojolearn_capi (generated from the Mojolearn core's function schema)."""
 
-from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401
+from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401
+from ._runtime import _digest_parts  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -1400,7 +1396,7 @@ _F_causal_compute_propensity_score = _Function('causal.compute_propensity_score'
 _FD_F_causal_compute_propensity_score = (None, False, [0.001, 0.999], None)
 
 
-def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_causal_compute_propensity_score[1], clip_bounds=_FD_F_causal_compute_propensity_score[2], device=_FD_F_causal_compute_propensity_score[3]):
+def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_causal_compute_propensity_score[1], clip_bounds=_FD_F_causal_compute_propensity_score[2], device=_FD_F_causal_compute_propensity_score[3]):
     """Propensity scores from a logistic regression of the treatment on the covariates (causalml's
     compute_propensity_score).
 
@@ -1411,12 +1407,8 @@ def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensi
     X_pred : array (F32), optional
     treatment_pred : array (F32/F64/I32/I64), optional
     p_model : estimator or None, default=None
-        The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A
-        LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family
-        (audit-p3-f6a-RESULT.md E3A CONTRACT: its role replaces 'spec', the handle packs into int 27 by
-        audit-p3-f8's R1-F8a', the entry's handle branch reads the model from that state, keeps the fit in it and
-        answers it); until then every handle is refused in Python's words (its role and needs match no state of this
-        library).
+        The model to fit (a LogisticRegressionPropensityModel); None uses
+        LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     calibrate_p : bool, default=False
         Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
     clip_bounds : tuple or list or array, default=[0.001, 0.999]
@@ -1426,15 +1418,18 @@ def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensi
 
     Returns
     -------
-    one result object with the attributes p, coef_, intercept_, n_iter_, n_features_in_
+    one result object with the attributes p, coef_, intercept_, n_iter_, n_features_in_, p_model
     """
     return _function_call(_F_causal_compute_propensity_score, (('X', X), ('treatment', treatment), ('X_pred', X_pred), ('treatment_pred', treatment_pred)), (('p_model', p_model, _FD_F_causal_compute_propensity_score[0]), ('calibrate_p', calibrate_p, _FD_F_causal_compute_propensity_score[1]), ('clip_bounds', clip_bounds, _FD_F_causal_compute_propensity_score[2]), ('device', device, _FD_F_causal_compute_propensity_score[3])))
+
+
+causal__compute_propensity_score.__name__ = causal__compute_propensity_score.__qualname__ = 'compute_propensity_score'
 
 _F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)})
 _FD_F_causal_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
-def trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bounds=_FD_F_causal_trim_propensity[1], device=_FD_F_causal_trim_propensity[2]):
+def causal__trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bounds=_FD_F_causal_trim_propensity[1], device=_FD_F_causal_trim_propensity[2]):
     """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed
     bounds).
 
@@ -1455,11 +1450,14 @@ def trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bound
     """
     return _function_call(_F_causal_trim_propensity, (('propensity', propensity),), (('method', method, _FD_F_causal_trim_propensity[0]), ('bounds', bounds, _FD_F_causal_trim_propensity[1]), ('device', device, _FD_F_causal_trim_propensity[2])))
 
+
+causal__trim_propensity.__name__ = causal__trim_propensity.__qualname__ = 'trim_propensity'
+
 _F_causal_uplift_curve = _Function('causal.uplift_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_uplift_curve = (None,)
 
 
-def uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[0]):
+def causal__uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[0]):
     """The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
 
     Parameters
@@ -1476,11 +1474,14 @@ def uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[
     """
     return _function_call(_F_causal_uplift_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_curve[0]),))
 
+
+causal__uplift_curve.__name__ = causal__uplift_curve.__qualname__ = 'uplift_curve'
+
 _F_causal_qini_curve = _Function('causal.qini_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_qini_curve = (None,)
 
 
-def qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
+def causal__qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
     """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
 
     Parameters
@@ -1497,11 +1498,14 @@ def qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
     """
     return _function_call(_F_causal_qini_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_qini_curve[0]),))
 
+
+causal__qini_curve.__name__ = causal__qini_curve.__qualname__ = 'qini_curve'
+
 _F_causal_perfect_uplift_curve = _Function('causal.perfect_uplift_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_perfect_uplift_curve = (None,)
 
 
-def perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplift_curve[0]):
+def causal__perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplift_curve[0]):
     """The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
 
     Parameters
@@ -1517,11 +1521,14 @@ def perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplif
     """
     return _function_call(_F_causal_perfect_uplift_curve, (('y_true', y_true), ('treatment', treatment)), (('device', device, _FD_F_causal_perfect_uplift_curve[0]),))
 
+
+causal__perfect_uplift_curve.__name__ = causal__perfect_uplift_curve.__qualname__ = 'perfect_uplift_curve'
+
 _F_causal_perfect_qini_curve = _Function('causal.perfect_qini_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_perfect_qini_curve = (True, None)
 
 
-def perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_qini_curve[0], *, device=_FD_F_causal_perfect_qini_curve[1]):
+def causal__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_qini_curve[0], *, device=_FD_F_causal_perfect_qini_curve[1]):
     """The Qini curve of the perfect ranking.
 
     Parameters
@@ -1539,11 +1546,14 @@ def perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_q
     """
     return _function_call(_F_causal_perfect_qini_curve, (('y_true', y_true), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_perfect_qini_curve[0]), ('device', device, _FD_F_causal_perfect_qini_curve[1])))
 
+
+causal__perfect_qini_curve.__name__ = causal__perfect_qini_curve.__qualname__ = 'perfect_qini_curve'
+
 _F_causal_uplift_auc_score = _Function('causal.uplift_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_uplift_auc_score = (None,)
 
 
-def uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_auc_score[0]):
+def causal__uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_auc_score[0]):
     """The area under the uplift curve, normalized by the perfect curve's.
 
     Parameters
@@ -1560,11 +1570,14 @@ def uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_au
     """
     return _function_call(_F_causal_uplift_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_auc_score[0]),))
 
+
+causal__uplift_auc_score.__name__ = causal__uplift_auc_score.__qualname__ = 'uplift_auc_score'
+
 _F_causal_qini_auc_score = _Function('causal.qini_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
 _FD_F_causal_qini_auc_score = (True, None)
 
 
-def qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_auc_score[0], *, device=_FD_F_causal_qini_auc_score[1]):
+def causal__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_auc_score[0], *, device=_FD_F_causal_qini_auc_score[1]):
     """The area under the Qini curve, normalized by the perfect Qini curve's.
 
     Parameters
@@ -1582,6 +1595,293 @@ def qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_
     its output
     """
     return _function_call(_F_causal_qini_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_qini_auc_score[0]), ('device', device, _FD_F_causal_qini_auc_score[1])))
+
+
+causal__qini_auc_score.__name__ = causal__qini_auc_score.__qualname__ = 'qini_auc_score'
+
+_F_compute_propensity_score = _Function('compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True, dtypes={'X': ('F32',), 'treatment': ('F64',), 'X_pred': ('F32',), 'treatment_pred': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_compute_propensity_score = (None, False, [0.001, 0.999], None)
+
+
+def _top__compute_propensity_score(X, treatment, p_model=_FD_F_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_compute_propensity_score[1], clip_bounds=_FD_F_compute_propensity_score[2], device=_FD_F_compute_propensity_score[3]):
+    """Propensity scores from a logistic regression of the treatment on the covariates (causalml's
+    compute_propensity_score).
+
+    Parameters
+    ----------
+    X : array (F32)
+    treatment : array (F64)
+    X_pred : array (F32), optional
+    treatment_pred : array (F32/F64/I32/I64), optional
+    p_model : estimator or None, default=None
+        The model to fit (a LogisticRegressionPropensityModel); None uses
+        LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
+    calibrate_p : bool, default=False
+        Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+    clip_bounds : tuple or list or array, default=[0.001, 0.999]
+        Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+    device : str or None, default=None
+        Where the model is fitted and scored: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes p, coef_, intercept_, n_iter_, n_features_in_, p_model
+    """
+    return _function_call(_F_compute_propensity_score, (('X', X), ('treatment', treatment), ('X_pred', X_pred), ('treatment_pred', treatment_pred)), (('p_model', p_model, _FD_F_compute_propensity_score[0]), ('calibrate_p', calibrate_p, _FD_F_compute_propensity_score[1]), ('clip_bounds', clip_bounds, _FD_F_compute_propensity_score[2]), ('device', device, _FD_F_compute_propensity_score[3])))
+
+
+_top__compute_propensity_score.__name__ = _top__compute_propensity_score.__qualname__ = 'compute_propensity_score'
+
+_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)})
+_FD_F_trim_propensity = ('crump', [0.1, 0.9], None)
+
+
+def _top__trim_propensity(propensity, *, method=_FD_F_trim_propensity[0], bounds=_FD_F_trim_propensity[1], device=_FD_F_trim_propensity[2]):
+    """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed
+    bounds).
+
+    Parameters
+    ----------
+    propensity : array (F64)
+    method : str, default='crump'
+        'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
+    bounds : tuple or list or array or str or None, default=[0.1, 0.9]
+        method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read
+        only with method='bounds', as the door).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (keep, band); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_trim_propensity, (('propensity', propensity),), (('method', method, _FD_F_trim_propensity[0]), ('bounds', bounds, _FD_F_trim_propensity[1]), ('device', device, _FD_F_trim_propensity[2])))
+
+
+_top__trim_propensity.__name__ = _top__trim_propensity.__qualname__ = 'trim_propensity'
+
+_F_uplift_curve = _Function('uplift_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_uplift_curve = (None,)
+
+
+def _top__uplift_curve(y_true, uplift, treatment, *, device=_FD_F_uplift_curve[0]):
+    """The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_uplift_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_uplift_curve[0]),))
+
+
+_top__uplift_curve.__name__ = _top__uplift_curve.__qualname__ = 'uplift_curve'
+
+_F_qini_curve = _Function('qini_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_qini_curve = (None,)
+
+
+def _top__qini_curve(y_true, uplift, treatment, *, device=_FD_F_qini_curve[0]):
+    """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_qini_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_qini_curve[0]),))
+
+
+_top__qini_curve.__name__ = _top__qini_curve.__qualname__ = 'qini_curve'
+
+_F_perfect_uplift_curve = _Function('perfect_uplift_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
+_FD_F_perfect_uplift_curve = (None,)
+
+
+def _top__perfect_uplift_curve(y_true, treatment, *, device=_FD_F_perfect_uplift_curve[0]):
+    """The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_perfect_uplift_curve, (('y_true', y_true), ('treatment', treatment)), (('device', device, _FD_F_perfect_uplift_curve[0]),))
+
+
+_top__perfect_uplift_curve.__name__ = _top__perfect_uplift_curve.__qualname__ = 'perfect_uplift_curve'
+
+_F_perfect_qini_curve = _Function('perfect_qini_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
+_FD_F_perfect_qini_curve = (True, None)
+
+
+def _top__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_perfect_qini_curve[0], *, device=_FD_F_perfect_qini_curve[1]):
+    """The Qini curve of the perfect ranking.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    treatment : array (F64)
+    negative_effect : bool, default=True
+        Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_perfect_qini_curve, (('y_true', y_true), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_perfect_qini_curve[0]), ('device', device, _FD_F_perfect_qini_curve[1])))
+
+
+_top__perfect_qini_curve.__name__ = _top__perfect_qini_curve.__qualname__ = 'perfect_qini_curve'
+
+_F_uplift_auc_score = _Function('uplift_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_uplift_auc_score = (None,)
+
+
+def _top__uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_uplift_auc_score[0]):
+    """The area under the uplift curve, normalized by the perfect curve's.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_uplift_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_uplift_auc_score[0]),))
+
+
+_top__uplift_auc_score.__name__ = _top__uplift_auc_score.__qualname__ = 'uplift_auc_score'
+
+_F_qini_auc_score = _Function('qini_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_qini_auc_score = (True, None)
+
+
+def _top__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_qini_auc_score[0], *, device=_FD_F_qini_auc_score[1]):
+    """The area under the Qini curve, normalized by the perfect Qini curve's.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    negative_effect : bool, default=True
+        Whether the perfect Qini ranking allows negative effects (Python's truthiness).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_qini_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_qini_auc_score[0]), ('device', device, _FD_F_qini_auc_score[1])))
+
+
+_top__qini_auc_score.__name__ = _top__qini_auc_score.__qualname__ = 'qini_auc_score'
+
+_F_check = _Function('check', {}, json_outputs=('value',), dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'fit': ('F32', 'F64', 'I32', 'I64')}, lists={'fit': 'list'})
+_FD_F_check = (None, False, None, None)
+
+
+def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check[1], max_rows=_FD_F_check[2], library=_FD_F_check[3]):
+    """Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This
+    library answers on its own column; the other column's library (library=, else the CPU column's library in
+    MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON
+    text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else
+    both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+
+    Parameters
+    ----------
+    X : array (F32/F64/I32/I64)
+    fit : list of arrays (F32/F64/I32/I64), optional
+    estimator : estimator
+        A Mojolearn estimator, fitted unless fit is given.
+    method : str or None, default=None
+        The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the
+        estimator has it, else transform.
+    fit_both : bool, default=False
+        With fit: run the same fit once on each side, one estimator of the same class and parameters in each library
+        (this one, and its settings rebuilt by name in the other), and compare what the two fitted models answer.
+    max_rows : int or None, default=None
+        With fit_both: fit both sides on the first max_rows training rows only.
+    library : str or None, default=None
+        The other column's core library by path; None: the CPU column's libmojolearn_core in the directory
+        MOJOLEARN_LIB_DIR names.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_check, (('X', X), ('fit', fit)), (('estimator', estimator, _REQUIRED), ('method', method, _FD_F_check[0]), ('fit_both', fit_both, _FD_F_check[1]), ('max_rows', max_rows, _FD_F_check[2]), ('library', library, _FD_F_check[3])))
+
+_F_recipe = _Function('recipe', {'data': 'dict|None', 'fit_params': 'dict|None', 'parameters': 'bool|list|None'}, json_outputs=('value',), dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'X_test': ('F32', 'F64', 'I32', 'I64')}, json_text=('data', 'fit_params', 'parameters'))
+_FD_F_recipe = (None, None, 'predict', None, False, True, None, None)
+
+
+def recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_recipe[1], X_test=None, method=_FD_F_recipe[2], predict_on=_FD_F_recipe[3], score=_FD_F_recipe[4], digest=_FD_F_recipe[5], parameters=_FD_F_recipe[6], path=_FD_F_recipe[7]):
+    """Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for
+    bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a
+    built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare
+    (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when
+    given; returns it as JSON text.
+
+    Parameters
+    ----------
+    X : array (F32/F64/I32/I64), optional
+    y : array (F32/F64/I32/I64), optional
+    X_test : array (F32/F64/I32/I64), optional
+    model : estimator
+        The model as you would fit it, not yet fitted: an estimator with its constructor parameters.
+    data : dict or None, default=None
+        Instead of X and y: a built-in generator, for example {"generator": "regression", "args": {"rows": 256,
+        "features": 8, "test_rows": 64, "seed": 0}}.
+    fit_params : dict or None, default=None
+        Keyword arguments of fit, plain values only.
+    method : str or None, default='predict'
+        The method whose answers are hashed; None hashes no predictions.
+    predict_on : str or None, default=None
+        Which rows method answers for. Default: 'test' when there are test rows, else 'train'.
+    score : bool, default=False
+        Also hash the model's score on the same rows.
+    digest : bool, default=True
+        Hash the fitted model's digest_.
+    parameters : bool or list or None, default=None
+        Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
+    path : str or None, default=None
+        Write the recipe there as JSON (and the data beside it, as <name>.data.npz).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_recipe, (('X', X), ('y', y), ('X_test', X_test)), (('model', model, _REQUIRED), ('data', data, _FD_F_recipe[0]), ('fit_params', fit_params, _FD_F_recipe[1]), ('method', method, _FD_F_recipe[2]), ('predict_on', predict_on, _FD_F_recipe[3]), ('score', score, _FD_F_recipe[4]), ('digest', digest, _FD_F_recipe[5]), ('parameters', parameters, _FD_F_recipe[6]), ('path', path, _FD_F_recipe[7])))
 
 _F_chem_read_smiles = _Function('chem.read_smiles', {}, result_object=True, dtypes={'smiles': ('text',)})
 
@@ -2105,6 +2405,65 @@ def log_likelihood(emp_cov, precision):
     """
     return _function_call(_F_covariance_log_likelihood, (('emp_cov', emp_cov), ('precision', precision)), ())
 
+_F_cross_vendor_ordered_fold = _Function('cross_vendor.ordered_fold', {}, dtypes={'gradients': ('F32',), 'prefix': ('F32',)}, lists={'gradients': 'list'}, star='gradients')
+_FD_F_cross_vendor_ordered_fold = (None,)
+
+
+def ordered_fold(*gradients, prefix=None, device=_FD_F_cross_vendor_ordered_fold[0]):
+    """Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the
+    first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard
+    order, not the device, decides the bits.
+
+    Parameters
+    ----------
+    *gradients : arrays, each a positional argument (F32), optional
+    prefix : array (F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column; every column returns the same bits.
+
+    Returns
+    -------
+    a list: for each array its , in order
+    """
+    return _function_call(_F_cross_vendor_ordered_fold, (('gradients', gradients), ('prefix', prefix)), (('device', device, _FD_F_cross_vendor_ordered_fold[0]),))
+
+_F_cross_vendor_fold_pair = _Function('cross_vendor.fold_pair', {}, dtypes={'total': ('F32',), 'shard': ('F32',)})
+_FD_F_cross_vendor_fold_pair = (None,)
+
+
+def fold_pair(total, shard, *, device=_FD_F_cross_vendor_fold_pair[0]):
+    """Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
+
+    Parameters
+    ----------
+    total : array (F32)
+    shard : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column; every column returns the same bits.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cross_vendor_fold_pair, (('total', total), ('shard', shard)), (('device', device, _FD_F_cross_vendor_fold_pair[0]),))
+
+_F_cross_vendor_state_hash = _Function('cross_vendor.state_hash', {}, dtypes={'state': ('F32', 'F64', 'I32', 'I64', 'U8')}, lists={'state': 'named'})
+
+
+def state_hash(state):
+    """SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the
+    cross-vendor workers compare.
+
+    Parameters
+    ----------
+    state : dict of arrays (F32/F64/I32/I64/U8)
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cross_vendor_state_hash, (('state', state),), ())
+
 _F_lu_factor = _Function('lu_factor', {}, dtypes={'a': ('F32',)})
 _FD_F_lu_factor = (None, None)
 
@@ -2128,6 +2487,38 @@ def lu_factor(a, *, numeric_mode=_FD_F_lu_factor[0], device=_FD_F_lu_factor[1]):
     a tuple of its outputs (lu, piv, singular, pair, a); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_lu_factor, (('a', a),), (('numeric_mode', numeric_mode, _FD_F_lu_factor[0]), ('device', device, _FD_F_lu_factor[1])))
+
+_F_lu_solve = _Function('lu_solve', {}, dtypes={'lu': ('F32',), 'piv': ('I32',), 'b': ('F32',)})
+_FD_F_lu_solve = (0, None, None)
+
+
+def lu_solve(lu_and_piv, b, *, lu=None, piv=None, trans=_FD_F_lu_solve[0], numeric_mode=_FD_F_lu_solve[1], device=_FD_F_lu_solve[2]):
+    """Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is
+    lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain
+    (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in
+    that component of x.
+
+    Parameters
+    ----------
+    lu : array (F32), optional
+    piv : array (I32), optional
+    b : array (F32)
+    lu_and_piv : int or None, default=None
+        lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither
+        is refused with Python's missing-argument words.
+    trans : int or float or bool, default=0
+        0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's
+        `in`), first, as Python checks it before unpacking the pair.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lu_solve, (('b', b), ('lu', lu), ('piv', piv)), (('lu_and_piv', lu_and_piv, _REQUIRED), ('trans', trans, _FD_F_lu_solve[0]), ('numeric_mode', numeric_mode, _FD_F_lu_solve[1]), ('device', device, _FD_F_lu_solve[2])))
 
 _F_solve = _Function('solve', {}, dtypes={'a': ('F32',), 'b': ('F32',)})
 _FD_F_solve = (None, None)
@@ -3275,6 +3666,59 @@ def co_occurrence(coords, clusters, *, interval=_FD_F_co_occurrence[0], n_splits
     """
     return _function_call(_F_co_occurrence, (('coords', coords), ('clusters', clusters)), (('interval', interval, _FD_F_co_occurrence[0]), ('n_splits', n_splits, _FD_F_co_occurrence[1]), ('n_jobs', n_jobs, _FD_F_co_occurrence[2]), ('backend', backend, _FD_F_co_occurrence[3]), ('show_progress_bar', show_progress_bar, _FD_F_co_occurrence[4]), ('numeric_mode', numeric_mode, _FD_F_co_occurrence[5]), ('device', device, _FD_F_co_occurrence[6])))
 
+_F_host_model = _Function('host_model', {})
+
+
+def host_model(path):
+    """Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
+
+    Parameters
+    ----------
+    path : str
+        The saved model file.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_host_model, (), (('path', path, _REQUIRED),))
+
+_F_host_predict = _Function('host_predict', {}, dtypes={'X': ('F32',)})
+
+
+def host_predict(path, X):
+    """Predict on the CPU with a saved model: host_model(path).predict(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    path : str
+        The saved model file.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_host_predict, (('X', X),), (('path', path, _REQUIRED),))
+
+_F_host_predict_proba = _Function('host_predict_proba', {}, dtypes={'X': ('F32',)})
+
+
+def host_predict_proba(path, X):
+    """Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    path : str
+        The saved model file.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_host_predict_proba, (('X', X),), (('path', path, _REQUIRED),))
+
 _F_image_resize = _Function('image.resize', {'output_shape': 'list|tuple|array', 'anti_aliasing_sigma': 'int|float|list|tuple|None', 'box': 'list|tuple|None'}, dtypes={'image': ('labels',)})
 _FD_F_image_resize = (None, 'reflect', 0.0, True, False, None, None, 'skimage', None, None, None, None, None)
 
@@ -4122,6 +4566,210 @@ def _top__matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[
 
 
 _top__matmul.__name__ = _top__matmul.__qualname__ = 'matmul'
+
+_F_lm_corpus_prepare = _Function('lm_corpus.prepare', {'vocab': 'str|tuple|estimator|None'}, result_object=True)
+_FD_F_lm_corpus_prepare = (None, None, 50256, 2, 10000000, 1048576, 16, None, None)
+
+
+def prepare(corpus, *, vocab=_FD_F_lm_corpus_prepare[0], cache_dir=_FD_F_lm_corpus_prepare[1], vocab_size=_FD_F_lm_corpus_prepare[2], min_frequency=_FD_F_lm_corpus_prepare[3], vocab_sample_bytes=_FD_F_lm_corpus_prepare[4], document_bytes=_FD_F_lm_corpus_prepare[5], batch_documents=_FD_F_lm_corpus_prepare[6], progress=_FD_F_lm_corpus_prepare[7], device=_FD_F_lm_corpus_prepare[8]):
+    """Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use
+    yours; the token ids are cached.
+
+    Parameters
+    ----------
+    corpus : str
+        Path to the corpus text file.
+    vocab : str or tuple or estimator or None, default=None
+        None trains a vocabulary of vocab_size ranks on the training range; otherwise your token map: a rank file,
+        an (encoder.json, vocab.bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary. 'bytes' raises ValueError.
+    cache_dir : str or None, default=None
+        Cache location; None uses $MOJOLEARN_LM_CACHE, or ~/.cache/mojolearn/lm when it is unset.
+    vocab_size : int, default=50256
+        Ranks to train (GPT-2's vocabulary size, without <|endoftext|>).
+    min_frequency : int, default=2
+        Minimum pair frequency for a merge.
+    vocab_sample_bytes : int, default=10000000
+        Bytes of the training range used to train the vocabulary.
+    document_bytes : int, default=1048576
+        Maximum document length: a document ends at the last newline at or before it.
+    batch_documents : int, default=16
+        Documents tokenized per batch.
+    progress : None, default=None
+        Only None: preparation timings are recorded in the returned manifest.
+    device : str or None, default=None
+        Where the vocabulary training and the encoding run: None on this library's device; every device gives the
+        same vocabulary and ids.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lm_corpus_prepare, (), (('corpus', corpus, _REQUIRED), ('vocab', vocab, _FD_F_lm_corpus_prepare[0]), ('cache_dir', cache_dir, _FD_F_lm_corpus_prepare[1]), ('vocab_size', vocab_size, _FD_F_lm_corpus_prepare[2]), ('min_frequency', min_frequency, _FD_F_lm_corpus_prepare[3]), ('vocab_sample_bytes', vocab_sample_bytes, _FD_F_lm_corpus_prepare[4]), ('document_bytes', document_bytes, _FD_F_lm_corpus_prepare[5]), ('batch_documents', batch_documents, _FD_F_lm_corpus_prepare[6]), ('progress', progress, _FD_F_lm_corpus_prepare[7]), ('device', device, _FD_F_lm_corpus_prepare[8])))
+
+_F_lm_corpus_require_vocabulary = _Function('lm_corpus.require_vocabulary', {'model': 'dict|estimator'}, result_object=True)
+
+
+def require_vocabulary(model, tokenizer):
+    """Check that tokenizer is the vocabulary model was trained on, and return it.
+
+    Parameters
+    ----------
+    model : dict or estimator
+        A checkpoint state, a data schedule or a tokens manifest, as its JSON text.
+    tokenizer : estimator
+        The BpeTokenizer to check.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lm_corpus_require_vocabulary, (), (('model', model, _REQUIRED), ('tokenizer', tokenizer, _REQUIRED)))
+
+_F_lm_corpus_tokenizer_for = _Function('lm_corpus.tokenizer_for', {'model': 'dict|estimator', 'vocabulary': 'str|tuple|estimator'}, result_object=True)
+
+
+def tokenizer_for(model, vocabulary):
+    """A tokenizer for vocabulary, checked against the vocabulary model was trained on.
+
+    Parameters
+    ----------
+    model : dict or estimator
+        A checkpoint state, a data schedule or a tokens manifest, as its JSON text.
+    vocabulary : str or tuple or estimator
+        Any form prepare accepts as vocab.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lm_corpus_tokenizer_for, (), (('model', model, _REQUIRED), ('vocabulary', vocabulary, _REQUIRED)))
+
+_F_models_plan_for = _Function('models.plan_for', {}, json_outputs=('value',))
+
+
+def plan_for(config):
+    """The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the
+    checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
+
+    Parameters
+    ----------
+    config : str
+        The config: the JSON text of the dict an HFConfig holds (config.json's text, or HFConfig.to_dict() written
+        as JSON).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_models_plan_for, (), (('config', config, _REQUIRED),))
+
+_F_models_catalog = _Function('models.catalog', {}, json_outputs=('value',))
+
+
+def catalog():
+    """The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import,
+    inputs, outputs, check input and recorded output digests, status).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_models_catalog, (), ())
+
+_F_models_verify_catalog_entry = _Function('models.verify_catalog_entry', {}, json_outputs=('value',), dtypes={'inputs': ('F32', 'I32', 'I64')}, lists={'inputs': 'list'})
+_FD_F_models_verify_catalog_entry = (None, None, None, None)
+
+
+def verify_catalog_entry(name, *, source=_FD_F_models_verify_catalog_entry[0], inputs=None, numeric_mode=_FD_F_models_verify_catalog_entry[1], cache=_FD_F_models_verify_catalog_entry[2], device=_FD_F_models_verify_catalog_entry[3]):
+    """Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and
+    whether the output digest matches the recorded one.
+
+    Parameters
+    ----------
+    inputs : list of arrays (F32/I32/I64), optional
+    name : str
+        The catalog model's name.
+    source : estimator or str or None, default=None
+        The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR
+        importers.onnx.read made of it.
+    numeric_mode : str or None, default=None
+        None or this library's mode (the one mode rule).
+    cache : str or None, default=None
+        Accepted for call compatibility; the artifact is supplied directly.
+    device : str or None, default=None
+        Where the model runs: None on this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_models_verify_catalog_entry, (('inputs', inputs),), (('name', name, _REQUIRED), ('source', source, _FD_F_models_verify_catalog_entry[0]), ('numeric_mode', numeric_mode, _FD_F_models_verify_catalog_entry[1]), ('cache', cache, _FD_F_models_verify_catalog_entry[2]), ('device', device, _FD_F_models_verify_catalog_entry[3])))
+
+_F_models_tokenizer_pattern_name = _Function('models.tokenizer.pattern_name', {'regex': 'None|array|list|float|int|str|bool|dict|tuple'}, json_outputs=('value',))
+
+
+def pattern_name(regex):
+    """The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other
+    value, as JSON text.
+
+    Parameters
+    ----------
+    regex : None or array or list or float or int or str or bool or dict or tuple
+        A regex spelling, as tokenizer.json writes it. Any value that is not one of the spellings in PATTERNS
+        (including a value that is not a str) answers None.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_models_tokenizer_pattern_name, (), (('regex', regex, _REQUIRED),))
+
+_F_models_tokenizer_pretokenize = _Function('models.tokenizer.pretokenize', {}, dtypes={'data': ('U8',)})
+_FD_F_models_tokenizer_pretokenize = (None,)
+
+
+def pretokenize(data, pattern, *, device=_FD_F_models_tokenizer_pretokenize[0]):
+    """Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every
+    device returns the same offsets.
+
+    Parameters
+    ----------
+    data : array (U8)
+    pattern : str
+        The pre-tokenization pattern: 'gpt2', 'llama3' or 'qwen2'.
+    device : str or None, default=None
+        Where the cut runs: None on this library's column, 'cpu' or 'gpu'. Every device returns the same offsets.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_models_tokenizer_pretokenize, (('data', data),), (('pattern', pattern, _REQUIRED), ('device', device, _FD_F_models_tokenizer_pretokenize[0])))
+
+_F_lowbit_pack = _Function('lowbit.pack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_FD_F_lowbit_pack = (None,)
+
+
+def pack(weights, fmt, *, device=_FD_F_lowbit_pack[0]):
+    """Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through
+    unchanged.
+
+    Parameters
+    ----------
+    weights : dict of arrays (F32/F64/I32/I64/U8/BF16/I8), optional
+    fmt : str
+        The target format.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lowbit_pack, (('weights', weights),), (('fmt', fmt, _REQUIRED), ('device', device, _FD_F_lowbit_pack[0])))
 
 _F_lowbit_unpack = _Function('lowbit.unpack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
 _FD_F_lowbit_unpack = ('weights', None)
@@ -7517,6 +8165,226 @@ def get_scorer(scoring):
     """
     return _function_call(_F_model_selection_get_scorer, (), (('scoring', scoring, _REQUIRED),))
 
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_cross_validate = (None, None, None, False, False, False, None, None)
+
+
+def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_selection_cross_validate[0], cv=_FD_F_model_selection_cross_validate[1], n_jobs=_FD_F_model_selection_cross_validate[2], return_train_score=_FD_F_model_selection_cross_validate[3], return_estimator=_FD_F_model_selection_cross_validate[4], return_indices=_FD_F_model_selection_cross_validate[5], error_score=_FD_F_model_selection_cross_validate[6], device=_FD_F_model_selection_cross_validate[7]):
+    """Evaluate one or more scores by cross-validation, with fit and score times.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels), optional
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator supported by model selection, by its state handle.
+    scoring : str or estimator or None, default=None
+        None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a
+        make_scorer specification.
+    cv : int or estimator or None, default=None
+        None (five folds), an int, or a splitter (a state handle).
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core.
+    return_train_score : bool, default=False
+        Also score each fold's training rows (train_<name>).
+    return_estimator : bool, default=False
+        Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit;
+        estimator_family their family).
+    return_indices : bool, default=False
+        Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end).
+    error_score : str or float or None, default=None
+        'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes fit_time, score_time, test_score, train_score, estimator, estimator_family, indices_train, indices_train_ends, indices_test, indices_test_ends
+    """
+    return _function_call(_F_model_selection_cross_validate, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_validate[0]), ('cv', cv, _FD_F_model_selection_cross_validate[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_validate[2]), ('return_train_score', return_train_score, _FD_F_model_selection_cross_validate[3]), ('return_estimator', return_estimator, _FD_F_model_selection_cross_validate[4]), ('return_indices', return_indices, _FD_F_model_selection_cross_validate[5]), ('error_score', error_score, _FD_F_model_selection_cross_validate[6]), ('device', device, _FD_F_model_selection_cross_validate[7])))
+
+_F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {}, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_cross_val_predict = (None, None, 'predict', None)
+
+
+def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selection_cross_val_predict[0], n_jobs=_FD_F_model_selection_cross_val_predict[1], method=_FD_F_model_selection_cross_val_predict[2], device=_FD_F_model_selection_cross_val_predict[3]):
+    """Return each row's prediction from the fold that held it out.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels), optional
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator providing the requested method, by its state handle.
+    cv : int or estimator or None, default=None
+        None (five folds), an int, or a splitter that holds out every row once.
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core.
+    method : str, default='predict'
+        The prediction method called on each fold's held-out rows.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_model_selection_cross_val_predict, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_cross_val_predict[0]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_predict[1]), ('method', method, _FD_F_model_selection_cross_val_predict[2]), ('device', device, _FD_F_model_selection_cross_val_predict[3])))
+
+_F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_validation_curve = (None, None, None, None, None)
+
+
+def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=_FD_F_model_selection_validation_curve[0], scoring=_FD_F_model_selection_validation_curve[1], n_jobs=_FD_F_model_selection_validation_curve[2], error_score=_FD_F_model_selection_validation_curve[3], device=_FD_F_model_selection_validation_curve[4]):
+    """Training and test scores for each value of one parameter.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator, by its state handle.
+    param_name : str
+        Name of the parameter to vary.
+    param_range : list or tuple or array
+        Values of the parameter: integers (an INTEGERS value) are set as ints, any other numbers as floats, as
+        Python keeps each value's type.
+    cv : int or estimator or None, default=None
+        None (five folds), an int, or a splitter (a state handle).
+    scoring : str or estimator or None, default=None
+        None, one scorer name, or a make_scorer specification.
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core.
+    error_score : str or float or None, default=None
+        'raise', or a number recorded as a failed fit's score; not given: nan.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes train_scores, test_scores
+    """
+    return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('error_score', error_score, _FD_F_model_selection_validation_curve[3]), ('device', device, _FD_F_model_selection_validation_curve[4])))
+
+_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_learning_curve = ([0.1, 0.325, 0.55, 0.775, 1.0], None, None, None, False, None, None, False, None)
+
+
+def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_selection_learning_curve[0], cv=_FD_F_model_selection_learning_curve[1], scoring=_FD_F_model_selection_learning_curve[2], n_jobs=_FD_F_model_selection_learning_curve[3], shuffle=_FD_F_model_selection_learning_curve[4], random_state=_FD_F_model_selection_learning_curve[5], error_score=_FD_F_model_selection_learning_curve[6], return_times=_FD_F_model_selection_learning_curve[7], device=_FD_F_model_selection_learning_curve[8]):
+    """Training and test scores for growing training-set sizes.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator, by its state handle.
+    train_sizes : list or tuple or array, default=[0.1, 0.325, 0.55, 0.775, 1.0]
+        Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training
+        rows, as Python reads an int list and a float list.
+    cv : int or estimator or None, default=None
+        None (five folds), an int, or a splitter (a state handle).
+    scoring : str or estimator or None, default=None
+        None, one scorer name, or a make_scorer specification.
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core.
+    shuffle : bool, default=False
+        Shuffle each fold's training rows before taking the first size of them.
+    random_state : int or None, default=None
+        The shuffle's seed; None draws one from the operating system.
+    error_score : str or float or None, default=None
+        'raise', or a number recorded as a failed fit's score; not given: nan.
+    return_times : bool, default=False
+        Also return the fits' and the test scores' seconds.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes train_sizes_abs, train_scores, test_scores, fit_times, score_times
+    """
+    return _function_call(_F_model_selection_learning_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('train_sizes', train_sizes, _FD_F_model_selection_learning_curve[0]), ('cv', cv, _FD_F_model_selection_learning_curve[1]), ('scoring', scoring, _FD_F_model_selection_learning_curve[2]), ('n_jobs', n_jobs, _FD_F_model_selection_learning_curve[3]), ('shuffle', shuffle, _FD_F_model_selection_learning_curve[4]), ('random_state', random_state, _FD_F_model_selection_learning_curve[5]), ('error_score', error_score, _FD_F_model_selection_learning_curve[6]), ('return_times', return_times, _FD_F_model_selection_learning_curve[7]), ('device', device, _FD_F_model_selection_learning_curve[8])))
+
+_F_model_selection_permutation_test_score = _Function('model_selection.permutation_test_score', {'fit_params': 'dict|None', 'params': 'dict|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_permutation_test_score = (None, 100, None, 0, 0, None, None, None, None)
+
+
+def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selection_permutation_test_score[0], n_permutations=_FD_F_model_selection_permutation_test_score[1], n_jobs=_FD_F_model_selection_permutation_test_score[2], random_state=_FD_F_model_selection_permutation_test_score[3], verbose=_FD_F_model_selection_permutation_test_score[4], scoring=_FD_F_model_selection_permutation_test_score[5], fit_params=_FD_F_model_selection_permutation_test_score[6], params=_FD_F_model_selection_permutation_test_score[7], device=_FD_F_model_selection_permutation_test_score[8]):
+    """Test the significance of a cross-validated score by permuting y.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator, by its state handle.
+    cv : int or estimator or None, default=None
+        As in check_cv.
+    n_permutations : int, default=100
+        Number of permutations.
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core.
+    random_state : int or None, default=0
+        The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    scoring : str or estimator or None, default=None
+        None, one scorer name, or a make_scorer specification.
+    fit_params : dict or None, default=None
+        Accepted for compatibility; not passed to fit.
+    params : dict or None, default=None
+        Accepted for compatibility; not passed to fit.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes score, permutation_scores, pvalue
+    """
+    return _function_call(_F_model_selection_permutation_test_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_permutation_test_score[0]), ('n_permutations', n_permutations, _FD_F_model_selection_permutation_test_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_permutation_test_score[2]), ('random_state', random_state, _FD_F_model_selection_permutation_test_score[3]), ('verbose', verbose, _FD_F_model_selection_permutation_test_score[4]), ('scoring', scoring, _FD_F_model_selection_permutation_test_score[5]), ('fit_params', fit_params, _FD_F_model_selection_permutation_test_score[6]), ('params', params, _FD_F_model_selection_permutation_test_score[7]), ('device', device, _FD_F_model_selection_permutation_test_score[8])))
+
+_F_cross_val_score = _Function('cross_val_score', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_cross_val_score = (None, None, None, 'raise', None)
+
+
+def _top__cross_val_score(estimator, X, y, *, cv=_FD_F_cross_val_score[0], scoring=_FD_F_cross_val_score[1], groups=None, n_jobs=_FD_F_cross_val_score[2], error_score=_FD_F_cross_val_score[3], device=_FD_F_cross_val_score[4]):
+    """Evaluate an estimator by cross-validation and return one score per fold.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's
+        state is not fitted).
+    cv : int or estimator or None, default=None
+        None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state
+        handle).
+    scoring : str or estimator or None, default=None
+        None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core. The results do not depend on it.
+    error_score : str or float, default='raise'
+        'raise' propagates a fit or score error; a number is recorded as that fold's score.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column (the estimator's fits run where its own device
+        says).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_cross_val_score[0]), ('scoring', scoring, _FD_F_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_cross_val_score[2]), ('error_score', error_score, _FD_F_cross_val_score[3]), ('device', device, _FD_F_cross_val_score[4])))
+
+
+_top__cross_val_score.__name__ = _top__cross_val_score.__qualname__ = 'cross_val_score'
+
 _F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'bias': ('F32',), 'edge_weight': ('F32',)})
 _FD_F_neuralops_gcn_conv = (False, True, True, None)
 
@@ -7576,6 +8444,29 @@ def gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=_FD_F_neuralops_g
     a tuple of its outputs (grad_x, grad_weight, grad_bias); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_neuralops_gcn_conv_backward, (('grad_out', grad_out), ('x', x), ('edge_index', edge_index), ('weight', weight), ('edge_weight', edge_weight)), (('bias', bias, _FD_F_neuralops_gcn_conv_backward[0]), ('improved', improved, _FD_F_neuralops_gcn_conv_backward[1]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gcn_conv_backward[2]), ('normalize', normalize, _FD_F_neuralops_gcn_conv_backward[3]), ('device', device, _FD_F_neuralops_gcn_conv_backward[4])))
+
+_F_neuralops_sage_conv = _Function('neuralops.sage_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'lin_l_weight': ('F32',), 'lin_l_bias': ('F32',), 'lin_r_weight': ('F32',)})
+_FD_F_neuralops_sage_conv = (None,)
+
+
+def sage_conv(x, edge_index, lin_l_weight, lin_l_bias, lin_r_weight, *, device=_FD_F_neuralops_sage_conv[0]):
+    """GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
+
+    Parameters
+    ----------
+    x : array (F32)
+    edge_index : array (I32)
+    lin_l_weight : array (F32)
+    lin_l_bias : array (F32), optional
+    lin_r_weight : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_sage_conv, (('x', x), ('edge_index', edge_index), ('lin_l_weight', lin_l_weight), ('lin_l_bias', lin_l_bias), ('lin_r_weight', lin_r_weight)), (('device', device, _FD_F_neuralops_sage_conv[0]),))
 
 _F_neuralops_sage_conv_backward = _Function('neuralops.sage_conv_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'edge_index': ('I32',), 'lin_l_weight': ('F32',), 'lin_r_weight': ('F32',)})
 _FD_F_neuralops_sage_conv_backward = (True, None)
@@ -7917,7 +8808,560 @@ def deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weigh
     """
     return _function_call(_F_neuralops_deeponet_backward, (('grad_out', grad_out), ('u', u), ('y', y), ('branch_weights', branch_weights), ('branch_biases', branch_biases), ('trunk_weights', trunk_weights), ('trunk_biases', trunk_biases)), (('bias', bias, _FD_F_neuralops_deeponet_backward[0]), ('activation', activation, _FD_F_neuralops_deeponet_backward[1]), ('device', device, _FD_F_neuralops_deeponet_backward[2])))
 
-_F_optimize_solve_qp = _Function('optimize.solve_qp', {}, dtypes={'P': ('F32',), 'q': ('F32',), 'A': ('F32',), 'l': ('F32',), 'u': ('F32',)})
+_F_import_model = _Function('import_model', {'shapes': 'dict|None'}, states={'program': 'ImportedProgram'})
+_FD_F_import_model = (None, None, None)
+
+
+def import_model(source, *, shapes=_FD_F_import_model[0], numeric_mode=_FD_F_import_model[1], device=_FD_F_import_model[2]):
+    """Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run /
+    save methods.
+
+    Parameters
+    ----------
+    source : estimator or str
+        An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read.
+    shapes : dict or None, default=None
+        Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
+    numeric_mode : str or None, default=None
+        None or this library's own mode.
+    device : str or None, default=None
+        Where the program runs: None on this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_import_model, (), (('source', source, _REQUIRED), ('shapes', shapes, _FD_F_import_model[0]), ('numeric_mode', numeric_mode, _FD_F_import_model[1]), ('device', device, _FD_F_import_model[2])))
+
+_F_importers_supported_ops = _Function('importers.supported_ops', {})
+
+
+def supported_ops():
+    """The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute
+    values and input shapes it accepts.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    a tuple of its outputs (op, subset, count); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_importers_supported_ops, (), ())
+
+_F_importers_onnx_read = _Function('importers.onnx.read', {}, states={'graph': 'GraphIR'})
+_FD_F_importers_onnx_read = (None,)
+
+
+def read(path, binding=_FD_F_importers_onnx_read[0]):
+    """Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its
+    initializers.
+
+    Parameters
+    ----------
+    path : str
+        The ONNX model file.
+    binding : None, default=None
+        None.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_importers_onnx_read, (), (('path', path, _REQUIRED), ('binding', binding, _FD_F_importers_onnx_read[0])))
+
+_F_ops_gradcheck = _Function('ops.gradcheck', {'saved': 'list'}, json_outputs=('report',), dtypes={'inputs': ('F32', 'F64', 'F16', 'I32', 'I64', 'U8')}, lists={'inputs': 'list'}, star='inputs')
+_FD_F_ops_gradcheck = ([], None, None, 0.005, 1e-05, 0.01, 0, True, None, None)
+
+
+def gradcheck(forward, backward, *inputs, saved=_FD_F_ops_gradcheck[0], outputs=_FD_F_ops_gradcheck[1], expected=_FD_F_ops_gradcheck[2], eps=_FD_F_ops_gradcheck[3], atol=_FD_F_ops_gradcheck[4], rtol=_FD_F_ops_gradcheck[5], seed=_FD_F_ops_gradcheck[6], raise_exception=_FD_F_ops_gradcheck[7], numeric_mode=_FD_F_ops_gradcheck[8], device=_FD_F_ops_gradcheck[9]):
+    """Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random
+    directions compared with the central finite difference of the forward (or elementwise with an expected rule).
+    Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input
+    that disagrees.
+
+    Parameters
+    ----------
+    *inputs : arrays, each a positional argument (F32/F64/F16/I32/I64/U8)
+    forward : estimator
+        The forward Program, as passed to Session.custom_op.
+    backward : estimator
+        The backward Program, as passed to Session.custom_op.
+    saved : list, default=[]
+        As in Session.custom_op: the forward outputs kept for the backward.
+    outputs : int or None, default=None
+        As in Session.custom_op: how many of the forward's outputs the operation returns (None: all).
+    expected : estimator or None, default=None
+        (x_0, ..., x_{n-1}, grad_y_0, ..., grad_y_{m-1}) -> (grad_x, ...): the rule you intend, compared
+        elementwise; None checks against the finite difference.
+    eps : float, default=0.005
+        The finite-difference step; it must be positive.
+    atol : float, default=1e-05
+        The absolute tolerance.
+    rtol : float, default=0.01
+        The relative tolerance.
+    seed : int, default=0
+        Seed of the upstream gradient and the directions.
+    raise_exception : bool, default=True
+        Raise GradcheckError on a disagreement; with False, return False instead.
+    numeric_mode : str or None, default=None
+        Numeric mode of the recording session the check runs in: None uses the library's.
+    device : str or None, default=None
+        Where the check runs: None on this library's column.
+
+    Returns
+    -------
+    a list: for each array its , in order
+    """
+    return _function_call(_F_ops_gradcheck, (('inputs', inputs),), (('forward', forward, _REQUIRED), ('backward', backward, _REQUIRED), ('saved', saved, _FD_F_ops_gradcheck[0]), ('outputs', outputs, _FD_F_ops_gradcheck[1]), ('expected', expected, _FD_F_ops_gradcheck[2]), ('eps', eps, _FD_F_ops_gradcheck[3]), ('atol', atol, _FD_F_ops_gradcheck[4]), ('rtol', rtol, _FD_F_ops_gradcheck[5]), ('seed', seed, _FD_F_ops_gradcheck[6]), ('raise_exception', raise_exception, _FD_F_ops_gradcheck[7]), ('numeric_mode', numeric_mode, _FD_F_ops_gradcheck[8]), ('device', device, _FD_F_ops_gradcheck[9])))
+
+_F_training_linear_forward = _Function('training.linear_forward', {}, dtypes={'a': ('F32',), 'weight': ('F32',)})
+_FD_F_training_linear_forward = (None, None)
+
+
+def linear_forward(a, weight, numeric_mode=_FD_F_training_linear_forward[0], *, device=_FD_F_training_linear_forward[1]):
+    """Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+
+    Parameters
+    ----------
+    a : array (F32)
+    weight : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_linear_forward, (('a', a), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_forward[0]), ('device', device, _FD_F_training_linear_forward[1])))
+
+_F_training_linear_backward = _Function('training.linear_backward', {}, dtypes={'dc': ('F32',), 'a': ('F32',), 'weight': ('F32',)})
+_FD_F_training_linear_backward = (None, None)
+
+
+def linear_backward(dc, a, weight, numeric_mode=_FD_F_training_linear_backward[0], *, device=_FD_F_training_linear_backward[1]):
+    """Gradients (da, dweight) of linear_forward.
+
+    Parameters
+    ----------
+    dc : array (F32)
+    a : array (F32)
+    weight : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (da, dweight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_training_linear_backward, (('dc', dc), ('a', a), ('weight', weight)), (('numeric_mode', numeric_mode, _FD_F_training_linear_backward[0]), ('device', device, _FD_F_training_linear_backward[1])))
+
+_F_training_rms_norm_forward = _Function('training.rms_norm_forward', {}, dtypes={'x': ('F32',), 'weight': ('F32',)})
+_FD_F_training_rms_norm_forward = (None, None)
+
+
+def rms_norm_forward(x, weight, eps, numeric_mode=_FD_F_training_rms_norm_forward[0], *, device=_FD_F_training_rms_norm_forward[1]):
+    """RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+
+    Parameters
+    ----------
+    x : array (F32)
+    weight : array (F32)
+    eps : float
+        Added to the mean square.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_rms_norm_forward, (('x', x), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_forward[0]), ('device', device, _FD_F_training_rms_norm_forward[1])))
+
+_F_training_rms_norm_backward = _Function('training.rms_norm_backward', {}, dtypes={'dy': ('F32',), 'x': ('F32',), 'weight': ('F32',)})
+_FD_F_training_rms_norm_backward = (None, None)
+
+
+def rms_norm_backward(dy, x, weight, eps, numeric_mode=_FD_F_training_rms_norm_backward[0], *, device=_FD_F_training_rms_norm_backward[1]):
+    """Gradients (dx, dweight) of rms_norm_forward.
+
+    Parameters
+    ----------
+    dy : array (F32)
+    x : array (F32)
+    weight : array (F32)
+    eps : float
+        The forward's epsilon.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (dx, dweight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_training_rms_norm_backward, (('dy', dy), ('x', x), ('weight', weight)), (('eps', eps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_rms_norm_backward[0]), ('device', device, _FD_F_training_rms_norm_backward[1])))
+
+_F_training_embedding_forward = _Function('training.embedding_forward', {}, dtypes={'weight': ('F32',), 'ids': ('I32',)})
+_FD_F_training_embedding_forward = (None, None)
+
+
+def embedding_forward(weight, ids, numeric_mode=_FD_F_training_embedding_forward[0], *, device=_FD_F_training_embedding_forward[1]):
+    """Embedding lookup: weight[ids].
+
+    Parameters
+    ----------
+    weight : array (F32)
+    ids : array (I32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_embedding_forward, (('weight', weight), ('ids', ids)), (('numeric_mode', numeric_mode, _FD_F_training_embedding_forward[0]), ('device', device, _FD_F_training_embedding_forward[1])))
+
+_F_training_embedding_backward = _Function('training.embedding_backward', {}, dtypes={'dy': ('F32',), 'ids': ('I32',)})
+_FD_F_training_embedding_backward = (None, None)
+
+
+def embedding_backward(dy, ids, vocab, numeric_mode=_FD_F_training_embedding_backward[0], *, device=_FD_F_training_embedding_backward[1]):
+    """Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.
+
+    Parameters
+    ----------
+    dy : array (F32)
+    ids : array (I32)
+    vocab : int
+        Number of table rows V.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_embedding_backward, (('dy', dy), ('ids', ids)), (('vocab', vocab, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_embedding_backward[0]), ('device', device, _FD_F_training_embedding_backward[1])))
+
+_F_training_accumulation_is_aligned = _Function('training.accumulation_is_aligned', {})
+_FD_F_training_accumulation_is_aligned = (None,)
+
+
+def accumulation_is_aligned(tokens, accumulation_steps, numeric_mode=_FD_F_training_accumulation_is_aligned[0]):
+    """Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same
+    weight-gradient bits as one unsplit batch.
+
+    Parameters
+    ----------
+    tokens : int
+        Token count of the whole step.
+    accumulation_steps : int
+        Number of microbatches.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_accumulation_is_aligned, (), (('tokens', tokens, _REQUIRED), ('accumulation_steps', accumulation_steps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_accumulation_is_aligned[0])))
+
+_F_training_accumulate_grads = _Function('training.accumulate_grads', {}, dtypes={'microbatch_grads': ('F32', 'F64', 'I32', 'I64')}, lists={'microbatch_grads': 'named'}, list_outputs={'combined': 'microbatch_grads_combined_'})
+_FD_F_training_accumulate_grads = (None, None)
+
+
+def accumulate_grads(microbatch_grads, tokens, numeric_mode=_FD_F_training_accumulate_grads[0], *, device=_FD_F_training_accumulate_grads[1]):
+    """Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
+
+    Parameters
+    ----------
+    microbatch_grads : dict of arrays (F32/F64/I32/I64)
+    tokens : int or None
+        Token count of the whole step, or None (no alignment check).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_accumulate_grads, (('microbatch_grads', microbatch_grads),), (('tokens', tokens, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_accumulate_grads[0]), ('device', device, _FD_F_training_accumulate_grads[1])))
+
+_F_training_chunked_lm_head_loss = _Function('training.chunked_lm_head_loss', {}, dtypes={'hidden': ('F32',), 'weight': ('F32',), 'targets': ('I32',)})
+_FD_F_training_chunked_lm_head_loss = (False, None, None)
+
+
+def chunked_lm_head_loss(hidden, weight, targets, return_grad=_FD_F_training_chunked_lm_head_loss[0], numeric_mode=_FD_F_training_chunked_lm_head_loss[1], *, device=_FD_F_training_chunked_lm_head_loss[2]):
+    """Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
+
+    Parameters
+    ----------
+    hidden : array (F32)
+    weight : array (F32)
+    targets : array (I32)
+    return_grad : bool, default=False
+        Also return the gradients.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, d_hidden, d_weight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_training_chunked_lm_head_loss, (('hidden', hidden), ('weight', weight), ('targets', targets)), (('return_grad', return_grad, _FD_F_training_chunked_lm_head_loss[0]), ('numeric_mode', numeric_mode, _FD_F_training_chunked_lm_head_loss[1]), ('device', device, _FD_F_training_chunked_lm_head_loss[2])))
+
+_F_training_mlp_inference_sessions = _Function('training.mlp_inference_sessions', {}, dtypes={'inputs': ('F32', 'F64', 'I32', 'I64'), 'weight1': ('F32',), 'bias1': ('F32',), 'weight2': ('F32',), 'bias2': ('F32',)}, lists={'inputs': 'list'})
+_FD_F_training_mlp_inference_sessions = ('identical', None)
+
+
+def mlp_inference_sessions(inputs, weight1, bias1, weight2, bias2, numeric_mode=_FD_F_training_mlp_inference_sessions[0], *, device=_FD_F_training_mlp_inference_sessions[1]):
+    """Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions
+    concatenated in order.
+
+    Parameters
+    ----------
+    inputs : list of arrays (F32/F64/I32/I64)
+    weight1 : array (F32)
+    bias1 : array (F32)
+    weight2 : array (F32)
+    bias2 : array (F32)
+    numeric_mode : str or None, default='identical'
+        Numeric mode of this call: this library's own ('identical' by default, as Python).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_mlp_inference_sessions, (('inputs', inputs), ('weight1', weight1), ('bias1', bias1), ('weight2', weight2), ('bias2', bias2)), (('numeric_mode', numeric_mode, _FD_F_training_mlp_inference_sessions[0]), ('device', device, _FD_F_training_mlp_inference_sessions[1])))
+
+_F_training_residual_dropout = _Function('training.residual_dropout', {}, dtypes={'values': ('F32',), 'residual': ('F32',)})
+_FD_F_training_residual_dropout = (0.5, 0, 0, 0, None)
+
+
+def residual_dropout(values, residual, *, p=_FD_F_training_residual_dropout[0], seed=_FD_F_training_residual_dropout[1], stream=_FD_F_training_residual_dropout[2], offset=_FD_F_training_residual_dropout[3], device=_FD_F_training_residual_dropout[4]):
+    """residual + dropout(values) as one explicit identical-mode layer.
+
+    Parameters
+    ----------
+    values : array (F32)
+    residual : array (F32)
+    p : float, default=0.5
+        Drop probability in [0, 1).
+    seed : int or str, default=0
+        64-bit seed in [0, 2**64).
+    stream : int, default=0
+        32-bit stream id.
+    offset : int, default=0
+        Element index of values[0] within the stream.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_residual_dropout, (('values', values), ('residual', residual)), (('p', p, _FD_F_training_residual_dropout[0]), ('seed', seed, _FD_F_training_residual_dropout[1]), ('stream', stream, _FD_F_training_residual_dropout[2]), ('offset', offset, _FD_F_training_residual_dropout[3]), ('device', device, _FD_F_training_residual_dropout[4])))
+
+_F_training_residual_dropout_backward = _Function('training.residual_dropout_backward', {}, dtypes={'gradient': ('F32',)})
+_FD_F_training_residual_dropout_backward = (0.5, 0, 0, 0, None)
+
+
+def residual_dropout_backward(gradient, *, p=_FD_F_training_residual_dropout_backward[0], seed=_FD_F_training_residual_dropout_backward[1], stream=_FD_F_training_residual_dropout_backward[2], offset=_FD_F_training_residual_dropout_backward[3], device=_FD_F_training_residual_dropout_backward[4]):
+    """(d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
+
+    Parameters
+    ----------
+    gradient : array (F32)
+    p : float, default=0.5
+        The forward's p.
+    seed : int or str, default=0
+        The forward's seed.
+    stream : int, default=0
+        The forward's stream.
+    offset : int, default=0
+        The forward's offset.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (d_values, d_residual); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_training_residual_dropout_backward, (('gradient', gradient),), (('p', p, _FD_F_training_residual_dropout_backward[0]), ('seed', seed, _FD_F_training_residual_dropout_backward[1]), ('stream', stream, _FD_F_training_residual_dropout_backward[2]), ('offset', offset, _FD_F_training_residual_dropout_backward[3]), ('device', device, _FD_F_training_residual_dropout_backward[4])))
+
+_F_training_numeric_mode_used = _Function('training.numeric_mode_used', {})
+_FD_F_training_numeric_mode_used = (None,)
+
+
+def numeric_mode_used(numeric_mode=_FD_F_training_numeric_mode_used[0]):
+    """The numeric mode the training functions of this library run in ('identical' or 'fast').
+
+    Parameters
+    ----------
+    numeric_mode : str or None, default=None
+        Numeric mode asked: None or this library's own.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_numeric_mode_used, (), (('numeric_mode', numeric_mode, _FD_F_training_numeric_mode_used[0]),))
+
+_F_training_vendor_used = _Function('training.vendor_used', {})
+_FD_F_training_vendor_used = (None,)
+
+
+def vendor_used(numeric_mode=_FD_F_training_vendor_used[0]):
+    """The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU
+    column.
+
+    Parameters
+    ----------
+    numeric_mode : str or None, default=None
+        Numeric mode asked: None or this library's own.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_training_vendor_used, (), (('numeric_mode', numeric_mode, _FD_F_training_vendor_used[0]),))
+
+_F_clip_grad_norm_ = _Function('clip_grad_norm_', {}, dtypes={'grads': ('F32', 'F64', 'I32', 'I64')}, lists={'grads': 'list'})
+_FD_F_clip_grad_norm_ = (2.0, True, None, None)
+
+
+def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_if_nonfinite=_FD_F_clip_grad_norm_[1], numeric_mode=_FD_F_clip_grad_norm_[2], *, device=_FD_F_clip_grad_norm_[3]):
+    """Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place;
+    the pre-clip total norm is returned.
+
+    Parameters
+    ----------
+    grads : list of arrays (F32/F64/I32/I64)
+    max_norm : float
+        Maximum total norm; must be > 0.
+    norm_type : float, default=2.0
+        Only 2.0 is supported; any other value is refused by name.
+    error_if_nonfinite : bool, default=True
+        Only True is supported: a non-finite total norm always raises.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_clip_grad_norm_, (('grads', grads),), (('max_norm', max_norm, _REQUIRED), ('norm_type', norm_type, _FD_F_clip_grad_norm_[0]), ('error_if_nonfinite', error_if_nonfinite, _FD_F_clip_grad_norm_[1]), ('numeric_mode', numeric_mode, _FD_F_clip_grad_norm_[2]), ('device', device, _FD_F_clip_grad_norm_[3])))
+
+_F_cross_entropy = _Function('cross_entropy', {}, dtypes={'logits': ('F32',), 'targets': ('I32',)})
+_FD_F_cross_entropy = (-100, 'mean', 0.0, None, False, None, None)
+
+
+def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reduction=_FD_F_cross_entropy[1], label_smoothing=_FD_F_cross_entropy[2], num_items=_FD_F_cross_entropy[3], return_grad=_FD_F_cross_entropy[4], numeric_mode=_FD_F_cross_entropy[5], *, device=_FD_F_cross_entropy[6]):
+    """Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with
+    respect to the logits.
+
+    Parameters
+    ----------
+    logits : array (F32)
+    targets : array (I32)
+    ignore_index : int, default=-100
+        Targets equal to this are ignored.
+    reduction : str, default='mean'
+        'mean', 'sum' or 'none' ('none' has no gradient).
+    label_smoothing : float, default=0.0
+        Label smoothing in [0, 1).
+    num_items : int or None, default=None
+        Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets.
+    return_grad : bool, default=False
+        Also return the gradient with respect to logits.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, dlogits); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cross_entropy, (('logits', logits), ('targets', targets)), (('ignore_index', ignore_index, _FD_F_cross_entropy[0]), ('reduction', reduction, _FD_F_cross_entropy[1]), ('label_smoothing', label_smoothing, _FD_F_cross_entropy[2]), ('num_items', num_items, _FD_F_cross_entropy[3]), ('return_grad', return_grad, _FD_F_cross_entropy[4]), ('numeric_mode', numeric_mode, _FD_F_cross_entropy[5]), ('device', device, _FD_F_cross_entropy[6])))
+
+_F_layer_norm_forward = _Function('layer_norm_forward', {'normalized_shape': 'int|tuple|list|None'}, dtypes={'x': ('F32',), 'weight': ('F32',), 'bias': ('F32',)})
+_FD_F_layer_norm_forward = (None, 1e-05, None, None)
+
+
+def layer_norm_forward(x, normalized_shape=_FD_F_layer_norm_forward[0], weight=None, bias=None, eps=_FD_F_layer_norm_forward[1], numeric_mode=_FD_F_layer_norm_forward[2], *, device=_FD_F_layer_norm_forward[3]):
+    """Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
+
+    Parameters
+    ----------
+    x : array (F32)
+    weight : array (F32), optional
+    bias : array (F32), optional
+    normalized_shape : int or tuple or list or None, default=None
+        Trailing shape to normalize over; None is x's last dimension.
+    eps : float, default=1e-05
+        Added to the variance inside the square root.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_layer_norm_forward, (('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_forward[0]), ('eps', eps, _FD_F_layer_norm_forward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_forward[2]), ('device', device, _FD_F_layer_norm_forward[3])))
+
+_F_layer_norm_backward = _Function('layer_norm_backward', {'normalized_shape': 'int|tuple|list|None'}, dtypes={'dy': ('F32',), 'x': ('F32',), 'weight': ('F32',), 'bias': ('F32',)})
+_FD_F_layer_norm_backward = (None, 1e-05, None, None)
+
+
+def layer_norm_backward(dy, x, normalized_shape=_FD_F_layer_norm_backward[0], weight=None, bias=None, eps=_FD_F_layer_norm_backward[1], numeric_mode=_FD_F_layer_norm_backward[2], *, device=_FD_F_layer_norm_backward[3]):
+    """Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a
+    weight / bias.
+
+    Parameters
+    ----------
+    dy : array (F32)
+    x : array (F32)
+    weight : array (F32), optional
+    bias : array (F32), optional
+    normalized_shape : int or tuple or list or None, default=None
+        Trailing shape normalized over; None is x's last dimension.
+    eps : float, default=1e-05
+        The forward's epsilon.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (dx, dweight, dbias); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_layer_norm_backward, (('dy', dy), ('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_backward[0]), ('eps', eps, _FD_F_layer_norm_backward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_backward[2]), ('device', device, _FD_F_layer_norm_backward[3])))
+
+_F_optimize_solve_qp = _Function('optimize.solve_qp', {}, dtypes={'P': ('F32',), 'q': ('F32',), 'A': ('F32',), 'l': ('F32',), 'u': ('F32',)}, result_class=('QPResult', ('x', 'y'), (('info', 'QPInfo', (('status', 'status'), ('status_val', 'status_val'), ('iter', 'iter'), ('obj_val', 'obj_val'), ('pri_res', 'pri_res'), ('dua_res', 'dua_res'), ('rho_estimate', 'rho_estimate'))),)))
 _FD_F_optimize_solve_qp = (0.1, 1e-06, 1.6, 0.001, 0.001, 0.0001, 0.0001, 4000, 10, True, 25, 5.0, 25, False, False, None, None)
 
 
@@ -7973,7 +9417,7 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
     """
     return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
 
-_F_optimize_linprog = _Function('optimize.linprog', {'options': 'dict|None'}, dtypes={'c': ('F64',), 'A_ub': ('F64',), 'b_ub': ('F64',), 'A_eq': ('F64',), 'b_eq': ('F64',), 'bounds': ('F64',)})
+_F_optimize_linprog = _Function('optimize.linprog', {'options': 'dict|None'}, dtypes={'c': ('F64',), 'A_ub': ('F64',), 'b_ub': ('F64',), 'A_eq': ('F64',), 'b_eq': ('F64',), 'bounds': ('F64',)}, result_class=('OptimizeResult', ('x', 'fun', 'slack', 'con', 'success', 'status', 'message', 'nit'), (('ineqlin', 'OptimizeResult', (('residual', 'slack'), ('marginals', 'ineqlin_marginals'))), ('eqlin', 'OptimizeResult', (('residual', 'con'), ('marginals', 'eqlin_marginals'))))), texts={'success': 'bool'})
 _FD_F_optimize_linprog = ('simplex', None, None, None, None, None, None)
 
 
@@ -8010,6 +9454,1048 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
     a tuple of its outputs (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
+
+_F_optimize_minimize = _Function('optimize.minimize', {'options': 'dict|None'}, dtypes={'x0': ('F32',), 'args_0': ('F32',), 'args_1': ('F32',), 'constraints': ('F32',), 'bounds': ('F32',), 'user_objective_int_words': ('I64',), 'user_objective_float_words': ('F32',), 'user_objective_parameters': ('F32',)}, result_class=('OptimizeResult', ('x', 'jac', 'fun', 'status', 'success', 'message', 'nit', 'nfev'), ()), texts={'success': 'bool'})
+_FD_F_optimize_minimize = (None, 'L-BFGS-B', None, None, None, None, None, None)
+
+
+def minimize(fun, x0, args_0=None, args_1=None, args_2=_FD_F_optimize_minimize[0], method=_FD_F_optimize_minimize[1], jac=_FD_F_optimize_minimize[2], bounds=None, tol=_FD_F_optimize_minimize[3], options=_FD_F_optimize_minimize[4], *, constraints=None, user_objective=_FD_F_optimize_minimize[5], user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=_FD_F_optimize_minimize[6], device=_FD_F_optimize_minimize[7]):
+    """Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B,
+    Nelder-Mead or SLSQP (scipy's minimize).
+
+    Parameters
+    ----------
+    x0 : array (F32)
+    args_0 : array (F32), optional
+    args_1 : array (F32), optional
+    constraints : array (F32), optional
+    bounds : array (F32), optional
+    user_objective_int_words : array (I64), optional
+    user_objective_float_words : array (F32), optional
+    user_objective_parameters : array (F32), optional
+    fun : str or None
+        A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A
+        UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving
+        none is Python's missing-argument refusal, giving two is refused.
+    args_2 : float or None, default=None
+        Python's args[2]: logistic's alpha.
+    method : str, default='L-BFGS-B'
+        'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'.
+    jac : bool or None, default=None
+        None or True (the analytic gradient).
+    tol : float or None, default=None
+        Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative.
+    options : dict or None, default=None
+        scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol,
+        fatol, adaptive, initial_simplex, disp).
+    user_objective : estimator or None, default=None
+        Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the
+        saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, jac, fun, status, success, message, nit, nfev); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', args_0), ('args_1', args_1), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', args_2, _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
+
+_F_parallel_classical_fit_logistic = _Function('parallel_classical.fit_logistic', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
+_FD_F_parallel_classical_fit_logistic = ([0],)
+
+
+def fit_logistic(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_logistic[0]):
+    """Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place,
+    equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    estimator : estimator
+        An unfitted LogisticRegression state of this library (its class is checked by the entry).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_logistic, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_logistic[0])))
+
+_F_parallel_classical_fit_exponential_smoothing = _Function('parallel_classical.fit_exponential_smoothing', {'devices': 'list|tuple'})
+_FD_F_parallel_classical_fit_exponential_smoothing = ([0], 1)
+
+
+def fit_exponential_smoothing(estimator, *, devices=_FD_F_parallel_classical_fit_exponential_smoothing[0], series_per_shard=_FD_F_parallel_classical_fit_exponential_smoothing[1]):
+    """Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per
+    device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series
+    (several devices are refused in words); the CPU library fits them over the host's cores.
+
+    Parameters
+    ----------
+    estimator : estimator
+        An unfitted ExponentialSmoothing state built on its series.
+    devices : list or tuple, default=[0]
+        Distinct device indices (logical workers on the CPU library).
+    series_per_shard : int, default=1
+        Number of series fitted by each device task.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_exponential_smoothing[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_exponential_smoothing[1])))
+
+_F_parallel_classical_fit_gram_estimator = _Function('parallel_classical.fit_gram_estimator', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_parallel_classical_fit_gram_estimator = ([0],)
+
+
+def fit_gram_estimator(estimator, X, y=None, *, devices=_FD_F_parallel_classical_fit_gram_estimator[0], sample_weight=None):
+    """Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is
+    fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels), optional
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted LinearRegression, Ridge, PCA or TruncatedSVD state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_gram_estimator, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gram_estimator[0])))
+
+_F_parallel_classical_fit_arima = _Function('parallel_classical.fit_arima', {'devices': 'list|tuple', 'exog': 'array|None'}, dtypes={'y': ('labels',)})
+_FD_F_parallel_classical_fit_arima = ([0], 1, None)
+
+
+def fit_arima(estimator, y, *, devices=_FD_F_parallel_classical_fit_arima[0], series_per_shard=_FD_F_parallel_classical_fit_arima[1], exog=_FD_F_parallel_classical_fit_arima[2]):
+    """Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place,
+    equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in
+    words); the CPU library fits them over the host's cores.
+
+    Parameters
+    ----------
+    y : array (labels)
+    estimator : estimator
+        An unfitted ARIMA state.
+    devices : list or tuple, default=[0]
+        Distinct device indices (logical workers on the CPU library).
+    series_per_shard : int, default=1
+        Number of series fitted by each device task.
+    exog : array or None, default=None
+        Exogenous regressors are not sharded: None (use the estimator's own fit with exog).
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_arima, (('y', y),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_arima[1]), ('exog', exog, _FD_F_parallel_classical_fit_arima[2])))
+
+_F_parallel_classical_fit_kmeans = _Function('parallel_classical.fit_kmeans', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_parallel_classical_fit_kmeans = ([0],)
+
+
+def fit_kmeans(estimator, X, *, devices=_FD_F_parallel_classical_fit_kmeans[0], sample_weight=None):
+    """Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default
+    oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted KMeans state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_kmeans, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kmeans[0])))
+
+_F_parallel_classical_fit_coordinate_descent = _Function('parallel_classical.fit_coordinate_descent', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
+_FD_F_parallel_classical_fit_coordinate_descent = ([0],)
+
+
+def fit_coordinate_descent(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_coordinate_descent[0]):
+    """Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in
+    place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    estimator : estimator
+        An unfitted Lasso or ElasticNet state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_coordinate_descent, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_coordinate_descent[0])))
+
+_F_parallel_classical_fit_svm = _Function('parallel_classical.fit_svm', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_parallel_classical_fit_svm = ([0],)
+
+
+def fit_svm(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_svm[0], sample_weight=None):
+    """Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted SVC or SVR state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_svm, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_svm[0])))
+
+_F_parallel_classical_predict_svm = _Function('parallel_classical.predict_svm', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_predict_svm = ([0], 'predict')
+
+
+def predict_svm(estimator, X, *, devices=_FD_F_parallel_classical_predict_svm[0], method=_FD_F_parallel_classical_predict_svm[1]):
+    """Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns
+    ('decision_function' for SVC only).
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted SVC or SVR state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    method : str, default='predict'
+        'predict' or 'decision_function' (SVC only).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_classical_predict_svm, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_svm[0]), ('method', method, _FD_F_parallel_classical_predict_svm[1])))
+
+_F_parallel_classical_fit_gaussian_process = _Function('parallel_classical.fit_gaussian_process', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
+_FD_F_parallel_classical_fit_gaussian_process = ([0],)
+
+
+def fit_gaussian_process(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_gaussian_process[0]):
+    """Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to
+    a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    estimator : estimator
+        An unfitted GaussianProcessRegressor state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_gaussian_process, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_process[0])))
+
+_F_parallel_classical_predict_gaussian_process = _Function('parallel_classical.predict_gaussian_process', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_predict_gaussian_process = ([0], False)
+
+
+def predict_gaussian_process(estimator, X, *, devices=_FD_F_parallel_classical_predict_gaussian_process[0], return_std=_FD_F_parallel_classical_predict_gaussian_process[1]):
+    """Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with
+    return_std the predictive standard deviation from the same query.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted GaussianProcessRegressor state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    return_std : bool, default=False
+        Also return the predictive standard deviation.
+
+    Returns
+    -------
+    a tuple of its outputs (mean, std); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_predict_gaussian_process, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_process[0]), ('return_std', return_std, _FD_F_parallel_classical_predict_gaussian_process[1])))
+
+_F_parallel_classical_fit_dbscan = _Function('parallel_classical.fit_dbscan', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_parallel_classical_fit_dbscan = ([0],)
+
+
+def fit_dbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_dbscan[0], sample_weight=None):
+    """Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted DBSCAN state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_dbscan, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_dbscan[0])))
+
+_F_parallel_classical_fit_gaussian_mixture = _Function('parallel_classical.fit_gaussian_mixture', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_fit_gaussian_mixture = ([0],)
+
+
+def fit_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_fit_gaussian_mixture[0]):
+    """Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to
+    a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        An unfitted GaussianMixture state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_mixture[0])))
+
+_F_parallel_classical_predict_gaussian_mixture = _Function('parallel_classical.predict_gaussian_mixture', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_predict_gaussian_mixture = ([0], 'predict')
+
+
+def predict_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_predict_gaussian_mixture[0], method=_FD_F_parallel_classical_predict_gaussian_mixture[1]):
+    """Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X)
+    returns.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted GaussianMixture state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    method : str, default='predict'
+        'predict', 'predict_proba' or 'score_samples'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_classical_predict_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_mixture[0]), ('method', method, _FD_F_parallel_classical_predict_gaussian_mixture[1])))
+
+_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {'devices': 'list|tuple'}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, star='data')
+_FD_F_parallel_classical_bootstrap = ([0], 'mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True)
+
+
+def parallel_classical__bootstrap(*data, devices=_FD_F_parallel_classical_bootstrap[0], statistic=_FD_F_parallel_classical_bootstrap[1], n_resamples=_FD_F_parallel_classical_bootstrap[2], confidence_level=_FD_F_parallel_classical_bootstrap[3], method=_FD_F_parallel_classical_bootstrap[4], alternative=_FD_F_parallel_classical_bootstrap[5], random_state=_FD_F_parallel_classical_bootstrap[6], q_or_prop=_FD_F_parallel_classical_bootstrap[7], r_first=_FD_F_parallel_classical_bootstrap[8], numeric_mode=_FD_F_parallel_classical_bootstrap[9], paired=_FD_F_parallel_classical_bootstrap[10]):
+    """resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same
+    arguments.
+
+    Parameters
+    ----------
+    *data : arrays, each a positional argument (F32)
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    statistic : str or int, default='mean'
+        A name of STATISTICS or its code.
+    n_resamples : int, default=9999
+        Number of bootstrap replicates.
+    confidence_level : float or int, default=0.95
+        Confidence level of the interval, in (0, 1).
+    method : str or int, default='percentile'
+        'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
+    alternative : str or int, default='two-sided'
+        'two-sided', 'less' or 'greater', or its code.
+    random_state : int, default=0
+        Seed of the replicate stream.
+    q_or_prop : float or int, default=0.5
+        q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+    r_first : int, default=0
+        Index of the first replicate.
+    numeric_mode : str or None, default=None
+        None or 'identical' (the parallel resampling runs identical only).
+    paired : bool, default=True
+        False with two arrays in data runs the unpaired bootstrap.
+
+    Returns
+    -------
+    a list: for each array its , in order
+    """
+    return _function_call(_F_parallel_classical_bootstrap, (('data', data),), (('devices', devices, _FD_F_parallel_classical_bootstrap[0]), ('statistic', statistic, _FD_F_parallel_classical_bootstrap[1]), ('n_resamples', n_resamples, _FD_F_parallel_classical_bootstrap[2]), ('confidence_level', confidence_level, _FD_F_parallel_classical_bootstrap[3]), ('method', method, _FD_F_parallel_classical_bootstrap[4]), ('alternative', alternative, _FD_F_parallel_classical_bootstrap[5]), ('random_state', random_state, _FD_F_parallel_classical_bootstrap[6]), ('q_or_prop', q_or_prop, _FD_F_parallel_classical_bootstrap[7]), ('r_first', r_first, _FD_F_parallel_classical_bootstrap[8]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_bootstrap[9]), ('paired', paired, _FD_F_parallel_classical_bootstrap[10])))
+
+
+parallel_classical__bootstrap.__name__ = parallel_classical__bootstrap.__qualname__ = 'bootstrap'
+
+_F_parallel_classical_permutation_test = _Function('parallel_classical.permutation_test', {'devices': 'list|tuple'}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_parallel_classical_permutation_test = ([0], 'diff_means', 9999, 'two-sided', 0, 0, None, 'independent')
+
+
+def parallel_classical__permutation_test(x, y, *, devices=_FD_F_parallel_classical_permutation_test[0], statistic=_FD_F_parallel_classical_permutation_test[1], n_resamples=_FD_F_parallel_classical_permutation_test[2], alternative=_FD_F_parallel_classical_permutation_test[3], random_state=_FD_F_parallel_classical_permutation_test[4], r_first=_FD_F_parallel_classical_permutation_test[5], numeric_mode=_FD_F_parallel_classical_permutation_test[6], permutation_type=_FD_F_parallel_classical_permutation_test[7]):
+    """resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y,
+    ...) with the same arguments.
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    statistic : str or int, default='diff_means'
+        A name of STATISTICS or its code.
+    n_resamples : int, default=9999
+        Number of permutations.
+    alternative : str or int, default='two-sided'
+        The alternative hypothesis.
+    random_state : int, default=0
+        Seed of the permutation stream.
+    r_first : int, default=0
+        Index of the first permutation.
+    numeric_mode : str or None, default=None
+        None or 'identical' (the parallel resampling runs identical only).
+    permutation_type : str, default='independent'
+        'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
+
+    Returns
+    -------
+    one result object with the attributes statistic, null_distribution, pvalue, count_less, count_greater
+    """
+    return _function_call(_F_parallel_classical_permutation_test, (('x', x), ('y', y)), (('devices', devices, _FD_F_parallel_classical_permutation_test[0]), ('statistic', statistic, _FD_F_parallel_classical_permutation_test[1]), ('n_resamples', n_resamples, _FD_F_parallel_classical_permutation_test[2]), ('alternative', alternative, _FD_F_parallel_classical_permutation_test[3]), ('random_state', random_state, _FD_F_parallel_classical_permutation_test[4]), ('r_first', r_first, _FD_F_parallel_classical_permutation_test[5]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_permutation_test[6]), ('permutation_type', permutation_type, _FD_F_parallel_classical_permutation_test[7])))
+
+
+parallel_classical__permutation_test.__name__ = parallel_classical__permutation_test.__qualname__ = 'permutation_test'
+
+_F_parallel_classical_monte_carlo_integrate = _Function('parallel_classical.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array', 'devices': 'list|tuple'}, result_object=True)
+_FD_F_parallel_classical_monte_carlo_integrate = ([0], 0, 0, None)
+
+
+def parallel_classical__monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=_FD_F_parallel_classical_monte_carlo_integrate[0], random_state=_FD_F_parallel_classical_monte_carlo_integrate[1], i_first=_FD_F_parallel_classical_monte_carlo_integrate[2], numeric_mode=_FD_F_parallel_classical_monte_carlo_integrate[3]):
+    """resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+
+    Parameters
+    ----------
+    integrand : str or int
+        'const', 'sum' or 'product', or its code.
+    lower : list or tuple or array
+        Lower corner of the box, 2 values.
+    upper : list or tuple or array
+        Upper corner of the box, 2 values.
+    n_samples : int
+        Number of uniform draws.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+    random_state : int, default=0
+        Seed of the draw stream.
+    i_first : int, default=0
+        Index of the first draw.
+    numeric_mode : str or None, default=None
+        None or 'identical' (the parallel resampling runs identical only).
+
+    Returns
+    -------
+    one result object with the attributes integral, mean, volume, closed_form
+    """
+    return _function_call(_F_parallel_classical_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_monte_carlo_integrate[0]), ('random_state', random_state, _FD_F_parallel_classical_monte_carlo_integrate[1]), ('i_first', i_first, _FD_F_parallel_classical_monte_carlo_integrate[2]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_monte_carlo_integrate[3])))
+
+
+parallel_classical__monte_carlo_integrate.__name__ = parallel_classical__monte_carlo_integrate.__qualname__ = 'monte_carlo_integrate'
+
+_F_parallel_classical_fit_hdbscan = _Function('parallel_classical.fit_hdbscan', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_fit_hdbscan = ([0],)
+
+
+def fit_hdbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_hdbscan[0]):
+    """Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in
+    place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        An unfitted HDBSCAN state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_hdbscan, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_hdbscan[0])))
+
+_F_parallel_classical_fit_cholesky = _Function('parallel_classical.fit_cholesky', {'devices': 'list|tuple'}, dtypes={'A': ('F32',)})
+_FD_F_parallel_classical_fit_cholesky = ([0],)
+
+
+def fit_cholesky(estimator, A, *, devices=_FD_F_parallel_classical_fit_cholesky[0]):
+    """Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is
+    fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    A : array (F32)
+    estimator : estimator
+        An unfitted Cholesky state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_cholesky, (('A', A),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_cholesky[0])))
+
+_F_parallel_classical_solve_cholesky = _Function('parallel_classical.solve_cholesky', {'devices': 'list|tuple'}, dtypes={'B': ('F32',)})
+_FD_F_parallel_classical_solve_cholesky = ([0],)
+
+
+def solve_cholesky(estimator, B, *, devices=_FD_F_parallel_classical_solve_cholesky[0]):
+    """Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
+
+    Parameters
+    ----------
+    B : array (F32)
+    estimator : estimator
+        A fitted Cholesky state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_classical_solve_cholesky, (('B', B),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_solve_cholesky[0])))
+
+_F_parallel_classical_fit_kernel_method = _Function('parallel_classical.fit_kernel_method', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
+_FD_F_parallel_classical_fit_kernel_method = ([0],)
+
+
+def fit_kernel_method(estimator, X, y=None, *, devices=_FD_F_parallel_classical_fit_kernel_method[0]):
+    """Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused);
+    the state is fitted in place, equal to a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels), optional
+    estimator : estimator
+        An unfitted KernelRidge or Nystroem state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_parallel_classical_fit_kernel_method, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kernel_method[0])))
+
+_F_parallel_classical_apply_kernel_method = _Function('parallel_classical.apply_kernel_method', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_apply_kernel_method = ([0],)
+
+
+def apply_kernel_method(estimator, X, *, devices=_FD_F_parallel_classical_apply_kernel_method[0]):
+    """KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own
+    method.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted KernelRidge or Nystroem state.
+    devices : list or tuple, default=[0]
+        Distinct GPU indices, the first the root.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_classical_apply_kernel_method, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_apply_kernel_method[0])))
+
+_F_parallel_classical_transform_rbf_sampler = _Function('parallel_classical.transform_rbf_sampler', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_classical_transform_rbf_sampler = ([0], 4096)
+
+
+def transform_rbf_sampler(estimator, X, *, devices=_FD_F_parallel_classical_transform_rbf_sampler[0], rows_per_shard=_FD_F_parallel_classical_transform_rbf_sampler[1]):
+    """RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined
+    in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's
+    cores.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted RBFSampler state.
+    devices : list or tuple, default=[0]
+        Distinct device indices (logical workers on the CPU library).
+    rows_per_shard : int, default=4096
+        Number of rows in each block.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_classical_transform_rbf_sampler, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_transform_rbf_sampler[0]), ('rows_per_shard', rows_per_shard, _FD_F_parallel_classical_transform_rbf_sampler[1])))
+
+_F_parallel_ensemble_fit_boosting = _Function('parallel_ensemble.fit_boosting', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64'), 'sample_weight': ('F32',), 'eval_X': ('F32',), 'eval_y': ('F32', 'F64', 'I32', 'I64'), 'eval_group_id': ('I32', 'I64')})
+_FD_F_parallel_ensemble_fit_boosting = ([0],)
+
+
+def fit_boosting(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_boosting[0], sample_weight=None, eval_set=None):
+    """Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model
+    equals a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    sample_weight : array (F32), optional
+    eval_X : array (F32), optional
+    eval_y : array (F32/F64/I32/I64), optional
+    eval_group_id : array (I32/I64), optional
+    estimator : estimator
+        An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column (a Metal library takes (0,) only).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_fit_boosting, (('X', X), ('y', y), ('sample_weight', sample_weight), ('eval_X', _item(eval_set, 0)), ('eval_y', _item(eval_set, 1)), ('eval_group_id', _item(eval_set, 2))), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_boosting[0])))
+
+_F_parallel_ensemble_fit_forest = _Function('parallel_ensemble.fit_forest', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_parallel_ensemble_fit_forest = ([0], 1)
+
+
+def fit_forest(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_forest[0], trees_per_shard=_FD_F_parallel_ensemble_fit_forest[1]):
+    """Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and
+    predictions do not depend on the number of GPUs.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    estimator : estimator
+        An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made
+        by name (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each
+        on a host worker).
+    trees_per_shard : int, default=1
+        Number of trees in each range.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_fit_forest, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_forest[0]), ('trees_per_shard', trees_per_shard, _FD_F_parallel_ensemble_fit_forest[1])))
+
+_F_parallel_ensemble_fit_isolation_forest = _Function('parallel_ensemble.fit_isolation_forest', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_parallel_ensemble_fit_isolation_forest = ([0],)
+
+
+def fit_isolation_forest(estimator, X, *, devices=_FD_F_parallel_ensemble_fit_isolation_forest[0], sample_weight=None):
+    """Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted IsolationForest (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_fit_isolation_forest, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_isolation_forest[0])))
+
+_F_parallel_ensemble_score_isolation_forest = _Function('parallel_ensemble.score_isolation_forest', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_ensemble_score_isolation_forest = ([0], 'score_samples')
+
+
+def score_isolation_forest(estimator, X, *, devices=_FD_F_parallel_ensemble_score_isolation_forest[0], method=_FD_F_parallel_ensemble_score_isolation_forest[1]):
+    """Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values
+    estimator.<method>(X) returns.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        An IsolationForest fitted in the identical numeric mode (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+    method : str, default='score_samples'
+        The estimator method to run: 'score_samples', 'decision_function' or 'predict'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_score_isolation_forest, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_score_isolation_forest[0]), ('method', method, _FD_F_parallel_ensemble_score_isolation_forest[1])))
+
+_F_parallel_ensemble_fit_ordered_rmse = _Function('parallel_ensemble.fit_ordered_rmse', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64'), 'permutation': ('I64',), 'sample_weight': ('F32',)})
+_FD_F_parallel_ensemble_fit_ordered_rmse = ([0],)
+
+
+def fit_ordered_rmse(estimator, X, y, *, permutation, devices=_FD_F_parallel_ensemble_fit_ordered_rmse[0], sample_weight=None):
+    """Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU
+    estimator.fit(X, y, permutation=permutation).
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    permutation : array (I64)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted OrderedRMSE (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_fit_ordered_rmse, (('X', X), ('y', y), ('permutation', permutation), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_ordered_rmse[0])))
+
+_F_parallel_ensemble_fit_feature_freq = _Function('parallel_ensemble.fit_feature_freq', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64'), 'sample_weight': ('F32',)})
+_FD_F_parallel_ensemble_fit_feature_freq = ([0],)
+
+
+def fit_feature_freq(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_feature_freq[0], sample_weight=None):
+    """Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals
+    a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        An unfitted ExperimentalTwoLevelFeatureFreq (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_ensemble_fit_feature_freq, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_feature_freq[0])))
+
+_F_parallel_forecasting_predict_arima = _Function('parallel_forecasting.predict_arima', {'devices': 'list|tuple'}, dtypes={'exog': ('F32',)})
+_FD_F_parallel_forecasting_predict_arima = (0, None, [0], 1)
+
+
+def predict_arima(estimator, start=_FD_F_parallel_forecasting_predict_arima[0], end=_FD_F_parallel_forecasting_predict_arima[1], *, exog=None, devices=_FD_F_parallel_forecasting_predict_arima[2], series_per_shard=_FD_F_parallel_forecasting_predict_arima[3]):
+    """Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch
+    spread over the devices: series x (end - start), float32.
+
+    Parameters
+    ----------
+    exog : array (F32), optional
+    estimator : estimator
+        A fitted ARIMA (its state handle).
+    start : int, default=0
+        First index to predict (int(start)).
+    end : int or None, default=None
+        Index to stop before; None means the fitted length. Must be greater than start.
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column.
+    series_per_shard : int, default=1
+        Series per shard (admitted; the batch runs as one call, see the module's source).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_forecasting_predict_arima, (('exog', exog),), (('estimator', estimator, _REQUIRED), ('start', start, _FD_F_parallel_forecasting_predict_arima[0]), ('end', end, _FD_F_parallel_forecasting_predict_arima[1]), ('devices', devices, _FD_F_parallel_forecasting_predict_arima[2]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_predict_arima[3])))
+
+_F_parallel_forecasting_forecast_arima = _Function('parallel_forecasting.forecast_arima', {'devices': 'list|tuple'}, dtypes={'exog': ('F32',)})
+_FD_F_parallel_forecasting_forecast_arima = ([0], 1)
+
+
+def forecast_arima(estimator, steps, *, exog=None, devices=_FD_F_parallel_forecasting_forecast_arima[0], series_per_shard=_FD_F_parallel_forecasting_forecast_arima[1]):
+    """Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
+
+    Parameters
+    ----------
+    exog : array (F32), optional
+    estimator : estimator
+        A fitted ARIMA (its state handle).
+    steps : int
+        Forecast horizon, at least 1 (int(steps)).
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column.
+    series_per_shard : int, default=1
+        Series per shard (admitted; the batch runs as one call, see the module's source).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_forecasting_forecast_arima, (('exog', exog),), (('estimator', estimator, _REQUIRED), ('steps', steps, _REQUIRED), ('devices', devices, _FD_F_parallel_forecasting_forecast_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_forecast_arima[1])))
+
+_F_parallel_forecasting_predict_exponential_smoothing = _Function('parallel_forecasting.predict_exponential_smoothing', {'devices': 'list|tuple'})
+_FD_F_parallel_forecasting_predict_exponential_smoothing = (None, [0], 1)
+
+
+def predict_exponential_smoothing(estimator, start, end, *, index=_FD_F_parallel_forecasting_predict_exponential_smoothing[0], devices=_FD_F_parallel_forecasting_predict_exponential_smoothing[1], series_per_shard=_FD_F_parallel_forecasting_predict_exponential_smoothing[2]):
+    """Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series
+    float32, one column for one series or an index.
+
+    Parameters
+    ----------
+    estimator : estimator
+        A fitted ExponentialSmoothing (its state handle).
+    start : int
+        First time index to predict, at least the fitted length (out of sample).
+    end : int
+        Index to stop before; greater than start.
+    index : int or None, default=None
+        Return only this series (an index of the fitted batch).
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column.
+    series_per_shard : int, default=1
+        Series per shard (admitted; the batch runs as one call, see the module's source).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_forecasting_predict_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('start', start, _REQUIRED), ('end', end, _REQUIRED), ('index', index, _FD_F_parallel_forecasting_predict_exponential_smoothing[0]), ('devices', devices, _FD_F_parallel_forecasting_predict_exponential_smoothing[1]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_predict_exponential_smoothing[2])))
+
+_F_parallel_forecasting_forecast_exponential_smoothing = _Function('parallel_forecasting.forecast_exponential_smoothing', {'devices': 'list|tuple'})
+_FD_F_parallel_forecasting_forecast_exponential_smoothing = (1, None, [0], 1)
+
+
+def forecast_exponential_smoothing(estimator, h=_FD_F_parallel_forecasting_forecast_exponential_smoothing[0], *, index=_FD_F_parallel_forecasting_forecast_exponential_smoothing[1], devices=_FD_F_parallel_forecasting_forecast_exponential_smoothing[2], series_per_shard=_FD_F_parallel_forecasting_forecast_exponential_smoothing[3]):
+    """Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an
+    index.
+
+    Parameters
+    ----------
+    estimator : estimator
+        A fitted ExponentialSmoothing (its state handle).
+    h : int, default=1
+        Forecast horizon, greater than 0.
+    index : int or None, default=None
+        Return only this series (an index of the fitted batch).
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column.
+    series_per_shard : int, default=1
+        Series per shard (admitted; the batch runs as one call, see the module's source).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_forecasting_forecast_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('h', h, _FD_F_parallel_forecasting_forecast_exponential_smoothing[0]), ('index', index, _FD_F_parallel_forecasting_forecast_exponential_smoothing[1]), ('devices', devices, _FD_F_parallel_forecasting_forecast_exponential_smoothing[2]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_forecast_exponential_smoothing[3])))
+
+_F_parallel_gaussian_process_fit_gaussian_process_classifier = _Function('parallel_gaussian_process.fit_gaussian_process_classifier', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_parallel_gaussian_process_fit_gaussian_process_classifier = ([0],)
+
+
+def fit_gaussian_process_classifier(estimator, X, y, *, devices=_FD_F_parallel_gaussian_process_fit_gaussian_process_classifier[0]):
+    """Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals
+    a one-device fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    estimator : estimator
+        An unfitted GaussianProcessClassifier (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_gaussian_process_fit_gaussian_process_classifier, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_gaussian_process_fit_gaussian_process_classifier[0])))
+
+_F_parallel_gaussian_process_predict_gaussian_process_classifier = _Function('parallel_gaussian_process.predict_gaussian_process_classifier', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier = ([0], 'predict')
+
+
+def predict_gaussian_process_classifier(estimator, X, *, devices=_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[0], method=_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[1]):
+    """Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or
+    estimator.predict_proba(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted GaussianProcessClassifier made by name (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct device indices of this library's column: row block r on device r mod len(devices).
+    method : str, default='predict'
+        'predict' (class labels) or 'predict_proba' (class probabilities).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_gaussian_process_predict_gaussian_process_classifier, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[0]), ('method', method, _FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[1])))
+
+_F_parallel_graph_fit_graph = _Function('parallel_graph.fit_graph', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_graph_fit_graph = ([0],)
+
+
+def fit_graph(estimator, X, *, devices=_FD_F_parallel_graph_fit_graph[0]):
+    """Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in
+    devices; the fitted model equals a one-GPU fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_graph_fit_graph, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_graph_fit_graph[0])))
+
+_F_parallel_graph_transform_umap = _Function('parallel_graph.transform_umap', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_graph_transform_umap = ([0],)
+
+
+def transform_umap(estimator, X, *, devices=_FD_F_parallel_graph_transform_umap[0]):
+    """Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as
+    umap.transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A UMAP fitted in the identical numeric mode (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct GPU indices of this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_graph_transform_umap, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_graph_transform_umap[0])))
+
+_F_parallel_model_selection_cross_val_score = _Function('parallel_model_selection.cross_val_score', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_parallel_model_selection_cross_val_score = (None, None, 'raise')
+
+
+def parallel_model_selection__cross_val_score(estimator, X, y, *, devices, cv=_FD_F_parallel_model_selection_cross_val_score[0], scoring=_FD_F_parallel_model_selection_cross_val_score[1], groups=None, error_score=_FD_F_parallel_model_selection_cross_val_score[2]):
+    """Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same
+    as cross_val_score on one device.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32/F64/I32/I64)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        The estimator made by name whose configuration each fold clones (its state handle).
+    devices : list or tuple
+        Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
+    cv : int or estimator or None, default=None
+        None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C
+        library.
+    scoring : str or estimator or None, default=None
+        None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold
+        scored by model_selection.cross_val_score's fold scoring on its device.
+    error_score : str or float or int or bool, default='raise'
+        'raise' raises a failed fit or score; a number is the score of a fold whose fit or score failed (with
+        scikit-learn's warnings); when every fit fails a ValueError is raised.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('devices', devices, _REQUIRED), ('cv', cv, _FD_F_parallel_model_selection_cross_val_score[0]), ('scoring', scoring, _FD_F_parallel_model_selection_cross_val_score[1]), ('error_score', error_score, _FD_F_parallel_model_selection_cross_val_score[2])))
+
+
+parallel_model_selection__cross_val_score.__name__ = parallel_model_selection__cross_val_score.__qualname__ = 'cross_val_score'
+
+_F_parallel_preprocessing_fit_scaler = _Function('parallel_preprocessing.fit_scaler', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_parallel_preprocessing_fit_scaler = ([0], 16)
+
+
+def fit_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_fit_scaler[0], columns_per_shard=_FD_F_parallel_preprocessing_fit_scaler[1], sample_weight=None):
+    """Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the
+    fitted statistics equal a one-device fit.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    estimator : estimator
+        A StandardScaler or MinMaxScaler made by name (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host
+        worker).
+    columns_per_shard : int, default=16
+        Number of columns in each block.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_preprocessing_fit_scaler, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_preprocessing_fit_scaler[0]), ('columns_per_shard', columns_per_shard, _FD_F_parallel_preprocessing_fit_scaler[1])))
+
+_F_parallel_preprocessing_transform_scaler = _Function('parallel_preprocessing.transform_scaler', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
+_FD_F_parallel_preprocessing_transform_scaler = ([0], 16, False)
+
+
+def transform_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_transform_scaler[0], columns_per_shard=_FD_F_parallel_preprocessing_transform_scaler[1], inverse=_FD_F_parallel_preprocessing_transform_scaler[2]):
+    """Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices:
+    the same values as estimator.transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : estimator
+        A fitted StandardScaler or MinMaxScaler made by name (its state handle).
+    devices : list or tuple, default=[0]
+        Distinct device indices: row block r on device r mod len(devices).
+    columns_per_shard : int, default=16
+        Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either
+        way).
+    inverse : bool, default=False
+        Run inverse_transform instead of transform.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_parallel_preprocessing_transform_scaler, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_preprocessing_transform_scaler[0]), ('columns_per_shard', columns_per_shard, _FD_F_parallel_preprocessing_transform_scaler[1]), ('inverse', inverse, _FD_F_parallel_preprocessing_transform_scaler[2])))
 
 _F_pde_heat = _Function('pde.heat', {'dx': 'float|tuple|list'}, dtypes={'u0': ('F32',)})
 _FD_F_pde_heat = (1.0, 'periodic', 0.0, 'explicit', 20, None)
@@ -8480,7 +10966,7 @@ def nca(conc, time, *, subject=None, dose=None, route=_FD_F_pharmadev_nca[0], du
     """
     return _function_call(_F_pharmadev_nca, (('conc', conc), ('time', time), ('subject', subject), ('dose', dose), ('duration', duration)), (('route', route, _FD_F_pharmadev_nca[0]), ('auc_method', auc_method, _FD_F_pharmadev_nca[1]), ('min_hl_points', min_hl_points, _FD_F_pharmadev_nca[2]), ('adj_r_squared_factor', adj_r_squared_factor, _FD_F_pharmadev_nca[3]), ('allow_tmax_in_half_life', allow_tmax_in_half_life, _FD_F_pharmadev_nca[4]), ('first_tmax', first_tmax, _FD_F_pharmadev_nca[5]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_nca[6]), ('device', device, _FD_F_pharmadev_nca[7])))
 
-_F_pharmadev_bioequivalence = _Function('pharmadev.bioequivalence', {}, dtypes={'test': ('F64',), 'reference': ('F64',), 'sequence': ('I32',)})
+_F_pharmadev_bioequivalence = _Function('pharmadev.bioequivalence', {}, dtypes={'test': ('F64',), 'reference': ('F64',), 'sequence': ('I32',)}, texts={'bioequivalent': 'uint8'})
 _FD_F_pharmadev_bioequivalence = ('2x2', 0.05, 0.8, None, None)
 
 
@@ -8509,7 +10995,7 @@ def bioequivalence(test, reference, sequence=None, *, design=_FD_F_pharmadev_bio
     """
     return _function_call(_F_pharmadev_bioequivalence, (('test', test), ('reference', reference), ('sequence', sequence)), (('design', design, _FD_F_pharmadev_bioequivalence[0]), ('alpha', alpha, _FD_F_pharmadev_bioequivalence[1]), ('theta1', theta1, _FD_F_pharmadev_bioequivalence[2]), ('theta2', theta2, _FD_F_pharmadev_bioequivalence[3]), ('device', device, _FD_F_pharmadev_bioequivalence[4])))
 
-_F_pharmadev_drm = _Function('pharmadev.drm', {}, dtypes={'dose': ('F32',), 'response': ('F32',), 'curveid': ('I64',), 'weights': ('F32',), 'start': ('F32',)})
+_F_pharmadev_drm = _Function('pharmadev.drm', {}, dtypes={'dose': ('F32',), 'response': ('F32',), 'curveid': ('I64',), 'weights': ('F32',), 'start': ('F32',)}, texts={'converged': 'uint8'})
 _FD_F_pharmadev_drm = ('LL.4', 500, 1e-06, None, None)
 
 
@@ -8603,11 +11089,11 @@ def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii
     """
     return _function_call(_F_pharmadev_pbpk_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('volumes', volumes), ('flows', flows), ('partition_coefficients', partition_coefficients), ('blood_to_plasma', blood_to_plasma), ('fraction_unbound', fraction_unbound), ('hepatic_clint', hepatic_clint), ('renal_clearance', renal_clearance), ('ka', ka), ('vmax', vmax), ('km', km), ('bioavailability', bioavailability), ('lag', lag), ('initial', initial)), (('method', method, _FD_F_pharmadev_pbpk_simulate[0]), ('rtol', rtol, _FD_F_pharmadev_pbpk_simulate[1]), ('atol', atol, _FD_F_pharmadev_pbpk_simulate[2]), ('max_step', max_step, _FD_F_pharmadev_pbpk_simulate[3]), ('first_step', first_step, _FD_F_pharmadev_pbpk_simulate[4]), ('dense_output', dense_output, _FD_F_pharmadev_pbpk_simulate[5]), ('max_steps', max_steps, _FD_F_pharmadev_pbpk_simulate[6]), ('ss_rtol', ss_rtol, _FD_F_pharmadev_pbpk_simulate[7]), ('ss_atol', ss_atol, _FD_F_pharmadev_pbpk_simulate[8]), ('max_ss_iter', max_ss_iter, _FD_F_pharmadev_pbpk_simulate[9]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_pbpk_simulate[10]), ('device', device, _FD_F_pharmadev_pbpk_simulate[11])))
 
-_F_portfolio_min_variance = _Function('portfolio.min_variance', {}, dtypes={'cov': ('F32',), 'mu': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_F_portfolio_min_variance = _Function('portfolio.min_variance', {}, result_object=True, dtypes={'cov': ('F32',), 'mu': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_min_variance = (1.0, 0.0, 1e-05, 1e-05, 10000, None, None)
 
 
-def min_variance(cov, mu=None, *, weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_min_variance[0], risk_free_rate=_FD_F_portfolio_min_variance[1], eps_abs=_FD_F_portfolio_min_variance[2], eps_rel=_FD_F_portfolio_min_variance[3], max_iter=_FD_F_portfolio_min_variance[4], numeric_mode=_FD_F_portfolio_min_variance[5], device=_FD_F_portfolio_min_variance[6]):
+def min_variance(cov, mu=None, *, weight_bounds=None, budget=_FD_F_portfolio_min_variance[0], risk_free_rate=_FD_F_portfolio_min_variance[1], eps_abs=_FD_F_portfolio_min_variance[2], eps_rel=_FD_F_portfolio_min_variance[3], max_iter=_FD_F_portfolio_min_variance[4], numeric_mode=_FD_F_portfolio_min_variance[5], device=_FD_F_portfolio_min_variance[6]):
     """The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
 
     Parameters
@@ -8633,15 +11119,15 @@ def min_variance(cov, mu=None, *, weight_bounds_lower=None, weight_bounds_upper=
 
     Returns
     -------
-    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_min_variance, (('cov', cov), ('mu', mu), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('budget', budget, _FD_F_portfolio_min_variance[0]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_min_variance[1]), ('eps_abs', eps_abs, _FD_F_portfolio_min_variance[2]), ('eps_rel', eps_rel, _FD_F_portfolio_min_variance[3]), ('max_iter', max_iter, _FD_F_portfolio_min_variance[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_min_variance[5]), ('device', device, _FD_F_portfolio_min_variance[6])))
+    return _function_call(_F_portfolio_min_variance, (('cov', cov), ('mu', mu), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('budget', budget, _FD_F_portfolio_min_variance[0]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_min_variance[1]), ('eps_abs', eps_abs, _FD_F_portfolio_min_variance[2]), ('eps_rel', eps_rel, _FD_F_portfolio_min_variance[3]), ('max_iter', max_iter, _FD_F_portfolio_min_variance[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_min_variance[5]), ('device', device, _FD_F_portfolio_min_variance[6])))
 
-_F_portfolio_mean_variance = _Function('portfolio.mean_variance', {}, dtypes={'mu': ('F32',), 'cov': ('F32',), 'target_return': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_F_portfolio_mean_variance = _Function('portfolio.mean_variance', {}, result_object=True, dtypes={'mu': ('F32',), 'cov': ('F32',), 'target_return': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_mean_variance = (1.0, 1.0, 0.0, 1e-05, 1e-05, 10000, None, None)
 
 
-def mean_variance(mu, cov, *, risk_aversion=_FD_F_portfolio_mean_variance[0], target_return=None, weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_mean_variance[1], risk_free_rate=_FD_F_portfolio_mean_variance[2], eps_abs=_FD_F_portfolio_mean_variance[3], eps_rel=_FD_F_portfolio_mean_variance[4], max_iter=_FD_F_portfolio_mean_variance[5], numeric_mode=_FD_F_portfolio_mean_variance[6], device=_FD_F_portfolio_mean_variance[7]):
+def mean_variance(mu, cov, *, risk_aversion=_FD_F_portfolio_mean_variance[0], target_return=None, weight_bounds=None, budget=_FD_F_portfolio_mean_variance[1], risk_free_rate=_FD_F_portfolio_mean_variance[2], eps_abs=_FD_F_portfolio_mean_variance[3], eps_rel=_FD_F_portfolio_mean_variance[4], max_iter=_FD_F_portfolio_mean_variance[5], numeric_mode=_FD_F_portfolio_mean_variance[6], device=_FD_F_portfolio_mean_variance[7]):
     """The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return
     (PyPortfolioOpt's max_quadratic_utility / efficient_return).
 
@@ -8671,15 +11157,15 @@ def mean_variance(mu, cov, *, risk_aversion=_FD_F_portfolio_mean_variance[0], ta
 
     Returns
     -------
-    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_mean_variance, (('mu', mu), ('cov', cov), ('target_return', target_return), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('risk_aversion', risk_aversion, _FD_F_portfolio_mean_variance[0]), ('budget', budget, _FD_F_portfolio_mean_variance[1]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_mean_variance[2]), ('eps_abs', eps_abs, _FD_F_portfolio_mean_variance[3]), ('eps_rel', eps_rel, _FD_F_portfolio_mean_variance[4]), ('max_iter', max_iter, _FD_F_portfolio_mean_variance[5]), ('numeric_mode', numeric_mode, _FD_F_portfolio_mean_variance[6]), ('device', device, _FD_F_portfolio_mean_variance[7])))
+    return _function_call(_F_portfolio_mean_variance, (('mu', mu), ('cov', cov), ('target_return', target_return), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('risk_aversion', risk_aversion, _FD_F_portfolio_mean_variance[0]), ('budget', budget, _FD_F_portfolio_mean_variance[1]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_mean_variance[2]), ('eps_abs', eps_abs, _FD_F_portfolio_mean_variance[3]), ('eps_rel', eps_rel, _FD_F_portfolio_mean_variance[4]), ('max_iter', max_iter, _FD_F_portfolio_mean_variance[5]), ('numeric_mode', numeric_mode, _FD_F_portfolio_mean_variance[6]), ('device', device, _FD_F_portfolio_mean_variance[7])))
 
-_F_portfolio_max_sharpe = _Function('portfolio.max_sharpe', {}, dtypes={'mu': ('F32',), 'cov': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_F_portfolio_max_sharpe = _Function('portfolio.max_sharpe', {}, result_object=True, dtypes={'mu': ('F32',), 'cov': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_max_sharpe = (0.0, 1.0, 1e-05, 1e-05, 10000, None, None)
 
 
-def max_sharpe(mu, cov, *, risk_free_rate=_FD_F_portfolio_max_sharpe[0], weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_max_sharpe[1], eps_abs=_FD_F_portfolio_max_sharpe[2], eps_rel=_FD_F_portfolio_max_sharpe[3], max_iter=_FD_F_portfolio_max_sharpe[4], numeric_mode=_FD_F_portfolio_max_sharpe[5], device=_FD_F_portfolio_max_sharpe[6]):
+def max_sharpe(mu, cov, *, risk_free_rate=_FD_F_portfolio_max_sharpe[0], weight_bounds=None, budget=_FD_F_portfolio_max_sharpe[1], eps_abs=_FD_F_portfolio_max_sharpe[2], eps_rel=_FD_F_portfolio_max_sharpe[3], max_iter=_FD_F_portfolio_max_sharpe[4], numeric_mode=_FD_F_portfolio_max_sharpe[5], device=_FD_F_portfolio_max_sharpe[6]):
     """The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.
 
     Parameters
@@ -8705,11 +11191,11 @@ def max_sharpe(mu, cov, *, risk_free_rate=_FD_F_portfolio_max_sharpe[0], weight_
 
     Returns
     -------
-    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_max_sharpe, (('mu', mu), ('cov', cov), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_max_sharpe[0]), ('budget', budget, _FD_F_portfolio_max_sharpe[1]), ('eps_abs', eps_abs, _FD_F_portfolio_max_sharpe[2]), ('eps_rel', eps_rel, _FD_F_portfolio_max_sharpe[3]), ('max_iter', max_iter, _FD_F_portfolio_max_sharpe[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_max_sharpe[5]), ('device', device, _FD_F_portfolio_max_sharpe[6])))
+    return _function_call(_F_portfolio_max_sharpe, (('mu', mu), ('cov', cov), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_max_sharpe[0]), ('budget', budget, _FD_F_portfolio_max_sharpe[1]), ('eps_abs', eps_abs, _FD_F_portfolio_max_sharpe[2]), ('eps_rel', eps_rel, _FD_F_portfolio_max_sharpe[3]), ('max_iter', max_iter, _FD_F_portfolio_max_sharpe[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_max_sharpe[5]), ('device', device, _FD_F_portfolio_max_sharpe[6])))
 
-_F_portfolio_risk_parity = _Function('portfolio.risk_parity', {}, dtypes={'cov': ('F32',), 'risk_budget': ('F32',), 'mu': ('F32',)})
+_F_portfolio_risk_parity = _Function('portfolio.risk_parity', {}, result_object=True, dtypes={'cov': ('F32',), 'risk_budget': ('F32',), 'mu': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_risk_parity = (0.0, 1e-06, 1000, None, None)
 
 
@@ -8735,7 +11221,7 @@ def risk_parity(cov, risk_budget=None, mu=None, *, risk_free_rate=_FD_F_portfoli
 
     Returns
     -------
-    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
     return _function_call(_F_portfolio_risk_parity, (('cov', cov), ('risk_budget', risk_budget), ('mu', mu)), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_risk_parity[0]), ('tol', tol, _FD_F_portfolio_risk_parity[1]), ('max_iter', max_iter, _FD_F_portfolio_risk_parity[2]), ('numeric_mode', numeric_mode, _FD_F_portfolio_risk_parity[3]), ('device', device, _FD_F_portfolio_risk_parity[4])))
 
@@ -9100,11 +11586,11 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     """
     return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8])))
 
-_F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'})
+_F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()))
 _FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
 
 
-def bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_resample_bootstrap[1], confidence_level=_FD_F_resample_bootstrap[2], method=_FD_F_resample_bootstrap[3], alternative=_FD_F_resample_bootstrap[4], random_state=_FD_F_resample_bootstrap[5], q_or_prop=_FD_F_resample_bootstrap[6], r_first=_FD_F_resample_bootstrap[7], numeric_mode=_FD_F_resample_bootstrap[8], paired=_FD_F_resample_bootstrap[9], *, device=_FD_F_resample_bootstrap[10]):
+def resample__bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_resample_bootstrap[1], confidence_level=_FD_F_resample_bootstrap[2], method=_FD_F_resample_bootstrap[3], alternative=_FD_F_resample_bootstrap[4], random_state=_FD_F_resample_bootstrap[5], q_or_prop=_FD_F_resample_bootstrap[6], r_first=_FD_F_resample_bootstrap[7], numeric_mode=_FD_F_resample_bootstrap[8], paired=_FD_F_resample_bootstrap[9], *, device=_FD_F_resample_bootstrap[10]):
     """Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
 
     Parameters
@@ -9140,11 +11626,14 @@ def bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_res
     """
     return _function_call(_F_resample_bootstrap, (('data', data),), (('statistic', statistic, _FD_F_resample_bootstrap[0]), ('n_resamples', n_resamples, _FD_F_resample_bootstrap[1]), ('confidence_level', confidence_level, _FD_F_resample_bootstrap[2]), ('method', method, _FD_F_resample_bootstrap[3]), ('alternative', alternative, _FD_F_resample_bootstrap[4]), ('random_state', random_state, _FD_F_resample_bootstrap[5]), ('q_or_prop', q_or_prop, _FD_F_resample_bootstrap[6]), ('r_first', r_first, _FD_F_resample_bootstrap[7]), ('numeric_mode', numeric_mode, _FD_F_resample_bootstrap[8]), ('paired', paired, _FD_F_resample_bootstrap[9]), ('device', device, _FD_F_resample_bootstrap[10])))
 
-_F_resample_permutation_test = _Function('resample.permutation_test', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+
+resample__bootstrap.__name__ = resample__bootstrap.__qualname__ = 'bootstrap'
+
+_F_resample_permutation_test = _Function('resample.permutation_test', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)}, result_class=('PermutationTestResult', None, ()))
 _FD_F_resample_permutation_test = ('diff_means', 9999, 'two-sided', 0, 0, None, 'independent', None)
 
 
-def permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_resamples=_FD_F_resample_permutation_test[1], alternative=_FD_F_resample_permutation_test[2], random_state=_FD_F_resample_permutation_test[3], r_first=_FD_F_resample_permutation_test[4], numeric_mode=_FD_F_resample_permutation_test[5], permutation_type=_FD_F_resample_permutation_test[6], *, device=_FD_F_resample_permutation_test[7]):
+def resample__permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_resamples=_FD_F_resample_permutation_test[1], alternative=_FD_F_resample_permutation_test[2], random_state=_FD_F_resample_permutation_test[3], r_first=_FD_F_resample_permutation_test[4], numeric_mode=_FD_F_resample_permutation_test[5], permutation_type=_FD_F_resample_permutation_test[6], *, device=_FD_F_resample_permutation_test[7]):
     """Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always
     sampled).
 
@@ -9176,11 +11665,14 @@ def permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_
     """
     return _function_call(_F_resample_permutation_test, (('x', x), ('y', y)), (('statistic', statistic, _FD_F_resample_permutation_test[0]), ('n_resamples', n_resamples, _FD_F_resample_permutation_test[1]), ('alternative', alternative, _FD_F_resample_permutation_test[2]), ('random_state', random_state, _FD_F_resample_permutation_test[3]), ('r_first', r_first, _FD_F_resample_permutation_test[4]), ('numeric_mode', numeric_mode, _FD_F_resample_permutation_test[5]), ('permutation_type', permutation_type, _FD_F_resample_permutation_test[6]), ('device', device, _FD_F_resample_permutation_test[7])))
 
-_F_resample_monte_carlo_integrate = _Function('resample.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array'}, result_object=True)
+
+resample__permutation_test.__name__ = resample__permutation_test.__qualname__ = 'permutation_test'
+
+_F_resample_monte_carlo_integrate = _Function('resample.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array'}, result_object=True, result_class=('MonteCarloResult', None, ()))
 _FD_F_resample_monte_carlo_integrate = (0, 0, None, None)
 
 
-def monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F_resample_monte_carlo_integrate[0], i_first=_FD_F_resample_monte_carlo_integrate[1], numeric_mode=_FD_F_resample_monte_carlo_integrate[2], *, device=_FD_F_resample_monte_carlo_integrate[3]):
+def resample__monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F_resample_monte_carlo_integrate[0], i_first=_FD_F_resample_monte_carlo_integrate[1], numeric_mode=_FD_F_resample_monte_carlo_integrate[2], *, device=_FD_F_resample_monte_carlo_integrate[3]):
     """Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
 
     Parameters
@@ -9208,6 +11700,9 @@ def monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F
     one result object with the attributes integral, mean, volume, closed_form
     """
     return _function_call(_F_resample_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('random_state', random_state, _FD_F_resample_monte_carlo_integrate[0]), ('i_first', i_first, _FD_F_resample_monte_carlo_integrate[1]), ('numeric_mode', numeric_mode, _FD_F_resample_monte_carlo_integrate[2]), ('device', device, _FD_F_resample_monte_carlo_integrate[3])))
+
+
+resample__monte_carlo_integrate.__name__ = resample__monte_carlo_integrate.__qualname__ = 'monte_carlo_integrate'
 
 _F_resample_resample_indices = _Function('resample.resample_indices', {})
 _FD_F_resample_resample_indices = (None, True, 0, None, None)
@@ -9433,6 +11928,52 @@ def numeric_profile_measured(profile, vendor=_FD_F_numeric_profile_measured[0]):
     its output
     """
     return _function_call(_F_numeric_profile_measured, (), (('profile', profile, _REQUIRED), ('vendor', vendor, _FD_F_numeric_profile_measured[0])))
+
+_F_digest = _Function('digest', {}, json_outputs=('value',), dtypes={'value': ('F32', 'F64', 'I32', 'I64'), 'items': ('F32', 'F64', 'I32', 'I64', 'U8')}, lists={'items': 'list'})
+
+
+def digest(value):
+    """The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of
+    the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a
+    text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text
+    and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted
+    model's digest is mojolearn_member_digest.
+
+    Parameters
+    ----------
+    value : array (F32/F64/I32/I64), optional
+    items : list of arrays (F32/F64/I32/I64/U8), optional
+    structure : str or None, default=None
+        The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F,
+        i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one
+        encoder.
+
+    Returns
+    -------
+    its output
+    """
+    _filled_text, _filled_items, value = _digest_parts(value)
+    return _function_call(_F_digest, (('value', value), ('items', _filled_items)), (('structure', _filled_text, None),))
+
+_F_set_numeric_mode = _Function('set_numeric_mode', {}, json_outputs=('value',))
+
+
+def set_numeric_mode(mode):
+    """Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A
+    C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of
+    an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused
+    naming the identical one, and the previous default returned is this library's mode.
+
+    Parameters
+    ----------
+    mode : str or None
+        'identical' or 'fast' (spaces and case ignored), or None to keep the current default.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_set_numeric_mode, (), (('mode', mode, _REQUIRED),))
 
 _F_activity_begin = _Function('activity_begin', {}, json_outputs=('value',))
 
@@ -10427,6 +12968,32 @@ def dwt(data, wavelet, mode=_FD_F_signal_dwt[0], axis=_FD_F_signal_dwt[1], *, de
     a tuple of its outputs (cA, cD); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_signal_dwt, (('data', data),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_dwt[0]), ('axis', axis, _FD_F_signal_dwt[1]), ('device', device, _FD_F_signal_dwt[2])))
+
+_F_signal_idwt = _Function('signal.idwt', {}, dtypes={'cA': ('F32',), 'cD': ('F32',)})
+_FD_F_signal_idwt = ('symmetric', -1, None)
+
+
+def idwt(cA, cD, wavelet, mode=_FD_F_signal_idwt[0], axis=_FD_F_signal_idwt[1], *, device=_FD_F_signal_idwt[2]):
+    """Single-level inverse discrete wavelet transform (pywt.idwt).
+
+    Parameters
+    ----------
+    cA : array (F32), optional
+    cD : array (F32), optional
+    wavelet : str
+        The wavelet's name.
+    mode : str, default='symmetric'
+        The signal extension.
+    axis : int, default=-1
+        The axis of the coefficients.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_idwt, (('cA', cA), ('cD', cD)), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_idwt[0]), ('axis', axis, _FD_F_signal_idwt[1]), ('device', device, _FD_F_signal_idwt[2])))
 
 _F_signal_wavedec = _Function('signal.wavedec', {}, dtypes={'data': ('F32',)}, list_outputs={'coeffs': 'coeffs_'})
 _FD_F_signal_wavedec = ('symmetric', None, -1, None)
@@ -11582,34 +14149,49 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'host_model': host_model, 'host_predict': host_predict, 'host_predict_proba': host_predict_proba, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
     'survival': {'to_long_format': to_long_format, 'add_covariate_to_timeline': add_covariate_to_timeline, 'schoenfeld_residuals': schoenfeld_residuals, 'proportional_hazard_test': proportional_hazard_test, 'survival_along_path': survival_along_path, 'concordance_index_time_varying': concordance_index_time_varying, 'cox_elastic_net_path': cox_elastic_net_path},
-    'causal': {'compute_propensity_score': compute_propensity_score, 'trim_propensity': trim_propensity, 'uplift_curve': uplift_curve, 'qini_curve': qini_curve, 'perfect_uplift_curve': perfect_uplift_curve, 'perfect_qini_curve': perfect_qini_curve, 'uplift_auc_score': uplift_auc_score, 'qini_auc_score': qini_auc_score},
+    'causal': {'compute_propensity_score': causal__compute_propensity_score, 'trim_propensity': causal__trim_propensity, 'uplift_curve': causal__uplift_curve, 'qini_curve': causal__qini_curve, 'perfect_uplift_curve': causal__perfect_uplift_curve, 'perfect_qini_curve': causal__perfect_qini_curve, 'uplift_auc_score': causal__uplift_auc_score, 'qini_auc_score': causal__qini_auc_score},
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
     'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
     'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood},
+    'cross_vendor': {'ordered_fold': ordered_fold, 'fold_pair': fold_pair, 'state_hash': state_hash},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
     'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
     'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
     'linalg': {'matmul': linalg__matmul, 'numeric_mode': linalg__numeric_mode, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'expm_multiply': linalg__expm_multiply},
     'linalg_fast': {'matmul_fused': matmul_fused, 'has_fused': has_fused, 'has_bf16': has_bf16, 'to_bf16': linalg_fast__to_bf16, 'from_bf16': linalg_fast__from_bf16, 'matmul_bf16': linalg_fast__matmul_bf16},
-    'lowbit': {'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
+    'lm_corpus': {'prepare': prepare, 'require_vocabulary': require_vocabulary, 'tokenizer_for': tokenizer_for},
+    'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
+    'models.tokenizer': {'pattern_name': pattern_name, 'pretokenize': pretokenize},
+    'lowbit': {'pack': pack, 'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
     'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
     'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'trustworthiness': trustworthiness, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix},
-    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer},
-    'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
-    'optimize': {'solve_qp': solve_qp, 'linprog': linprog},
+    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
+    'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv': sage_conv, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
+    'importers': {'supported_ops': supported_ops},
+    'importers.onnx': {'read': read},
+    'ops': {'gradcheck': gradcheck},
+    'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'numeric_mode_used': numeric_mode_used, 'vendor_used': vendor_used},
+    'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'minimize': minimize, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult')},
+    'parallel_classical': {'fit_logistic': fit_logistic, 'fit_exponential_smoothing': fit_exponential_smoothing, 'fit_gram_estimator': fit_gram_estimator, 'fit_arima': fit_arima, 'fit_kmeans': fit_kmeans, 'fit_coordinate_descent': fit_coordinate_descent, 'fit_svm': fit_svm, 'predict_svm': predict_svm, 'fit_gaussian_process': fit_gaussian_process, 'predict_gaussian_process': predict_gaussian_process, 'fit_dbscan': fit_dbscan, 'fit_gaussian_mixture': fit_gaussian_mixture, 'predict_gaussian_mixture': predict_gaussian_mixture, 'bootstrap': parallel_classical__bootstrap, 'permutation_test': parallel_classical__permutation_test, 'monte_carlo_integrate': parallel_classical__monte_carlo_integrate, 'fit_hdbscan': fit_hdbscan, 'fit_cholesky': fit_cholesky, 'solve_cholesky': solve_cholesky, 'fit_kernel_method': fit_kernel_method, 'apply_kernel_method': apply_kernel_method, 'transform_rbf_sampler': transform_rbf_sampler},
+    'parallel_ensemble': {'fit_boosting': fit_boosting, 'fit_forest': fit_forest, 'fit_isolation_forest': fit_isolation_forest, 'score_isolation_forest': score_isolation_forest, 'fit_ordered_rmse': fit_ordered_rmse, 'fit_feature_freq': fit_feature_freq},
+    'parallel_forecasting': {'predict_arima': predict_arima, 'forecast_arima': forecast_arima, 'predict_exponential_smoothing': predict_exponential_smoothing, 'forecast_exponential_smoothing': forecast_exponential_smoothing},
+    'parallel_gaussian_process': {'fit_gaussian_process_classifier': fit_gaussian_process_classifier, 'predict_gaussian_process_classifier': predict_gaussian_process_classifier},
+    'parallel_graph': {'fit_graph': fit_graph, 'transform_umap': transform_umap},
+    'parallel_model_selection': {'cross_val_score': parallel_model_selection__cross_val_score},
+    'parallel_preprocessing': {'fit_scaler': fit_scaler, 'transform_scaler': transform_scaler},
     'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
     'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'expm': pharmacometrics__expm, 'expm_multiply': pharmacometrics__expm_multiply, 'read_nmtran': read_nmtran},
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
-    'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier},
-    'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample},
-    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
+    'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier, 'PortfolioResult': _record_class('PortfolioResult')},
+    'resample': {'bootstrap': resample__bootstrap, 'permutation_test': resample__permutation_test, 'monte_carlo_integrate': resample__monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
 }
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_lu_factor, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_host_model, _F_host_predict, _F_host_predict_proba, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d)

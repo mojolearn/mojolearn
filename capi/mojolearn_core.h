@@ -854,6 +854,7 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_SCORE_ACCURACY 1
 #define MOJOLEARN_SCORE_R2 2
 #define MOJOLEARN_SCORE_R2_WEIGHTED 3
+#define MOJOLEARN_SCORE_MEMBER_OR_ACCURACY 4
 /* What the output's numbers are: values; class codes (map them back to the caller's labels); cluster numbers
  * from 0 (a language numbering from 1 adds 1). */
 #define MOJOLEARN_ROLE_VALUES 0

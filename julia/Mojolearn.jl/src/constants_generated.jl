@@ -6,9 +6,9 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 815358638501866117
-const _ABI_VERSION = 12
-const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14,)
+const SCHEMA_HASH = 16463665684329320
+const _ABI_VERSION = 13
+const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192,)
 const _OUTPUT = (self = 0, rows = 1, scalar = 2, result = 3,)
 const _ROLE = (values = 0, class_codes = 1, cluster_labels = 2,)
@@ -88,6 +88,16 @@ import ..Mojolearn
 
 end # module Covariance
 export Covariance
+
+"""The public module `CrossVendor` of the Mojolearn core (Python's `mojolearn.cross_vendor`): its functions and constants."""
+module CrossVendor
+import ..Mojolearn
+
+"""The cross-vendor coordination protocol name and version."""
+const PROTOCOL = "mojolearn.cross-vendor.v1"
+
+end # module CrossVendor
+export CrossVendor
 
 """The public module `Ensemble` of the Mojolearn core (Python's `mojolearn.ensemble`): its functions and constants."""
 module Ensemble
@@ -211,6 +221,33 @@ const EPILOGUES = [(nothing, 0), ("bias", 1), ("bias_residual", 2), ("bias_silu"
 end # module LinalgFast
 export LinalgFast
 
+"""The public module `LmCorpus` of the Mojolearn core (Python's `mojolearn.lm_corpus`): its functions and constants."""
+module LmCorpus
+import ..Mojolearn
+
+end # module LmCorpus
+export LmCorpus
+
+"""The public module `Models` of the Mojolearn core (Python's `mojolearn.models`): its functions and constants."""
+module Models
+import ..Mojolearn
+
+"""model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."""
+const FAMILIES = Dict("llama" => ["bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"], "smollm" => ["bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"], "mistral" => ["sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"], "qwen2" => ["bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"], "qwen3" => ["bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"], "gemma" => ["sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"], "gemma2" => ["sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"], "phi3" => ["sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"], "mamba" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"], "mamba2" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"])
+
+"""Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."""
+const PATTERNS = Dict("gpt2" => ["'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++\$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"], "llama3" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"], "qwen2" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"])
+
+end # module Models
+export Models
+
+"""The public module `ModelsTokenizer` of the Mojolearn core (Python's `mojolearn.models.tokenizer`): its functions and constants."""
+module ModelsTokenizer
+import ..Mojolearn
+
+end # module ModelsTokenizer
+export ModelsTokenizer
+
 """The public module `Lowbit` of the Mojolearn core (Python's `mojolearn.lowbit`): its functions and constants."""
 module Lowbit
 import ..Mojolearn
@@ -263,12 +300,89 @@ import ..Mojolearn
 end # module Neuralops
 export Neuralops
 
+"""The public module `Importers` of the Mojolearn core (Python's `mojolearn.importers`): its functions and constants."""
+module Importers
+import ..Mojolearn
+
+end # module Importers
+export Importers
+
+"""The public module `ImportersOnnx` of the Mojolearn core (Python's `mojolearn.importers.onnx`): its functions and constants."""
+module ImportersOnnx
+import ..Mojolearn
+
+end # module ImportersOnnx
+export ImportersOnnx
+
+"""The public module `Ops` of the Mojolearn core (Python's `mojolearn.ops`): its functions and constants."""
+module Ops
+import ..Mojolearn
+
+end # module Ops
+export Ops
+
+"""The public module `Training` of the Mojolearn core (Python's `mojolearn.training`): its functions and constants."""
+module Training
+import ..Mojolearn
+
+end # module Training
+export Training
+
 """The public module `Optimize` of the Mojolearn core (Python's `mojolearn.optimize`): its functions and constants."""
 module Optimize
 import ..Mojolearn
 
 end # module Optimize
 export Optimize
+
+"""The public module `ParallelClassical` of the Mojolearn core (Python's `mojolearn.parallel_classical`): its functions and constants."""
+module ParallelClassical
+import ..Mojolearn
+
+end # module ParallelClassical
+export ParallelClassical
+
+"""The public module `ParallelEnsemble` of the Mojolearn core (Python's `mojolearn.parallel_ensemble`): its functions and constants."""
+module ParallelEnsemble
+import ..Mojolearn
+
+end # module ParallelEnsemble
+export ParallelEnsemble
+
+"""The public module `ParallelForecasting` of the Mojolearn core (Python's `mojolearn.parallel_forecasting`): its functions and constants."""
+module ParallelForecasting
+import ..Mojolearn
+
+end # module ParallelForecasting
+export ParallelForecasting
+
+"""The public module `ParallelGaussianProcess` of the Mojolearn core (Python's `mojolearn.parallel_gaussian_process`): its functions and constants."""
+module ParallelGaussianProcess
+import ..Mojolearn
+
+end # module ParallelGaussianProcess
+export ParallelGaussianProcess
+
+"""The public module `ParallelGraph` of the Mojolearn core (Python's `mojolearn.parallel_graph`): its functions and constants."""
+module ParallelGraph
+import ..Mojolearn
+
+end # module ParallelGraph
+export ParallelGraph
+
+"""The public module `ParallelModelSelection` of the Mojolearn core (Python's `mojolearn.parallel_model_selection`): its functions and constants."""
+module ParallelModelSelection
+import ..Mojolearn
+
+end # module ParallelModelSelection
+export ParallelModelSelection
+
+"""The public module `ParallelPreprocessing` of the Mojolearn core (Python's `mojolearn.parallel_preprocessing`): its functions and constants."""
+module ParallelPreprocessing
+import ..Mojolearn
+
+end # module ParallelPreprocessing
+export ParallelPreprocessing
 
 """The public module `Pde` of the Mojolearn core (Python's `mojolearn.pde`): its functions and constants."""
 module Pde
@@ -324,19 +438,6 @@ import ..Mojolearn
 end # module Signal
 export Signal
 
-"""The public module `Models` of the Mojolearn core (Python's `mojolearn.models`): its functions and constants."""
-module Models
-import ..Mojolearn
-
-"""model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."""
-const FAMILIES = Dict("llama" => ["bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"], "smollm" => ["bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"], "mistral" => ["sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"], "qwen2" => ["bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"], "qwen3" => ["bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"], "gemma" => ["sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"], "gemma2" => ["sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"], "phi3" => ["sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"], "mamba" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"], "mamba2" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"])
-
-"""Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."""
-const PATTERNS = Dict("gpt2" => ["'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++\$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"], "llama3" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"], "qwen2" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"])
-
-end # module Models
-export Models
-
 """The public module `ModelsConfig` of the Mojolearn core (Python's `mojolearn.models.config`): its functions and constants."""
 module ModelsConfig
 import ..Mojolearn
@@ -368,13 +469,3 @@ const SINGLE_NAME = "model.safetensors"
 
 end # module ModelsSafetensors
 export ModelsSafetensors
-
-"""The public module `CrossVendor` of the Mojolearn core (Python's `mojolearn.cross_vendor`): its functions and constants."""
-module CrossVendor
-import ..Mojolearn
-
-"""The cross-vendor coordination protocol name and version."""
-const PROTOCOL = "mojolearn.cross-vendor.v1"
-
-end # module CrossVendor
-export CrossVendor

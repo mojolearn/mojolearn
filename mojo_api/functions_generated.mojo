@@ -6,10 +6,6 @@ of the core (FN_<MODULE>_<NAME>, for mojolearn_function_find) and each public co
 tools/ops/gen_adapters.py --lang mojo.
 
 NOT OFFERED IN THIS PASS:
-  'host_model': not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-  'host_predict': not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-  'host_predict_proba': not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-  'digest': not served by the C library yet: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
   chem.DESCRIPTOR_NAMES: a table (tuple / dict) has no comptime form here
   resample.STATISTICS: a table (tuple / dict) has no comptime form here
   resample.METHODS: a table (tuple / dict) has no comptime form here
@@ -148,6 +144,28 @@ comptime FN_CAUSAL_PERFECT_QINI_CURVE = "causal.perfect_qini_curve"
 comptime FN_CAUSAL_UPLIFT_AUC_SCORE = "causal.uplift_auc_score"
 #: The area under the Qini curve, normalized by the perfect Qini curve's.
 comptime FN_CAUSAL_QINI_AUC_SCORE = "causal.qini_auc_score"
+#: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+comptime FN_COMPUTE_PROPENSITY_SCORE = "compute_propensity_score"
+#: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
+comptime FN_TRIM_PROPENSITY = "trim_propensity"
+#: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+comptime FN_OVERLAP_DIAGNOSTICS = "overlap_diagnostics"
+#: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+comptime FN_UPLIFT_CURVE = "uplift_curve"
+#: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+comptime FN_QINI_CURVE = "qini_curve"
+#: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+comptime FN_PERFECT_UPLIFT_CURVE = "perfect_uplift_curve"
+#: The Qini curve of the perfect ranking.
+comptime FN_PERFECT_QINI_CURVE = "perfect_qini_curve"
+#: The area under the uplift curve, normalized by the perfect curve's.
+comptime FN_UPLIFT_AUC_SCORE = "uplift_auc_score"
+#: The area under the Qini curve, normalized by the perfect Qini curve's.
+comptime FN_QINI_AUC_SCORE = "qini_auc_score"
+#: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+comptime FN_CHECK = "check"
+#: Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
+comptime FN_RECIPE = "recipe"
 #: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
 #: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
@@ -192,6 +210,12 @@ comptime FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE = "covariance.ledoit_wolf_shrinkage
 comptime FN_COVARIANCE_OAS = "covariance.oas"
 #: The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 comptime FN_COVARIANCE_LOG_LIKELIHOOD = "covariance.log_likelihood"
+#: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
+comptime FN_CROSS_VENDOR_ORDERED_FOLD = "cross_vendor.ordered_fold"
+#: Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
+comptime FN_CROSS_VENDOR_FOLD_PAIR = "cross_vendor.fold_pair"
+#: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+comptime FN_CROSS_VENDOR_STATE_HASH = "cross_vendor.state_hash"
 #: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
 comptime FN_LU_FACTOR = "lu_factor"
 #: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
@@ -272,6 +296,12 @@ comptime FN_RIPLEY = "ripley"
 comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
 #: Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 comptime FN_CO_OCCURRENCE = "co_occurrence"
+#: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
+comptime FN_HOST_MODEL = "host_model"
+#: Predict on the CPU with a saved model: host_model(path).predict(X).
+comptime FN_HOST_PREDICT = "host_predict"
+#: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
+comptime FN_HOST_PREDICT_PROBA = "host_predict_proba"
 #: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 comptime FN_IMAGE_RESIZE = "image.resize"
 #: Scale an image or a volume by scale (skimage.transform.rescale).
@@ -338,6 +368,26 @@ comptime FN_LINALG_FAST_FROM_BF16 = "linalg_fast.from_bf16"
 comptime FN_LINALG_FAST_MATMUL_BF16 = "linalg_fast.matmul_bf16"
 #: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
 comptime FN_MATMUL = "matmul"
+#: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
+comptime FN_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "SmallByteLanguageModelTrainer.parameter_registry"
+#: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+comptime FN_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "LanguageModelTrainer.parameter_registry"
+#: Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
+comptime FN_LM_CORPUS_PREPARE = "lm_corpus.prepare"
+#: Check that tokenizer is the vocabulary model was trained on, and return it.
+comptime FN_LM_CORPUS_REQUIRE_VOCABULARY = "lm_corpus.require_vocabulary"
+#: A tokenizer for vocabulary, checked against the vocabulary model was trained on.
+comptime FN_LM_CORPUS_TOKENIZER_FOR = "lm_corpus.tokenizer_for"
+#: The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
+comptime FN_MODELS_PLAN_FOR = "models.plan_for"
+#: The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).
+comptime FN_MODELS_CATALOG = "models.catalog"
+#: Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one.
+comptime FN_MODELS_VERIFY_CATALOG_ENTRY = "models.verify_catalog_entry"
+#: The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.
+comptime FN_MODELS_TOKENIZER_PATTERN_NAME = "models.tokenizer.pattern_name"
+#: Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
+comptime FN_MODELS_TOKENIZER_PRETOKENIZE = "models.tokenizer.pretokenize"
 #: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 comptime FN_LOWBIT_PACK = "lowbit.pack"
 #: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
@@ -594,6 +644,18 @@ comptime FN_MODEL_SELECTION_TRAIN_TEST_SPLIT = "model_selection.train_test_split
 comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names"
 #: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
+#: Evaluate one or more scores by cross-validation, with fit and score times.
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
+#: Return each row's prediction from the fold that held it out.
+comptime FN_MODEL_SELECTION_CROSS_VAL_PREDICT = "model_selection.cross_val_predict"
+#: Training and test scores for each value of one parameter.
+comptime FN_MODEL_SELECTION_VALIDATION_CURVE = "model_selection.validation_curve"
+#: Training and test scores for growing training-set sizes.
+comptime FN_MODEL_SELECTION_LEARNING_CURVE = "model_selection.learning_curve"
+#: Test the significance of a cross-validated score by permuting y.
+comptime FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE = "model_selection.permutation_test_score"
+#: Evaluate an estimator by cross-validation and return one score per fold.
+comptime FN_CROSS_VAL_SCORE = "cross_val_score"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
 #: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
@@ -626,12 +688,136 @@ comptime FN_NEURALOPS_SPECTRAL_CONV2D_BACKWARD = "neuralops.spectral_conv2d_back
 comptime FN_NEURALOPS_DEEPONET = "neuralops.deeponet"
 #: The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 comptime FN_NEURALOPS_DEEPONET_BACKWARD = "neuralops.deeponet_backward"
+#: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
+comptime FN_IMPORT_MODEL = "import_model"
+#: The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
+comptime FN_IMPORTERS_SUPPORTED_OPS = "importers.supported_ops"
+#: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
+comptime FN_IMPORTERS_ONNX_READ = "importers.onnx.read"
+#: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
+comptime FN_OPS_GRADCHECK = "ops.gradcheck"
+#: Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
+comptime FN_OPS_BATCHSOURCE_SEAL = "ops.BatchSource.seal"
+#: Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
+comptime FN_TRAINING_LINEAR_FORWARD = "training.linear_forward"
+#: Gradients (da, dweight) of linear_forward.
+comptime FN_TRAINING_LINEAR_BACKWARD = "training.linear_backward"
+#: RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
+comptime FN_TRAINING_RMS_NORM_FORWARD = "training.rms_norm_forward"
+#: Gradients (dx, dweight) of rms_norm_forward.
+comptime FN_TRAINING_RMS_NORM_BACKWARD = "training.rms_norm_backward"
+#: Embedding lookup: weight[ids].
+comptime FN_TRAINING_EMBEDDING_FORWARD = "training.embedding_forward"
+#: Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.
+comptime FN_TRAINING_EMBEDDING_BACKWARD = "training.embedding_backward"
+#: Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.
+comptime FN_TRAINING_ACCUMULATION_IS_ALIGNED = "training.accumulation_is_aligned"
+#: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
+comptime FN_TRAINING_ACCUMULATE_GRADS = "training.accumulate_grads"
+#: Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
+comptime FN_TRAINING_CHUNKED_LM_HEAD_LOSS = "training.chunked_lm_head_loss"
+#: Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
+comptime FN_TRAINING_MLP_INFERENCE_SESSIONS = "training.mlp_inference_sessions"
+#: residual + dropout(values) as one explicit identical-mode layer.
+comptime FN_TRAINING_RESIDUAL_DROPOUT = "training.residual_dropout"
+#: (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
+comptime FN_TRAINING_RESIDUAL_DROPOUT_BACKWARD = "training.residual_dropout_backward"
+#: The numeric mode the training functions of this library run in ('identical' or 'fast').
+comptime FN_TRAINING_NUMERIC_MODE_USED = "training.numeric_mode_used"
+#: The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
+comptime FN_TRAINING_VENDOR_USED = "training.vendor_used"
+#: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+comptime FN_CLIP_GRAD_NORM_ = "clip_grad_norm_"
+#: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
+comptime FN_CROSS_ENTROPY = "cross_entropy"
+#: Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
+comptime FN_LAYER_NORM_FORWARD = "layer_norm_forward"
+#: Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
+comptime FN_LAYER_NORM_BACKWARD = "layer_norm_backward"
 #: The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
 comptime FN_OPTIMIZE_SOLVE_QP = "optimize.solve_qp"
 #: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
 comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
 #: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
+#: Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_LOGISTIC = "parallel_classical.fit_logistic"
+#: Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
+comptime FN_PARALLEL_CLASSICAL_FIT_EXPONENTIAL_SMOOTHING = "parallel_classical.fit_exponential_smoothing"
+#: Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_GRAM_ESTIMATOR = "parallel_classical.fit_gram_estimator"
+#: Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
+comptime FN_PARALLEL_CLASSICAL_FIT_ARIMA = "parallel_classical.fit_arima"
+#: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_KMEANS = "parallel_classical.fit_kmeans"
+#: Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT = "parallel_classical.fit_coordinate_descent"
+#: Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_SVM = "parallel_classical.fit_svm"
+#: Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
+comptime FN_PARALLEL_CLASSICAL_PREDICT_SVM = "parallel_classical.predict_svm"
+#: Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_PROCESS = "parallel_classical.fit_gaussian_process"
+#: Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
+comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_PROCESS = "parallel_classical.predict_gaussian_process"
+#: Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_DBSCAN = "parallel_classical.fit_dbscan"
+#: Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_MIXTURE = "parallel_classical.fit_gaussian_mixture"
+#: Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
+comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_MIXTURE = "parallel_classical.predict_gaussian_mixture"
+#: resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
+comptime FN_PARALLEL_CLASSICAL_BOOTSTRAP = "parallel_classical.bootstrap"
+#: resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
+comptime FN_PARALLEL_CLASSICAL_PERMUTATION_TEST = "parallel_classical.permutation_test"
+#: resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
+comptime FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE = "parallel_classical.monte_carlo_integrate"
+#: Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_HDBSCAN = "parallel_classical.fit_hdbscan"
+#: Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_CHOLESKY = "parallel_classical.fit_cholesky"
+#: Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
+comptime FN_PARALLEL_CLASSICAL_SOLVE_CHOLESKY = "parallel_classical.solve_cholesky"
+#: Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
+comptime FN_PARALLEL_CLASSICAL_FIT_KERNEL_METHOD = "parallel_classical.fit_kernel_method"
+#: KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
+comptime FN_PARALLEL_CLASSICAL_APPLY_KERNEL_METHOD = "parallel_classical.apply_kernel_method"
+#: RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
+comptime FN_PARALLEL_CLASSICAL_TRANSFORM_RBF_SAMPLER = "parallel_classical.transform_rbf_sampler"
+#: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
+comptime FN_PARALLEL_ENSEMBLE_FIT_BOOSTING = "parallel_ensemble.fit_boosting"
+#: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
+comptime FN_PARALLEL_ENSEMBLE_FIT_FOREST = "parallel_ensemble.fit_forest"
+#: Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
+comptime FN_PARALLEL_ENSEMBLE_FIT_ISOLATION_FOREST = "parallel_ensemble.fit_isolation_forest"
+#: Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
+comptime FN_PARALLEL_ENSEMBLE_SCORE_ISOLATION_FOREST = "parallel_ensemble.score_isolation_forest"
+#: Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
+comptime FN_PARALLEL_ENSEMBLE_FIT_ORDERED_RMSE = "parallel_ensemble.fit_ordered_rmse"
+#: Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
+comptime FN_PARALLEL_ENSEMBLE_FIT_FEATURE_FREQ = "parallel_ensemble.fit_feature_freq"
+#: Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
+comptime FN_PARALLEL_FORECASTING_PREDICT_ARIMA = "parallel_forecasting.predict_arima"
+#: Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
+comptime FN_PARALLEL_FORECASTING_FORECAST_ARIMA = "parallel_forecasting.forecast_arima"
+#: Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
+comptime FN_PARALLEL_FORECASTING_PREDICT_EXPONENTIAL_SMOOTHING = "parallel_forecasting.predict_exponential_smoothing"
+#: Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
+comptime FN_PARALLEL_FORECASTING_FORECAST_EXPONENTIAL_SMOOTHING = "parallel_forecasting.forecast_exponential_smoothing"
+#: Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
+comptime FN_PARALLEL_GAUSSIAN_PROCESS_FIT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.fit_gaussian_process_classifier"
+#: Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
+comptime FN_PARALLEL_GAUSSIAN_PROCESS_PREDICT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.predict_gaussian_process_classifier"
+#: Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
+comptime FN_PARALLEL_GRAPH_FIT_GRAPH = "parallel_graph.fit_graph"
+#: Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
+comptime FN_PARALLEL_GRAPH_TRANSFORM_UMAP = "parallel_graph.transform_umap"
+#: Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
+comptime FN_PARALLEL_MODEL_SELECTION_CROSS_VAL_SCORE = "parallel_model_selection.cross_val_score"
+#: Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
+comptime FN_PARALLEL_PREPROCESSING_FIT_SCALER = "parallel_preprocessing.fit_scaler"
+#: Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
+comptime FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER = "parallel_preprocessing.transform_scaler"
 #: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
 comptime FN_PDE_HEAT = "pde.heat"
 #: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
@@ -726,6 +912,10 @@ comptime FN_SET_NUMERIC_PROFILE = "set_numeric_profile"
 comptime FN_NUMERIC_PROFILES = "numeric_profiles"
 #: Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
 comptime FN_NUMERIC_PROFILE_MEASURED = "numeric_profile_measured"
+#: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
+comptime FN_DIGEST = "digest"
+#: Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.
+comptime FN_SET_NUMERIC_MODE = "set_numeric_mode"
 #: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
 comptime FN_ACTIVITY_BEGIN = "activity_begin"
 #: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.

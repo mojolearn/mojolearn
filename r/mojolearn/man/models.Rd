@@ -7,6 +7,9 @@
 \usage{models}
 \format{An environment holding:
 \itemize{
+\item plan_for(config, ...): The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
+\item catalog(...): The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).
+\item verify_catalog_entry(name, ..., source = NULL, inputs = NULL, numeric_mode = NULL, cache = NULL, device = NULL): Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one.
 \item FAMILIES: model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families.
 \item PATTERNS: Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
 }}

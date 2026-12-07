@@ -12,7 +12,7 @@ s.param_names = {'sim_doublet_ratio', 'n_neighbors', 'expected_doublet_rate', 's
     'log_transform', 'threshold', 'random_state', 'device'};
 s.param_types = {'float', 'int|None', 'float', 'float', 'int', 'array|None', 'bool', 'float|None', 'int', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'threshold_', 'detected_doublet_rate_', 'detectable_doublet_fraction_', ...
+s.attributes = {'numeric_mode_', 'n_features_in_', 'threshold_', 'detected_doublet_rate_', 'detectable_doublet_fraction_', ...
     'overall_doublet_rate_', 'n_neighbors_', 'doublet_scores_', 'doublet_errors_', 'doublet_scores_sim_', ...
     'doublet_errors_sim_', 'z_scores_', 'doublet_parents_', 'predicted_doublets_'};
 s.lists = cell(1, 0);
@@ -21,9 +21,17 @@ s.nones = cell(1, 0);
 s.as_names = {'n_neighbors_', 'predicted_doublets_'};
 s.as_dtypes = [3, 2];
 s.compose_names = cell(1, 0);
+s.selves = cell(1, 0);
+s.text_names = cell(1, 0);
+s.text_forms = cell(1, 0);
+s.raggeds = cell(1, 0);
+s.dict_names = cell(1, 0);
+s.dict_keys = {};
+s.sentinel_names = cell(1, 0);
+s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.method_names = {'fit', 'fit_predict'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

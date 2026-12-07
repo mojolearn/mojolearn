@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 815358638501866117
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 16463665684329320
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -3115,20 +3115,66 @@ def _function_48() raises -> Int:
     """causal.compute_propensity_score"""
     var fid = function_id(String("causal.compute_propensity_score"))
     var replayed = 0
-    print("function conformance: causal.compute_propensity_score takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("clip_bounds"))
+    values_kw.append(named_numbers(_numbers([0.5, 0.5])))
+    var a_kw_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 1))
+    var a_kw_1: List[Int64] = [0, 1, 0, 1]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: compute_propensity_score() got an unexpected keyword argument 'bogus'"), String("causal.compute_propensity_score unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("clip_bounds"))
+    values_st.append(named_numbers(_numbers([0.5, 0.5])))
+    keys_st.append(String("p_model"))
+    values_st.append(named_int(3))
+    var a_st_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 1))
+    var a_st_1: List[Int64] = [0, 1, 0, 1]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)"), String("causal.compute_propensity_score stated refusal"))
     var keys_c0 = List[String]()
     var values_c0 = List[SchemaValue]()
     var akeys_c0 = List[String]()
     var arrays_c0 = List[FunctionArray]()
-    keys_c0.append(String("calibrate_p"))
-    values_c0.append(named_bool(True))
+    keys_c0.append(String("clip_bounds"))
+    values_c0.append(named_numbers(_numbers([0.5, 0.5])))
     var a_c0_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
     akeys_c0.append(String("X"))
     arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 1))
     var a_c0_1: List[Int64] = [0, 1, 0, 1]
     akeys_c0.append(String("treatment"))
     arrays_c0.append(FunctionArray.i64(a_c0_1^, 4, 0))
-    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the scores) is not available; pass calibrate_p=False"), String("causal.compute_propensity_score case 0 (bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted))"))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.5, 0.5, 0.5, 0.5]
+    _expect(out_c0, String("p"), want_c0_0, 0.0, String("causal.compute_propensity_score case 0 (as the top-level case: clip_bounds (0.5, 0.5) clips every score to 0.5)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("causal.compute_propensity_score case 0 (as the top-level case: clip_bounds (0.5, 0.5) clips every score to 0.5)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("calibrate_p"))
+    values_c1.append(named_bool(True))
+    var a_c1_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c1.append(String("X"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 4, 1))
+    var a_c1_1: List[Int64] = [0, 1, 0, 1]
+    akeys_c1.append(String("treatment"))
+    arrays_c1.append(FunctionArray.i64(a_c1_1^, 4, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the scores) is not available; pass calibrate_p=False"), String("causal.compute_propensity_score case 1 (bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted))"))
     replayed += 1
     return replayed
 
@@ -3575,6 +3621,557 @@ def _function_56() raises -> Int:
 
 
 def _function_57() raises -> Int:
+    """compute_propensity_score"""
+    var fid = function_id(String("compute_propensity_score"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("clip_bounds"))
+    values_kw.append(named_numbers(_numbers([0.5, 0.5])))
+    var a_kw_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 1))
+    var a_kw_1: List[Int64] = [0, 1, 0, 1]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: compute_propensity_score() got an unexpected keyword argument 'bogus'"), String("compute_propensity_score unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("clip_bounds"))
+    values_st.append(named_numbers(_numbers([0.5, 0.5])))
+    keys_st.append(String("p_model"))
+    values_st.append(named_int(3))
+    var a_st_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 1))
+    var a_st_1: List[Int64] = [0, 1, 0, 1]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)"), String("compute_propensity_score stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("clip_bounds"))
+    values_c0.append(named_numbers(_numbers([0.5, 0.5])))
+    var a_c0_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 1))
+    var a_c0_1: List[Int64] = [0, 1, 0, 1]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_1^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.5, 0.5, 0.5, 0.5]
+    _expect(out_c0, String("p"), want_c0_0, 0.0, String("compute_propensity_score case 0 (bindings/causal_ipw_door.mojo:194-213: the scores are clipped to the default model's clip_bounds; with clip_bounds (0.5, 0.5) every score is 0.5 whatever the fit (0 < 0.5 <= 0.5 < 1 is admitted, bindings/causal_unpack.mojo:195-200); the model saw one feature (n_features_in_ 1))"))
+    var want_c0_1: List[Float64] = [1.0]
+    _expect(out_c0, String("n_features_in_"), want_c0_1, 0.0, String("compute_propensity_score case 0 (bindings/causal_ipw_door.mojo:194-213: the scores are clipped to the default model's clip_bounds; with clip_bounds (0.5, 0.5) every score is 0.5 whatever the fit (0 < 0.5 <= 0.5 < 1 is admitted, bindings/causal_unpack.mojo:195-200); the model saw one feature (n_features_in_ 1))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("compute_propensity_score case 0 (bindings/causal_ipw_door.mojo:194-213: the scores are clipped to the default model's clip_bounds; with clip_bounds (0.5, 0.5) every score is 0.5 whatever the fit (0 < 0.5 <= 0.5 < 1 is admitted, bindings/causal_unpack.mojo:195-200); the model saw one feature (n_features_in_ 1))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("calibrate_p"))
+    values_c1.append(named_bool(True))
+    var a_c1_0: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c1.append(String("X"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 4, 1))
+    var a_c1_1: List[Int64] = [0, 1, 0, 1]
+    akeys_c1.append(String("treatment"))
+    arrays_c1.append(FunctionArray.i64(a_c1_1^, 4, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the scores) is not available; pass calibrate_p=False"), String("compute_propensity_score case 1 (bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted))"))
+    replayed += 1
+    return replayed
+
+
+def _function_58() raises -> Int:
+    """trim_propensity"""
+    var fid = function_id(String("trim_propensity"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("method"))
+    values_kw.append(named_text(String("bounds")))
+    keys_kw.append(String("bounds"))
+    values_kw.append(named_numbers(_numbers([0.1, 0.9])))
+    var a_kw_0: List[Float64] = [0.02, 0.4, 0.5, 0.6, 0.97]
+    akeys_kw.append(String("propensity"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 5, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: trim_propensity() got an unexpected keyword argument 'bogus'"), String("trim_propensity unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("bounds"))
+    values_st.append(named_numbers(_numbers([0.1, 0.9])))
+    keys_st.append(String("method"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float64] = [0.02, 0.4, 0.5, 0.6, 0.97]
+    akeys_st.append(String("propensity"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 5, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: trim_propensity: method must be 'crump' or 'bounds'"), String("trim_propensity stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("method"))
+    values_c0.append(named_text(String("bounds")))
+    keys_c0.append(String("bounds"))
+    values_c0.append(named_numbers(_numbers([0.1, 0.9])))
+    var a_c0_0: List[Float64] = [0.02, 0.4, 0.5, 0.6, 0.97]
+    akeys_c0.append(String("propensity"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 5, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 1.0, 1.0, 1.0, 0.0]
+    _expect(out_c0, String("keep"), want_c0_0, 0.0, String("trim_propensity case 0 (bindings/mojolearn/causal.py:250-253 docstring; the band edges are inclusive (:230): 0.02 and 0.97 outside [0.1, 0.9])"))
+    var want_c0_1: List[Float64] = [0.1, 0.9]
+    _expect(out_c0, String("band"), want_c0_1, 0.0, String("trim_propensity case 0 (bindings/mojolearn/causal.py:250-253 docstring; the band edges are inclusive (:230): 0.02 and 0.97 outside [0.1, 0.9])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("trim_propensity case 0 (bindings/mojolearn/causal.py:250-253 docstring; the band edges are inclusive (:230): 0.02 and 0.97 outside [0.1, 0.9])"))
+    replayed += 1
+    return replayed
+
+
+def _function_59() raises -> Int:
+    """overlap_diagnostics"""
+    var fid = function_id(String("overlap_diagnostics"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Int64] = [0, 1, 0, 1]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Float64] = [0.2, 0.3, 0.6, 0.7]
+    akeys_kw.append(String("propensity"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: overlap_diagnostics() got an unexpected keyword argument 'bogus'"), String("overlap_diagnostics unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Int64] = [0, 1, 0, 1]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_0^, 4, 0))
+    var a_st_1: List[Float64] = [0.2, 0.3, 0.6, 0.7]
+    akeys_st.append(String("propensity"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("overlap_diagnostics stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Int64] = [0, 1, 0, 1]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Float64] = [0.2, 0.3, 0.6, 0.7]
+    akeys_c0.append(String("propensity"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [2.0]
+    _expect(out_c0, String("n_outside_support"), want_c0_0, 0.0, String("overlap_diagnostics case 0 (bindings/mojolearn/causal.py:298-303 docstring (n_outside_support 2) and the definitions of :262-275 by hand: control scores [0.2, 0.6], treated [0.3, 0.7]; support [0.3, 0.6])"))
+    var want_c0_1: List[Float64] = [0.3, 0.6]
+    _expect(out_c0, String("common_support"), want_c0_1, 0.0, String("overlap_diagnostics case 0 (bindings/mojolearn/causal.py:298-303 docstring (n_outside_support 2) and the definitions of :262-275 by hand: control scores [0.2, 0.6], treated [0.3, 0.7]; support [0.3, 0.6])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("overlap_diagnostics case 0 (bindings/mojolearn/causal.py:298-303 docstring (n_outside_support 2) and the definitions of :262-275 by hand: control scores [0.2, 0.6], treated [0.3, 0.7]; support [0.3, 0.6])"))
+    replayed += 1
+    return replayed
+
+
+def _function_60() raises -> Int:
+    """uplift_curve"""
+    var fid = function_id(String("uplift_curve"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_kw.append(String("uplift"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 4, 0))
+    var a_kw_2: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_2^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: uplift_curve() got an unexpected keyword argument 'bogus'"), String("uplift_curve unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_st.append(String("uplift"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 4, 0))
+    var a_st_2: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_2^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("uplift_curve stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_c0.append(String("uplift"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    var a_c0_2: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_2^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0]
+    _expect(out_c0, String("x"), want_c0_0, 0.0, String("uplift_curve case 0 (causal/uplift.mojo:7-16 by hand: rows ordered by uplift [0.9, 0.8, 0.7, 0.6]; (y_t / n_t - y_c / n_c) k at k = 1..4: 1, (1/2) 2, (1/2 - 1) 3, (1/2 - 1/2) 4; the curve starts at (0, 0))"))
+    var want_c0_1: List[Float64] = [0.0, 1.0, 1.0, -1.5, 0.0]
+    _expect(out_c0, String("y"), want_c0_1, 0.0, String("uplift_curve case 0 (causal/uplift.mojo:7-16 by hand: rows ordered by uplift [0.9, 0.8, 0.7, 0.6]; (y_t / n_t - y_c / n_c) k at k = 1..4: 1, (1/2) 2, (1/2 - 1) 3, (1/2 - 1/2) 4; the curve starts at (0, 0))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("uplift_curve case 0 (causal/uplift.mojo:7-16 by hand: rows ordered by uplift [0.9, 0.8, 0.7, 0.6]; (y_t / n_t - y_c / n_c) k at k = 1..4: 1, (1/2) 2, (1/2 - 1) 3, (1/2 - 1/2) 4; the curve starts at (0, 0))"))
+    replayed += 1
+    return replayed
+
+
+def _function_61() raises -> Int:
+    """qini_curve"""
+    var fid = function_id(String("qini_curve"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_kw.append(String("uplift"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 4, 0))
+    var a_kw_2: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_2^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: qini_curve() got an unexpected keyword argument 'bogus'"), String("qini_curve unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_st.append(String("uplift"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 4, 0))
+    var a_st_2: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_2^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("qini_curve stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_c0.append(String("uplift"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    var a_c0_2: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_2^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0]
+    _expect(out_c0, String("x"), want_c0_0, 0.0, String("qini_curve case 0 (causal/uplift.mojo:15 by hand: y_t - y_c n_t / n_c at k = 1..4: 1, 1, 1 - 1 (2 / 1), 1 - 1 (2 / 2))"))
+    var want_c0_1: List[Float64] = [0.0, 1.0, 1.0, -1.0, 0.0]
+    _expect(out_c0, String("y"), want_c0_1, 0.0, String("qini_curve case 0 (causal/uplift.mojo:15 by hand: y_t - y_c n_t / n_c at k = 1..4: 1, 1, 1 - 1 (2 / 1), 1 - 1 (2 / 2))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("qini_curve case 0 (causal/uplift.mojo:15 by hand: y_t - y_c n_t / n_c at k = 1..4: 1, 1, 1 - 1 (2 / 1), 1 - 1 (2 / 2))"))
+    replayed += 1
+    return replayed
+
+
+def _function_62() raises -> Int:
+    """perfect_uplift_curve"""
+    var fid = function_id(String("perfect_uplift_curve"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: perfect_uplift_curve() got an unexpected keyword argument 'bogus'"), String("perfect_uplift_curve unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("perfect_uplift_curve stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_1^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0]
+    _expect(out_c0, String("x"), want_c0_0, 0.0, String("perfect_uplift_curve case 0 (causal/uplift.mojo:18-19 by hand: the ranking 2 (y == t) + t = [3, 1, 0, 2]; the uplift curve of that order: 1, 2, 1.5, 0)"))
+    var want_c0_1: List[Float64] = [0.0, 1.0, 2.0, 1.5, 0.0]
+    _expect(out_c0, String("y"), want_c0_1, 0.0, String("perfect_uplift_curve case 0 (causal/uplift.mojo:18-19 by hand: the ranking 2 (y == t) + t = [3, 1, 0, 2]; the uplift curve of that order: 1, 2, 1.5, 0)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("perfect_uplift_curve case 0 (causal/uplift.mojo:18-19 by hand: the ranking 2 (y == t) + t = [3, 1, 0, 2]; the uplift curve of that order: 1, 2, 1.5, 0)"))
+    replayed += 1
+    return replayed
+
+
+def _function_63() raises -> Int:
+    """perfect_qini_curve"""
+    var fid = function_id(String("perfect_qini_curve"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: perfect_qini_curve() got an unexpected keyword argument 'bogus'"), String("perfect_qini_curve unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("perfect_qini_curve stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_1^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 1.0, 4.0]
+    _expect(out_c0, String("x"), want_c0_0, 0.0, String("perfect_qini_curve case 0 (causal/uplift.mojo:19-20 by hand (negative_effect True): (0, 0), (sum_t y, sum_t y) = (1, 1), (n, r) with r = 1 - 2 (1 / 2) = 0)"))
+    var want_c0_1: List[Float64] = [0.0, 1.0, 0.0]
+    _expect(out_c0, String("y"), want_c0_1, 0.0, String("perfect_qini_curve case 0 (causal/uplift.mojo:19-20 by hand (negative_effect True): (0, 0), (sum_t y, sum_t y) = (1, 1), (n, r) with r = 1 - 2 (1 / 2) = 0)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("perfect_qini_curve case 0 (causal/uplift.mojo:19-20 by hand (negative_effect True): (0, 0), (sum_t y, sum_t y) = (1, 1), (n, r) with r = 1 - 2 (1 / 2) = 0)"))
+    replayed += 1
+    return replayed
+
+
+def _function_64() raises -> Int:
+    """uplift_auc_score"""
+    var fid = function_id(String("uplift_auc_score"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_kw.append(String("uplift"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 4, 0))
+    var a_kw_2: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_2^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: uplift_auc_score() got an unexpected keyword argument 'bogus'"), String("uplift_auc_score unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_st.append(String("uplift"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 4, 0))
+    var a_st_2: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_2^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("uplift_auc_score stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_c0.append(String("uplift"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    var a_c0_2: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_2^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.1111111111111111]
+    _expect(out_c0, String("score"), want_c0_0, 1e-12, String("uplift_auc_score case 0 (causal/uplift.mojo:22-24 by hand: trapezoid areas 0.5 and 4.5 (the perfect curve), baseline 0: 0.5 / 4.5)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("uplift_auc_score case 0 (causal/uplift.mojo:22-24 by hand: trapezoid areas 0.5 and 4.5 (the perfect curve), baseline 0: 0.5 / 4.5)"))
+    replayed += 1
+    return replayed
+
+
+def _function_65() raises -> Int:
+    """qini_auc_score"""
+    var fid = function_id(String("qini_auc_score"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_kw.append(String("y_true"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    var a_kw_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_kw.append(String("uplift"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 4, 0))
+    var a_kw_2: List[Int64] = [1, 1, 0, 0]
+    akeys_kw.append(String("treatment"))
+    arrays_kw.append(FunctionArray.i64(a_kw_2^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: qini_auc_score() got an unexpected keyword argument 'bogus'"), String("qini_auc_score unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_st.append(String("y_true"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    var a_st_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_st.append(String("uplift"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 4, 0))
+    var a_st_2: List[Int64] = [1, 1, 0, 0]
+    akeys_st.append(String("treatment"))
+    arrays_st.append(FunctionArray.i64(a_st_2^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("qini_auc_score stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [1.0, 0.0, 1.0, 0.0]
+    akeys_c0.append(String("y_true"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 4, 0))
+    var a_c0_1: List[Float64] = [0.9, 0.8, 0.7, 0.6]
+    akeys_c0.append(String("uplift"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    var a_c0_2: List[Int64] = [1, 1, 0, 0]
+    akeys_c0.append(String("treatment"))
+    arrays_c0.append(FunctionArray.i64(a_c0_2^, 4, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.5]
+    _expect(out_c0, String("score"), want_c0_0, 1e-12, String("qini_auc_score case 0 (causal/uplift.mojo:22-24 by hand: areas 1.0 (the Qini curve) and 2.0 (the perfect Qini curve, negative_effect True), baseline 0: 1 / 2)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("qini_auc_score case 0 (causal/uplift.mojo:22-24 by hand: areas 1.0 (the Qini curve) and 2.0 (the perfect Qini curve, negative_effect True), baseline 0: 1 / 2)"))
+    replayed += 1
+    return replayed
+
+
+def _function_66() raises -> Int:
+    """check"""
+    var fid = function_id(String("check"))
+    var replayed = 0
+    print("function conformance: check takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_text(String("Ridge")))
+    var a_c0_0: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)"), String("check case 0 (core/schema/functions/check.json estimator kind text (a value that is not a state handle))"))
+    replayed += 1
+    return replayed
+
+
+def _function_67() raises -> Int:
+    """recipe"""
+    var fid = function_id(String("recipe"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: recipe() got an unexpected keyword argument 'bogus'"), String("recipe unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("model"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"), String("recipe stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("model"))
+    values_c0.append(named_text(String("Ridge")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"), String("recipe case 0 (core/schema/functions/check.json model kind text (a value that is not a state handle))"))
+    replayed += 1
+    return replayed
+
+
+def _function_68() raises -> Int:
     """chem.read_smiles"""
     var fid = function_id(String("chem.read_smiles"))
     var replayed = 0
@@ -3609,7 +4206,7 @@ def _function_57() raises -> Int:
     return replayed
 
 
-def _function_58() raises -> Int:
+def _function_69() raises -> Int:
     """chem.morgan_fingerprint"""
     var fid = function_id(String("chem.morgan_fingerprint"))
     var replayed = 0
@@ -3628,7 +4225,7 @@ def _function_58() raises -> Int:
     return replayed
 
 
-def _function_59() raises -> Int:
+def _function_70() raises -> Int:
     """chem.path_fingerprint"""
     var fid = function_id(String("chem.path_fingerprint"))
     var replayed = 0
@@ -3647,7 +4244,7 @@ def _function_59() raises -> Int:
     return replayed
 
 
-def _function_60() raises -> Int:
+def _function_71() raises -> Int:
     """chem.molecular_descriptors"""
     var fid = function_id(String("chem.molecular_descriptors"))
     var replayed = 0
@@ -3707,7 +4304,7 @@ def _function_60() raises -> Int:
     return replayed
 
 
-def _function_61() raises -> Int:
+def _function_72() raises -> Int:
     """chem.butina_clustering"""
     var fid = function_id(String("chem.butina_clustering"))
     var replayed = 0
@@ -3716,7 +4313,7 @@ def _function_61() raises -> Int:
     return replayed
 
 
-def _function_62() raises -> Int:
+def _function_73() raises -> Int:
     """chem.maxmin_pick"""
     var fid = function_id(String("chem.maxmin_pick"))
     var replayed = 0
@@ -3726,7 +4323,7 @@ def _function_62() raises -> Int:
     return replayed
 
 
-def _function_63() raises -> Int:
+def _function_74() raises -> Int:
     """conformal.split_conformal_interval"""
     var fid = function_id(String("conformal.split_conformal_interval"))
     var replayed = 0
@@ -3789,7 +4386,7 @@ def _function_63() raises -> Int:
     return replayed
 
 
-def _function_64() raises -> Int:
+def _function_75() raises -> Int:
     """conformal.split_conformal_set"""
     var fid = function_id(String("conformal.split_conformal_set"))
     var replayed = 0
@@ -3852,7 +4449,7 @@ def _function_64() raises -> Int:
     return replayed
 
 
-def _function_65() raises -> Int:
+def _function_76() raises -> Int:
     """conformal.regression_coverage_score"""
     var fid = function_id(String("conformal.regression_coverage_score"))
     var replayed = 0
@@ -3900,7 +4497,7 @@ def _function_65() raises -> Int:
     return replayed
 
 
-def _function_66() raises -> Int:
+def _function_77() raises -> Int:
     """conformal.regression_mean_width_score"""
     var fid = function_id(String("conformal.regression_mean_width_score"))
     var replayed = 0
@@ -3939,7 +4536,7 @@ def _function_66() raises -> Int:
     return replayed
 
 
-def _function_67() raises -> Int:
+def _function_78() raises -> Int:
     """conformal.classification_coverage_score"""
     var fid = function_id(String("conformal.classification_coverage_score"))
     var replayed = 0
@@ -3948,7 +4545,7 @@ def _function_67() raises -> Int:
     return replayed
 
 
-def _function_68() raises -> Int:
+def _function_79() raises -> Int:
     """conformal.classification_mean_width_score"""
     var fid = function_id(String("conformal.classification_mean_width_score"))
     var replayed = 0
@@ -3957,7 +4554,7 @@ def _function_68() raises -> Int:
     return replayed
 
 
-def _function_69() raises -> Int:
+def _function_80() raises -> Int:
     """conformal.conformal_folds"""
     var fid = function_id(String("conformal.conformal_folds"))
     var replayed = 0
@@ -3997,7 +4594,7 @@ def _function_69() raises -> Int:
     return replayed
 
 
-def _function_70() raises -> Int:
+def _function_81() raises -> Int:
     """conformal.cross_conformal_interval"""
     var fid = function_id(String("conformal.cross_conformal_interval"))
     var replayed = 0
@@ -4069,7 +4666,7 @@ def _function_70() raises -> Int:
     return replayed
 
 
-def _function_71() raises -> Int:
+def _function_82() raises -> Int:
     """conformal.conformalized_quantile_interval"""
     var fid = function_id(String("conformal.conformalized_quantile_interval"))
     var replayed = 0
@@ -4154,7 +4751,7 @@ def _function_71() raises -> Int:
     return replayed
 
 
-def _function_72() raises -> Int:
+def _function_83() raises -> Int:
     """conformal.adaptive_conformal_interval"""
     var fid = function_id(String("conformal.adaptive_conformal_interval"))
     var replayed = 0
@@ -4214,7 +4811,7 @@ def _function_72() raises -> Int:
     return replayed
 
 
-def _function_73() raises -> Int:
+def _function_84() raises -> Int:
     """covariance.empirical_covariance"""
     var fid = function_id(String("covariance.empirical_covariance"))
     var replayed = 0
@@ -4253,7 +4850,7 @@ def _function_73() raises -> Int:
     return replayed
 
 
-def _function_74() raises -> Int:
+def _function_85() raises -> Int:
     """covariance.shrunk_covariance"""
     var fid = function_id(String("covariance.shrunk_covariance"))
     var replayed = 0
@@ -4307,7 +4904,7 @@ def _function_74() raises -> Int:
     return replayed
 
 
-def _function_75() raises -> Int:
+def _function_86() raises -> Int:
     """covariance.ledoit_wolf"""
     var fid = function_id(String("covariance.ledoit_wolf"))
     var replayed = 0
@@ -4359,7 +4956,7 @@ def _function_75() raises -> Int:
     return replayed
 
 
-def _function_76() raises -> Int:
+def _function_87() raises -> Int:
     """covariance.ledoit_wolf_shrinkage"""
     var fid = function_id(String("covariance.ledoit_wolf_shrinkage"))
     var replayed = 0
@@ -4402,7 +4999,7 @@ def _function_76() raises -> Int:
     return replayed
 
 
-def _function_77() raises -> Int:
+def _function_88() raises -> Int:
     """covariance.oas"""
     var fid = function_id(String("covariance.oas"))
     var replayed = 0
@@ -4457,7 +5054,7 @@ def _function_77() raises -> Int:
     return replayed
 
 
-def _function_78() raises -> Int:
+def _function_89() raises -> Int:
     """covariance.log_likelihood"""
     var fid = function_id(String("covariance.log_likelihood"))
     var replayed = 0
@@ -4492,7 +5089,202 @@ def _function_78() raises -> Int:
     return replayed
 
 
-def _function_79() raises -> Int:
+def _function_90() raises -> Int:
+    """cross_vendor.ordered_fold"""
+    var fid = function_id(String("cross_vendor.ordered_fold"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, 2.0, -0.25]
+    akeys_kw.append(String("gradients"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 3, 0))
+    var a_kw_1: List[Float32] = [0.5, 0.25, 0.25]
+    akeys_kw.append(String("gradients"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 3, 0))
+    var a_kw_2: List[Float32] = [0.25, 0.25, 0.0]
+    akeys_kw.append(String("gradients"))
+    arrays_kw.append(FunctionArray.f32(a_kw_2^, 3, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: ordered_fold() got an unexpected keyword argument 'bogus'"), String("cross_vendor.ordered_fold unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float32] = [1.0, 2.0, -0.25]
+    akeys_st.append(String("gradients"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 3, 0))
+    var a_st_1: List[Float32] = [0.5, 0.25, 0.25]
+    akeys_st.append(String("gradients"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 3, 0))
+    var a_st_2: List[Float32] = [0.25, 0.25, 0.0]
+    akeys_st.append(String("gradients"))
+    arrays_st.append(FunctionArray.f32(a_st_2^, 3, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("cross_vendor.ordered_fold stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 2.0, -0.25]
+    akeys_c0.append(String("gradients"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 3, 0))
+    var a_c0_1: List[Float32] = [0.5, 0.25, 0.25]
+    akeys_c0.append(String("gradients"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 3, 0))
+    var a_c0_2: List[Float32] = [0.25, 0.25, 0.0]
+    akeys_c0.append(String("gradients"))
+    arrays_c0.append(FunctionArray.f32(a_c0_2^, 3, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [1.75, 2.5, 0.0]
+    _expect(out_c0, String("total"), want_c0_0, 0.0, String("cross_vendor.ordered_fold case 0 (bindings/cross_vendor_native_door.mojo:175-226 (no prefix: the first gradient is dst, then each later one in order): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25, -0.25 + 0.25 + 0)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("cross_vendor.ordered_fold case 0 (bindings/cross_vendor_native_door.mojo:175-226 (no prefix: the first gradient is dst, then each later one in order): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25, -0.25 + 0.25 + 0)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [1.0, 2.0]
+    akeys_c1.append(String("gradients"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    var a_c1_1: List[Float32] = [3.0, 4.0]
+    akeys_c1.append(String("gradients"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 2, 0))
+    var a_c1_2: List[Float32] = [10.0, 20.0]
+    akeys_c1.append(String("prefix"))
+    arrays_c1.append(FunctionArray.f32(a_c1_2^, 2, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [14.0, 26.0]
+    _expect(out_c1, String("total"), want_c1_0, 0.0, String("cross_vendor.ordered_fold case 1 (bindings/cross_vendor_native_door.mojo:175-181 (a prefix is dst; every gradient is folded after it))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("cross_vendor.ordered_fold case 1 (bindings/cross_vendor_native_door.mojo:175-181 (a prefix is dst; every gradient is folded after it))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    var a_c2_0: List[Float32] = [1.0]
+    akeys_c2.append(String("gradients"))
+    arrays_c2.append(FunctionArray.f32(a_c2_0^, 1, 0))
+    var a_c2_1: List[Float32] = [5.960464477539063e-08]
+    akeys_c2.append(String("gradients"))
+    arrays_c2.append(FunctionArray.f32(a_c2_1^, 1, 0))
+    var a_c2_2: List[Float32] = [5.960464477539063e-08]
+    akeys_c2.append(String("gradients"))
+    arrays_c2.append(FunctionArray.f32(a_c2_2^, 1, 0))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [1.0]
+    _expect(out_c2, String("total"), want_c2_0, 0.0, String("cross_vendor.ordered_fold case 2 (core/hotpath_impl_rows.mojo:38-43 ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; checks/native_tests/cross_vendor_ordered_fold.mojo case 1))"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("cross_vendor.ordered_fold case 2 (core/hotpath_impl_rows.mojo:38-43 ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; checks/native_tests/cross_vendor_ordered_fold.mojo case 1))"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("ValueError: ordered_fold needs at least one gradient"), String("cross_vendor.ordered_fold case 3 (bindings/cross_vendor_native_door.mojo:179-180 (no prefix and no gradient))"))
+    replayed += 1
+    var keys_c4 = List[String]()
+    var values_c4 = List[SchemaValue]()
+    var akeys_c4 = List[String]()
+    var arrays_c4 = List[FunctionArray]()
+    var a_c4_0: List[Float32] = [1.0, 2.0]
+    akeys_c4.append(String("gradients"))
+    arrays_c4.append(FunctionArray.f32(a_c4_0^, 2, 0))
+    var a_c4_1: List[Float32] = [1.0]
+    akeys_c4.append(String("gradients"))
+    arrays_c4.append(FunctionArray.f32(a_c4_1^, 1, 0))
+    _refused(fid, keys_c4, values_c4, akeys_c4, arrays_c4, String("ValueError: ordered_fold: gradients differ in length"), String("cross_vendor.ordered_fold case 4 (bindings/cross_vendor_native_door.mojo:195-196 (a gradient whose length differs from the first))"))
+    replayed += 1
+    return replayed
+
+
+def _function_91() raises -> Int:
+    """cross_vendor.fold_pair"""
+    var fid = function_id(String("cross_vendor.fold_pair"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, -2.0]
+    akeys_kw.append(String("total"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 0))
+    var a_kw_1: List[Float32] = [0.5, 2.0]
+    akeys_kw.append(String("shard"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: fold_pair() got an unexpected keyword argument 'bogus'"), String("cross_vendor.fold_pair unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float32] = [1.0, -2.0]
+    akeys_st.append(String("total"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 0))
+    var a_st_1: List[Float32] = [0.5, 2.0]
+    akeys_st.append(String("shard"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("cross_vendor.fold_pair stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, -2.0]
+    akeys_c0.append(String("total"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    var a_c0_1: List[Float32] = [0.5, 2.0]
+    akeys_c0.append(String("shard"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [1.5, 0.0]
+    _expect(out_c0, String("total"), want_c0_0, 0.0, String("cross_vendor.fold_pair case 0 (bindings/cross_vendor_native_door.mojo:449-454 (the fold of [total, shard]): 1 + 0.5, -2 + 2 = +0)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("cross_vendor.fold_pair case 0 (bindings/cross_vendor_native_door.mojo:449-454 (the fold of [total, shard]): 1 + 0.5, -2 + 2 = +0)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [1.0, 2.0]
+    akeys_c1.append(String("total"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    var a_c1_1: List[Float32] = [1.0, 2.0, 3.0]
+    akeys_c1.append(String("shard"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 3, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: ordered_fold: gradients differ in length"), String("cross_vendor.fold_pair case 1 (bindings/cross_vendor_native_door.mojo:195-196 (shard and total of different lengths))"))
+    replayed += 1
+    return replayed
+
+
+def _function_92() raises -> Int:
+    """cross_vendor.state_hash"""
+    var fid = function_id(String("cross_vendor.state_hash"))
+    var replayed = 0
+    print(String("function conformance: LEFT: cross_vendor.state_hash: case 0 (FIPS 180-2 appendix B.2: SHA-256('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq') = 248d6a61...; the 56 bytes as parameters (8), m (8), v (8), flags (32), raw uint8 bytes hashed in that order (bindings/cross_vendor_native_door.mojo:240-249)): array state.parameters of dtype U8: FunctionArray has no such element type (W2-CAPI's mojo_api/functions.mojo)"))
+    print("function conformance: cross_vendor.state_hash takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [1.0]
+    akeys_c1.append(String("state.parameters"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 1, 0))
+    var a_c1_1: List[Float32] = [1.0]
+    akeys_c1.append(String("state.v"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 1, 0))
+    var a_c1_2: List[Int32] = [0]
+    akeys_c1.append(String("state.flags"))
+    arrays_c1.append(FunctionArray.i32(a_c1_2^, 1, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("KeyError: 'm'"), String("cross_vendor.state_hash case 1 (bindings/cross_vendor_native_door.mojo:240-241 (`state[key]` of a dict without 'm': Python's KeyError, in the digest's order))"))
+    replayed += 1
+    return replayed
+
+
+def _function_93() raises -> Int:
     """lu_factor"""
     var fid = function_id(String("lu_factor"))
     var replayed = 0
@@ -4544,7 +5336,7 @@ def _function_79() raises -> Int:
     return replayed
 
 
-def _function_80() raises -> Int:
+def _function_94() raises -> Int:
     """lu_solve"""
     var fid = function_id(String("lu_solve"))
     var replayed = 0
@@ -4627,7 +5419,7 @@ def _function_80() raises -> Int:
     return replayed
 
 
-def _function_81() raises -> Int:
+def _function_95() raises -> Int:
     """solve"""
     var fid = function_id(String("solve"))
     var replayed = 0
@@ -4689,7 +5481,7 @@ def _function_81() raises -> Int:
     return replayed
 
 
-def _function_82() raises -> Int:
+def _function_96() raises -> Int:
     """lstsq"""
     var fid = function_id(String("lstsq"))
     var replayed = 0
@@ -4755,7 +5547,7 @@ def _function_82() raises -> Int:
     return replayed
 
 
-def _function_83() raises -> Int:
+def _function_97() raises -> Int:
     """randomized_svd"""
     var fid = function_id(String("randomized_svd"))
     var replayed = 0
@@ -4821,7 +5613,7 @@ def _function_83() raises -> Int:
     return replayed
 
 
-def _function_84() raises -> Int:
+def _function_98() raises -> Int:
     """sparse_encode"""
     var fid = function_id(String("sparse_encode"))
     var replayed = 0
@@ -4900,7 +5692,7 @@ def _function_84() raises -> Int:
     return replayed
 
 
-def _function_85() raises -> Int:
+def _function_99() raises -> Int:
     """johnson_lindenstrauss_min_dim"""
     var fid = function_id(String("johnson_lindenstrauss_min_dim"))
     var replayed = 0
@@ -4963,7 +5755,7 @@ def _function_85() raises -> Int:
     return replayed
 
 
-def _function_86() raises -> Int:
+def _function_100() raises -> Int:
     """ensemble.catboost_auto_learning_rate"""
     var fid = function_id(String("ensemble.catboost_auto_learning_rate"))
     var replayed = 0
@@ -5058,7 +5850,7 @@ def _function_86() raises -> Int:
     return replayed
 
 
-def _function_87() raises -> Int:
+def _function_101() raises -> Int:
     """fft.fft"""
     var fid = function_id(String("fft.fft"))
     var replayed = 0
@@ -5170,7 +5962,7 @@ def _function_87() raises -> Int:
     return replayed
 
 
-def _function_88() raises -> Int:
+def _function_102() raises -> Int:
     """fft.ifft"""
     var fid = function_id(String("fft.ifft"))
     var replayed = 0
@@ -5227,7 +6019,7 @@ def _function_88() raises -> Int:
     return replayed
 
 
-def _function_89() raises -> Int:
+def _function_103() raises -> Int:
     """fft.rfft"""
     var fid = function_id(String("fft.rfft"))
     var replayed = 0
@@ -5267,7 +6059,7 @@ def _function_89() raises -> Int:
     return replayed
 
 
-def _function_90() raises -> Int:
+def _function_104() raises -> Int:
     """fft.irfft"""
     var fid = function_id(String("fft.irfft"))
     var replayed = 0
@@ -5312,7 +6104,7 @@ def _function_90() raises -> Int:
     return replayed
 
 
-def _function_91() raises -> Int:
+def _function_105() raises -> Int:
     """fft.hfft"""
     var fid = function_id(String("fft.hfft"))
     var replayed = 0
@@ -5351,7 +6143,7 @@ def _function_91() raises -> Int:
     return replayed
 
 
-def _function_92() raises -> Int:
+def _function_106() raises -> Int:
     """fft.ihfft"""
     var fid = function_id(String("fft.ihfft"))
     var replayed = 0
@@ -5390,7 +6182,7 @@ def _function_92() raises -> Int:
     return replayed
 
 
-def _function_93() raises -> Int:
+def _function_107() raises -> Int:
     """fft.fftn"""
     var fid = function_id(String("fft.fftn"))
     var replayed = 0
@@ -5429,7 +6221,7 @@ def _function_93() raises -> Int:
     return replayed
 
 
-def _function_94() raises -> Int:
+def _function_108() raises -> Int:
     """fft.ifftn"""
     var fid = function_id(String("fft.ifftn"))
     var replayed = 0
@@ -5468,7 +6260,7 @@ def _function_94() raises -> Int:
     return replayed
 
 
-def _function_95() raises -> Int:
+def _function_109() raises -> Int:
     """fft.rfftn"""
     var fid = function_id(String("fft.rfftn"))
     var replayed = 0
@@ -5507,7 +6299,7 @@ def _function_95() raises -> Int:
     return replayed
 
 
-def _function_96() raises -> Int:
+def _function_110() raises -> Int:
     """fft.irfftn"""
     var fid = function_id(String("fft.irfftn"))
     var replayed = 0
@@ -5552,7 +6344,7 @@ def _function_96() raises -> Int:
     return replayed
 
 
-def _function_97() raises -> Int:
+def _function_111() raises -> Int:
     """fft.fft2"""
     var fid = function_id(String("fft.fft2"))
     var replayed = 0
@@ -5591,7 +6383,7 @@ def _function_97() raises -> Int:
     return replayed
 
 
-def _function_98() raises -> Int:
+def _function_112() raises -> Int:
     """fft.ifft2"""
     var fid = function_id(String("fft.ifft2"))
     var replayed = 0
@@ -5630,7 +6422,7 @@ def _function_98() raises -> Int:
     return replayed
 
 
-def _function_99() raises -> Int:
+def _function_113() raises -> Int:
     """fft.rfft2"""
     var fid = function_id(String("fft.rfft2"))
     var replayed = 0
@@ -5669,7 +6461,7 @@ def _function_99() raises -> Int:
     return replayed
 
 
-def _function_100() raises -> Int:
+def _function_114() raises -> Int:
     """fft.irfft2"""
     var fid = function_id(String("fft.irfft2"))
     var replayed = 0
@@ -5712,7 +6504,7 @@ def _function_100() raises -> Int:
     return replayed
 
 
-def _function_101() raises -> Int:
+def _function_115() raises -> Int:
     """fft.fftfreq"""
     var fid = function_id(String("fft.fftfreq"))
     var replayed = 0
@@ -5762,7 +6554,7 @@ def _function_101() raises -> Int:
     return replayed
 
 
-def _function_102() raises -> Int:
+def _function_116() raises -> Int:
     """fft.rfftfreq"""
     var fid = function_id(String("fft.rfftfreq"))
     var replayed = 0
@@ -5798,7 +6590,7 @@ def _function_102() raises -> Int:
     return replayed
 
 
-def _function_103() raises -> Int:
+def _function_117() raises -> Int:
     """fft.fftshift"""
     var fid = function_id(String("fft.fftshift"))
     var replayed = 0
@@ -5837,7 +6629,7 @@ def _function_103() raises -> Int:
     return replayed
 
 
-def _function_104() raises -> Int:
+def _function_118() raises -> Int:
     """fft.ifftshift"""
     var fid = function_id(String("fft.ifftshift"))
     var replayed = 0
@@ -5880,7 +6672,7 @@ def _function_104() raises -> Int:
     return replayed
 
 
-def _function_105() raises -> Int:
+def _function_119() raises -> Int:
     """vario_estimate"""
     var fid = function_id(String("vario_estimate"))
     var replayed = 0
@@ -5961,7 +6753,7 @@ def _function_105() raises -> Int:
     return replayed
 
 
-def _function_106() raises -> Int:
+def _function_120() raises -> Int:
     """standard_bins"""
     var fid = function_id(String("standard_bins"))
     var replayed = 0
@@ -6011,7 +6803,7 @@ def _function_106() raises -> Int:
     return replayed
 
 
-def _function_107() raises -> Int:
+def _function_121() raises -> Int:
     """connected_components"""
     var fid = function_id(String("connected_components"))
     var replayed = 0
@@ -6058,7 +6850,7 @@ def _function_107() raises -> Int:
     return replayed
 
 
-def _function_108() raises -> Int:
+def _function_122() raises -> Int:
     """shared_neighbors_graph"""
     var fid = function_id(String("shared_neighbors_graph"))
     var replayed = 0
@@ -6101,7 +6893,7 @@ def _function_108() raises -> Int:
     return replayed
 
 
-def _function_109() raises -> Int:
+def _function_123() raises -> Int:
     """tanimoto_similarity"""
     var fid = function_id(String("tanimoto_similarity"))
     var replayed = 0
@@ -6140,7 +6932,7 @@ def _function_109() raises -> Int:
     return replayed
 
 
-def _function_110() raises -> Int:
+def _function_124() raises -> Int:
     """minmax_similarity"""
     var fid = function_id(String("minmax_similarity"))
     var replayed = 0
@@ -6179,7 +6971,7 @@ def _function_110() raises -> Int:
     return replayed
 
 
-def _function_111() raises -> Int:
+def _function_125() raises -> Int:
     """fingerprint_distances"""
     var fid = function_id(String("fingerprint_distances"))
     var replayed = 0
@@ -6218,7 +7010,7 @@ def _function_111() raises -> Int:
     return replayed
 
 
-def _function_112() raises -> Int:
+def _function_126() raises -> Int:
     """fingerprint_kneighbors"""
     var fid = function_id(String("fingerprint_kneighbors"))
     var replayed = 0
@@ -6263,7 +7055,7 @@ def _function_112() raises -> Int:
     return replayed
 
 
-def _function_113() raises -> Int:
+def _function_127() raises -> Int:
     """fingerprint_radius_neighbors_graph"""
     var fid = function_id(String("fingerprint_radius_neighbors_graph"))
     var replayed = 0
@@ -6312,7 +7104,7 @@ def _function_113() raises -> Int:
     return replayed
 
 
-def _function_114() raises -> Int:
+def _function_128() raises -> Int:
     """spatial_neighbors"""
     var fid = function_id(String("spatial_neighbors"))
     var replayed = 0
@@ -6361,7 +7153,7 @@ def _function_114() raises -> Int:
     return replayed
 
 
-def _function_115() raises -> Int:
+def _function_129() raises -> Int:
     """spatial_autocorr"""
     var fid = function_id(String("spatial_autocorr"))
     var replayed = 0
@@ -6411,7 +7203,7 @@ def _function_115() raises -> Int:
     return replayed
 
 
-def _function_116() raises -> Int:
+def _function_130() raises -> Int:
     """ripley"""
     var fid = function_id(String("ripley"))
     var replayed = 0
@@ -6494,7 +7286,7 @@ def _function_116() raises -> Int:
     return replayed
 
 
-def _function_117() raises -> Int:
+def _function_131() raises -> Int:
     """nhood_enrichment"""
     var fid = function_id(String("nhood_enrichment"))
     var replayed = 0
@@ -6554,7 +7346,7 @@ def _function_117() raises -> Int:
     return replayed
 
 
-def _function_118() raises -> Int:
+def _function_132() raises -> Int:
     """co_occurrence"""
     var fid = function_id(String("co_occurrence"))
     var replayed = 0
@@ -6610,25 +7402,74 @@ def _function_118() raises -> Int:
     return replayed
 
 
-def _function_119() raises -> Int:
+def _function_133() raises -> Int:
     """host_model"""
-    print("function conformance: skip host_model: " + String("c_pending"))
-    return 0
+    var fid = function_id(String("host_model"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: host_model() got an unexpected keyword argument 'bogus'"), String("host_model unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("path"))
+    values_st.append(named_int(1))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: mojolearn: host_model path must be a str"), String("host_model stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("path"))
+    values_c0.append(named_text(String("/nonexistent/mojolearn-misc-a-model.npz")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/mojolearn-misc-a-model.npz'"), String("host_model case 0 (Python's open() (bindings/mojolearn/_host_common.py host_model reads the file): a path that does not exist)"))
+    replayed += 1
+    return replayed
 
 
-def _function_120() raises -> Int:
+def _function_134() raises -> Int:
     """host_predict"""
-    print("function conformance: skip host_predict: " + String("c_pending"))
-    return 0
+    var fid = function_id(String("host_predict"))
+    var replayed = 0
+    print("function conformance: host_predict takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("path"))
+    values_c0.append(named_text(String("/nonexistent/mojolearn-misc-a-model.npz")))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/mojolearn-misc-a-model.npz'"), String("host_predict case 0 (Python's open(), as host_model)"))
+    replayed += 1
+    return replayed
 
 
-def _function_121() raises -> Int:
+def _function_135() raises -> Int:
     """host_predict_proba"""
-    print("function conformance: skip host_predict_proba: " + String("c_pending"))
-    return 0
+    var fid = function_id(String("host_predict_proba"))
+    var replayed = 0
+    print("function conformance: host_predict_proba takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("path"))
+    values_c0.append(named_text(String("/nonexistent/mojolearn-misc-a-model.npz")))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/mojolearn-misc-a-model.npz'"), String("host_predict_proba case 0 (Python's open(), as host_model)"))
+    replayed += 1
+    return replayed
 
 
-def _function_122() raises -> Int:
+def _function_136() raises -> Int:
     """image.resize"""
     var fid = function_id(String("image.resize"))
     var replayed = 0
@@ -6770,7 +7611,7 @@ def _function_122() raises -> Int:
     return replayed
 
 
-def _function_123() raises -> Int:
+def _function_137() raises -> Int:
     """image.rescale"""
     var fid = function_id(String("image.rescale"))
     var replayed = 0
@@ -6800,7 +7641,7 @@ def _function_123() raises -> Int:
     return replayed
 
 
-def _function_124() raises -> Int:
+def _function_138() raises -> Int:
     """image.zoom"""
     var fid = function_id(String("image.zoom"))
     var replayed = 0
@@ -6880,7 +7721,7 @@ def _function_124() raises -> Int:
     return replayed
 
 
-def _function_125() raises -> Int:
+def _function_139() raises -> Int:
     """image.map_coordinates"""
     var fid = function_id(String("image.map_coordinates"))
     var replayed = 0
@@ -6932,7 +7773,7 @@ def _function_125() raises -> Int:
     return replayed
 
 
-def _function_126() raises -> Int:
+def _function_140() raises -> Int:
     """image.spline_filter"""
     var fid = function_id(String("image.spline_filter"))
     var replayed = 0
@@ -6951,7 +7792,7 @@ def _function_126() raises -> Int:
     return replayed
 
 
-def _function_127() raises -> Int:
+def _function_141() raises -> Int:
     """image.spline_filter1d"""
     var fid = function_id(String("image.spline_filter1d"))
     var replayed = 0
@@ -6996,7 +7837,7 @@ def _function_127() raises -> Int:
     return replayed
 
 
-def _function_128() raises -> Int:
+def _function_142() raises -> Int:
     """image.resample_to_spacing"""
     var fid = function_id(String("image.resample_to_spacing"))
     var replayed = 0
@@ -7089,7 +7930,7 @@ def _function_128() raises -> Int:
     return replayed
 
 
-def _function_129() raises -> Int:
+def _function_143() raises -> Int:
     """linalg.matmul"""
     var fid = function_id(String("linalg.matmul"))
     var replayed = 0
@@ -7159,7 +8000,7 @@ def _function_129() raises -> Int:
     return replayed
 
 
-def _function_130() raises -> Int:
+def _function_144() raises -> Int:
     """linalg.numeric_mode"""
     var fid = function_id(String("linalg.numeric_mode"))
     var replayed = 0
@@ -7182,7 +8023,7 @@ def _function_130() raises -> Int:
     return replayed
 
 
-def _function_131() raises -> Int:
+def _function_145() raises -> Int:
     """linalg.profile"""
     var fid = function_id(String("linalg.profile"))
     var replayed = 0
@@ -7211,7 +8052,7 @@ def _function_131() raises -> Int:
     return replayed
 
 
-def _function_132() raises -> Int:
+def _function_146() raises -> Int:
     """linalg.require_identical"""
     var fid = function_id(String("linalg.require_identical"))
     var replayed = 0
@@ -7232,7 +8073,7 @@ def _function_132() raises -> Int:
     return replayed
 
 
-def _function_133() raises -> Int:
+def _function_147() raises -> Int:
     """linalg.to_bf16"""
     var fid = function_id(String("linalg.to_bf16"))
     var replayed = 0
@@ -7271,7 +8112,7 @@ def _function_133() raises -> Int:
     return replayed
 
 
-def _function_134() raises -> Int:
+def _function_148() raises -> Int:
     """linalg.from_bf16"""
     var fid = function_id(String("linalg.from_bf16"))
     var replayed = 0
@@ -7280,7 +8121,7 @@ def _function_134() raises -> Int:
     return replayed
 
 
-def _function_135() raises -> Int:
+def _function_149() raises -> Int:
     """linalg.quantize_int8"""
     var fid = function_id(String("linalg.quantize_int8"))
     var replayed = 0
@@ -7321,7 +8162,7 @@ def _function_135() raises -> Int:
     return replayed
 
 
-def _function_136() raises -> Int:
+def _function_150() raises -> Int:
     """linalg.dequantize_int8"""
     var fid = function_id(String("linalg.dequantize_int8"))
     var replayed = 0
@@ -7330,7 +8171,7 @@ def _function_136() raises -> Int:
     return replayed
 
 
-def _function_137() raises -> Int:
+def _function_151() raises -> Int:
     """linalg.matmul_bf16"""
     var fid = function_id(String("linalg.matmul_bf16"))
     var replayed = 0
@@ -7339,7 +8180,7 @@ def _function_137() raises -> Int:
     return replayed
 
 
-def _function_138() raises -> Int:
+def _function_152() raises -> Int:
     """linalg.matmul_int8"""
     var fid = function_id(String("linalg.matmul_int8"))
     var replayed = 0
@@ -7387,7 +8228,7 @@ def _function_138() raises -> Int:
     return replayed
 
 
-def _function_139() raises -> Int:
+def _function_153() raises -> Int:
     """linalg.quantize_int15"""
     var fid = function_id(String("linalg.quantize_int15"))
     var replayed = 0
@@ -7430,7 +8271,7 @@ def _function_139() raises -> Int:
     return replayed
 
 
-def _function_140() raises -> Int:
+def _function_154() raises -> Int:
     """linalg.dequantize_int15"""
     var fid = function_id(String("linalg.dequantize_int15"))
     var replayed = 0
@@ -7439,7 +8280,7 @@ def _function_140() raises -> Int:
     return replayed
 
 
-def _function_141() raises -> Int:
+def _function_155() raises -> Int:
     """linalg.matmul_int15"""
     var fid = function_id(String("linalg.matmul_int15"))
     var replayed = 0
@@ -7487,7 +8328,7 @@ def _function_141() raises -> Int:
     return replayed
 
 
-def _function_142() raises -> Int:
+def _function_156() raises -> Int:
     """linalg.qr"""
     var fid = function_id(String("linalg.qr"))
     var replayed = 0
@@ -7548,7 +8389,7 @@ def _function_142() raises -> Int:
     return replayed
 
 
-def _function_143() raises -> Int:
+def _function_157() raises -> Int:
     """linalg.eigh"""
     var fid = function_id(String("linalg.eigh"))
     var replayed = 0
@@ -7601,7 +8442,7 @@ def _function_143() raises -> Int:
     return replayed
 
 
-def _function_144() raises -> Int:
+def _function_158() raises -> Int:
     """linalg.svdvals"""
     var fid = function_id(String("linalg.svdvals"))
     var replayed = 0
@@ -7640,7 +8481,7 @@ def _function_144() raises -> Int:
     return replayed
 
 
-def _function_145() raises -> Int:
+def _function_159() raises -> Int:
     """linalg.svd"""
     var fid = function_id(String("linalg.svd"))
     var replayed = 0
@@ -7707,7 +8548,7 @@ def _function_145() raises -> Int:
     return replayed
 
 
-def _function_146() raises -> Int:
+def _function_160() raises -> Int:
     """linalg.expm"""
     var fid = function_id(String("linalg.expm"))
     var replayed = 0
@@ -7746,7 +8587,7 @@ def _function_146() raises -> Int:
     return replayed
 
 
-def _function_147() raises -> Int:
+def _function_161() raises -> Int:
     """linalg.expm_multiply"""
     var fid = function_id(String("linalg.expm_multiply"))
     var replayed = 0
@@ -7794,7 +8635,7 @@ def _function_147() raises -> Int:
     return replayed
 
 
-def _function_148() raises -> Int:
+def _function_162() raises -> Int:
     """linalg_fast.matmul_fused"""
     var fid = function_id(String("linalg_fast.matmul_fused"))
     var replayed = 0
@@ -7814,7 +8655,7 @@ def _function_148() raises -> Int:
     return replayed
 
 
-def _function_149() raises -> Int:
+def _function_163() raises -> Int:
     """linalg_fast.has_fused"""
     var fid = function_id(String("linalg_fast.has_fused"))
     var replayed = 0
@@ -7837,7 +8678,7 @@ def _function_149() raises -> Int:
     return replayed
 
 
-def _function_150() raises -> Int:
+def _function_164() raises -> Int:
     """linalg_fast.has_bf16"""
     var fid = function_id(String("linalg_fast.has_bf16"))
     var replayed = 0
@@ -7860,7 +8701,7 @@ def _function_150() raises -> Int:
     return replayed
 
 
-def _function_151() raises -> Int:
+def _function_165() raises -> Int:
     """linalg_fast.to_bf16"""
     var fid = function_id(String("linalg_fast.to_bf16"))
     var replayed = 0
@@ -7877,7 +8718,7 @@ def _function_151() raises -> Int:
     return replayed
 
 
-def _function_152() raises -> Int:
+def _function_166() raises -> Int:
     """linalg_fast.from_bf16"""
     var fid = function_id(String("linalg_fast.from_bf16"))
     var replayed = 0
@@ -7886,7 +8727,7 @@ def _function_152() raises -> Int:
     return replayed
 
 
-def _function_153() raises -> Int:
+def _function_167() raises -> Int:
     """linalg_fast.matmul_bf16"""
     var fid = function_id(String("linalg_fast.matmul_bf16"))
     var replayed = 0
@@ -7895,7 +8736,7 @@ def _function_153() raises -> Int:
     return replayed
 
 
-def _function_154() raises -> Int:
+def _function_168() raises -> Int:
     """matmul"""
     var fid = function_id(String("matmul"))
     var replayed = 0
@@ -7984,7 +8825,359 @@ def _function_154() raises -> Int:
     return replayed
 
 
-def _function_155() raises -> Int:
+def _function_169() raises -> Int:
+    """SmallByteLanguageModelTrainer.parameter_registry"""
+    var fid = function_id(String("SmallByteLanguageModelTrainer.parameter_registry"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: SmallByteLanguageModelTrainer.parameter_registry() got an unexpected keyword argument 'bogus'"), String("SmallByteLanguageModelTrainer.parameter_registry unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("shape"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: shape must be a ByteLanguageModelConfig"), String("SmallByteLanguageModelTrainer.parameter_registry stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("SmallByteLanguageModelTrainer.parameter_registry case 0 (bindings/byte_lm_trainer_native_door.mojo `_registry`: the default shape (ByteLanguageModelConfig() : 2 layers, vocabulary 256, d_model 32); the call succeeds. FIRST of the succeeding cases: the core verify's lane)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("shape"))
+    values_c1.append(named_text(String("small")))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("TypeError: shape must be a ByteLanguageModelConfig"), String("SmallByteLanguageModelTrainer.parameter_registry case 1 (bindings/byte_lm_trainer_native_door.mojo `_shape_argument` :1776: a str is no ByteLanguageModelConfig)"))
+    replayed += 1
+    return replayed
+
+
+def _function_170() raises -> Int:
+    """LanguageModelTrainer.parameter_registry"""
+    var fid = function_id(String("LanguageModelTrainer.parameter_registry"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: LanguageModelTrainer.parameter_registry() got an unexpected keyword argument 'bogus'"), String("LanguageModelTrainer.parameter_registry unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("shape"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: shape must be a ByteLanguageModelConfig"), String("LanguageModelTrainer.parameter_registry stated refusal"))
+    print("function conformance: LanguageModelTrainer.parameter_registry owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_171() raises -> Int:
+    """lm_corpus.prepare"""
+    var fid = function_id(String("lm_corpus.prepare"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("corpus"))
+    values_kw.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    keys_kw.append(String("vocab"))
+    values_kw.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
+    keys_kw.append(String("cache_dir"))
+    values_kw.append(named_text(String("build/capi/lm1-cache")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: prepare() got an unexpected keyword argument 'bogus'"), String("lm_corpus.prepare unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("corpus"))
+    values_st.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    keys_st.append(String("vocab"))
+    values_st.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
+    keys_st.append(String("cache_dir"))
+    values_st.append(named_text(String("build/capi/lm1-cache")))
+    keys_st.append(String("vocab_size"))
+    values_st.append(named_int(0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: mojolearn: vocab_size must be a positive int"), String("lm_corpus.prepare stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("corpus"))
+    values_c0.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    keys_c0.append(String("vocab_size"))
+    values_c0.append(named_int(0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: mojolearn: vocab_size must be a positive int"), String("lm_corpus.prepare case 0 (bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("corpus"))
+    values_c1.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    keys_c1.append(String("vocab"))
+    values_c1.append(named_text(String("bytes")))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare"), String("lm_corpus.prepare case 1 (bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes'))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("corpus"))
+    values_c2.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    keys_c2.append(String("vocab"))
+    values_c2.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
+    keys_c2.append(String("cache_dir"))
+    values_c2.append(named_text(String("build/capi/lm1-cache")))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("lm_corpus.prepare case 2 (checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/))"))
+    replayed += 1
+    return replayed
+
+
+def _function_172() raises -> Int:
+    """lm_corpus.require_vocabulary"""
+    var fid = function_id(String("lm_corpus.require_vocabulary"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: require_vocabulary() got an unexpected keyword argument 'bogus'"), String("lm_corpus.require_vocabulary unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("tokenizer"))
+    values_st.append(named_int(3))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"), String("lm_corpus.require_vocabulary stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("model"))
+    values_c0.append(named_text(String("{}")))
+    keys_c0.append(String("tokenizer"))
+    values_c0.append(named_int(3))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"), String("lm_corpus.require_vocabulary case 0 (bindings/tokenizer_public_native_door.mojo:286-289 (`_owner`: the tokenizer must be a BpeTokenizer; an int is refused in those words))"))
+    replayed += 1
+    return replayed
+
+
+def _function_173() raises -> Int:
+    """lm_corpus.tokenizer_for"""
+    var fid = function_id(String("lm_corpus.tokenizer_for"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: tokenizer_for() got an unexpected keyword argument 'bogus'"), String("lm_corpus.tokenizer_for unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("vocabulary"))
+    values_st.append(named_int(3))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary"), String("lm_corpus.tokenizer_for stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("model"))
+    values_c0.append(named_text(String("{}")))
+    keys_c0.append(String("vocabulary"))
+    values_c0.append(named_text(String("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against"), String("lm_corpus.tokenizer_for case 0 (bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused)"))
+    replayed += 1
+    return replayed
+
+
+def _function_174() raises -> Int:
+    """models.plan_for"""
+    var fid = function_id(String("models.plan_for"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("config"))
+    values_kw.append(named_text(String("{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 32}")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: plan_for() got an unexpected keyword argument 'bogus'"), String("models.plan_for unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("config"))
+    values_st.append(named_int(3))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: model metadata requires an exact dictionary"), String("models.plan_for stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("config"))
+    values_c0.append(named_text(String("{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 32}")))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("models.plan_for case 0 (a one-layer Llama config (transformer/hf_config_plan.mojo `_config_transformer`: head_dim 8 / 2 = 4); the call succeeds. FIRST of the succeeding plan_for cases: the core verify's lane (its digest moves under the fault arm faults-lm3-plan-head-dim))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("config"))
+    values_c1.append(named_text(String("{\"model_type\": \"mamba\", \"hidden_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 32}")))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("models.plan_for case 1 (a one-layer Mamba-1 config (`_config_mamba`: the profile constants absent, so admitted); the call succeeds)"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("config"))
+    values_c2.append(named_text(String("{\"model_type\": \"llama\", \"rope_scaling\": {\"type\": \"linear\", \"factor\": 2.0}}")))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("UnsupportedModel: model_type 'llama': rope_scaling={'type': 'linear', 'factor': 2.0} is not honored: rope type default only"), String("models.plan_for case 2 (`_config_transformer` :308-310: rope_scaling present is refused by name, the value in Python's repr (`_config_refusal` :490))"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("config"))
+    values_c3.append(named_text(String("{\"model_type\": \"gpt_neox\"}")))
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("UnsupportedModel: model_type 'gpt_neox' is not in the option matrix"), String("models.plan_for case 3 (bindings/causal_model_config_door.mojo `model_plan_for_binding` :556: a model_type outside the option matrix)"))
+    replayed += 1
+    return replayed
+
+
+def _function_175() raises -> Int:
+    """models.catalog"""
+    var fid = function_id(String("models.catalog"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: catalog() got an unexpected keyword argument 'bogus'"), String("models.catalog unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("models.catalog case 0 (bindings/mojolearn/models/catalog.json (the shipped catalog's records); the call succeeds)"))
+    replayed += 1
+    return replayed
+
+
+def _function_176() raises -> Int:
+    """models.verify_catalog_entry"""
+    var fid = function_id(String("models.verify_catalog_entry"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: verify_catalog_entry() got an unexpected keyword argument 'bogus'"), String("models.verify_catalog_entry unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("name"))
+    values_st.append(named_none())
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: model metadata requires an exact string"), String("models.verify_catalog_entry stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("name"))
+    values_c0.append(named_text(String("mnist-12")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: verify_catalog_entry requires source=an already exported ONNX artifact or native GraphIR and inputs=the native catalog check arrays; export and seeded input generation belong in application/test setup"), String("models.verify_catalog_entry case 0 ((lane lm3b) bindings/model_catalog_native_door.mojo `_catalog_verify` :232-237: mnist-12 is a verified record; with no source the door's TypeError words (the record found, the artifact never read))"))
+    replayed += 1
+    return replayed
+
+
+def _function_177() raises -> Int:
+    """models.tokenizer.pattern_name"""
+    var fid = function_id(String("models.tokenizer.pattern_name"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("regex"))
+    values_kw.append(named_text(String("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: pattern_name() got an unexpected keyword argument 'bogus'"), String("models.tokenizer.pattern_name unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("regex"))
+    values_c0.append(named_text(String("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+")))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [34.0, 103.0, 112.0, 116.0, 50.0, 34.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("models.tokenizer.pattern_name case 0 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: a known spelling (GPT-2's legacy spelling, PATTERNS['gpt2'][1]) answers 'gpt2')"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("models.tokenizer.pattern_name case 0 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: a known spelling (GPT-2's legacy spelling, PATTERNS['gpt2'][1]) answers 'gpt2')"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("regex"))
+    values_c1.append(named_int(5))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [110.0, 117.0, 108.0, 108.0]
+    _expect(out_c1, String("value"), want_c1_0, 0.0, String("models.tokenizer.pattern_name case 1 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: a value that is not a str answers None)"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("models.tokenizer.pattern_name case 1 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: a value that is not a str answers None)"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("regex"))
+    values_c2.append(named_text(String("\\w+")))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [110.0, 117.0, 108.0, 108.0]
+    _expect(out_c2, String("value"), want_c2_0, 0.0, String("models.tokenizer.pattern_name case 2 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: an unknown spelling answers None)"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("models.tokenizer.pattern_name case 2 (bindings/mojolearn/models/tokenizer.py pattern_name docstring: an unknown spelling answers None)"))
+    replayed += 1
+    return replayed
+
+
+def _function_178() raises -> Int:
+    """models.tokenizer.pretokenize"""
+    var fid = function_id(String("models.tokenizer.pretokenize"))
+    var replayed = 0
+    print(String("function conformance: LEFT: models.tokenizer.pretokenize: case 0 (bindings/mojolearn/models/tokenizer.py pretokenize docstring: pretokenize(b'Hello world', 'gpt2') returns [0, 5, 11]): array data of dtype U8: FunctionArray has no such element type (W2-CAPI's mojo_api/functions.mojo)"))
+    print(String("function conformance: LEFT: models.tokenizer.pretokenize: case 1 (bindings/tokenizer_public_native_door.mojo `_vocab_pattern` :1395: an unknown pattern): array data of dtype U8: FunctionArray has no such element type (W2-CAPI's mojo_api/functions.mojo)"))
+    print("function conformance: models.tokenizer.pretokenize takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    return replayed
+
+
+def _function_179() raises -> Int:
     """lowbit.pack"""
     var fid = function_id(String("lowbit.pack"))
     var replayed = 0
@@ -8049,7 +9242,7 @@ def _function_155() raises -> Int:
     return replayed
 
 
-def _function_156() raises -> Int:
+def _function_180() raises -> Int:
     """lowbit.unpack"""
     var fid = function_id(String("lowbit.unpack"))
     var replayed = 0
@@ -8071,7 +9264,7 @@ def _function_156() raises -> Int:
     return replayed
 
 
-def _function_157() raises -> Int:
+def _function_181() raises -> Int:
     """lowbit.materialize"""
     var fid = function_id(String("lowbit.materialize"))
     var replayed = 0
@@ -8093,7 +9286,7 @@ def _function_157() raises -> Int:
     return replayed
 
 
-def _function_158() raises -> Int:
+def _function_182() raises -> Int:
     """lowbit.format_of"""
     var fid = function_id(String("lowbit.format_of"))
     var replayed = 0
@@ -8109,7 +9302,7 @@ def _function_158() raises -> Int:
     return replayed
 
 
-def _function_159() raises -> Int:
+def _function_183() raises -> Int:
     """lowbit.is_packed"""
     var fid = function_id(String("lowbit.is_packed"))
     var replayed = 0
@@ -8118,7 +9311,7 @@ def _function_159() raises -> Int:
     return replayed
 
 
-def _function_160() raises -> Int:
+def _function_184() raises -> Int:
     """lowbit.pack_one"""
     var fid = function_id(String("lowbit.pack_one"))
     var replayed = 0
@@ -8174,7 +9367,7 @@ def _function_160() raises -> Int:
     return replayed
 
 
-def _function_161() raises -> Int:
+def _function_185() raises -> Int:
     """lowbit.materialize_one"""
     var fid = function_id(String("lowbit.materialize_one"))
     var replayed = 0
@@ -8183,7 +9376,7 @@ def _function_161() raises -> Int:
     return replayed
 
 
-def _function_162() raises -> Int:
+def _function_186() raises -> Int:
     """lowbit.widen_bf16"""
     var fid = function_id(String("lowbit.widen_bf16"))
     var replayed = 0
@@ -8192,7 +9385,7 @@ def _function_162() raises -> Int:
     return replayed
 
 
-def _function_163() raises -> Int:
+def _function_187() raises -> Int:
     """lowbit.BF16Weight"""
     var fid = function_id(String("lowbit.BF16Weight"))
     var replayed = 0
@@ -8201,7 +9394,7 @@ def _function_163() raises -> Int:
     return replayed
 
 
-def _function_164() raises -> Int:
+def _function_188() raises -> Int:
     """lowbit.Int8Weight"""
     var fid = function_id(String("lowbit.Int8Weight"))
     var replayed = 0
@@ -8210,7 +9403,7 @@ def _function_164() raises -> Int:
     return replayed
 
 
-def _function_165() raises -> Int:
+def _function_189() raises -> Int:
     """manifold.spectral_embedding"""
     var fid = function_id(String("manifold.spectral_embedding"))
     var replayed = 0
@@ -8229,7 +9422,7 @@ def _function_165() raises -> Int:
     return replayed
 
 
-def _function_166() raises -> Int:
+def _function_190() raises -> Int:
     """manifold.diffusion_pseudotime"""
     var fid = function_id(String("manifold.diffusion_pseudotime"))
     var replayed = 0
@@ -8260,7 +9453,7 @@ def _function_166() raises -> Int:
     return replayed
 
 
-def _function_167() raises -> Int:
+def _function_191() raises -> Int:
     """mcrisk.black_scholes"""
     var fid = function_id(String("mcrisk.black_scholes"))
     var replayed = 0
@@ -8416,7 +9609,7 @@ def _function_167() raises -> Int:
     return replayed
 
 
-def _function_168() raises -> Int:
+def _function_192() raises -> Int:
     """mcrisk.black_scholes_merton"""
     var fid = function_id(String("mcrisk.black_scholes_merton"))
     var replayed = 0
@@ -8563,7 +9756,7 @@ def _function_168() raises -> Int:
     return replayed
 
 
-def _function_169() raises -> Int:
+def _function_193() raises -> Int:
     """mcrisk.delta"""
     var fid = function_id(String("mcrisk.delta"))
     var replayed = 0
@@ -8669,7 +9862,7 @@ def _function_169() raises -> Int:
     return replayed
 
 
-def _function_170() raises -> Int:
+def _function_194() raises -> Int:
     """mcrisk.gamma"""
     var fid = function_id(String("mcrisk.gamma"))
     var replayed = 0
@@ -8749,7 +9942,7 @@ def _function_170() raises -> Int:
     return replayed
 
 
-def _function_171() raises -> Int:
+def _function_195() raises -> Int:
     """mcrisk.vega"""
     var fid = function_id(String("mcrisk.vega"))
     var replayed = 0
@@ -8829,7 +10022,7 @@ def _function_171() raises -> Int:
     return replayed
 
 
-def _function_172() raises -> Int:
+def _function_196() raises -> Int:
     """mcrisk.theta"""
     var fid = function_id(String("mcrisk.theta"))
     var replayed = 0
@@ -8909,7 +10102,7 @@ def _function_172() raises -> Int:
     return replayed
 
 
-def _function_173() raises -> Int:
+def _function_197() raises -> Int:
     """mcrisk.rho"""
     var fid = function_id(String("mcrisk.rho"))
     var replayed = 0
@@ -8989,7 +10182,7 @@ def _function_173() raises -> Int:
     return replayed
 
 
-def _function_174() raises -> Int:
+def _function_198() raises -> Int:
     """mcrisk.implied_volatility"""
     var fid = function_id(String("mcrisk.implied_volatility"))
     var replayed = 0
@@ -9097,7 +10290,7 @@ def _function_174() raises -> Int:
     return replayed
 
 
-def _function_175() raises -> Int:
+def _function_199() raises -> Int:
     """mcrisk.simulate_gbm"""
     var fid = function_id(String("mcrisk.simulate_gbm"))
     var replayed = 0
@@ -9184,7 +10377,7 @@ def _function_175() raises -> Int:
     return replayed
 
 
-def _function_176() raises -> Int:
+def _function_200() raises -> Int:
     """mcrisk.simulate_ou"""
     var fid = function_id(String("mcrisk.simulate_ou"))
     var replayed = 0
@@ -9255,7 +10448,7 @@ def _function_176() raises -> Int:
     return replayed
 
 
-def _function_177() raises -> Int:
+def _function_201() raises -> Int:
     """mcrisk.simulate_heston"""
     var fid = function_id(String("mcrisk.simulate_heston"))
     var replayed = 0
@@ -9277,7 +10470,7 @@ def _function_177() raises -> Int:
     return replayed
 
 
-def _function_178() raises -> Int:
+def _function_202() raises -> Int:
     """mcrisk.mc_european"""
     var fid = function_id(String("mcrisk.mc_european"))
     var replayed = 0
@@ -9351,7 +10544,7 @@ def _function_178() raises -> Int:
     return replayed
 
 
-def _function_179() raises -> Int:
+def _function_203() raises -> Int:
     """mcrisk.mc_asian"""
     var fid = function_id(String("mcrisk.mc_asian"))
     var replayed = 0
@@ -9429,7 +10622,7 @@ def _function_179() raises -> Int:
     return replayed
 
 
-def _function_180() raises -> Int:
+def _function_204() raises -> Int:
     """mcrisk.mc_barrier"""
     var fid = function_id(String("mcrisk.mc_barrier"))
     var replayed = 0
@@ -9472,7 +10665,7 @@ def _function_180() raises -> Int:
     return replayed
 
 
-def _function_181() raises -> Int:
+def _function_205() raises -> Int:
     """mcrisk.mc_american"""
     var fid = function_id(String("mcrisk.mc_american"))
     var replayed = 0
@@ -9513,7 +10706,7 @@ def _function_181() raises -> Int:
     return replayed
 
 
-def _function_182() raises -> Int:
+def _function_206() raises -> Int:
     """mcrisk.var_es"""
     var fid = function_id(String("mcrisk.var_es"))
     var replayed = 0
@@ -9581,7 +10774,7 @@ def _function_182() raises -> Int:
     return replayed
 
 
-def _function_183() raises -> Int:
+def _function_207() raises -> Int:
     """mcrisk.value_at_risk"""
     var fid = function_id(String("mcrisk.value_at_risk"))
     var replayed = 0
@@ -9624,7 +10817,7 @@ def _function_183() raises -> Int:
     return replayed
 
 
-def _function_184() raises -> Int:
+def _function_208() raises -> Int:
     """mcrisk.expected_shortfall"""
     var fid = function_id(String("mcrisk.expected_shortfall"))
     var replayed = 0
@@ -9668,7 +10861,7 @@ def _function_184() raises -> Int:
     return replayed
 
 
-def _function_185() raises -> Int:
+def _function_209() raises -> Int:
     """mcrisk.monte_carlo_var"""
     var fid = function_id(String("mcrisk.monte_carlo_var"))
     var replayed = 0
@@ -9708,7 +10901,7 @@ def _function_185() raises -> Int:
     return replayed
 
 
-def _function_186() raises -> Int:
+def _function_210() raises -> Int:
     """mcrisk.stress_test"""
     var fid = function_id(String("mcrisk.stress_test"))
     var replayed = 0
@@ -9757,7 +10950,7 @@ def _function_186() raises -> Int:
     return replayed
 
 
-def _function_187() raises -> Int:
+def _function_211() raises -> Int:
     """medimg.compute_dice"""
     var fid = function_id(String("medimg.compute_dice"))
     var replayed = 0
@@ -9778,7 +10971,7 @@ def _function_187() raises -> Int:
     return replayed
 
 
-def _function_188() raises -> Int:
+def _function_212() raises -> Int:
     """medimg.compute_iou"""
     var fid = function_id(String("medimg.compute_iou"))
     var replayed = 0
@@ -9787,7 +10980,7 @@ def _function_188() raises -> Int:
     return replayed
 
 
-def _function_189() raises -> Int:
+def _function_213() raises -> Int:
     """medimg.get_confusion_matrix"""
     var fid = function_id(String("medimg.get_confusion_matrix"))
     var replayed = 0
@@ -9796,7 +10989,7 @@ def _function_189() raises -> Int:
     return replayed
 
 
-def _function_190() raises -> Int:
+def _function_214() raises -> Int:
     """medimg.compute_confusion_matrix_metric"""
     var fid = function_id(String("medimg.compute_confusion_matrix_metric"))
     var replayed = 0
@@ -9839,7 +11032,7 @@ def _function_190() raises -> Int:
     return replayed
 
 
-def _function_191() raises -> Int:
+def _function_215() raises -> Int:
     """medimg.compute_volume_similarity"""
     var fid = function_id(String("medimg.compute_volume_similarity"))
     var replayed = 0
@@ -9848,7 +11041,7 @@ def _function_191() raises -> Int:
     return replayed
 
 
-def _function_192() raises -> Int:
+def _function_216() raises -> Int:
     """medimg.compute_hausdorff_distance"""
     var fid = function_id(String("medimg.compute_hausdorff_distance"))
     var replayed = 0
@@ -9859,7 +11052,7 @@ def _function_192() raises -> Int:
     return replayed
 
 
-def _function_193() raises -> Int:
+def _function_217() raises -> Int:
     """medimg.compute_average_surface_distance"""
     var fid = function_id(String("medimg.compute_average_surface_distance"))
     var replayed = 0
@@ -9868,7 +11061,7 @@ def _function_193() raises -> Int:
     return replayed
 
 
-def _function_194() raises -> Int:
+def _function_218() raises -> Int:
     """medimg.label"""
     var fid = function_id(String("medimg.label"))
     var replayed = 0
@@ -9927,7 +11120,7 @@ def _function_194() raises -> Int:
     return replayed
 
 
-def _function_195() raises -> Int:
+def _function_219() raises -> Int:
     """medimg.region_sizes"""
     var fid = function_id(String("medimg.region_sizes"))
     var replayed = 0
@@ -9966,7 +11159,7 @@ def _function_195() raises -> Int:
     return replayed
 
 
-def _function_196() raises -> Int:
+def _function_220() raises -> Int:
     """medimg.get_largest_connected_component_mask"""
     var fid = function_id(String("medimg.get_largest_connected_component_mask"))
     var replayed = 0
@@ -10017,7 +11210,7 @@ def _function_196() raises -> Int:
     return replayed
 
 
-def _function_197() raises -> Int:
+def _function_221() raises -> Int:
     """medimg.binary_fill_holes"""
     var fid = function_id(String("medimg.binary_fill_holes"))
     var replayed = 0
@@ -10056,7 +11249,7 @@ def _function_197() raises -> Int:
     return replayed
 
 
-def _function_198() raises -> Int:
+def _function_222() raises -> Int:
     """medimg.binary_erosion"""
     var fid = function_id(String("medimg.binary_erosion"))
     var replayed = 0
@@ -10095,7 +11288,7 @@ def _function_198() raises -> Int:
     return replayed
 
 
-def _function_199() raises -> Int:
+def _function_223() raises -> Int:
     """medimg.binary_dilation"""
     var fid = function_id(String("medimg.binary_dilation"))
     var replayed = 0
@@ -10134,7 +11327,7 @@ def _function_199() raises -> Int:
     return replayed
 
 
-def _function_200() raises -> Int:
+def _function_224() raises -> Int:
     """medimg.binary_opening"""
     var fid = function_id(String("medimg.binary_opening"))
     var replayed = 0
@@ -10173,7 +11366,7 @@ def _function_200() raises -> Int:
     return replayed
 
 
-def _function_201() raises -> Int:
+def _function_225() raises -> Int:
     """medimg.binary_closing"""
     var fid = function_id(String("medimg.binary_closing"))
     var replayed = 0
@@ -10192,7 +11385,7 @@ def _function_201() raises -> Int:
     return replayed
 
 
-def _function_202() raises -> Int:
+def _function_226() raises -> Int:
     """medimg.register_rigid"""
     var fid = function_id(String("medimg.register_rigid"))
     var replayed = 0
@@ -10226,7 +11419,7 @@ def _function_202() raises -> Int:
     return replayed
 
 
-def _function_203() raises -> Int:
+def _function_227() raises -> Int:
     """medimg.register_affine"""
     var fid = function_id(String("medimg.register_affine"))
     var replayed = 0
@@ -10248,7 +11441,7 @@ def _function_203() raises -> Int:
     return replayed
 
 
-def _function_204() raises -> Int:
+def _function_228() raises -> Int:
     """medimg.demons_registration"""
     var fid = function_id(String("medimg.demons_registration"))
     var replayed = 0
@@ -10268,7 +11461,7 @@ def _function_204() raises -> Int:
     return replayed
 
 
-def _function_205() raises -> Int:
+def _function_229() raises -> Int:
     """medimg.affine_transform"""
     var fid = function_id(String("medimg.affine_transform"))
     var replayed = 0
@@ -10357,7 +11550,7 @@ def _function_205() raises -> Int:
     return replayed
 
 
-def _function_206() raises -> Int:
+def _function_230() raises -> Int:
     """medimg.warp"""
     var fid = function_id(String("medimg.warp"))
     var replayed = 0
@@ -10405,7 +11598,7 @@ def _function_206() raises -> Int:
     return replayed
 
 
-def _function_207() raises -> Int:
+def _function_231() raises -> Int:
     """medimg.compose_displacement_fields"""
     var fid = function_id(String("medimg.compose_displacement_fields"))
     var replayed = 0
@@ -10453,7 +11646,7 @@ def _function_207() raises -> Int:
     return replayed
 
 
-def _function_208() raises -> Int:
+def _function_232() raises -> Int:
     """metrics.r2_score"""
     var fid = function_id(String("metrics.r2_score"))
     var replayed = 0
@@ -10553,7 +11746,7 @@ def _function_208() raises -> Int:
     return replayed
 
 
-def _function_209() raises -> Int:
+def _function_233() raises -> Int:
     """metrics.mean_squared_error"""
     var fid = function_id(String("metrics.mean_squared_error"))
     var replayed = 0
@@ -10632,7 +11825,7 @@ def _function_209() raises -> Int:
     return replayed
 
 
-def _function_210() raises -> Int:
+def _function_234() raises -> Int:
     """metrics.mean_absolute_error"""
     var fid = function_id(String("metrics.mean_absolute_error"))
     var replayed = 0
@@ -10712,7 +11905,7 @@ def _function_210() raises -> Int:
     return replayed
 
 
-def _function_211() raises -> Int:
+def _function_235() raises -> Int:
     """metrics.root_mean_squared_error"""
     var fid = function_id(String("metrics.root_mean_squared_error"))
     var replayed = 0
@@ -10760,7 +11953,7 @@ def _function_211() raises -> Int:
     return replayed
 
 
-def _function_212() raises -> Int:
+def _function_236() raises -> Int:
     """metrics.mean_squared_log_error"""
     var fid = function_id(String("metrics.mean_squared_log_error"))
     var replayed = 0
@@ -10808,7 +12001,7 @@ def _function_212() raises -> Int:
     return replayed
 
 
-def _function_213() raises -> Int:
+def _function_237() raises -> Int:
     """metrics.root_mean_squared_log_error"""
     var fid = function_id(String("metrics.root_mean_squared_log_error"))
     var replayed = 0
@@ -10856,7 +12049,7 @@ def _function_213() raises -> Int:
     return replayed
 
 
-def _function_214() raises -> Int:
+def _function_238() raises -> Int:
     """metrics.mean_absolute_percentage_error"""
     var fid = function_id(String("metrics.mean_absolute_percentage_error"))
     var replayed = 0
@@ -10904,7 +12097,7 @@ def _function_214() raises -> Int:
     return replayed
 
 
-def _function_215() raises -> Int:
+def _function_239() raises -> Int:
     """metrics.median_absolute_error"""
     var fid = function_id(String("metrics.median_absolute_error"))
     var replayed = 0
@@ -10952,7 +12145,7 @@ def _function_215() raises -> Int:
     return replayed
 
 
-def _function_216() raises -> Int:
+def _function_240() raises -> Int:
     """metrics.explained_variance_score"""
     var fid = function_id(String("metrics.explained_variance_score"))
     var replayed = 0
@@ -11000,7 +12193,7 @@ def _function_216() raises -> Int:
     return replayed
 
 
-def _function_217() raises -> Int:
+def _function_241() raises -> Int:
     """metrics.max_error"""
     var fid = function_id(String("metrics.max_error"))
     var replayed = 0
@@ -11060,7 +12253,7 @@ def _function_217() raises -> Int:
     return replayed
 
 
-def _function_218() raises -> Int:
+def _function_242() raises -> Int:
     """metrics.mean_poisson_deviance"""
     var fid = function_id(String("metrics.mean_poisson_deviance"))
     var replayed = 0
@@ -11120,7 +12313,7 @@ def _function_218() raises -> Int:
     return replayed
 
 
-def _function_219() raises -> Int:
+def _function_243() raises -> Int:
     """metrics.mean_gamma_deviance"""
     var fid = function_id(String("metrics.mean_gamma_deviance"))
     var replayed = 0
@@ -11168,7 +12361,7 @@ def _function_219() raises -> Int:
     return replayed
 
 
-def _function_220() raises -> Int:
+def _function_244() raises -> Int:
     """metrics.d2_absolute_error_score"""
     var fid = function_id(String("metrics.d2_absolute_error_score"))
     var replayed = 0
@@ -11218,7 +12411,7 @@ def _function_220() raises -> Int:
     return replayed
 
 
-def _function_221() raises -> Int:
+def _function_245() raises -> Int:
     """metrics.mean_pinball_loss"""
     var fid = function_id(String("metrics.mean_pinball_loss"))
     var replayed = 0
@@ -11284,7 +12477,7 @@ def _function_221() raises -> Int:
     return replayed
 
 
-def _function_222() raises -> Int:
+def _function_246() raises -> Int:
     """metrics.mean_tweedie_deviance"""
     var fid = function_id(String("metrics.mean_tweedie_deviance"))
     var replayed = 0
@@ -11350,7 +12543,7 @@ def _function_222() raises -> Int:
     return replayed
 
 
-def _function_223() raises -> Int:
+def _function_247() raises -> Int:
     """metrics.d2_tweedie_score"""
     var fid = function_id(String("metrics.d2_tweedie_score"))
     var replayed = 0
@@ -11402,7 +12595,7 @@ def _function_223() raises -> Int:
     return replayed
 
 
-def _function_224() raises -> Int:
+def _function_248() raises -> Int:
     """metrics.d2_pinball_score"""
     var fid = function_id(String("metrics.d2_pinball_score"))
     var replayed = 0
@@ -11465,7 +12658,7 @@ def _function_224() raises -> Int:
     return replayed
 
 
-def _function_225() raises -> Int:
+def _function_249() raises -> Int:
     """metrics.dcg_score"""
     var fid = function_id(String("metrics.dcg_score"))
     var replayed = 0
@@ -11527,7 +12720,7 @@ def _function_225() raises -> Int:
     return replayed
 
 
-def _function_226() raises -> Int:
+def _function_250() raises -> Int:
     """metrics.ndcg_score"""
     var fid = function_id(String("metrics.ndcg_score"))
     var replayed = 0
@@ -11587,7 +12780,7 @@ def _function_226() raises -> Int:
     return replayed
 
 
-def _function_227() raises -> Int:
+def _function_251() raises -> Int:
     """metrics.coverage_error"""
     var fid = function_id(String("metrics.coverage_error"))
     var replayed = 0
@@ -11635,7 +12828,7 @@ def _function_227() raises -> Int:
     return replayed
 
 
-def _function_228() raises -> Int:
+def _function_252() raises -> Int:
     """metrics.label_ranking_average_precision_score"""
     var fid = function_id(String("metrics.label_ranking_average_precision_score"))
     var replayed = 0
@@ -11683,7 +12876,7 @@ def _function_228() raises -> Int:
     return replayed
 
 
-def _function_229() raises -> Int:
+def _function_253() raises -> Int:
     """metrics.label_ranking_loss"""
     var fid = function_id(String("metrics.label_ranking_loss"))
     var replayed = 0
@@ -11743,7 +12936,7 @@ def _function_229() raises -> Int:
     return replayed
 
 
-def _function_230() raises -> Int:
+def _function_254() raises -> Int:
     """metrics.auc"""
     var fid = function_id(String("metrics.auc"))
     var replayed = 0
@@ -11803,7 +12996,7 @@ def _function_230() raises -> Int:
     return replayed
 
 
-def _function_231() raises -> Int:
+def _function_255() raises -> Int:
     """metrics.roc_curve"""
     var fid = function_id(String("metrics.roc_curve"))
     var replayed = 0
@@ -11879,7 +13072,7 @@ def _function_231() raises -> Int:
     return replayed
 
 
-def _function_232() raises -> Int:
+def _function_256() raises -> Int:
     """metrics.det_curve"""
     var fid = function_id(String("metrics.det_curve"))
     var replayed = 0
@@ -11943,7 +13136,7 @@ def _function_232() raises -> Int:
     return replayed
 
 
-def _function_233() raises -> Int:
+def _function_257() raises -> Int:
     """metrics.log_loss"""
     var fid = function_id(String("metrics.log_loss"))
     var replayed = 0
@@ -12017,7 +13210,7 @@ def _function_233() raises -> Int:
     return replayed
 
 
-def _function_234() raises -> Int:
+def _function_258() raises -> Int:
     """metrics.accuracy_score"""
     var fid = function_id(String("metrics.accuracy_score"))
     var replayed = 0
@@ -12096,7 +13289,7 @@ def _function_234() raises -> Int:
     return replayed
 
 
-def _function_235() raises -> Int:
+def _function_259() raises -> Int:
     """metrics.confusion_matrix"""
     var fid = function_id(String("metrics.confusion_matrix"))
     var replayed = 0
@@ -12159,7 +13352,7 @@ def _function_235() raises -> Int:
     return replayed
 
 
-def _function_236() raises -> Int:
+def _function_260() raises -> Int:
     """metrics.precision_score"""
     var fid = function_id(String("metrics.precision_score"))
     var replayed = 0
@@ -12240,7 +13433,7 @@ def _function_236() raises -> Int:
     return replayed
 
 
-def _function_237() raises -> Int:
+def _function_261() raises -> Int:
     """metrics.recall_score"""
     var fid = function_id(String("metrics.recall_score"))
     var replayed = 0
@@ -12294,7 +13487,7 @@ def _function_237() raises -> Int:
     return replayed
 
 
-def _function_238() raises -> Int:
+def _function_262() raises -> Int:
     """metrics.f1_score"""
     var fid = function_id(String("metrics.f1_score"))
     var replayed = 0
@@ -12365,7 +13558,7 @@ def _function_238() raises -> Int:
     return replayed
 
 
-def _function_239() raises -> Int:
+def _function_263() raises -> Int:
     """metrics.roc_auc_score"""
     var fid = function_id(String("metrics.roc_auc_score"))
     var replayed = 0
@@ -12430,7 +13623,7 @@ def _function_239() raises -> Int:
     return replayed
 
 
-def _function_240() raises -> Int:
+def _function_264() raises -> Int:
     """metrics.precision_recall_curve"""
     var fid = function_id(String("metrics.precision_recall_curve"))
     var replayed = 0
@@ -12482,7 +13675,7 @@ def _function_240() raises -> Int:
     return replayed
 
 
-def _function_241() raises -> Int:
+def _function_265() raises -> Int:
     """metrics.adjusted_rand_score"""
     var fid = function_id(String("metrics.adjusted_rand_score"))
     var replayed = 0
@@ -12530,7 +13723,7 @@ def _function_241() raises -> Int:
     return replayed
 
 
-def _function_242() raises -> Int:
+def _function_266() raises -> Int:
     """metrics.completeness_score"""
     var fid = function_id(String("metrics.completeness_score"))
     var replayed = 0
@@ -12578,7 +13771,7 @@ def _function_242() raises -> Int:
     return replayed
 
 
-def _function_243() raises -> Int:
+def _function_267() raises -> Int:
     """metrics.entropy"""
     var fid = function_id(String("metrics.entropy"))
     var replayed = 0
@@ -12631,7 +13824,7 @@ def _function_243() raises -> Int:
     return replayed
 
 
-def _function_244() raises -> Int:
+def _function_268() raises -> Int:
     """metrics.fowlkes_mallows_score"""
     var fid = function_id(String("metrics.fowlkes_mallows_score"))
     var replayed = 0
@@ -12679,7 +13872,7 @@ def _function_244() raises -> Int:
     return replayed
 
 
-def _function_245() raises -> Int:
+def _function_269() raises -> Int:
     """metrics.homogeneity_completeness_v_measure"""
     var fid = function_id(String("metrics.homogeneity_completeness_v_measure"))
     var replayed = 0
@@ -12731,7 +13924,7 @@ def _function_245() raises -> Int:
     return replayed
 
 
-def _function_246() raises -> Int:
+def _function_270() raises -> Int:
     """metrics.homogeneity_score"""
     var fid = function_id(String("metrics.homogeneity_score"))
     var replayed = 0
@@ -12779,7 +13972,7 @@ def _function_246() raises -> Int:
     return replayed
 
 
-def _function_247() raises -> Int:
+def _function_271() raises -> Int:
     """metrics.kl_divergence"""
     var fid = function_id(String("metrics.kl_divergence"))
     var replayed = 0
@@ -12839,7 +14032,7 @@ def _function_247() raises -> Int:
     return replayed
 
 
-def _function_248() raises -> Int:
+def _function_272() raises -> Int:
     """metrics.mutual_info_score"""
     var fid = function_id(String("metrics.mutual_info_score"))
     var replayed = 0
@@ -12887,7 +14080,7 @@ def _function_248() raises -> Int:
     return replayed
 
 
-def _function_249() raises -> Int:
+def _function_273() raises -> Int:
     """metrics.rand_score"""
     var fid = function_id(String("metrics.rand_score"))
     var replayed = 0
@@ -12935,7 +14128,7 @@ def _function_249() raises -> Int:
     return replayed
 
 
-def _function_250() raises -> Int:
+def _function_274() raises -> Int:
     """metrics.silhouette_samples"""
     var fid = function_id(String("metrics.silhouette_samples"))
     var replayed = 0
@@ -12983,7 +14176,7 @@ def _function_250() raises -> Int:
     return replayed
 
 
-def _function_251() raises -> Int:
+def _function_275() raises -> Int:
     """metrics.silhouette_score"""
     var fid = function_id(String("metrics.silhouette_score"))
     var replayed = 0
@@ -13031,7 +14224,7 @@ def _function_251() raises -> Int:
     return replayed
 
 
-def _function_252() raises -> Int:
+def _function_276() raises -> Int:
     """metrics.trustworthiness"""
     var fid = function_id(String("metrics.trustworthiness"))
     var replayed = 0
@@ -13085,7 +14278,7 @@ def _function_252() raises -> Int:
     return replayed
 
 
-def _function_253() raises -> Int:
+def _function_277() raises -> Int:
     """metrics.v_measure_score"""
     var fid = function_id(String("metrics.v_measure_score"))
     var replayed = 0
@@ -13133,7 +14326,7 @@ def _function_253() raises -> Int:
     return replayed
 
 
-def _function_254() raises -> Int:
+def _function_278() raises -> Int:
     """metrics.balanced_accuracy_score"""
     var fid = function_id(String("metrics.balanced_accuracy_score"))
     var replayed = 0
@@ -13181,7 +14374,7 @@ def _function_254() raises -> Int:
     return replayed
 
 
-def _function_255() raises -> Int:
+def _function_279() raises -> Int:
     """metrics.class_likelihood_ratios"""
     var fid = function_id(String("metrics.class_likelihood_ratios"))
     var replayed = 0
@@ -13231,7 +14424,7 @@ def _function_255() raises -> Int:
     return replayed
 
 
-def _function_256() raises -> Int:
+def _function_280() raises -> Int:
     """metrics.classification_report"""
     var fid = function_id(String("metrics.classification_report"))
     var replayed = 0
@@ -13314,7 +14507,7 @@ def _function_256() raises -> Int:
     return replayed
 
 
-def _function_257() raises -> Int:
+def _function_281() raises -> Int:
     """metrics.cohen_kappa_score"""
     var fid = function_id(String("metrics.cohen_kappa_score"))
     var replayed = 0
@@ -13376,7 +14569,7 @@ def _function_257() raises -> Int:
     return replayed
 
 
-def _function_258() raises -> Int:
+def _function_282() raises -> Int:
     """metrics.fbeta_score"""
     var fid = function_id(String("metrics.fbeta_score"))
     var replayed = 0
@@ -13434,7 +14627,7 @@ def _function_258() raises -> Int:
     return replayed
 
 
-def _function_259() raises -> Int:
+def _function_283() raises -> Int:
     """metrics.hamming_loss"""
     var fid = function_id(String("metrics.hamming_loss"))
     var replayed = 0
@@ -13482,7 +14675,7 @@ def _function_259() raises -> Int:
     return replayed
 
 
-def _function_260() raises -> Int:
+def _function_284() raises -> Int:
     """metrics.jaccard_score"""
     var fid = function_id(String("metrics.jaccard_score"))
     var replayed = 0
@@ -13530,7 +14723,7 @@ def _function_260() raises -> Int:
     return replayed
 
 
-def _function_261() raises -> Int:
+def _function_285() raises -> Int:
     """metrics.matthews_corrcoef"""
     var fid = function_id(String("metrics.matthews_corrcoef"))
     var replayed = 0
@@ -13578,7 +14771,7 @@ def _function_261() raises -> Int:
     return replayed
 
 
-def _function_262() raises -> Int:
+def _function_286() raises -> Int:
     """metrics.multilabel_confusion_matrix"""
     var fid = function_id(String("metrics.multilabel_confusion_matrix"))
     var replayed = 0
@@ -13626,7 +14819,7 @@ def _function_262() raises -> Int:
     return replayed
 
 
-def _function_263() raises -> Int:
+def _function_287() raises -> Int:
     """metrics.precision_recall_fscore_support"""
     var fid = function_id(String("metrics.precision_recall_fscore_support"))
     var replayed = 0
@@ -13684,7 +14877,7 @@ def _function_263() raises -> Int:
     return replayed
 
 
-def _function_264() raises -> Int:
+def _function_288() raises -> Int:
     """metrics.zero_one_loss"""
     var fid = function_id(String("metrics.zero_one_loss"))
     var replayed = 0
@@ -13749,7 +14942,7 @@ def _function_264() raises -> Int:
     return replayed
 
 
-def _function_265() raises -> Int:
+def _function_289() raises -> Int:
     """metrics.average_precision_score"""
     var fid = function_id(String("metrics.average_precision_score"))
     var replayed = 0
@@ -13818,7 +15011,7 @@ def _function_265() raises -> Int:
     return replayed
 
 
-def _function_266() raises -> Int:
+def _function_290() raises -> Int:
     """metrics.top_k_accuracy_score"""
     var fid = function_id(String("metrics.top_k_accuracy_score"))
     var replayed = 0
@@ -13866,7 +15059,7 @@ def _function_266() raises -> Int:
     return replayed
 
 
-def _function_267() raises -> Int:
+def _function_291() raises -> Int:
     """metrics.brier_score_loss"""
     var fid = function_id(String("metrics.brier_score_loss"))
     var replayed = 0
@@ -13914,7 +15107,7 @@ def _function_267() raises -> Int:
     return replayed
 
 
-def _function_268() raises -> Int:
+def _function_292() raises -> Int:
     """metrics.d2_brier_score"""
     var fid = function_id(String("metrics.d2_brier_score"))
     var replayed = 0
@@ -13962,7 +15155,7 @@ def _function_268() raises -> Int:
     return replayed
 
 
-def _function_269() raises -> Int:
+def _function_293() raises -> Int:
     """metrics.d2_log_loss_score"""
     var fid = function_id(String("metrics.d2_log_loss_score"))
     var replayed = 0
@@ -14010,7 +15203,7 @@ def _function_269() raises -> Int:
     return replayed
 
 
-def _function_270() raises -> Int:
+def _function_294() raises -> Int:
     """metrics.hinge_loss"""
     var fid = function_id(String("metrics.hinge_loss"))
     var replayed = 0
@@ -14058,7 +15251,7 @@ def _function_270() raises -> Int:
     return replayed
 
 
-def _function_271() raises -> Int:
+def _function_295() raises -> Int:
     """metrics.adjusted_mutual_info_score"""
     var fid = function_id(String("metrics.adjusted_mutual_info_score"))
     var replayed = 0
@@ -14106,7 +15299,7 @@ def _function_271() raises -> Int:
     return replayed
 
 
-def _function_272() raises -> Int:
+def _function_296() raises -> Int:
     """metrics.calinski_harabasz_score"""
     var fid = function_id(String("metrics.calinski_harabasz_score"))
     var replayed = 0
@@ -14154,7 +15347,7 @@ def _function_272() raises -> Int:
     return replayed
 
 
-def _function_273() raises -> Int:
+def _function_297() raises -> Int:
     """metrics.contingency_matrix"""
     var fid = function_id(String("metrics.contingency_matrix"))
     var replayed = 0
@@ -14202,7 +15395,7 @@ def _function_273() raises -> Int:
     return replayed
 
 
-def _function_274() raises -> Int:
+def _function_298() raises -> Int:
     """metrics.davies_bouldin_score"""
     var fid = function_id(String("metrics.davies_bouldin_score"))
     var replayed = 0
@@ -14250,7 +15443,7 @@ def _function_274() raises -> Int:
     return replayed
 
 
-def _function_275() raises -> Int:
+def _function_299() raises -> Int:
     """metrics.normalized_mutual_info_score"""
     var fid = function_id(String("metrics.normalized_mutual_info_score"))
     var replayed = 0
@@ -14298,7 +15491,7 @@ def _function_275() raises -> Int:
     return replayed
 
 
-def _function_276() raises -> Int:
+def _function_300() raises -> Int:
     """metrics.pair_confusion_matrix"""
     var fid = function_id(String("metrics.pair_confusion_matrix"))
     var replayed = 0
@@ -14346,7 +15539,7 @@ def _function_276() raises -> Int:
     return replayed
 
 
-def _function_277() raises -> Int:
+def _function_301() raises -> Int:
     """model_selection.split_descriptor"""
     var fid = function_id(String("model_selection.split_descriptor"))
     var replayed = 0
@@ -14380,7 +15573,7 @@ def _function_277() raises -> Int:
     return replayed
 
 
-def _function_278() raises -> Int:
+def _function_302() raises -> Int:
     """model_selection.default_folds"""
     var fid = function_id(String("model_selection.default_folds"))
     var replayed = 0
@@ -14451,7 +15644,7 @@ def _function_278() raises -> Int:
     return replayed
 
 
-def _function_279() raises -> Int:
+def _function_303() raises -> Int:
     """model_selection.check_cv"""
     var fid = function_id(String("model_selection.check_cv"))
     var replayed = 0
@@ -14506,7 +15699,7 @@ def _function_279() raises -> Int:
     return replayed
 
 
-def _function_280() raises -> Int:
+def _function_304() raises -> Int:
     """model_selection.train_test_split"""
     var fid = function_id(String("model_selection.train_test_split"))
     var replayed = 0
@@ -14636,7 +15829,7 @@ def _function_280() raises -> Int:
     return replayed
 
 
-def _function_281() raises -> Int:
+def _function_305() raises -> Int:
     """model_selection.get_scorer_names"""
     var fid = function_id(String("model_selection.get_scorer_names"))
     var replayed = 0
@@ -14657,7 +15850,7 @@ def _function_281() raises -> Int:
     return replayed
 
 
-def _function_282() raises -> Int:
+def _function_306() raises -> Int:
     """model_selection.get_scorer"""
     var fid = function_id(String("model_selection.get_scorer"))
     var replayed = 0
@@ -14686,7 +15879,125 @@ def _function_282() raises -> Int:
     return replayed
 
 
-def _function_283() raises -> Int:
+def _function_307() raises -> Int:
+    """model_selection.cross_validate"""
+    var fid = function_id(String("model_selection.cross_validate"))
+    var replayed = 0
+    print("function conformance: model_selection.cross_validate takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: cross_validate() missing 1 required positional argument: 'estimator'"), String("model_selection.cross_validate case 0 (Python: cross_validate(X=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_308() raises -> Int:
+    """model_selection.cross_val_predict"""
+    var fid = function_id(String("model_selection.cross_val_predict"))
+    var replayed = 0
+    print("function conformance: model_selection.cross_val_predict takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: cross_val_predict() missing 1 required positional argument: 'estimator'"), String("model_selection.cross_val_predict case 0 (Python: cross_val_predict(X=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_309() raises -> Int:
+    """model_selection.validation_curve"""
+    var fid = function_id(String("model_selection.validation_curve"))
+    var replayed = 0
+    print("function conformance: model_selection.validation_curve takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("param_name"))
+    values_c0.append(named_text(String("alpha")))
+    keys_c0.append(String("param_range"))
+    values_c0.append(named_numbers(_numbers([0.1, 1.0])))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    var a_c0_1: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: validation_curve() missing 1 required positional argument: 'estimator'"), String("model_selection.validation_curve case 0 (Python: validation_curve(X=..., y=..., param_name=..., param_range=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_310() raises -> Int:
+    """model_selection.learning_curve"""
+    var fid = function_id(String("model_selection.learning_curve"))
+    var replayed = 0
+    print("function conformance: model_selection.learning_curve takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    var a_c0_1: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: learning_curve() missing 1 required positional argument: 'estimator'"), String("model_selection.learning_curve case 0 (Python: learning_curve(X=..., y=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_311() raises -> Int:
+    """model_selection.permutation_test_score"""
+    var fid = function_id(String("model_selection.permutation_test_score"))
+    var replayed = 0
+    print("function conformance: model_selection.permutation_test_score takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    var a_c0_1: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: permutation_test_score() missing 1 required positional argument: 'estimator'"), String("model_selection.permutation_test_score case 0 (Python: permutation_test_score(X=..., y=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_312() raises -> Int:
+    """cross_val_score"""
+    var fid = function_id(String("cross_val_score"))
+    var replayed = 0
+    print("function conformance: cross_val_score takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 1))
+    var a_c0_1: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: cross_val_score() missing 1 required positional argument: 'estimator'"), String("cross_val_score case 0 (Python: cross_val_score(X=..., y=...) without its estimator)"))
+    replayed += 1
+    return replayed
+
+
+def _function_313() raises -> Int:
     """neuralops.gcn_conv"""
     var fid = function_id(String("neuralops.gcn_conv"))
     var replayed = 0
@@ -14749,7 +16060,7 @@ def _function_283() raises -> Int:
     return replayed
 
 
-def _function_284() raises -> Int:
+def _function_314() raises -> Int:
     """neuralops.gcn_conv_backward"""
     var fid = function_id(String("neuralops.gcn_conv_backward"))
     var replayed = 0
@@ -14843,7 +16154,7 @@ def _function_284() raises -> Int:
     return replayed
 
 
-def _function_285() raises -> Int:
+def _function_315() raises -> Int:
     """neuralops.sage_conv"""
     var fid = function_id(String("neuralops.sage_conv"))
     var replayed = 0
@@ -14909,7 +16220,7 @@ def _function_285() raises -> Int:
     return replayed
 
 
-def _function_286() raises -> Int:
+def _function_316() raises -> Int:
     """neuralops.sage_conv_backward"""
     var fid = function_id(String("neuralops.sage_conv_backward"))
     var replayed = 0
@@ -14938,7 +16249,7 @@ def _function_286() raises -> Int:
     return replayed
 
 
-def _function_287() raises -> Int:
+def _function_317() raises -> Int:
     """neuralops.gat_conv"""
     var fid = function_id(String("neuralops.gat_conv"))
     var replayed = 0
@@ -14969,7 +16280,7 @@ def _function_287() raises -> Int:
     return replayed
 
 
-def _function_288() raises -> Int:
+def _function_318() raises -> Int:
     """neuralops.gat_conv_backward"""
     var fid = function_id(String("neuralops.gat_conv_backward"))
     var replayed = 0
@@ -15003,7 +16314,7 @@ def _function_288() raises -> Int:
     return replayed
 
 
-def _function_289() raises -> Int:
+def _function_319() raises -> Int:
     """neuralops.gin_conv"""
     var fid = function_id(String("neuralops.gin_conv"))
     var replayed = 0
@@ -15087,7 +16398,7 @@ def _function_289() raises -> Int:
     return replayed
 
 
-def _function_290() raises -> Int:
+def _function_320() raises -> Int:
     """neuralops.gin_conv_backward"""
     var fid = function_id(String("neuralops.gin_conv_backward"))
     var replayed = 0
@@ -15119,7 +16430,7 @@ def _function_290() raises -> Int:
     return replayed
 
 
-def _function_291() raises -> Int:
+def _function_321() raises -> Int:
     """neuralops.mpnn"""
     var fid = function_id(String("neuralops.mpnn"))
     var replayed = 0
@@ -15226,7 +16537,7 @@ def _function_291() raises -> Int:
     return replayed
 
 
-def _function_292() raises -> Int:
+def _function_322() raises -> Int:
     """neuralops.mpnn_backward"""
     var fid = function_id(String("neuralops.mpnn_backward"))
     var replayed = 0
@@ -15249,7 +16560,7 @@ def _function_292() raises -> Int:
     return replayed
 
 
-def _function_293() raises -> Int:
+def _function_323() raises -> Int:
     """neuralops.spectral_conv1d"""
     var fid = function_id(String("neuralops.spectral_conv1d"))
     var replayed = 0
@@ -15258,7 +16569,7 @@ def _function_293() raises -> Int:
     return replayed
 
 
-def _function_294() raises -> Int:
+def _function_324() raises -> Int:
     """neuralops.spectral_conv1d_backward"""
     var fid = function_id(String("neuralops.spectral_conv1d_backward"))
     var replayed = 0
@@ -15267,7 +16578,7 @@ def _function_294() raises -> Int:
     return replayed
 
 
-def _function_295() raises -> Int:
+def _function_325() raises -> Int:
     """neuralops.spectral_conv2d"""
     var fid = function_id(String("neuralops.spectral_conv2d"))
     var replayed = 0
@@ -15287,7 +16598,7 @@ def _function_295() raises -> Int:
     return replayed
 
 
-def _function_296() raises -> Int:
+def _function_326() raises -> Int:
     """neuralops.spectral_conv2d_backward"""
     var fid = function_id(String("neuralops.spectral_conv2d_backward"))
     var replayed = 0
@@ -15310,7 +16621,7 @@ def _function_296() raises -> Int:
     return replayed
 
 
-def _function_297() raises -> Int:
+def _function_327() raises -> Int:
     """neuralops.deeponet"""
     var fid = function_id(String("neuralops.deeponet"))
     var replayed = 0
@@ -15448,7 +16759,7 @@ def _function_297() raises -> Int:
     return replayed
 
 
-def _function_298() raises -> Int:
+def _function_328() raises -> Int:
     """neuralops.deeponet_backward"""
     var fid = function_id(String("neuralops.deeponet_backward"))
     var replayed = 0
@@ -15549,7 +16860,1151 @@ def _function_298() raises -> Int:
     return replayed
 
 
-def _function_299() raises -> Int:
+def _function_329() raises -> Int:
+    """import_model"""
+    var fid = function_id(String("import_model"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: import_model() got an unexpected keyword argument 'bogus'"), String("import_model unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("source"))
+    values_st.append(named_none())
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: expected str, bytes or os.PathLike object, not NoneType"), String("import_model stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("source"))
+    values_c0.append(named_text(String("mojolearn_conformance_no_such_model.onnx")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_model.onnx'"), String("import_model case 0 (a missing file: bindings/autograd_import_metadata_pyapi_door.mojo:265 (FileNotFoundError, errno 2))"))
+    replayed += 1
+    return replayed
+
+
+def _function_330() raises -> Int:
+    """importers.supported_ops"""
+    var fid = function_id(String("importers.supported_ops"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: supported_ops() got an unexpected keyword argument 'bogus'"), String("importers.supported_ops unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [92.0]
+    _expect(out_c0, String("count"), want_c0_0, 0.0, String("importers.supported_ops case 0 (core/schema/imports/onnx_ops.json: its 92 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed), the pairs Python's supported_ops() returns)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("importers.supported_ops case 0 (core/schema/imports/onnx_ops.json: its 92 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed), the pairs Python's supported_ops() returns)"))
+    replayed += 1
+    return replayed
+
+
+def _function_331() raises -> Int:
+    """importers.onnx.read"""
+    var fid = function_id(String("importers.onnx.read"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: read() got an unexpected keyword argument 'bogus'"), String("importers.onnx.read unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("path"))
+    values_st.append(named_none())
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: expected str, bytes or os.PathLike object, not NoneType"), String("importers.onnx.read stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("path"))
+    values_c0.append(named_text(String("mojolearn_conformance_no_such_model.onnx")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_model.onnx'"), String("importers.onnx.read case 0 (a missing file: the reader's status 2 (bindings/autograd_reader_frontend_pyapi_door.mojo `_header` -> `_status`))"))
+    replayed += 1
+    return replayed
+
+
+def _function_332() raises -> Int:
+    """ops.gradcheck"""
+    var fid = function_id(String("ops.gradcheck"))
+    var replayed = 0
+    print("function conformance: ops.gradcheck takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    print("function conformance: ops.gradcheck owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_333() raises -> Int:
+    """ops.BatchSource.seal"""
+    var fid = function_id(String("ops.BatchSource.seal"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: BatchSource.seal() got an unexpected keyword argument 'bogus'"), String("ops.BatchSource.seal unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("path"))
+    values_st.append(named_none())
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: expected str, bytes or os.PathLike object, not NoneType"), String("ops.BatchSource.seal stated refusal"))
+    print("function conformance: ops.BatchSource.seal owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_334() raises -> Int:
+    """training.linear_forward"""
+    var fid = function_id(String("training.linear_forward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, 2.0]
+    akeys_kw.append(String("a"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: linear_forward() got an unexpected keyword argument 'bogus'"), String("training.linear_forward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float32] = [1.0, 2.0]
+    akeys_st.append(String("a"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 2))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("training.linear_forward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("a"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var a_c0_1: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [3.0, 2.0]
+    _expect(out_c0, String("y"), want_c0_0, 0.0, String("training.linear_forward case 0 (a @ weight.T: a [[1, 2]], weight [[1, 1], [2, 0]]: y [[3, 2]] (small integers: every fold is exact))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.linear_forward case 0 (a @ weight.T: a [[1, 2]], weight [[1, 1], [2, 0]]: y [[3, 2]] (small integers: every fold is exact))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [1.0, 2.0]
+    akeys_c1.append(String("a"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 1, 2))
+    var a_c1_1: List[Float32] = [1.0, 1.0, 1.0]
+    akeys_c1.append(String("weight"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 1, 3))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn.linear_forward: a has K=2, weight has K=3"), String("training.linear_forward case 1 (training/training_linear_run.mojo linear_dimensions (a's K differs from weight's))"))
+    replayed += 1
+    return replayed
+
+
+def _function_335() raises -> Int:
+    """training.linear_backward"""
+    var fid = function_id(String("training.linear_backward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, 1.0]
+    akeys_kw.append(String("dc"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Float32] = [1.0, 2.0]
+    akeys_kw.append(String("a"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 1, 2))
+    var a_kw_2: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_2^, 2, 2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: linear_backward() got an unexpected keyword argument 'bogus'"), String("training.linear_backward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 1.0]
+    akeys_st.append(String("dc"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Float32] = [1.0, 2.0]
+    akeys_st.append(String("a"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 1, 2))
+    var a_st_2: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_2^, 2, 2))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.linear_backward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 1.0]
+    akeys_c0.append(String("dc"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var a_c0_1: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("a"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 1, 2))
+    var a_c0_2: List[Float32] = [1.0, 1.0, 2.0, 0.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_2^, 2, 2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [3.0, 1.0]
+    _expect(out_c0, String("da"), want_c0_0, 0.0, String("training.linear_backward case 0 (da = dc @ weight, dweight = dc.T @ a: dc [[1, 1]], a [[1, 2]], weight [[1, 1], [2, 0]]: da [[3, 1]], dweight [[1, 2], [1, 2]])"))
+    var want_c0_1: List[Float64] = [1.0, 2.0, 1.0, 2.0]
+    _expect(out_c0, String("dweight"), want_c0_1, 0.0, String("training.linear_backward case 0 (da = dc @ weight, dweight = dc.T @ a: dc [[1, 1]], a [[1, 2]], weight [[1, 1], [2, 0]]: da [[3, 1]], dweight [[1, 2], [1, 2]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.linear_backward case 0 (da = dc @ weight, dweight = dc.T @ a: dc [[1, 1]], a [[1, 2]], weight [[1, 1], [2, 0]]: da [[3, 1]], dweight [[1, 2], [1, 2]])"))
+    replayed += 1
+    return replayed
+
+
+def _function_336() raises -> Int:
+    """training.rms_norm_forward"""
+    var fid = function_id(String("training.rms_norm_forward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("eps"))
+    values_kw.append(named_float(0.0))
+    var a_kw_0: List[Float32] = [1.0, 1.0]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Float32] = [2.0, 3.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: rms_norm_forward() got an unexpected keyword argument 'bogus'"), String("training.rms_norm_forward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("eps"))
+    values_st.append(named_float(0.0))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 1.0]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Float32] = [2.0, 3.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.rms_norm_forward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("eps"))
+    values_c0.append(named_float(0.0))
+    var a_c0_0: List[Float32] = [1.0, 1.0]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var a_c0_1: List[Float32] = [2.0, 3.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [2.0, 3.0]
+    _expect(out_c0, String("y"), want_c0_0, 1e-06, String("training.rms_norm_forward case 0 (weight * x / sqrt(mean(x**2) + eps) with x [[1, 1]] (mean square 1), eps 0, weight [2, 3]: y [[2, 3]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.rms_norm_forward case 0 (weight * x / sqrt(mean(x**2) + eps) with x [[1, 1]] (mean square 1), eps 0, weight [2, 3]: y [[2, 3]])"))
+    replayed += 1
+    return replayed
+
+
+def _function_337() raises -> Int:
+    """training.rms_norm_backward"""
+    var fid = function_id(String("training.rms_norm_backward"))
+    var replayed = 0
+    print("function conformance: training.rms_norm_backward takes 3 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("eps"))
+    values_c0.append(named_float(0.0))
+    var a_c0_0: List[Float32] = [1.0, 1.0, 1.0]
+    akeys_c0.append(String("dy"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 3))
+    var a_c0_1: List[Float32] = [1.0, 1.0]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 1, 2))
+    var a_c0_2: List[Float32] = [1.0, 1.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_2^, 2, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: mojolearn.rms_norm_backward: dy and x shapes differ"), String("training.rms_norm_backward case 0 (bindings/training_rms_native_unpack.mojo:63 (dy and x of different shapes))"))
+    replayed += 1
+    return replayed
+
+
+def _function_338() raises -> Int:
+    """training.embedding_forward"""
+    var fid = function_id(String("training.embedding_forward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 3, 2))
+    var a_kw_1: List[Int32] = [2, 0]
+    akeys_kw.append(String("ids"))
+    arrays_kw.append(FunctionArray.i32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: embedding_forward() got an unexpected keyword argument 'bogus'"), String("training.embedding_forward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 3, 2))
+    var a_st_1: List[Int32] = [2, 0]
+    akeys_st.append(String("ids"))
+    arrays_st.append(FunctionArray.i32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.embedding_forward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 3, 2))
+    var a_c0_1: List[Int32] = [2, 0]
+    akeys_c0.append(String("ids"))
+    arrays_c0.append(FunctionArray.i32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [5.0, 6.0, 1.0, 2.0]
+    _expect(out_c0, String("y"), want_c0_0, 0.0, String("training.embedding_forward case 0 (weight[ids]: weight [[1, 2], [3, 4], [5, 6]], ids [2, 0]: [[5, 6], [1, 2]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.embedding_forward case 0 (weight[ids]: weight [[1, 2], [3, 4], [5, 6]], ids [2, 0]: [[5, 6], [1, 2]])"))
+    replayed += 1
+    return replayed
+
+
+def _function_339() raises -> Int:
+    """training.embedding_backward"""
+    var fid = function_id(String("training.embedding_backward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("vocab"))
+    values_kw.append(named_int(3))
+    var a_kw_0: List[Float32] = [1.0, 1.0, 2.0, 2.0]
+    akeys_kw.append(String("dy"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 2))
+    var a_kw_1: List[Int32] = [1, 1]
+    akeys_kw.append(String("ids"))
+    arrays_kw.append(FunctionArray.i32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: embedding_backward() got an unexpected keyword argument 'bogus'"), String("training.embedding_backward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("vocab"))
+    values_st.append(named_int(3))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 1.0, 2.0, 2.0]
+    akeys_st.append(String("dy"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 2))
+    var a_st_1: List[Int32] = [1, 1]
+    akeys_st.append(String("ids"))
+    arrays_st.append(FunctionArray.i32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.embedding_backward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("vocab"))
+    values_c0.append(named_int(3))
+    var a_c0_0: List[Float32] = [1.0, 1.0, 2.0, 2.0]
+    akeys_c0.append(String("dy"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 2))
+    var a_c0_1: List[Int32] = [1, 1]
+    akeys_c0.append(String("ids"))
+    arrays_c0.append(FunctionArray.i32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 0.0, 3.0, 3.0, 0.0, 0.0]
+    _expect(out_c0, String("dweight"), want_c0_0, 0.0, String("training.embedding_backward case 0 (rows of equal ids summed: dy [[1, 1], [2, 2]], ids [1, 1], vocab 3: [[0, 0], [3, 3], [0, 0]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.embedding_backward case 0 (rows of equal ids summed: dy [[1, 1], [2, 2]], ids [1, 1], vocab 3: [[0, 0], [3, 3], [0, 0]])"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("vocab"))
+    values_c1.append(named_int(3))
+    var a_c1_0: List[Float32] = [1.0, 1.0, 2.0, 2.0]
+    akeys_c1.append(String("dy"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 2))
+    var a_c1_1: List[Int32] = [1, 1, 0]
+    akeys_c1.append(String("ids"))
+    arrays_c1.append(FunctionArray.i32(a_c1_1^, 3, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn.embedding_backward: ids and dy row counts differ"), String("training.embedding_backward case 1 (bindings/training_embedding_native_door.mojo:458 (ids and dy row counts differ))"))
+    replayed += 1
+    return replayed
+
+
+def _function_340() raises -> Int:
+    """training.accumulation_is_aligned"""
+    var fid = function_id(String("training.accumulation_is_aligned"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("tokens"))
+    values_kw.append(named_int(3))
+    keys_kw.append(String("accumulation_steps"))
+    values_kw.append(named_int(2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: accumulation_is_aligned() got an unexpected keyword argument 'bogus'"), String("training.accumulation_is_aligned unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("accumulation_steps"))
+    values_st.append(named_int(2))
+    keys_st.append(String("tokens"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: invalid literal for int() with base 10: 'bogus'"), String("training.accumulation_is_aligned stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("tokens"))
+    values_c0.append(named_int(3))
+    keys_c0.append(String("accumulation_steps"))
+    values_c0.append(named_int(2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0]
+    _expect(out_c0, String("aligned"), want_c0_0, 0.0, String("training.accumulation_is_aligned case 0 (training/checks/optimizer_contract.mojo:183 microbatch_split_is_identical: 3 tokens do not split into 2 microbatches: False)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.accumulation_is_aligned case 0 (training/checks/optimizer_contract.mojo:183 microbatch_split_is_identical: 3 tokens do not split into 2 microbatches: False)"))
+    replayed += 1
+    return replayed
+
+
+def _function_341() raises -> Int:
+    """training.accumulate_grads"""
+    var fid = function_id(String("training.accumulate_grads"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("tokens"))
+    values_kw.append(named_none())
+    var a_kw_0: List[Float32] = [1.0, 2.0]
+    akeys_kw.append(String("microbatch_grads.0"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 0))
+    var a_kw_1: List[Float32] = [3.0, 4.0]
+    akeys_kw.append(String("microbatch_grads.1"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: accumulate_grads() got an unexpected keyword argument 'bogus'"), String("training.accumulate_grads unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("tokens"))
+    values_st.append(named_none())
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 2.0]
+    akeys_st.append(String("microbatch_grads.0"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 0))
+    var a_st_1: List[Float32] = [3.0, 4.0]
+    akeys_st.append(String("microbatch_grads.1"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.accumulate_grads stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("tokens"))
+    values_c0.append(named_none())
+    var a_c0_0: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("microbatch_grads.0"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    var a_c0_1: List[Float32] = [3.0, 4.0]
+    akeys_c0.append(String("microbatch_grads.1"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [4.0, 6.0]
+    _expect(out_c0, String("combined"), want_c0_0, 0.0, String("training.accumulate_grads case 0 (the clause 9.2 tree of two leaves ftz(ftz(x) + ftz(y)): microbatches [1, 2] and [3, 4], tokens None: combined [4, 6])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.accumulate_grads case 0 (the clause 9.2 tree of two leaves ftz(ftz(x) + ftz(y)): microbatches [1, 2] and [3, 4], tokens None: combined [4, 6])"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("tokens"))
+    values_c1.append(named_int(0))
+    var a_c1_0: List[Float32] = [1.0, 2.0]
+    akeys_c1.append(String("microbatch_grads.0"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    var a_c1_1: List[Float32] = [3.0, 4.0]
+    akeys_c1.append(String("microbatch_grads.1"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 2, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn.accumulate_grads: tokens must be >= 1"), String("training.accumulate_grads case 1 (bindings/optimizer_public_door.mojo:1182 door_accumulate_tokens (tokens below 1))"))
+    replayed += 1
+    return replayed
+
+
+def _function_342() raises -> Int:
+    """training.chunked_lm_head_loss"""
+    var fid = function_id(String("training.chunked_lm_head_loss"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [0.0, 0.0]
+    akeys_kw.append(String("hidden"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 2))
+    var a_kw_2: List[Int32] = [0]
+    akeys_kw.append(String("targets"))
+    arrays_kw.append(FunctionArray.i32(a_kw_2^, 1, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: chunked_lm_head_loss() got an unexpected keyword argument 'bogus'"), String("training.chunked_lm_head_loss unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [0.0, 0.0]
+    akeys_st.append(String("hidden"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 2))
+    var a_st_2: List[Int32] = [0]
+    akeys_st.append(String("targets"))
+    arrays_st.append(FunctionArray.i32(a_st_2^, 1, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.chunked_lm_head_loss stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 0.0]
+    akeys_c0.append(String("hidden"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var a_c0_1: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    akeys_c0.append(String("weight"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 2))
+    var a_c0_2: List[Int32] = [0]
+    akeys_c0.append(String("targets"))
+    arrays_c0.append(FunctionArray.i32(a_c0_2^, 1, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.6931471805599453]
+    _expect(out_c0, String("loss"), want_c0_0, 1e-06, String("training.chunked_lm_head_loss case 0 (the mean cross-entropy of hidden [[0, 0]] @ weight.T (weight the 2 x 2 identity: logits [0, 0]) for target 0: log 2)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.chunked_lm_head_loss case 0 (the mean cross-entropy of hidden [[0, 0]] @ weight.T (weight the 2 x 2 identity: logits [0, 0]) for target 0: log 2)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [0.0, 0.0]
+    akeys_c1.append(String("hidden"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 1, 2))
+    var a_c1_1: List[Float32] = [1.0, 0.0]
+    akeys_c1.append(String("weight"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 1, 2))
+    var a_c1_2: List[Int32] = [0]
+    akeys_c1.append(String("targets"))
+    arrays_c1.append(FunctionArray.i32(a_c1_2^, 1, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn.training.chunked_lm_head_loss: vocab must be at least 2, got 1"), String("training.chunked_lm_head_loss case 1 (bindings/training_extra_native_door.mojo:313 (vocab below 2))"))
+    replayed += 1
+    return replayed
+
+
+def _function_343() raises -> Int:
+    """training.mlp_inference_sessions"""
+    var fid = function_id(String("training.mlp_inference_sessions"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0]
+    akeys_kw.append(String("inputs"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 1))
+    var a_kw_1: List[Float32] = [1.0]
+    akeys_kw.append(String("weight1"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 1, 1))
+    var a_kw_2: List[Float32] = [0.0]
+    akeys_kw.append(String("bias1"))
+    arrays_kw.append(FunctionArray.f32(a_kw_2^, 1, 0))
+    var a_kw_3: List[Float32] = [2.0]
+    akeys_kw.append(String("weight2"))
+    arrays_kw.append(FunctionArray.f32(a_kw_3^, 1, 1))
+    var a_kw_4: List[Float32] = [1.0]
+    akeys_kw.append(String("bias2"))
+    arrays_kw.append(FunctionArray.f32(a_kw_4^, 1, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: mlp_inference_sessions() got an unexpected keyword argument 'bogus'"), String("training.mlp_inference_sessions unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0]
+    akeys_st.append(String("inputs"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 1))
+    var a_st_1: List[Float32] = [1.0]
+    akeys_st.append(String("weight1"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 1, 1))
+    var a_st_2: List[Float32] = [0.0]
+    akeys_st.append(String("bias1"))
+    arrays_st.append(FunctionArray.f32(a_st_2^, 1, 0))
+    var a_st_3: List[Float32] = [2.0]
+    akeys_st.append(String("weight2"))
+    arrays_st.append(FunctionArray.f32(a_st_3^, 1, 1))
+    var a_st_4: List[Float32] = [1.0]
+    akeys_st.append(String("bias2"))
+    arrays_st.append(FunctionArray.f32(a_st_4^, 1, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.mlp_inference_sessions stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0]
+    akeys_c0.append(String("inputs"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 1))
+    var a_c0_1: List[Float32] = [1.0]
+    akeys_c0.append(String("weight1"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 1, 1))
+    var a_c0_2: List[Float32] = [0.0]
+    akeys_c0.append(String("bias1"))
+    arrays_c0.append(FunctionArray.f32(a_c0_2^, 1, 0))
+    var a_c0_3: List[Float32] = [2.0]
+    akeys_c0.append(String("weight2"))
+    arrays_c0.append(FunctionArray.f32(a_c0_3^, 1, 1))
+    var a_c0_4: List[Float32] = [1.0]
+    akeys_c0.append(String("bias2"))
+    arrays_c0.append(FunctionArray.f32(a_c0_4^, 1, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [3.0]
+    _expect(out_c0, String("logits"), want_c0_0, 0.0, String("training.mlp_inference_sessions case 0 (relu(x @ weight1.T + bias1) @ weight2.T + bias2 with one session [[1]], weight1 [[1]], bias1 [0], weight2 [[2]], bias2 [1]: [[3]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.mlp_inference_sessions case 0 (relu(x @ weight1.T + bias1) @ weight2.T + bias2 with one session [[1]], weight1 [[1]], bias1 [0], weight2 [[2]], bias2 [1]: [[3]])"))
+    replayed += 1
+    return replayed
+
+
+def _function_344() raises -> Int:
+    """training.residual_dropout"""
+    var fid = function_id(String("training.residual_dropout"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("p"))
+    values_kw.append(named_float(0.0))
+    var a_kw_0: List[Float32] = [1.0, 2.0]
+    akeys_kw.append(String("values"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 0))
+    var a_kw_1: List[Float32] = [10.0, 20.0]
+    akeys_kw.append(String("residual"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: residual_dropout() got an unexpected keyword argument 'bogus'"), String("training.residual_dropout unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("p"))
+    values_st.append(named_float(0.0))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 2.0]
+    akeys_st.append(String("values"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 0))
+    var a_st_1: List[Float32] = [10.0, 20.0]
+    akeys_st.append(String("residual"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.residual_dropout stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("p"))
+    values_c0.append(named_float(0.0))
+    var a_c0_0: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("values"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    var a_c0_1: List[Float32] = [10.0, 20.0]
+    akeys_c0.append(String("residual"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [11.0, 22.0]
+    _expect(out_c0, String("y"), want_c0_0, 0.0, String("training.residual_dropout case 0 (p = 0 keeps every element at scale 1: residual + values = [10, 20] + [1, 2] = [11, 22])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.residual_dropout case 0 (p = 0 keeps every element at scale 1: residual + values = [10, 20] + [1, 2] = [11, 22])"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float32] = [1.0, 2.0]
+    akeys_c1.append(String("values"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    var a_c1_1: List[Float32] = [10.0, 20.0, 30.0]
+    akeys_c1.append(String("residual"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 3, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: values and residual must have identical shapes"), String("training.residual_dropout case 1 (bindings/training_extra_native_door.mojo:216-219 (values and residual of different shapes))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("p"))
+    values_c2.append(named_float(0.0))
+    keys_c2.append(String("seed"))
+    values_c2.append(named_text(String("9223372036854775808")))
+    var a_c2_0: List[Float32] = [1.0, 2.0]
+    akeys_c2.append(String("values"))
+    arrays_c2.append(FunctionArray.f32(a_c2_0^, 2, 0))
+    var a_c2_1: List[Float32] = [10.0, 20.0]
+    akeys_c2.append(String("residual"))
+    arrays_c2.append(FunctionArray.f32(a_c2_1^, 2, 0))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [11.0, 22.0]
+    _expect(out_c2, String("y"), want_c2_0, 0.0, String("training.residual_dropout case 2 (p = 0 at seed 2**63 (the decimal-text form): residual + values = [10, 20] + [1, 2] = [11, 22])"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("training.residual_dropout case 2 (p = 0 at seed 2**63 (the decimal-text form): residual + values = [10, 20] + [1, 2] = [11, 22])"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("p"))
+    values_c3.append(named_float(0.0))
+    keys_c3.append(String("seed"))
+    values_c3.append(named_text(String("18446744073709551616")))
+    var a_c3_0: List[Float32] = [1.0, 2.0]
+    akeys_c3.append(String("values"))
+    arrays_c3.append(FunctionArray.f32(a_c3_0^, 2, 0))
+    var a_c3_1: List[Float32] = [10.0, 20.0]
+    akeys_c3.append(String("residual"))
+    arrays_c3.append(FunctionArray.f32(a_c3_1^, 2, 0))
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("ValueError: seed is outside its unsigned integer range"), String("training.residual_dropout case 3 (seed 2**64 is outside [0, 2**64): bindings/training_extra_native_door.mojo `_rd_params`' words)"))
+    replayed += 1
+    return replayed
+
+
+def _function_345() raises -> Int:
+    """training.residual_dropout_backward"""
+    var fid = function_id(String("training.residual_dropout_backward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("p"))
+    values_kw.append(named_float(0.0))
+    var a_kw_0: List[Float32] = [1.0, 2.0]
+    akeys_kw.append(String("gradient"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: residual_dropout_backward() got an unexpected keyword argument 'bogus'"), String("training.residual_dropout_backward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("p"))
+    values_st.append(named_float(0.0))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 2.0]
+    akeys_st.append(String("gradient"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("training.residual_dropout_backward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("p"))
+    values_c0.append(named_float(0.0))
+    var a_c0_0: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("gradient"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [1.0, 2.0]
+    _expect(out_c0, String("d_values"), want_c0_0, 0.0, String("training.residual_dropout_backward case 0 (p = 0: d_values is the gradient at scale 1, d_residual the gradient's words: [1, 2] each)"))
+    var want_c0_1: List[Float64] = [1.0, 2.0]
+    _expect(out_c0, String("d_residual"), want_c0_1, 0.0, String("training.residual_dropout_backward case 0 (p = 0: d_values is the gradient at scale 1, d_residual the gradient's words: [1, 2] each)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("training.residual_dropout_backward case 0 (p = 0: d_values is the gradient at scale 1, d_residual the gradient's words: [1, 2] each)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("p"))
+    values_c1.append(named_float(0.0))
+    keys_c1.append(String("seed"))
+    values_c1.append(named_text(String("18446744073709551615")))
+    var a_c1_0: List[Float32] = [3.0, 4.0]
+    akeys_c1.append(String("gradient"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [3.0, 4.0]
+    _expect(out_c1, String("d_values"), want_c1_0, 0.0, String("training.residual_dropout_backward case 1 (p = 0 at seed 2**64 - 1: d_values = gradient, d_residual = gradient)"))
+    var want_c1_1: List[Float64] = [3.0, 4.0]
+    _expect(out_c1, String("d_residual"), want_c1_1, 0.0, String("training.residual_dropout_backward case 1 (p = 0 at seed 2**64 - 1: d_values = gradient, d_residual = gradient)"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("training.residual_dropout_backward case 1 (p = 0 at seed 2**64 - 1: d_values = gradient, d_residual = gradient)"))
+    replayed += 1
+    return replayed
+
+
+def _function_346() raises -> Int:
+    """training.numeric_mode_used"""
+    var fid = function_id(String("training.numeric_mode_used"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: numeric_mode_used() got an unexpected keyword argument 'bogus'"), String("training.numeric_mode_used unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("numeric_mode"))
+    values_st.append(named_bool(True))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: numeric_mode must be fast, identical or None"), String("training.numeric_mode_used stated refusal"))
+    print("function conformance: training.numeric_mode_used owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_347() raises -> Int:
+    """training.vendor_used"""
+    var fid = function_id(String("training.vendor_used"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: vendor_used() got an unexpected keyword argument 'bogus'"), String("training.vendor_used unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("numeric_mode"))
+    values_st.append(named_bool(True))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: numeric_mode must be fast, identical or None"), String("training.vendor_used stated refusal"))
+    print("function conformance: training.vendor_used owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_348() raises -> Int:
+    """clip_grad_norm_"""
+    var fid = function_id(String("clip_grad_norm_"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("max_norm"))
+    values_kw.append(named_float(10.0))
+    var a_kw_0: List[Float32] = [3.0, 4.0]
+    akeys_kw.append(String("grads"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: clip_grad_norm_() got an unexpected keyword argument 'bogus'"), String("clip_grad_norm_ unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("max_norm"))
+    values_st.append(named_float(10.0))
+    keys_st.append(String("device"))
+    values_st.append(named_text(String("tpu")))
+    var a_st_0: List[Float32] = [3.0, 4.0]
+    akeys_st.append(String("grads"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"), String("clip_grad_norm_ stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("max_norm"))
+    values_c0.append(named_float(10.0))
+    var a_c0_0: List[Float32] = [3.0, 4.0]
+    akeys_c0.append(String("grads"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [5.0]
+    _expect(out_c0, String("total_norm"), want_c0_0, 0.0, String("clip_grad_norm_ case 0 (the two-level L2 norm of one tensor [3, 4]: 5, below max_norm 10 (no scale): total_norm 5)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("clip_grad_norm_ case 0 (the two-level L2 norm of one tensor [3, 4]: 5, below max_norm 10 (no scale): total_norm 5)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("max_norm"))
+    values_c1.append(named_float(0.0))
+    var a_c1_0: List[Float32] = [3.0, 4.0]
+    akeys_c1.append(String("grads"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 2, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got 0.0; reaching this function IS the clip running, and 'no clipping' is spelled by not calling it (training/estimator.mojo)"), String("clip_grad_norm_ case 1 (bindings/optimizer_public_door.mojo:1128 door_clip_max_norm (max_norm not > 0))"))
+    replayed += 1
+    return replayed
+
+
+def _function_349() raises -> Int:
+    """cross_entropy"""
+    var fid = function_id(String("cross_entropy"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [0.0, 0.0]
+    akeys_kw.append(String("logits"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Int32] = [0]
+    akeys_kw.append(String("targets"))
+    arrays_kw.append(FunctionArray.i32(a_kw_1^, 1, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: cross_entropy() got an unexpected keyword argument 'bogus'"), String("cross_entropy unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("reduction"))
+    values_st.append(named_text(String("avg")))
+    var a_st_0: List[Float32] = [0.0, 0.0]
+    akeys_st.append(String("logits"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Int32] = [0]
+    akeys_st.append(String("targets"))
+    arrays_st.append(FunctionArray.i32(a_st_1^, 1, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"), String("cross_entropy stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [0.0, 0.0]
+    akeys_c0.append(String("logits"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var a_c0_1: List[Int32] = [0]
+    akeys_c0.append(String("targets"))
+    arrays_c0.append(FunctionArray.i32(a_c0_1^, 1, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.6931471805599453]
+    _expect(out_c0, String("loss"), want_c0_0, 1e-06, String("cross_entropy case 0 (torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("cross_entropy case 0 (torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("reduction"))
+    values_c1.append(named_text(String("none")))
+    keys_c1.append(String("return_grad"))
+    values_c1.append(named_bool(True))
+    var a_c1_0: List[Float32] = [0.0, 0.0]
+    akeys_c1.append(String("logits"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 1, 2))
+    var a_c1_1: List[Int32] = [0]
+    akeys_c1.append(String("targets"))
+    arrays_c1.append(FunctionArray.i32(a_c1_1^, 1, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("NotImplementedError: cross_entropy reduction='none' has no backward"), String("cross_entropy case 1 (bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad))"))
+    replayed += 1
+    return replayed
+
+
+def _function_350() raises -> Int:
+    """layer_norm_forward"""
+    var fid = function_id(String("layer_norm_forward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("eps"))
+    values_kw.append(named_float(0.0))
+    var a_kw_0: List[Float32] = [1.0, 3.0]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: layer_norm_forward() got an unexpected keyword argument 'bogus'"), String("layer_norm_forward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("eps"))
+    values_st.append(named_float(0.0))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 3.0]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("layer_norm_forward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("eps"))
+    values_c0.append(named_float(0.0))
+    var a_c0_0: List[Float32] = [1.0, 3.0]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [-1.0, 1.0]
+    _expect(out_c0, String("y"), want_c0_0, 1e-06, String("layer_norm_forward case 0 ((x - mean) / sqrt(var + eps) of x [[1, 3]] (mean 2, biased variance 1), eps 0, no weight / bias: [[-1, 1]])"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("layer_norm_forward case 0 ((x - mean) / sqrt(var + eps) of x [[1, 3]] (mean 2, biased variance 1), eps 0, no weight / bias: [[-1, 1]])"))
+    replayed += 1
+    return replayed
+
+
+def _function_351() raises -> Int:
+    """layer_norm_backward"""
+    var fid = function_id(String("layer_norm_backward"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("eps"))
+    values_kw.append(named_float(0.0))
+    var a_kw_0: List[Float32] = [1.0, 1.0]
+    akeys_kw.append(String("dy"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 2))
+    var a_kw_1: List[Float32] = [1.0, 3.0]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f32(a_kw_1^, 1, 2))
+    var a_kw_2: List[Float32] = [1.0, 1.0]
+    akeys_kw.append(String("weight"))
+    arrays_kw.append(FunctionArray.f32(a_kw_2^, 2, 0))
+    var a_kw_3: List[Float32] = [0.0, 0.0]
+    akeys_kw.append(String("bias"))
+    arrays_kw.append(FunctionArray.f32(a_kw_3^, 2, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: layer_norm_backward() got an unexpected keyword argument 'bogus'"), String("layer_norm_backward unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("eps"))
+    values_st.append(named_float(0.0))
+    keys_st.append(String("device"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 1.0]
+    akeys_st.append(String("dy"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 2))
+    var a_st_1: List[Float32] = [1.0, 3.0]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f32(a_st_1^, 1, 2))
+    var a_st_2: List[Float32] = [1.0, 1.0]
+    akeys_st.append(String("weight"))
+    arrays_st.append(FunctionArray.f32(a_st_2^, 2, 0))
+    var a_st_3: List[Float32] = [0.0, 0.0]
+    akeys_st.append(String("bias"))
+    arrays_st.append(FunctionArray.f32(a_st_3^, 2, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: device must be 'gpu', 'cpu' or None, got True"), String("layer_norm_backward stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 1.0, 1.0]
+    akeys_c0.append(String("dy"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 3))
+    var a_c0_1: List[Float32] = [1.0, 3.0]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 1, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: layer_norm_backward: dy must have x's shape"), String("layer_norm_backward case 0 (bindings/sequence_layers_native_door.mojo:246 (dy of another shape than x))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("eps"))
+    values_c1.append(named_float(0.0))
+    var a_c1_0: List[Float32] = [1.0, 1.0]
+    akeys_c1.append(String("dy"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 1, 2))
+    var a_c1_1: List[Float32] = [1.0, 3.0]
+    akeys_c1.append(String("x"))
+    arrays_c1.append(FunctionArray.f32(a_c1_1^, 1, 2))
+    var a_c1_2: List[Float32] = [1.0, 1.0]
+    akeys_c1.append(String("weight"))
+    arrays_c1.append(FunctionArray.f32(a_c1_2^, 2, 0))
+    var a_c1_3: List[Float32] = [0.0, 0.0]
+    akeys_c1.append(String("bias"))
+    arrays_c1.append(FunctionArray.f32(a_c1_3^, 2, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [0.0, 0.0]
+    _expect(out_c1, String("dx"), want_c1_0, 1e-06, String("layer_norm_backward case 1 (the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1])"))
+    var want_c1_1: List[Float64] = [-1.0, 1.0]
+    _expect(out_c1, String("dweight"), want_c1_1, 1e-06, String("layer_norm_backward case 1 (the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1])"))
+    var want_c1_2: List[Float64] = [1.0, 1.0]
+    _expect(out_c1, String("dbias"), want_c1_2, 1e-06, String("layer_norm_backward case 1 (the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1])"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("layer_norm_backward case 1 (the LayerNorm gradient at x [[1, 3]] (xhat [-1, 1], rstd 1), eps 0, dy [[1, 1]], weight [1, 1], bias [0, 0]: dx = rstd * (dy - mean(dy) - xhat * mean(dy * xhat)) = [0, 0]; dweight = dy * xhat = [-1, 1]; dbias = dy = [1, 1])"))
+    replayed += 1
+    return replayed
+
+
+def _function_352() raises -> Int:
     """optimize.solve_qp"""
     var fid = function_id(String("optimize.solve_qp"))
     var replayed = 0
@@ -15647,7 +18102,7 @@ def _function_299() raises -> Int:
     return replayed
 
 
-def _function_300() raises -> Int:
+def _function_353() raises -> Int:
     """optimize.linprog"""
     var fid = function_id(String("optimize.linprog"))
     var replayed = 0
@@ -15763,7 +18218,7 @@ def _function_300() raises -> Int:
     return replayed
 
 
-def _function_301() raises -> Int:
+def _function_354() raises -> Int:
     """optimize.minimize"""
     var fid = function_id(String("optimize.minimize"))
     var replayed = 0
@@ -15858,7 +18313,900 @@ def _function_301() raises -> Int:
     return replayed
 
 
-def _function_302() raises -> Int:
+def _function_355() raises -> Int:
+    """parallel_classical.fit_logistic"""
+    var fid = function_id(String("parallel_classical.fit_logistic"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_logistic takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_logistic has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_logistic case 0 (core/function_route.mojo _column_refusal (Python's CPU-only install: core/parallel_plan_run.mojo plan_vendor_admit))"))
+    replayed += 1
+    return replayed
+
+
+def _function_356() raises -> Int:
+    """parallel_classical.fit_exponential_smoothing"""
+    var fid = function_id(String("parallel_classical.fit_exponential_smoothing"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: fit_exponential_smoothing() got an unexpected keyword argument 'bogus'"), String("parallel_classical.fit_exponential_smoothing unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("estimator"))
+    values_st.append(named_int(5))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_classical.fit_exponential_smoothing stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_classical.fit_exponential_smoothing case 0 (bindings/parallel_forecast_native_door.mojo:865-866 (_fit_hw: an estimator that is no ExponentialSmoothing))"))
+    replayed += 1
+    return replayed
+
+
+def _function_357() raises -> Int:
+    """parallel_classical.fit_gram_estimator"""
+    var fid = function_id(String("parallel_classical.fit_gram_estimator"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_gram_estimator takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_gram_estimator has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_gram_estimator case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_358() raises -> Int:
+    """parallel_classical.fit_arima"""
+    var fid = function_id(String("parallel_classical.fit_arima"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_arima takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [1.0, 2.0, 3.0, 2.0, 1.0, 2.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 6, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: fit_arima requires mojolearn.ARIMA"), String("parallel_classical.fit_arima case 0 (bindings/parallel_forecast_native_door.mojo:808-809 (_fit_arima: an estimator that is no ARIMA))"))
+    replayed += 1
+    return replayed
+
+
+def _function_359() raises -> Int:
+    """parallel_classical.fit_kmeans"""
+    var fid = function_id(String("parallel_classical.fit_kmeans"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_kmeans takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_kmeans has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_kmeans case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_360() raises -> Int:
+    """parallel_classical.fit_coordinate_descent"""
+    var fid = function_id(String("parallel_classical.fit_coordinate_descent"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_coordinate_descent takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_coordinate_descent has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_coordinate_descent case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_361() raises -> Int:
+    """parallel_classical.fit_svm"""
+    var fid = function_id(String("parallel_classical.fit_svm"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_svm takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_svm has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_svm case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_362() raises -> Int:
+    """parallel_classical.predict_svm"""
+    var fid = function_id(String("parallel_classical.predict_svm"))
+    var replayed = 0
+    print("function conformance: parallel_classical.predict_svm takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.predict_svm has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.predict_svm case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_363() raises -> Int:
+    """parallel_classical.fit_gaussian_process"""
+    var fid = function_id(String("parallel_classical.fit_gaussian_process"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_gaussian_process takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_gaussian_process has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_gaussian_process case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_364() raises -> Int:
+    """parallel_classical.predict_gaussian_process"""
+    var fid = function_id(String("parallel_classical.predict_gaussian_process"))
+    var replayed = 0
+    print("function conformance: parallel_classical.predict_gaussian_process takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.predict_gaussian_process has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.predict_gaussian_process case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_365() raises -> Int:
+    """parallel_classical.fit_dbscan"""
+    var fid = function_id(String("parallel_classical.fit_dbscan"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_dbscan takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_dbscan has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_dbscan case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_366() raises -> Int:
+    """parallel_classical.fit_gaussian_mixture"""
+    var fid = function_id(String("parallel_classical.fit_gaussian_mixture"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_gaussian_mixture takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_gaussian_mixture has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_gaussian_mixture case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_367() raises -> Int:
+    """parallel_classical.predict_gaussian_mixture"""
+    var fid = function_id(String("parallel_classical.predict_gaussian_mixture"))
+    var replayed = 0
+    print("function conformance: parallel_classical.predict_gaussian_mixture takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.predict_gaussian_mixture has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.predict_gaussian_mixture case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_368() raises -> Int:
+    """parallel_classical.bootstrap"""
+    var fid = function_id(String("parallel_classical.bootstrap"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("devices"))
+    values_kw.append(named_integers(_integers([Int64(0)]), 0))
+    keys_kw.append(String("n_resamples"))
+    values_kw.append(named_int(9))
+    var a_kw_0: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    akeys_kw.append(String("data"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: bootstrap() got an unexpected keyword argument 'bogus'"), String("parallel_classical.bootstrap unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("n_resamples"))
+    values_st.append(named_int(9))
+    keys_st.append(String("devices"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    akeys_st.append(String("data"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported"), String("parallel_classical.bootstrap stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.bootstrap has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.bootstrap case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("devices"))
+    values_c1.append(named_integers(_integers([Int64(0)]), 0))
+    keys_c1.append(String("n_resamples"))
+    values_c1.append(named_int(9))
+    var a_c1_0: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    akeys_c1.append(String("data"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 4, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [2.5]
+    _expect(out_c1, String("point_estimate"), want_c1_0, 1e-06, String("parallel_classical.bootstrap case 1 (resample.bootstrap's case (bindings/mojolearn/resample.py:74: the statistic on the original sample, mean of [1, 2, 3, 4] = 2.5))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("parallel_classical.bootstrap case 1 (resample.bootstrap's case (bindings/mojolearn/resample.py:74: the statistic on the original sample, mean of [1, 2, 3, 4] = 2.5))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("numeric_mode"))
+    values_c2.append(named_text(String("fast")))
+    var a_c2_0: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    akeys_c2.append(String("data"))
+    arrays_c2.append(FunctionArray.f64(a_c2_0^, 4, 0))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: parallel resampling requires IDENTICAL numeric mode"), String("parallel_classical.bootstrap case 2 (bindings/parallel_public_native_door.mojo:441-447 (the resample check: numeric_mode None or exactly 'identical'))"))
+    replayed += 1
+    return replayed
+
+
+def _function_369() raises -> Int:
+    """parallel_classical.permutation_test"""
+    var fid = function_id(String("parallel_classical.permutation_test"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("devices"))
+    values_kw.append(named_integers(_integers([Int64(0)]), 0))
+    keys_kw.append(String("n_resamples"))
+    values_kw.append(named_int(9))
+    var a_kw_0: List[Float64] = [1.0, 2.0, 3.0]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 3, 0))
+    var a_kw_1: List[Float64] = [4.0, 5.0, 6.0]
+    akeys_kw.append(String("y"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 3, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: permutation_test() got an unexpected keyword argument 'bogus'"), String("parallel_classical.permutation_test unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("n_resamples"))
+    values_st.append(named_int(9))
+    keys_st.append(String("devices"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float64] = [1.0, 2.0, 3.0]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 3, 0))
+    var a_st_1: List[Float64] = [4.0, 5.0, 6.0]
+    akeys_st.append(String("y"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 3, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported"), String("parallel_classical.permutation_test stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.permutation_test has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.permutation_test case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("devices"))
+    values_c1.append(named_integers(_integers([Int64(0)]), 0))
+    keys_c1.append(String("n_resamples"))
+    values_c1.append(named_int(9))
+    var a_c1_0: List[Float64] = [1.0, 2.0, 3.0]
+    akeys_c1.append(String("x"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 3, 0))
+    var a_c1_1: List[Float64] = [4.0, 5.0, 6.0]
+    akeys_c1.append(String("y"))
+    arrays_c1.append(FunctionArray.f64(a_c1_1^, 3, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [-3.0]
+    _expect(out_c1, String("statistic"), want_c1_0, 1e-06, String("parallel_classical.permutation_test case 1 (resample.permutation_test's case (core/resample_statistics.mojo:547-553 diff_means: 2 - 5))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("parallel_classical.permutation_test case 1 (resample.permutation_test's case (core/resample_statistics.mojo:547-553 diff_means: 2 - 5))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("devices"))
+    values_c2.append(named_integers(_integers([Int64(0), Int64(0)]), 0))
+    var a_c2_0: List[Float64] = [1.0, 2.0, 3.0]
+    akeys_c2.append(String("x"))
+    arrays_c2.append(FunctionArray.f64(a_c2_0^, 3, 0))
+    var a_c2_1: List[Float64] = [4.0, 5.0, 6.0]
+    akeys_c2.append(String("y"))
+    arrays_c2.append(FunctionArray.f64(a_c2_1^, 3, 0))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: devices must be distinct nonnegative integer indices"), String("parallel_classical.permutation_test case 2 (core/parallel_plan_run.mojo PLAN_DEVICES_REFUSAL (a repeated index))"))
+    replayed += 1
+    return replayed
+
+
+def _function_370() raises -> Int:
+    """parallel_classical.monte_carlo_integrate"""
+    var fid = function_id(String("parallel_classical.monte_carlo_integrate"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("integrand"))
+    values_kw.append(named_text(String("product")))
+    keys_kw.append(String("lower"))
+    values_kw.append(named_numbers(_numbers([0.0, 0.0])))
+    keys_kw.append(String("upper"))
+    values_kw.append(named_numbers(_numbers([1.0, 2.0])))
+    keys_kw.append(String("n_samples"))
+    values_kw.append(named_int(1000))
+    keys_kw.append(String("devices"))
+    values_kw.append(named_integers(_integers([Int64(0)]), 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: monte_carlo_integrate() got an unexpected keyword argument 'bogus'"), String("parallel_classical.monte_carlo_integrate unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("integrand"))
+    values_st.append(named_text(String("product")))
+    keys_st.append(String("lower"))
+    values_st.append(named_numbers(_numbers([0.0, 0.0])))
+    keys_st.append(String("upper"))
+    values_st.append(named_numbers(_numbers([1.0, 2.0])))
+    keys_st.append(String("n_samples"))
+    values_st.append(named_int(1000))
+    keys_st.append(String("devices"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported"), String("parallel_classical.monte_carlo_integrate stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.monte_carlo_integrate has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.monte_carlo_integrate case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("integrand"))
+    values_c1.append(named_text(String("product")))
+    keys_c1.append(String("lower"))
+    values_c1.append(named_numbers(_numbers([0.0, 0.0])))
+    keys_c1.append(String("upper"))
+    values_c1.append(named_numbers(_numbers([1.0, 2.0])))
+    keys_c1.append(String("n_samples"))
+    values_c1.append(named_int(1000))
+    keys_c1.append(String("devices"))
+    values_c1.append(named_integers(_integers([Int64(0)]), 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [1.0]
+    _expect(out_c1, String("closed_form"), want_c1_0, 1e-06, String("parallel_classical.monte_carlo_integrate case 1 (resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2))"))
+    var want_c1_1: List[Float64] = [2.0]
+    _expect(out_c1, String("volume"), want_c1_1, 1e-06, String("parallel_classical.monte_carlo_integrate case 1 (resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("parallel_classical.monte_carlo_integrate case 1 (resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2))"))
+    replayed += 1
+    return replayed
+
+
+def _function_371() raises -> Int:
+    """parallel_classical.fit_hdbscan"""
+    var fid = function_id(String("parallel_classical.fit_hdbscan"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_hdbscan takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_hdbscan has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_hdbscan case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_372() raises -> Int:
+    """parallel_classical.fit_cholesky"""
+    var fid = function_id(String("parallel_classical.fit_cholesky"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_cholesky takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_cholesky has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_cholesky case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_373() raises -> Int:
+    """parallel_classical.solve_cholesky"""
+    var fid = function_id(String("parallel_classical.solve_cholesky"))
+    var replayed = 0
+    print("function conformance: parallel_classical.solve_cholesky takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.solve_cholesky has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.solve_cholesky case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_374() raises -> Int:
+    """parallel_classical.fit_kernel_method"""
+    var fid = function_id(String("parallel_classical.fit_kernel_method"))
+    var replayed = 0
+    print("function conformance: parallel_classical.fit_kernel_method takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.fit_kernel_method has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.fit_kernel_method case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_375() raises -> Int:
+    """parallel_classical.apply_kernel_method"""
+    var fid = function_id(String("parallel_classical.apply_kernel_method"))
+    var replayed = 0
+    print("function conformance: parallel_classical.apply_kernel_method takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_classical.apply_kernel_method has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_classical.apply_kernel_method case 0 (core/function_route.mojo _column_refusal (as fit_logistic))"))
+    replayed += 1
+    return replayed
+
+
+def _function_376() raises -> Int:
+    """parallel_classical.transform_rbf_sampler"""
+    var fid = function_id(String("parallel_classical.transform_rbf_sampler"))
+    var replayed = 0
+    print("function conformance: parallel_classical.transform_rbf_sampler takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.RBFSampler"), String("parallel_classical.transform_rbf_sampler case 0 (bindings/mojolearn/parallel_classical.py:78 (the public plan's refusal row) through bindings/parallel_public_native_door.mojo parallel_public_operation (TypeError + the first row's text for a class the plans do not name: an int))"))
+    replayed += 1
+    return replayed
+
+
+def _function_377() raises -> Int:
+    """parallel_ensemble.fit_boosting"""
+    var fid = function_id(String("parallel_ensemble.fit_boosting"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.fit_boosting takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.GradientBoosting"), String("parallel_ensemble.fit_boosting case 0 (bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class))"))
+    replayed += 1
+    return replayed
+
+
+def _function_378() raises -> Int:
+    """parallel_ensemble.fit_forest"""
+    var fid = function_id(String("parallel_ensemble.fit_forest"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.fit_forest takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator"), String("parallel_ensemble.fit_forest case 0 (bindings/parallel_shard_native_door.mojo:700-701 (not a forest class))"))
+    replayed += 1
+    return replayed
+
+
+def _function_379() raises -> Int:
+    """parallel_ensemble.fit_isolation_forest"""
+    var fid = function_id(String("parallel_ensemble.fit_isolation_forest"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.fit_isolation_forest takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.IsolationForest"), String("parallel_ensemble.fit_isolation_forest case 0 (bindings/parallel_public_native_door.mojo:448-450)"))
+    replayed += 1
+    return replayed
+
+
+def _function_380() raises -> Int:
+    """parallel_ensemble.score_isolation_forest"""
+    var fid = function_id(String("parallel_ensemble.score_isolation_forest"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.score_isolation_forest takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.IsolationForest"), String("parallel_ensemble.score_isolation_forest case 0 (bindings/parallel_public_native_door.mojo:448-450)"))
+    replayed += 1
+    return replayed
+
+
+def _function_381() raises -> Int:
+    """parallel_ensemble.fit_ordered_rmse"""
+    var fid = function_id(String("parallel_ensemble.fit_ordered_rmse"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.fit_ordered_rmse takes 3 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.5, 1.5, 2.5, 3.5]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    var a_c0_2: List[Int64] = [3, 2, 1, 0]
+    akeys_c0.append(String("permutation"))
+    arrays_c0.append(FunctionArray.i64(a_c0_2^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.OrderedRMSE"), String("parallel_ensemble.fit_ordered_rmse case 0 (bindings/parallel_public_native_door.mojo:448-450)"))
+    replayed += 1
+    return replayed
+
+
+def _function_382() raises -> Int:
+    """parallel_ensemble.fit_feature_freq"""
+    var fid = function_id(String("parallel_ensemble.fit_feature_freq"))
+    var replayed = 0
+    print("function conformance: parallel_ensemble.fit_feature_freq takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq"), String("parallel_ensemble.fit_feature_freq case 0 (bindings/parallel_public_native_door.mojo:448-450)"))
+    replayed += 1
+    return replayed
+
+
+def _function_383() raises -> Int:
+    """parallel_forecasting.predict_arima"""
+    var fid = function_id(String("parallel_forecasting.predict_arima"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: predict_arima() got an unexpected keyword argument 'bogus'"), String("parallel_forecasting.predict_arima unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("estimator"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: predict_arima requires mojolearn.ARIMA"), String("parallel_forecasting.predict_arima stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: predict_arima requires mojolearn.ARIMA"), String("parallel_forecasting.predict_arima case 0 (bindings/parallel_forecast_native_door.mojo:520-521)"))
+    replayed += 1
+    return replayed
+
+
+def _function_384() raises -> Int:
+    """parallel_forecasting.forecast_arima"""
+    var fid = function_id(String("parallel_forecasting.forecast_arima"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: forecast_arima() got an unexpected keyword argument 'bogus'"), String("parallel_forecasting.forecast_arima unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("estimator"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: predict_arima requires mojolearn.ARIMA"), String("parallel_forecasting.forecast_arima stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    keys_c0.append(String("steps"))
+    values_c0.append(named_int(3))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: predict_arima requires mojolearn.ARIMA"), String("parallel_forecasting.forecast_arima case 0 (bindings/parallel_forecast_native_door.mojo:520-521 (forecast_arima reaches predict_arima's class check))"))
+    replayed += 1
+    return replayed
+
+
+def _function_385() raises -> Int:
+    """parallel_forecasting.predict_exponential_smoothing"""
+    var fid = function_id(String("parallel_forecasting.predict_exponential_smoothing"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: predict_exponential_smoothing() got an unexpected keyword argument 'bogus'"), String("parallel_forecasting.predict_exponential_smoothing unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("estimator"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_forecasting.predict_exponential_smoothing stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    keys_c0.append(String("start"))
+    values_c0.append(named_int(10))
+    keys_c0.append(String("end"))
+    values_c0.append(named_int(12))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_forecasting.predict_exponential_smoothing case 0 (bindings/parallel_forecast_native_door.mojo:646-647)"))
+    replayed += 1
+    return replayed
+
+
+def _function_386() raises -> Int:
+    """parallel_forecasting.forecast_exponential_smoothing"""
+    var fid = function_id(String("parallel_forecasting.forecast_exponential_smoothing"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: forecast_exponential_smoothing() got an unexpected keyword argument 'bogus'"), String("parallel_forecasting.forecast_exponential_smoothing unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("estimator"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_forecasting.forecast_exponential_smoothing stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.ExponentialSmoothing"), String("parallel_forecasting.forecast_exponential_smoothing case 0 (bindings/parallel_forecast_native_door.mojo:646-647)"))
+    replayed += 1
+    return replayed
+
+
+def _function_387() raises -> Int:
+    """parallel_gaussian_process.fit_gaussian_process_classifier"""
+    var fid = function_id(String("parallel_gaussian_process.fit_gaussian_process_classifier"))
+    var replayed = 0
+    print("function conformance: parallel_gaussian_process.fit_gaussian_process_classifier takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.GaussianProcessClassifier"), String("parallel_gaussian_process.fit_gaussian_process_classifier case 0 (bindings/parallel_shard_native_door.mojo:536 (_gpc_admit))"))
+    replayed += 1
+    return replayed
+
+
+def _function_388() raises -> Int:
+    """parallel_gaussian_process.predict_gaussian_process_classifier"""
+    var fid = function_id(String("parallel_gaussian_process.predict_gaussian_process_classifier"))
+    var replayed = 0
+    print("function conformance: parallel_gaussian_process.predict_gaussian_process_classifier takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.GaussianProcessClassifier"), String("parallel_gaussian_process.predict_gaussian_process_classifier case 0 (bindings/parallel_shard_native_door.mojo:536 (_gpc_admit))"))
+    replayed += 1
+    return replayed
+
+
+def _function_389() raises -> Int:
+    """parallel_graph.fit_graph"""
+    var fid = function_id(String("parallel_graph.fit_graph"))
+    var replayed = 0
+    print("function conformance: parallel_graph.fit_graph takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.AgglomerativeClustering"), String("parallel_graph.fit_graph case 0 (bindings/parallel_public_native_door.mojo:448-450 (the first plan row's words))"))
+    replayed += 1
+    return replayed
+
+
+def _function_390() raises -> Int:
+    """parallel_graph.transform_umap"""
+    var fid = function_id(String("parallel_graph.transform_umap"))
+    var replayed = 0
+    print("function conformance: parallel_graph.transform_umap takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.UMAP"), String("parallel_graph.transform_umap case 0 (bindings/parallel_public_native_door.mojo:448-450)"))
+    replayed += 1
+    return replayed
+
+
+def _function_391() raises -> Int:
+    """parallel_model_selection.cross_val_score"""
+    var fid = function_id(String("parallel_model_selection.cross_val_score"))
+    var replayed = 0
+    print("function conformance: parallel_model_selection.cross_val_score takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    keys_c0.append(String("devices"))
+    values_c0.append(named_integers(_integers([Int64(0)]), 0))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: cross_val_score: estimator is a Mojolearn estimator (a state handle of this library), got 5"), String("parallel_model_selection.cross_val_score case 0 (core/parallel_fn_entry.mojo _cross_val_score (a value that is no state handle of this library))"))
+    replayed += 1
+    return replayed
+
+
+def _function_392() raises -> Int:
+    """parallel_preprocessing.fit_scaler"""
+    var fid = function_id(String("parallel_preprocessing.fit_scaler"))
+    var replayed = 0
+    print("function conformance: parallel_preprocessing.fit_scaler takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"), String("parallel_preprocessing.fit_scaler case 0 (bindings/parallel_shard_native_door.mojo:349-355 (_scaler_kind))"))
+    replayed += 1
+    return replayed
+
+
+def _function_393() raises -> Int:
+    """parallel_preprocessing.transform_scaler"""
+    var fid = function_id(String("parallel_preprocessing.transform_scaler"))
+    var replayed = 0
+    print("function conformance: parallel_preprocessing.transform_scaler takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("estimator"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 4, 2))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"), String("parallel_preprocessing.transform_scaler case 0 (bindings/parallel_shard_native_door.mojo:349-355 (_scaler_kind))"))
+    replayed += 1
+    return replayed
+
+
+def _function_394() raises -> Int:
     """pde.heat"""
     var fid = function_id(String("pde.heat"))
     var replayed = 0
@@ -15953,7 +19301,7 @@ def _function_302() raises -> Int:
     return replayed
 
 
-def _function_303() raises -> Int:
+def _function_395() raises -> Int:
     """pde.advection"""
     var fid = function_id(String("pde.advection"))
     var replayed = 0
@@ -16039,7 +19387,7 @@ def _function_303() raises -> Int:
     return replayed
 
 
-def _function_304() raises -> Int:
+def _function_396() raises -> Int:
     """pde.wave"""
     var fid = function_id(String("pde.wave"))
     var replayed = 0
@@ -16110,7 +19458,7 @@ def _function_304() raises -> Int:
     return replayed
 
 
-def _function_305() raises -> Int:
+def _function_397() raises -> Int:
     """pde.shallow_water"""
     var fid = function_id(String("pde.shallow_water"))
     var replayed = 0
@@ -16224,7 +19572,7 @@ def _function_305() raises -> Int:
     return replayed
 
 
-def _function_306() raises -> Int:
+def _function_398() raises -> Int:
     """pde.spectral_poisson"""
     var fid = function_id(String("pde.spectral_poisson"))
     var replayed = 0
@@ -16288,7 +19636,7 @@ def _function_306() raises -> Int:
     return replayed
 
 
-def _function_307() raises -> Int:
+def _function_399() raises -> Int:
     """pde.spectral_heat"""
     var fid = function_id(String("pde.spectral_heat"))
     var replayed = 0
@@ -16351,7 +19699,7 @@ def _function_307() raises -> Int:
     return replayed
 
 
-def _function_308() raises -> Int:
+def _function_400() raises -> Int:
     """pde.spectral_burgers"""
     var fid = function_id(String("pde.spectral_burgers"))
     var replayed = 0
@@ -16437,7 +19785,7 @@ def _function_308() raises -> Int:
     return replayed
 
 
-def _function_309() raises -> Int:
+def _function_401() raises -> Int:
     """pharmacometrics.simulate"""
     var fid = function_id(String("pharmacometrics.simulate"))
     var replayed = 0
@@ -16559,7 +19907,7 @@ def _function_309() raises -> Int:
     return replayed
 
 
-def _function_310() raises -> Int:
+def _function_402() raises -> Int:
     """pharmacometrics.vpc"""
     var fid = function_id(String("pharmacometrics.vpc"))
     var replayed = 0
@@ -16680,7 +20028,7 @@ def _function_310() raises -> Int:
     return replayed
 
 
-def _function_311() raises -> Int:
+def _function_403() raises -> Int:
     """pharmacometrics.npde"""
     var fid = function_id(String("pharmacometrics.npde"))
     var replayed = 0
@@ -16737,7 +20085,7 @@ def _function_311() raises -> Int:
     return replayed
 
 
-def _function_312() raises -> Int:
+def _function_404() raises -> Int:
     """pharmacometrics.expm"""
     var fid = function_id(String("pharmacometrics.expm"))
     var replayed = 0
@@ -16777,7 +20125,7 @@ def _function_312() raises -> Int:
     return replayed
 
 
-def _function_313() raises -> Int:
+def _function_405() raises -> Int:
     """pharmacometrics.expm_multiply"""
     var fid = function_id(String("pharmacometrics.expm_multiply"))
     var replayed = 0
@@ -16826,7 +20174,7 @@ def _function_313() raises -> Int:
     return replayed
 
 
-def _function_314() raises -> Int:
+def _function_406() raises -> Int:
     """pharmacometrics.read_nmtran"""
     var fid = function_id(String("pharmacometrics.read_nmtran"))
     var replayed = 0
@@ -16871,7 +20219,7 @@ def _function_314() raises -> Int:
     return replayed
 
 
-def _function_315() raises -> Int:
+def _function_407() raises -> Int:
     """pharmadev.nca"""
     var fid = function_id(String("pharmadev.nca"))
     var replayed = 0
@@ -17043,7 +20391,7 @@ def _function_315() raises -> Int:
     return replayed
 
 
-def _function_316() raises -> Int:
+def _function_408() raises -> Int:
     """pharmadev.bioequivalence"""
     var fid = function_id(String("pharmadev.bioequivalence"))
     var replayed = 0
@@ -17139,7 +20487,7 @@ def _function_316() raises -> Int:
     return replayed
 
 
-def _function_317() raises -> Int:
+def _function_409() raises -> Int:
     """pharmadev.drm"""
     var fid = function_id(String("pharmadev.drm"))
     var replayed = 0
@@ -17206,7 +20554,7 @@ def _function_317() raises -> Int:
     return replayed
 
 
-def _function_318() raises -> Int:
+def _function_410() raises -> Int:
     """pharmadev.pbpk_simulate"""
     var fid = function_id(String("pharmadev.pbpk_simulate"))
     var replayed = 0
@@ -17317,7 +20665,7 @@ def _function_318() raises -> Int:
     return replayed
 
 
-def _function_319() raises -> Int:
+def _function_411() raises -> Int:
     """portfolio.min_variance"""
     var fid = function_id(String("portfolio.min_variance"))
     var replayed = 0
@@ -17373,7 +20721,7 @@ def _function_319() raises -> Int:
     return replayed
 
 
-def _function_320() raises -> Int:
+def _function_412() raises -> Int:
     """portfolio.mean_variance"""
     var fid = function_id(String("portfolio.mean_variance"))
     var replayed = 0
@@ -17480,7 +20828,7 @@ def _function_320() raises -> Int:
     return replayed
 
 
-def _function_321() raises -> Int:
+def _function_413() raises -> Int:
     """portfolio.max_sharpe"""
     var fid = function_id(String("portfolio.max_sharpe"))
     var replayed = 0
@@ -17543,7 +20891,7 @@ def _function_321() raises -> Int:
     return replayed
 
 
-def _function_322() raises -> Int:
+def _function_414() raises -> Int:
     """portfolio.risk_parity"""
     var fid = function_id(String("portfolio.risk_parity"))
     var replayed = 0
@@ -17587,7 +20935,7 @@ def _function_322() raises -> Int:
     return replayed
 
 
-def _function_323() raises -> Int:
+def _function_415() raises -> Int:
     """portfolio.min_cvar"""
     var fid = function_id(String("portfolio.min_cvar"))
     var replayed = 0
@@ -17665,7 +21013,7 @@ def _function_323() raises -> Int:
     return replayed
 
 
-def _function_324() raises -> Int:
+def _function_416() raises -> Int:
     """portfolio.cvar_efficient_return"""
     var fid = function_id(String("portfolio.cvar_efficient_return"))
     var replayed = 0
@@ -17747,7 +21095,7 @@ def _function_324() raises -> Int:
     return replayed
 
 
-def _function_325() raises -> Int:
+def _function_417() raises -> Int:
     """portfolio.cvar_efficient_risk"""
     var fid = function_id(String("portfolio.cvar_efficient_risk"))
     var replayed = 0
@@ -17829,7 +21177,7 @@ def _function_325() raises -> Int:
     return replayed
 
 
-def _function_326() raises -> Int:
+def _function_418() raises -> Int:
     """portfolio.cvar_efficient_frontier"""
     var fid = function_id(String("portfolio.cvar_efficient_frontier"))
     var replayed = 0
@@ -17912,7 +21260,7 @@ def _function_326() raises -> Int:
     return replayed
 
 
-def _function_327() raises -> Int:
+def _function_419() raises -> Int:
     """f_classif"""
     var fid = function_id(String("f_classif"))
     var replayed = 0
@@ -17979,7 +21327,7 @@ def _function_327() raises -> Int:
     return replayed
 
 
-def _function_328() raises -> Int:
+def _function_420() raises -> Int:
     """chi2"""
     var fid = function_id(String("chi2"))
     var replayed = 0
@@ -18029,7 +21377,7 @@ def _function_328() raises -> Int:
     return replayed
 
 
-def _function_329() raises -> Int:
+def _function_421() raises -> Int:
     """f_regression"""
     var fid = function_id(String("f_regression"))
     var replayed = 0
@@ -18079,7 +21427,7 @@ def _function_329() raises -> Int:
     return replayed
 
 
-def _function_330() raises -> Int:
+def _function_422() raises -> Int:
     """r_regression"""
     var fid = function_id(String("r_regression"))
     var replayed = 0
@@ -18127,7 +21475,7 @@ def _function_330() raises -> Int:
     return replayed
 
 
-def _function_331() raises -> Int:
+def _function_423() raises -> Int:
     """mutual_info_classif"""
     var fid = function_id(String("mutual_info_classif"))
     var replayed = 0
@@ -18149,7 +21497,7 @@ def _function_331() raises -> Int:
     return replayed
 
 
-def _function_332() raises -> Int:
+def _function_424() raises -> Int:
     """mutual_info_regression"""
     var fid = function_id(String("mutual_info_regression"))
     var replayed = 0
@@ -18171,7 +21519,7 @@ def _function_332() raises -> Int:
     return replayed
 
 
-def _function_333() raises -> Int:
+def _function_425() raises -> Int:
     """rankdata"""
     var fid = function_id(String("rankdata"))
     var replayed = 0
@@ -18210,7 +21558,7 @@ def _function_333() raises -> Int:
     return replayed
 
 
-def _function_334() raises -> Int:
+def _function_426() raises -> Int:
     """rank_genes_groups"""
     var fid = function_id(String("rank_genes_groups"))
     var replayed = 0
@@ -18230,7 +21578,7 @@ def _function_334() raises -> Int:
     return replayed
 
 
-def _function_335() raises -> Int:
+def _function_427() raises -> Int:
     """resample.bootstrap"""
     var fid = function_id(String("resample.bootstrap"))
     var replayed = 0
@@ -18291,7 +21639,7 @@ def _function_335() raises -> Int:
     return replayed
 
 
-def _function_336() raises -> Int:
+def _function_428() raises -> Int:
     """resample.permutation_test"""
     var fid = function_id(String("resample.permutation_test"))
     var replayed = 0
@@ -18345,7 +21693,7 @@ def _function_336() raises -> Int:
     return replayed
 
 
-def _function_337() raises -> Int:
+def _function_429() raises -> Int:
     """resample.monte_carlo_integrate"""
     var fid = function_id(String("resample.monte_carlo_integrate"))
     var replayed = 0
@@ -18399,7 +21747,7 @@ def _function_337() raises -> Int:
     return replayed
 
 
-def _function_338() raises -> Int:
+def _function_430() raises -> Int:
     """resample.resample_indices"""
     var fid = function_id(String("resample.resample_indices"))
     var replayed = 0
@@ -18428,7 +21776,7 @@ def _function_338() raises -> Int:
     return replayed
 
 
-def _function_339() raises -> Int:
+def _function_431() raises -> Int:
     """resample.resample"""
     var fid = function_id(String("resample.resample"))
     var replayed = 0
@@ -18507,7 +21855,7 @@ def _function_339() raises -> Int:
     return replayed
 
 
-def _function_340() raises -> Int:
+def _function_432() raises -> Int:
     """numeric_mode"""
     var fid = function_id(String("numeric_mode"))
     var replayed = 0
@@ -18530,7 +21878,7 @@ def _function_340() raises -> Int:
     return replayed
 
 
-def _function_341() raises -> Int:
+def _function_433() raises -> Int:
     """vendor"""
     var fid = function_id(String("vendor"))
     var replayed = 0
@@ -18553,7 +21901,7 @@ def _function_341() raises -> Int:
     return replayed
 
 
-def _function_342() raises -> Int:
+def _function_434() raises -> Int:
     """gpu_arch"""
     var fid = function_id(String("gpu_arch"))
     var replayed = 0
@@ -18576,7 +21924,7 @@ def _function_342() raises -> Int:
     return replayed
 
 
-def _function_343() raises -> Int:
+def _function_435() raises -> Int:
     """gpu_arch_how"""
     var fid = function_id(String("gpu_arch_how"))
     var replayed = 0
@@ -18597,7 +21945,7 @@ def _function_343() raises -> Int:
     return replayed
 
 
-def _function_344() raises -> Int:
+def _function_436() raises -> Int:
     """runtime_report"""
     var fid = function_id(String("runtime_report"))
     var replayed = 0
@@ -18618,7 +21966,7 @@ def _function_344() raises -> Int:
     return replayed
 
 
-def _function_345() raises -> Int:
+def _function_437() raises -> Int:
     """numeric_profile"""
     var fid = function_id(String("numeric_profile"))
     var replayed = 0
@@ -18667,7 +22015,7 @@ def _function_345() raises -> Int:
     return replayed
 
 
-def _function_346() raises -> Int:
+def _function_438() raises -> Int:
     """set_numeric_profile"""
     var fid = function_id(String("set_numeric_profile"))
     var replayed = 0
@@ -18728,7 +22076,7 @@ def _function_346() raises -> Int:
     return replayed
 
 
-def _function_347() raises -> Int:
+def _function_439() raises -> Int:
     """numeric_profiles"""
     var fid = function_id(String("numeric_profiles"))
     var replayed = 0
@@ -18743,7 +22091,7 @@ def _function_347() raises -> Int:
     return replayed
 
 
-def _function_348() raises -> Int:
+def _function_440() raises -> Int:
     """numeric_profile_measured"""
     var fid = function_id(String("numeric_profile_measured"))
     var replayed = 0
@@ -18813,13 +22161,160 @@ def _function_348() raises -> Int:
     return replayed
 
 
-def _function_349() raises -> Int:
+def _function_441() raises -> Int:
     """digest"""
-    print("function conformance: skip digest: " + String("c_pending"))
-    return 0
+    var fid = function_id(String("digest"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, 2.0, 3.0]
+    akeys_kw.append(String("value"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 3, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: digest() got an unexpected keyword argument 'bogus'"), String("digest unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("structure"))
+    values_st.append(named_bool(True))
+    var a_st_0: List[Float32] = [1.0, 2.0, 3.0]
+    akeys_st.append(String("value"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 3, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: digest(): the structure is a text"), String("digest stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 2.0, 3.0]
+    akeys_c0.append(String("value"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 3, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("digest case 0 (bindings/mojolearn/_mode.py digest of a (3,) float32 array (lane misc-b: rank_pack); the call succeeds)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    var a_c1_0: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_c1.append(String("value"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 3, 2))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("digest case 1 (bindings/mojolearn/_mode.py digest of a (3, 2) float64 array; the call succeeds)"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("structure"))
+    values_c2.append(named_text(String("i5;")))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("digest case 2 (bindings/mojolearn/_mode.py digest(5): an int; the call succeeds)"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("structure"))
+    values_c3.append(named_text(String("d3;s61;l2;f3ff0000000000000f4000000000000000s62;Ni3;s78;")))
+    var out_c3 = function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3)
+    _twice(out_c3, function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3), String("digest case 3 (digest({'a': [1.0, 2.0], 'b': None, 3: 'x'}): a dict of a float list, None and an int key; the call succeeds)"))
+    replayed += 1
+    var keys_c4 = List[String]()
+    var values_c4 = List[SchemaValue]()
+    var akeys_c4 = List[String]()
+    var arrays_c4 = List[FunctionArray]()
+    keys_c4.append(String("structure"))
+    values_c4.append(named_text(String("d1;Ti1;")))
+    _refused(fid, keys_c4, values_c4, akeys_c4, arrays_c4, String("AttributeError: Result.digest_ is not available: field 'value_' is a dictionary with keys that are not text or integers"), String("digest case 4 (bindings/fitted_digest_door.mojo:355-357: a dict key that is neither text nor int (True))"))
+    replayed += 1
+    var keys_c5 = List[String]()
+    var values_c5 = List[SchemaValue]()
+    var akeys_c5 = List[String]()
+    var arrays_c5 = List[FunctionArray]()
+    keys_c5.append(String("structure"))
+    values_c5.append(named_text(String("o636f6d706c6578;")))
+    _refused(fid, keys_c5, values_c5, akeys_c5, arrays_c5, String("AttributeError: Result.digest_ is not available yet: field 'value_' holds a complex, which has no canonical bytes"), String("digest case 5 (bindings/fitted_digest_door.mojo:427-428: a value with no canonical bytes (a complex))"))
+    replayed += 1
+    return replayed
 
 
-def _function_350() raises -> Int:
+def _function_442() raises -> Int:
+    """set_numeric_mode"""
+    var fid = function_id(String("set_numeric_mode"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("mode"))
+    values_kw.append(named_text(String(" Identical ")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: set_numeric_mode() got an unexpected keyword argument 'bogus'"), String("set_numeric_mode unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("mode"))
+    values_st.append(named_int(3))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: backend numeric mode requires an exact native string"), String("set_numeric_mode stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("mode"))
+    values_c0.append(named_text(String(" Identical ")))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("set_numeric_mode case 0 (bindings/backend_public_native_door.mojo:485-520: the library's own mode is accepted and the previous default ('identical') returned; CPU column)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("set_numeric_mode case 0 (bindings/backend_public_native_door.mojo:485-520: the library's own mode is accepted and the previous default ('identical') returned; CPU column)"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("mode"))
+    values_c1.append(named_none())
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0]
+    _expect(out_c1, String("value"), want_c1_0, 0.0, String("set_numeric_mode case 1 (set_default_mode(None) keeps the default and returns it; CPU column)"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("set_numeric_mode case 1 (set_default_mode(None) keeps the default and returns it; CPU column)"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("mode"))
+    values_c2.append(named_text(String("fast")))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0]
+    _expect(out_c2, String("value"), want_c2_0, 0.0, String("set_numeric_mode case 2 (core/member_route_rule.mojo: 'fast' of an identical library is answered by its identical kernels; the previous default returned; CPU column)"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("set_numeric_mode case 2 (core/member_route_rule.mojo: 'fast' of an identical library is answered by its identical kernels; the previous default returned; CPU column)"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("mode"))
+    values_c3.append(named_text(String("Exact")))
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("ValueError: mojolearn: numeric_mode='exact'; it must be 'fast', or 'identical' (the default)"), String("set_numeric_mode case 3 (bindings/backend_public_native_door.mojo:492-493 (an unknown mode))"))
+    replayed += 1
+    var keys_c4 = List[String]()
+    var values_c4 = List[SchemaValue]()
+    var akeys_c4 = List[String]()
+    var arrays_c4 = List[FunctionArray]()
+    keys_c4.append(String("mode"))
+    values_c4.append(named_text(String("")))
+    _refused(fid, keys_c4, values_c4, akeys_c4, arrays_c4, String("ValueError: mojolearn: numeric_mode=''; it must be 'fast', or 'identical' (the default)"), String("set_numeric_mode case 4 (bindings/backend_public_native_door.mojo:492-493: '' is refused (None keeps the default))"))
+    replayed += 1
+    return replayed
+
+
+def _function_443() raises -> Int:
     """activity_begin"""
     var fid = function_id(String("activity_begin"))
     var replayed = 0
@@ -18834,7 +22329,7 @@ def _function_350() raises -> Int:
     return replayed
 
 
-def _function_351() raises -> Int:
+def _function_444() raises -> Int:
     """activity_end"""
     var fid = function_id(String("activity_end"))
     var replayed = 0
@@ -18849,7 +22344,7 @@ def _function_351() raises -> Int:
     return replayed
 
 
-def _function_352() raises -> Int:
+def _function_445() raises -> Int:
     """check_verdict"""
     var fid = function_id(String("check_verdict"))
     var replayed = 0
@@ -18864,7 +22359,7 @@ def _function_352() raises -> Int:
     return replayed
 
 
-def _function_353() raises -> Int:
+def _function_446() raises -> Int:
     """woe_binning"""
     var fid = function_id(String("woe_binning"))
     var replayed = 0
@@ -18886,7 +22381,7 @@ def _function_353() raises -> Int:
     return replayed
 
 
-def _function_354() raises -> Int:
+def _function_447() raises -> Int:
     """woe_transform"""
     var fid = function_id(String("woe_transform"))
     var replayed = 0
@@ -18934,7 +22429,7 @@ def _function_354() raises -> Int:
     return replayed
 
 
-def _function_355() raises -> Int:
+def _function_448() raises -> Int:
     """select_features_by_iv"""
     var fid = function_id(String("select_features_by_iv"))
     var replayed = 0
@@ -18973,7 +22468,7 @@ def _function_355() raises -> Int:
     return replayed
 
 
-def _function_356() raises -> Int:
+def _function_449() raises -> Int:
     """scorecard_points"""
     var fid = function_id(String("scorecard_points"))
     var replayed = 0
@@ -19051,7 +22546,7 @@ def _function_356() raises -> Int:
     return replayed
 
 
-def _function_357() raises -> Int:
+def _function_450() raises -> Int:
     """scorecard_score"""
     var fid = function_id(String("scorecard_score"))
     var replayed = 0
@@ -19108,7 +22603,7 @@ def _function_357() raises -> Int:
     return replayed
 
 
-def _function_358() raises -> Int:
+def _function_451() raises -> Int:
     """population_stability_index"""
     var fid = function_id(String("population_stability_index"))
     var replayed = 0
@@ -19197,7 +22692,7 @@ def _function_358() raises -> Int:
     return replayed
 
 
-def _function_359() raises -> Int:
+def _function_452() raises -> Int:
     """characteristic_stability_index"""
     var fid = function_id(String("characteristic_stability_index"))
     var replayed = 0
@@ -19251,7 +22746,7 @@ def _function_359() raises -> Int:
     return replayed
 
 
-def _function_360() raises -> Int:
+def _function_453() raises -> Int:
     """ks_2samp"""
     var fid = function_id(String("ks_2samp"))
     var replayed = 0
@@ -19317,7 +22812,7 @@ def _function_360() raises -> Int:
     return replayed
 
 
-def _function_361() raises -> Int:
+def _function_454() raises -> Int:
     """scorecard_ks"""
     var fid = function_id(String("scorecard_ks"))
     var replayed = 0
@@ -19371,7 +22866,7 @@ def _function_361() raises -> Int:
     return replayed
 
 
-def _function_362() raises -> Int:
+def _function_455() raises -> Int:
     """logistic_inference"""
     var fid = function_id(String("logistic_inference"))
     var replayed = 0
@@ -19393,7 +22888,7 @@ def _function_362() raises -> Int:
     return replayed
 
 
-def _function_363() raises -> Int:
+def _function_456() raises -> Int:
     """signal.lfilter"""
     var fid = function_id(String("signal.lfilter"))
     var replayed = 0
@@ -19450,7 +22945,7 @@ def _function_363() raises -> Int:
     return replayed
 
 
-def _function_364() raises -> Int:
+def _function_457() raises -> Int:
     """signal.sosfilt"""
     var fid = function_id(String("signal.sosfilt"))
     var replayed = 0
@@ -19498,7 +22993,7 @@ def _function_364() raises -> Int:
     return replayed
 
 
-def _function_365() raises -> Int:
+def _function_458() raises -> Int:
     """signal.filtfilt"""
     var fid = function_id(String("signal.filtfilt"))
     var replayed = 0
@@ -19540,7 +23035,7 @@ def _function_365() raises -> Int:
     return replayed
 
 
-def _function_366() raises -> Int:
+def _function_459() raises -> Int:
     """signal.sosfiltfilt"""
     var fid = function_id(String("signal.sosfiltfilt"))
     var replayed = 0
@@ -19560,7 +23055,7 @@ def _function_366() raises -> Int:
     return replayed
 
 
-def _function_367() raises -> Int:
+def _function_460() raises -> Int:
     """signal.upfirdn"""
     var fid = function_id(String("signal.upfirdn"))
     var replayed = 0
@@ -19614,7 +23109,7 @@ def _function_367() raises -> Int:
     return replayed
 
 
-def _function_368() raises -> Int:
+def _function_461() raises -> Int:
     """signal.resample_poly"""
     var fid = function_id(String("signal.resample_poly"))
     var replayed = 0
@@ -19681,7 +23176,7 @@ def _function_368() raises -> Int:
     return replayed
 
 
-def _function_369() raises -> Int:
+def _function_462() raises -> Int:
     """signal.get_window"""
     var fid = function_id(String("signal.get_window"))
     var replayed = 0
@@ -19760,7 +23255,7 @@ def _function_369() raises -> Int:
     return replayed
 
 
-def _function_370() raises -> Int:
+def _function_463() raises -> Int:
     """signal.firwin"""
     var fid = function_id(String("signal.firwin"))
     var replayed = 0
@@ -19830,7 +23325,7 @@ def _function_370() raises -> Int:
     return replayed
 
 
-def _function_371() raises -> Int:
+def _function_464() raises -> Int:
     """signal.butter"""
     var fid = function_id(String("signal.butter"))
     var replayed = 0
@@ -19875,7 +23370,7 @@ def _function_371() raises -> Int:
     return replayed
 
 
-def _function_372() raises -> Int:
+def _function_465() raises -> Int:
     """signal.cheby1"""
     var fid = function_id(String("signal.cheby1"))
     var replayed = 0
@@ -19910,7 +23405,7 @@ def _function_372() raises -> Int:
     return replayed
 
 
-def _function_373() raises -> Int:
+def _function_466() raises -> Int:
     """signal.cheby2"""
     var fid = function_id(String("signal.cheby2"))
     var replayed = 0
@@ -19947,7 +23442,7 @@ def _function_373() raises -> Int:
     return replayed
 
 
-def _function_374() raises -> Int:
+def _function_467() raises -> Int:
     """signal.lfilter_zi"""
     var fid = function_id(String("signal.lfilter_zi"))
     var replayed = 0
@@ -19995,7 +23490,7 @@ def _function_374() raises -> Int:
     return replayed
 
 
-def _function_375() raises -> Int:
+def _function_468() raises -> Int:
     """signal.sosfilt_zi"""
     var fid = function_id(String("signal.sosfilt_zi"))
     var replayed = 0
@@ -20034,7 +23529,7 @@ def _function_375() raises -> Int:
     return replayed
 
 
-def _function_376() raises -> Int:
+def _function_469() raises -> Int:
     """signal.welch"""
     var fid = function_id(String("signal.welch"))
     var replayed = 0
@@ -20064,7 +23559,7 @@ def _function_376() raises -> Int:
     return replayed
 
 
-def _function_377() raises -> Int:
+def _function_470() raises -> Int:
     """signal.periodogram"""
     var fid = function_id(String("signal.periodogram"))
     var replayed = 0
@@ -20115,7 +23610,7 @@ def _function_377() raises -> Int:
     return replayed
 
 
-def _function_378() raises -> Int:
+def _function_471() raises -> Int:
     """signal.stft"""
     var fid = function_id(String("signal.stft"))
     var replayed = 0
@@ -20135,7 +23630,7 @@ def _function_378() raises -> Int:
     return replayed
 
 
-def _function_379() raises -> Int:
+def _function_472() raises -> Int:
     """signal.istft"""
     var fid = function_id(String("signal.istft"))
     var replayed = 0
@@ -20163,7 +23658,7 @@ def _function_379() raises -> Int:
     return replayed
 
 
-def _function_380() raises -> Int:
+def _function_473() raises -> Int:
     """signal.spectrogram"""
     var fid = function_id(String("signal.spectrogram"))
     var replayed = 0
@@ -20182,7 +23677,7 @@ def _function_380() raises -> Int:
     return replayed
 
 
-def _function_381() raises -> Int:
+def _function_474() raises -> Int:
     """signal.csd"""
     var fid = function_id(String("signal.csd"))
     var replayed = 0
@@ -20203,7 +23698,7 @@ def _function_381() raises -> Int:
     return replayed
 
 
-def _function_382() raises -> Int:
+def _function_475() raises -> Int:
     """signal.dwt"""
     var fid = function_id(String("signal.dwt"))
     var replayed = 0
@@ -20250,7 +23745,7 @@ def _function_382() raises -> Int:
     return replayed
 
 
-def _function_383() raises -> Int:
+def _function_476() raises -> Int:
     """signal.idwt"""
     var fid = function_id(String("signal.idwt"))
     var replayed = 0
@@ -20316,7 +23811,7 @@ def _function_383() raises -> Int:
     return replayed
 
 
-def _function_384() raises -> Int:
+def _function_477() raises -> Int:
     """signal.wavedec"""
     var fid = function_id(String("signal.wavedec"))
     var replayed = 0
@@ -20369,7 +23864,7 @@ def _function_384() raises -> Int:
     return replayed
 
 
-def _function_385() raises -> Int:
+def _function_478() raises -> Int:
     """signal.waverec"""
     var fid = function_id(String("signal.waverec"))
     var replayed = 0
@@ -20446,7 +23941,7 @@ def _function_385() raises -> Int:
     return replayed
 
 
-def _function_386() raises -> Int:
+def _function_479() raises -> Int:
     """signal.cwt"""
     var fid = function_id(String("signal.cwt"))
     var replayed = 0
@@ -20467,7 +23962,7 @@ def _function_386() raises -> Int:
     return replayed
 
 
-def _function_387() raises -> Int:
+def _function_480() raises -> Int:
     """signal.cusum"""
     var fid = function_id(String("signal.cusum"))
     var replayed = 0
@@ -20508,7 +24003,7 @@ def _function_387() raises -> Int:
     return replayed
 
 
-def _function_388() raises -> Int:
+def _function_481() raises -> Int:
     """signal.online_changepoint_detection"""
     var fid = function_id(String("signal.online_changepoint_detection"))
     var replayed = 0
@@ -20527,7 +24022,7 @@ def _function_388() raises -> Int:
     return replayed
 
 
-def _function_389() raises -> Int:
+def _function_482() raises -> Int:
     """signal.csd_array_multitaper"""
     var fid = function_id(String("signal.csd_array_multitaper"))
     var replayed = 0
@@ -20537,7 +24032,7 @@ def _function_389() raises -> Int:
     return replayed
 
 
-def _function_390() raises -> Int:
+def _function_483() raises -> Int:
     """signal.coherence_multitaper"""
     var fid = function_id(String("signal.coherence_multitaper"))
     var replayed = 0
@@ -20546,7 +24041,7 @@ def _function_390() raises -> Int:
     return replayed
 
 
-def _function_391() raises -> Int:
+def _function_484() raises -> Int:
     """signal.tfr_array_multitaper"""
     var fid = function_id(String("signal.tfr_array_multitaper"))
     var replayed = 0
@@ -20556,7 +24051,7 @@ def _function_391() raises -> Int:
     return replayed
 
 
-def _function_392() raises -> Int:
+def _function_485() raises -> Int:
     """signal.multitaper_jackknife"""
     var fid = function_id(String("signal.multitaper_jackknife"))
     var replayed = 0
@@ -20577,7 +24072,7 @@ def _function_392() raises -> Int:
     return replayed
 
 
-def _function_393() raises -> Int:
+def _function_486() raises -> Int:
     """signal.covariances"""
     var fid = function_id(String("signal.covariances"))
     var replayed = 0
@@ -20589,7 +24084,7 @@ def _function_393() raises -> Int:
     return replayed
 
 
-def _function_394() raises -> Int:
+def _function_487() raises -> Int:
     """signal.dpss"""
     var fid = function_id(String("signal.dpss"))
     var replayed = 0
@@ -20687,7 +24182,7 @@ def _function_394() raises -> Int:
     return replayed
 
 
-def _function_395() raises -> Int:
+def _function_488() raises -> Int:
     """signal.lombscargle"""
     var fid = function_id(String("signal.lombscargle"))
     var replayed = 0
@@ -20788,7 +24283,7 @@ def _function_395() raises -> Int:
     return replayed
 
 
-def _function_396() raises -> Int:
+def _function_489() raises -> Int:
     """signal.lombscargle_model"""
     var fid = function_id(String("signal.lombscargle_model"))
     var replayed = 0
@@ -20849,7 +24344,7 @@ def _function_396() raises -> Int:
     return replayed
 
 
-def _function_397() raises -> Int:
+def _function_490() raises -> Int:
     """signal.lombscargle_false_alarm_probability"""
     var fid = function_id(String("signal.lombscargle_false_alarm_probability"))
     var replayed = 0
@@ -20907,7 +24402,7 @@ def _function_397() raises -> Int:
     return replayed
 
 
-def _function_398() raises -> Int:
+def _function_491() raises -> Int:
     """signal.psd_array_multitaper"""
     var fid = function_id(String("signal.psd_array_multitaper"))
     var replayed = 0
@@ -20948,7 +24443,7 @@ def _function_398() raises -> Int:
     return replayed
 
 
-def _function_399() raises -> Int:
+def _function_492() raises -> Int:
     """signal.multitaper_ftest"""
     var fid = function_id(String("signal.multitaper_ftest"))
     var replayed = 0
@@ -20989,7 +24484,7 @@ def _function_399() raises -> Int:
     return replayed
 
 
-def _function_400() raises -> Int:
+def _function_493() raises -> Int:
     """mannwhitneyu"""
     var fid = function_id(String("mannwhitneyu"))
     var replayed = 0
@@ -21039,7 +24534,7 @@ def _function_400() raises -> Int:
     return replayed
 
 
-def _function_401() raises -> Int:
+def _function_494() raises -> Int:
     """ranksums"""
     var fid = function_id(String("ranksums"))
     var replayed = 0
@@ -21093,7 +24588,7 @@ def _function_401() raises -> Int:
     return replayed
 
 
-def _function_402() raises -> Int:
+def _function_495() raises -> Int:
     """wilcoxon"""
     var fid = function_id(String("wilcoxon"))
     var replayed = 0
@@ -21134,7 +24629,7 @@ def _function_402() raises -> Int:
     return replayed
 
 
-def _function_403() raises -> Int:
+def _function_496() raises -> Int:
     """ttest_ind"""
     var fid = function_id(String("ttest_ind"))
     var replayed = 0
@@ -21211,7 +24706,7 @@ def _function_403() raises -> Int:
     return replayed
 
 
-def _function_404() raises -> Int:
+def _function_497() raises -> Int:
     """ttest_rel"""
     var fid = function_id(String("ttest_rel"))
     var replayed = 0
@@ -21261,7 +24756,7 @@ def _function_404() raises -> Int:
     return replayed
 
 
-def _function_405() raises -> Int:
+def _function_498() raises -> Int:
     """ttest_1samp"""
     var fid = function_id(String("ttest_1samp"))
     var replayed = 0
@@ -21309,7 +24804,7 @@ def _function_405() raises -> Int:
     return replayed
 
 
-def _function_406() raises -> Int:
+def _function_499() raises -> Int:
     """false_discovery_control"""
     var fid = function_id(String("false_discovery_control"))
     var replayed = 0
@@ -21348,7 +24843,7 @@ def _function_406() raises -> Int:
     return replayed
 
 
-def _function_407() raises -> Int:
+def _function_500() raises -> Int:
     """multipletests"""
     var fid = function_id(String("multipletests"))
     var replayed = 0
@@ -21397,7 +24892,7 @@ def _function_407() raises -> Int:
     return replayed
 
 
-def _function_408() raises -> Int:
+def _function_501() raises -> Int:
     """ttest_confidence_interval"""
     var fid = function_id(String("ttest_confidence_interval"))
     var replayed = 0
@@ -21419,7 +24914,7 @@ def _function_408() raises -> Int:
     return replayed
 
 
-def _function_409() raises -> Int:
+def _function_502() raises -> Int:
     """logrank_test"""
     var fid = function_id(String("logrank_test"))
     var replayed = 0
@@ -21491,7 +24986,7 @@ def _function_409() raises -> Int:
     return replayed
 
 
-def _function_410() raises -> Int:
+def _function_503() raises -> Int:
     """multivariate_logrank_test"""
     var fid = function_id(String("multivariate_logrank_test"))
     var replayed = 0
@@ -21541,7 +25036,7 @@ def _function_410() raises -> Int:
     return replayed
 
 
-def _function_411() raises -> Int:
+def _function_504() raises -> Int:
     """concordance_index"""
     var fid = function_id(String("concordance_index"))
     var replayed = 0
@@ -21604,7 +25099,7 @@ def _function_411() raises -> Int:
     return replayed
 
 
-def _function_412() raises -> Int:
+def _function_505() raises -> Int:
     """concordance_index_censored"""
     var fid = function_id(String("concordance_index_censored"))
     var replayed = 0
@@ -21669,7 +25164,7 @@ def _function_412() raises -> Int:
     return replayed
 
 
-def _function_413() raises -> Int:
+def _function_506() raises -> Int:
     """concordance_index_ipcw"""
     var fid = function_id(String("concordance_index_ipcw"))
     var replayed = 0
@@ -21730,7 +25225,7 @@ def _function_413() raises -> Int:
     return replayed
 
 
-def _function_414() raises -> Int:
+def _function_507() raises -> Int:
     """cumulative_dynamic_auc"""
     var fid = function_id(String("cumulative_dynamic_auc"))
     var replayed = 0
@@ -21798,7 +25293,7 @@ def _function_414() raises -> Int:
     return replayed
 
 
-def _function_415() raises -> Int:
+def _function_508() raises -> Int:
     """brier_score"""
     var fid = function_id(String("brier_score"))
     var replayed = 0
@@ -21866,7 +25361,7 @@ def _function_415() raises -> Int:
     return replayed
 
 
-def _function_416() raises -> Int:
+def _function_509() raises -> Int:
     """integrated_brier_score"""
     var fid = function_id(String("integrated_brier_score"))
     var replayed = 0
@@ -21932,7 +25427,7 @@ def _function_416() raises -> Int:
     return replayed
 
 
-def _function_417() raises -> Int:
+def _function_510() raises -> Int:
     """kpss_test"""
     var fid = function_id(String("kpss_test"))
     var replayed = 0
@@ -21995,7 +25490,7 @@ def _function_417() raises -> Int:
     return replayed
 
 
-def _function_418() raises -> Int:
+def _function_511() raises -> Int:
     """select_d"""
     var fid = function_id(String("select_d"))
     var replayed = 0
@@ -22467,4 +25962,97 @@ def run_function_conformance() raises -> Int:
     replayed += _function_416()
     replayed += _function_417()
     replayed += _function_418()
+    replayed += _function_419()
+    replayed += _function_420()
+    replayed += _function_421()
+    replayed += _function_422()
+    replayed += _function_423()
+    replayed += _function_424()
+    replayed += _function_425()
+    replayed += _function_426()
+    replayed += _function_427()
+    replayed += _function_428()
+    replayed += _function_429()
+    replayed += _function_430()
+    replayed += _function_431()
+    replayed += _function_432()
+    replayed += _function_433()
+    replayed += _function_434()
+    replayed += _function_435()
+    replayed += _function_436()
+    replayed += _function_437()
+    replayed += _function_438()
+    replayed += _function_439()
+    replayed += _function_440()
+    replayed += _function_441()
+    replayed += _function_442()
+    replayed += _function_443()
+    replayed += _function_444()
+    replayed += _function_445()
+    replayed += _function_446()
+    replayed += _function_447()
+    replayed += _function_448()
+    replayed += _function_449()
+    replayed += _function_450()
+    replayed += _function_451()
+    replayed += _function_452()
+    replayed += _function_453()
+    replayed += _function_454()
+    replayed += _function_455()
+    replayed += _function_456()
+    replayed += _function_457()
+    replayed += _function_458()
+    replayed += _function_459()
+    replayed += _function_460()
+    replayed += _function_461()
+    replayed += _function_462()
+    replayed += _function_463()
+    replayed += _function_464()
+    replayed += _function_465()
+    replayed += _function_466()
+    replayed += _function_467()
+    replayed += _function_468()
+    replayed += _function_469()
+    replayed += _function_470()
+    replayed += _function_471()
+    replayed += _function_472()
+    replayed += _function_473()
+    replayed += _function_474()
+    replayed += _function_475()
+    replayed += _function_476()
+    replayed += _function_477()
+    replayed += _function_478()
+    replayed += _function_479()
+    replayed += _function_480()
+    replayed += _function_481()
+    replayed += _function_482()
+    replayed += _function_483()
+    replayed += _function_484()
+    replayed += _function_485()
+    replayed += _function_486()
+    replayed += _function_487()
+    replayed += _function_488()
+    replayed += _function_489()
+    replayed += _function_490()
+    replayed += _function_491()
+    replayed += _function_492()
+    replayed += _function_493()
+    replayed += _function_494()
+    replayed += _function_495()
+    replayed += _function_496()
+    replayed += _function_497()
+    replayed += _function_498()
+    replayed += _function_499()
+    replayed += _function_500()
+    replayed += _function_501()
+    replayed += _function_502()
+    replayed += _function_503()
+    replayed += _function_504()
+    replayed += _function_505()
+    replayed += _function_506()
+    replayed += _function_507()
+    replayed += _function_508()
+    replayed += _function_509()
+    replayed += _function_510()
+    replayed += _function_511()
     return replayed

@@ -12,10 +12,10 @@ s.param_names = {'hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'bat
     'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', ...
     'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', ...
     'n_iter_no_change', 'tol', 'warm_start', 'device'};
-s.param_types = {'int', 'int', 'str', 'float', 'int', 'int', 'bool', 'int|None', 'dict|None', 'str', 'str|None', 'int', 'None', ...
-    'str', 'bool', 'float', 'bool', 'float|None', 'dict|str|None', 'bool', 'float', 'int', 'float', 'bool', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_types = {'int', 'int', 'str', 'float', 'int', 'int', 'bool', 'int|None', 'dict|None', 'str', 'str|None', 'int', ...
+    'estimator|None|int|float|bool|str|tuple|list|array|dict', 'str', 'bool', 'float', 'bool', 'float|None', ...
+    'dict|str|None', 'bool', 'float', 'int', 'float', 'bool', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', 'hook', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', ...
     'fit_loop_', 'n_outputs_', 'n_features_in_'};
 s.lists = cell(1, 0);
@@ -24,17 +24,25 @@ s.nones = cell(1, 0);
 s.as_names = {'best_epoch_'};
 s.as_dtypes = [3];
 s.compose_names = cell(1, 0);
+s.selves = cell(1, 0);
+s.text_names = cell(1, 0);
+s.text_forms = cell(1, 0);
+s.raggeds = cell(1, 0);
+s.dict_names = cell(1, 0);
+s.dict_keys = {};
+s.sentinel_names = cell(1, 0);
+s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.method_names = {'fit', 'partial_fit', 'predict', 'predict_proba', 'score', 'hidden_sequence', 'step', 'state_dict', ...
     'load_state_dict'};
 s.method_info = cell(1, 9);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0', 'validation_data', 'restore_best', 'source'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'tuple|None', 'bool', 'None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0', 'source', 'steps', 'validation_data'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'None', 'int|None', 'tuple|None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths'}}, 'param_types', {{'array|None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{7} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{9} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'restore_best', 'source'}}, 'param_types', {{'bool', 'estimator|None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'lengths', 'h_0', 'c_0', 'validation_data'}}, 'array_variadic', logical([0, 0, 0, 1]), 'array_dtypes', {{{'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64'}, {'F32', 'F64'}, {'F32', 'F64', 'I32', 'I64', 'TEXT'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'source', 'steps'}}, 'param_types', {{'estimator|None', 'int|None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'lengths', 'h_0', 'c_0', 'validation_data'}}, 'array_variadic', logical([0, 0, 0, 1]), 'array_dtypes', {{{'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64'}, {'F32', 'F64'}, {'F32', 'F64', 'I32', 'I64', 'TEXT'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths'}}, 'param_types', {{'array|None'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'lengths', 'h_0', 'c_0'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{7} = struct('call', 'result', 'outputs', {{'scores', 'h_n', 'c_n'}}, 'param_names', {{'h_0', 'c_0', 'lengths'}}, 'param_types', {{'array|None', 'array|None', 'array|None'}}, 'positional', {{'X', 'state', 'lengths'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{9} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'state'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

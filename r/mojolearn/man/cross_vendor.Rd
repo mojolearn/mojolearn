@@ -7,6 +7,9 @@
 \usage{cross_vendor}
 \format{An environment holding:
 \itemize{
+\item ordered_fold(gradients = NULL, ..., prefix = NULL, device = NULL): Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
+\item fold_pair(total, shard, ..., device = NULL): Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
+\item state_hash(state, ...): SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
 \item PROTOCOL: The cross-vendor coordination protocol name and version.
 }}
 \value{each function returns its outputs by name.}

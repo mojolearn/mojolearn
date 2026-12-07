@@ -4,94 +4,84 @@ function c = ml_generated()
 % Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab.
 %
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-%   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-%   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-%   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-%   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-%   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
+%   CrossConformalRegressor: no fit method
+%   LinearDiscriminantAnalysis._max_components: MATLAB: the attribute '_max_components' is not a MATLAB name; read it with m.attribute('_max_components')
+%   TreeExplainer: no fit method
+%   KernelExplainer: no fit method
+%   PermutationExplainer: no fit method
+%   ImportedTreeModel: no fit method
 %   ExtraTreesClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   ExtraTreesRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RealSHT.grid: MATLAB: the name grid is the runtime's; read it with m.attribute('grid')
 %   InverseRealSHT.grid: MATLAB: the name grid is the runtime's; read it with m.attribute('grid')
 %   RealVectorSHT.grid: MATLAB: the name grid is the runtime's; read it with m.attribute('grid')
 %   InverseRealVectorSHT.grid: MATLAB: the name grid is the runtime's; read it with m.attribute('grid')
-%   ARIMA.input_copied_: C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
 %   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 %   RandomForestClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomForestRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
-%   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
-%   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
-%   GradientBoostingClassifier.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
-%   GradientBoostingRegressor.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
-%   GradientBoostingRegressor.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 %   HostGBDT: no fit method
-%   GaussianProcessRegressor.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
-%   GaussianProcessClassifier.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
-%   GaussianProcessClassifier.estimators_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
+%   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
+%   SmallByteLanguageModelTrainer: no fit method
+%   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+%   LanguageModelInference: no fit method
+%   CausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
+%   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
+%   ParallelCausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
+%   ParallelCausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
+%   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
+%   SafetensorsFile.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
+%   HFConfig.get: MATLAB: the name get is the runtime's; reach it with m.apply('get', ...)
+%   HFConfig.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
+%   TensorInfo.end: MATLAB: the attribute end is a MATLAB keyword; read it with m.attribute('end')
+%   TensorInfo.size: MATLAB: the name size is the runtime's; read it with m.attribute('size')
+%   TokenBatches.length: MATLAB: the name length is the runtime's; read it with m.attribute('length')
 %   UMAP._n_neighbors: MATLAB: the attribute '_n_neighbors' is not a MATLAB name; read it with m.attribute('_n_neighbors')
-%   KNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-%   KNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-%   RadiusNeighborsClassifier.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
-%   RadiusNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-%   RadiusNeighborsClassifier.outlier_label_: C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)
-%   RadiusNeighborsRegressor.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
-%   RadiusNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-%   NonlinearMixedEffects.to_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.to_nmtran writes the control stream of an estimator made by from_nmtran, which the C path has no constructor for yet (owed: a C constructor from a control stream TEXT that keeps the text in the state, then this method's UTF-8 output; the control stream is read today by the function pharmacometrics.read_nmtran)
-%   NonlinearMixedEffects.from_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.from_nmtran (a classmethod constructor) has no C form yet (owed: a C constructor from a control stream TEXT keeping the text for the nm_* attributes and to_nmtran); read the control stream with the function pharmacometrics.read_nmtran and make the estimator from its "estimator" values with mojolearn_estimator_new_named
-%   NonlinearMixedEffects.nm_theta_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_theta_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_theta_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_theta_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_omega_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_omega_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_omega_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_omega_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_sigma_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_sigma_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_sigma_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_sigma_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_parameter_names_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_parameter_names_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nm_bounds_message_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_bounds_message_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
-%   NonlinearMixedEffects.nmtran_spec_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nmtran_spec_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet; the function pharmacometrics.read_nmtran returns the same specification)
-%   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-%   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-%   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-%   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
+%   Conv2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   Conv2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   Conv1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   Conv1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   BasicBlock.conv1.weight_: MATLAB: the attribute 'conv1.weight_' is not a MATLAB name; read it with m.attribute('conv1.weight_')
+%   BasicBlock.bn1.weight_: MATLAB: the attribute 'bn1.weight_' is not a MATLAB name; read it with m.attribute('bn1.weight_')
+%   BasicBlock.bn1.bias_: MATLAB: the attribute 'bn1.bias_' is not a MATLAB name; read it with m.attribute('bn1.bias_')
+%   BasicBlock.bn1.running_mean_: MATLAB: the attribute 'bn1.running_mean_' is not a MATLAB name; read it with m.attribute('bn1.running_mean_')
+%   BasicBlock.bn1.running_var_: MATLAB: the attribute 'bn1.running_var_' is not a MATLAB name; read it with m.attribute('bn1.running_var_')
+%   BasicBlock.conv2.weight_: MATLAB: the attribute 'conv2.weight_' is not a MATLAB name; read it with m.attribute('conv2.weight_')
+%   BasicBlock.bn2.weight_: MATLAB: the attribute 'bn2.weight_' is not a MATLAB name; read it with m.attribute('bn2.weight_')
+%   BasicBlock.bn2.bias_: MATLAB: the attribute 'bn2.bias_' is not a MATLAB name; read it with m.attribute('bn2.bias_')
+%   BasicBlock.bn2.running_mean_: MATLAB: the attribute 'bn2.running_mean_' is not a MATLAB name; read it with m.attribute('bn2.running_mean_')
+%   BasicBlock.bn2.running_var_: MATLAB: the attribute 'bn2.running_var_' is not a MATLAB name; read it with m.attribute('bn2.running_var_')
+%   BasicBlock.downsample.0.weight_: MATLAB: the attribute 'downsample.0.weight_' is not a MATLAB name; read it with m.attribute('downsample.0.weight_')
+%   BasicBlock.downsample.1.weight_: MATLAB: the attribute 'downsample.1.weight_' is not a MATLAB name; read it with m.attribute('downsample.1.weight_')
+%   BasicBlock.downsample.1.bias_: MATLAB: the attribute 'downsample.1.bias_' is not a MATLAB name; read it with m.attribute('downsample.1.bias_')
+%   BasicBlock.downsample.1.running_mean_: MATLAB: the attribute 'downsample.1.running_mean_' is not a MATLAB name; read it with m.attribute('downsample.1.running_mean_')
+%   BasicBlock.downsample.1.running_var_: MATLAB: the attribute 'downsample.1.running_var_' is not a MATLAB name; read it with m.attribute('downsample.1.running_var_')
+%   GCNConv: no fit method
+%   SAGEConv: no fit method
+%   MoEBlock: no fit method
+%   Embedding: no fit method
+%   LayerNorm: no fit method
+%   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+%   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+%   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+%   Sequential.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
+%   Session.copy: MATLAB: the name copy is the runtime's; reach it with m.apply('copy', ...)
+%   Session.transpose: MATLAB: the name transpose is the runtime's; reach it with m.apply('transpose', ...)
+%   Session.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
+%   Session.save_state: MATLAB: the name save_state is the runtime's; reach it with m.apply('save_state', ...)
+%   Session.sort: MATLAB: the name sort is the runtime's; reach it with m.apply('sort', ...)
 %   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-%   CategoricalHMM.monitor_: C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)
-%   GaussianHMM.monitor_: C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)
-%   LSTMRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   LSTMRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   LSTMRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   LSTMRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-%   LSTMClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   LSTMClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   LSTMClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   LSTMClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-%   GRURegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   GRURegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   GRURegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   GRURegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-%   GRUClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   GRUClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   GRUClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   GRUClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-%   RNNRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   RNNRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   RNNRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   RNNRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
-%   RNNClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
-%   RNNClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
-%   RNNClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
-%   RNNClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
 %   Pelt._signal: MATLAB: the attribute '_signal' is not a MATLAB name; read it with m.attribute('_signal')
-%   UnobservedComponents.model: C path: AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return
 %   DecisionTreeClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   DecisionTreeRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   RandomTreesEmbedding.forest_: C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
-%   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
-%   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
-%   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
-%   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-%   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-%   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+%   HostForest: no fit method
+%   Checkpoint.open: MATLAB: its class Checkpoint is not offered; make it with mojolearn.Model.construct_named('Checkpoint.open', ...)
+%   Embedding.from_pretrained: MATLAB: its class Embedding is not offered; make it with mojolearn.Model.construct_named('Embedding.from_pretrained', ...)
+%   LanguageModelInference.from_checkpoint: MATLAB: its class LanguageModelInference is not offered; make it with mojolearn.Model.construct_named('LanguageModelInference.from_checkpoint', ...)
+%   SmallByteLanguageModelTrainer.from_checkpoint: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint', ...)
+%   SmallByteLanguageModelTrainer.from_checkpoint_binary: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint_binary', ...)
+%   SmallByteLanguageModelTrainer.from_checkpoint_bytes: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint_bytes', ...)
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -130,6 +120,8 @@ function c = ml_generated()
 %   matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
+%   SmallByteLanguageModelTrainer.parameter_registry: MATLAB: the function 'SmallByteLanguageModelTrainer.parameter_registry' is not a MATLAB name
+%   LanguageModelTrainer.parameter_registry: MATLAB: the function 'LanguageModelTrainer.parameter_registry' is not a MATLAB name
 %   lowbit.pack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.unpack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.materialize.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
@@ -143,16 +135,16 @@ function c = ml_generated()
 %   lowbit.BF16Weight.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
 %   lowbit.Int8Weight.codes: BF16: MATLAB has no bfloat16 type; the other dtypes of codes are passed
 %   lowbit.Int8Weight.exponents: BF16: MATLAB has no bfloat16 type; the other dtypes of exponents are passed
+%   ops.BatchSource.seal: MATLAB: the function 'BatchSource.seal' is not a MATLAB name
 %   pharmacometrics.simulate.term_shapes: a C-only part of terms: MATLAB passes terms whole
 %   pharmacometrics.simulate.term_indices: a C-only part of terms: MATLAB passes terms whole
 %   pharmacometrics.simulate.term_values: a C-only part of terms: MATLAB passes terms whole
-%   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 %   linalg.PROFILE: MATLAB: the name PROFILE is also linalg.profile's (one file per name, case-insensitively)
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '815358638501866117';
-c.abi_version = 12;
+c.schema_hash = '16463665684329320';
+c.abi_version = 13;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);

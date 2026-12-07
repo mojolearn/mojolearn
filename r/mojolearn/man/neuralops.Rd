@@ -9,7 +9,7 @@
 \itemize{
 \item gcn_conv(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL): Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 \item gcn_conv_backward(grad_out, x, edge_index, weight, ..., bias = TRUE, edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL): The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
-\item sage_conv(x, edge_index, lin_l_weight, lin_l_bias = NULL, lin_r_weight, ..., device = NULL): GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
+\item sage_conv(x, edge_index, lin_l_weight, lin_l_bias, lin_r_weight, ..., device = NULL): GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
 \item sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight, ..., bias = TRUE, device = NULL): The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
 \item gat_conv(x, edge_index, weight, att_src, att_dst, bias = NULL, ..., heads = 1, concat = TRUE, negative_slope = 0.2, add_self_loops = TRUE, device = NULL): Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.
 \item gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst, ..., bias = TRUE, heads = 1, concat = TRUE, negative_slope = 0.2, add_self_loops = TRUE, device = NULL): The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).

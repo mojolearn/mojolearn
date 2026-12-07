@@ -24,6 +24,14 @@ s.nones = cell(1, 0);
 s.as_names = {'iterations_', 'converged_', 'n_samples_', 'n_features_in_', 'n_events_', 'robust_'};
 s.as_dtypes = [3, -2, 3, 3, 3, -2];
 s.compose_names = cell(1, 0);
+s.selves = cell(1, 0);
+s.text_names = cell(1, 0);
+s.text_forms = cell(1, 0);
+s.raggeds = cell(1, 0);
+s.dict_names = cell(1, 0);
+s.dict_keys = {};
+s.sentinel_names = cell(1, 0);
+s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.method_names = {'fit', 'predict_partial_hazard', 'predict_log_partial_hazard', 'predict_cumulative_hazard', ...
     'predict_survival_function', 'predict_median', 'predict_percentile', 'predict_expectation', ...
@@ -31,13 +39,13 @@ s.method_names = {'fit', 'predict_partial_hazard', 'predict_log_partial_hazard',
 s.method_info = cell(1, 9);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'event_observed', 'strata', 'weights', 'cluster', 'robust', 'initial_point', 'timeline', 'entry', ...
     'fit_options', 'show_progress', 'batch_mode'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'bool', 'array|None', 'array|None', 'array|None', ...
-    'dict|None', 'bool', 'bool|None'}}, 'positional', {{'X', 'y'}}, 'y_cols', 1, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'times', 'strata'}}, 'param_types', {{'float|array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'times', 'strata'}}, 'param_types', {{'float|array|None', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{7} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'p', 'strata'}}, 'param_types', {{'float', 'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
-s.method_info{9} = struct('call', 'result', 'outputs', {{'test_statistic', 'p_value', 'degrees_of_freedom'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false);
+    'dict|None', 'bool', 'bool|None'}}, 'positional', {{'X', 'y', 'event_observed'}}, 'y_cols', 1, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'times', 'strata'}}, 'param_types', {{'float|array|None', 'array|None'}}, 'positional', {{'X', 'times'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'times', 'strata'}}, 'param_types', {{'float|array|None', 'array|None'}}, 'positional', {{'X', 'times'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{7} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'p', 'strata'}}, 'param_types', {{'float', 'array|None'}}, 'positional', {{'X', 'p'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'strata'}}, 'param_types', {{'array|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{9} = struct('call', 'result', 'outputs', {{'test_statistic', 'p_value', 'degrees_of_freedom'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

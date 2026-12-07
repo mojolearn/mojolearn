@@ -2856,6 +2856,8 @@ def signature_problems(gen, functions):
                     f["_path"], a["name"], bool(a.get("optional")),
                     ast.unparse(defaults[a["name"]]) if a["name"] in defaults else "none"))
         for p in f["params"]:
+            if p.get("adapter_filled"):
+                continue  # (lane misc-b2 W-DIGEST: a value the ADAPTER fills from another argument; Python has no such name)
             node = defaults.get(p["name"])
             if node is None:
                 if not p.get("required"):

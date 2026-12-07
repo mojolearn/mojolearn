@@ -13,5 +13,10 @@
 \item train_test_split(arrays, ..., test_size = NULL, train_size = NULL, random_state = NULL, shuffle = TRUE, stratify = NULL, device = NULL): Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 \item get_scorer_names(...): The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
 \item get_scorer(scoring, ...): The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+\item cross_validate(estimator, X, y = NULL, ..., groups = NULL, scoring = NULL, cv = NULL, n_jobs = NULL, return_train_score = FALSE, return_estimator = FALSE, return_indices = FALSE, error_score = NULL, device = NULL): Evaluate one or more scores by cross-validation, with fit and score times.
+\item cross_val_predict(estimator, X, y = NULL, ..., groups = NULL, cv = NULL, n_jobs = NULL, method = "predict", device = NULL): Return each row's prediction from the fold that held it out.
+\item validation_curve(estimator, X, y, ..., param_name, param_range, groups = NULL, cv = NULL, scoring = NULL, n_jobs = NULL, error_score = NULL, device = NULL): Training and test scores for each value of one parameter.
+\item learning_curve(estimator, X, y, ..., groups = NULL, train_sizes = c(0.1, 0.325, 0.55, 0.775, 1.0), cv = NULL, scoring = NULL, n_jobs = NULL, shuffle = FALSE, random_state = NULL, error_score = NULL, return_times = FALSE, device = NULL): Training and test scores for growing training-set sizes.
+\item permutation_test_score(estimator, X, y, ..., groups = NULL, cv = NULL, n_permutations = 100, n_jobs = NULL, random_state = 0, verbose = 0, scoring = NULL, fit_params = NULL, params = NULL, device = NULL): Test the significance of a cross-validated score by permuting y.
 }}
 \value{each function returns its outputs by name.}

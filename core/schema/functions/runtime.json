@@ -129,7 +129,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 9, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
       "arrays": [
-        {"name": "value", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 3}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "doc": "The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. Absent when the value is not an array (then `structure` is given)."},
+        {"name": "value", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "optional": true, "none_positional": true, "pack": {"address": 3}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "doc": "The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. Absent when the value is not an array (then `structure` is given)."},
         {"name": "items", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "adapter_filled": "value", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arrays inside a value that is not itself an array (a list or dict holding arrays, a numpy scalar as rank 0), in the order `structure` names them (a<k>;), each in its own dtype, row-major."}
       ],
       "params": [

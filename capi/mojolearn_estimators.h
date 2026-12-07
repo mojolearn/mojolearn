@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 430
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 245769693735172773LL
+#define MOJOLEARN_SCHEMA_HASH 16463665684329320LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1098,9 +1098,9 @@
  *   train_step         MOJOLEARN_OP_PREDICT query 40 admit (shards[]) -> (losses F64, completed_steps I64, logical_shards I64, reduction TEXT)
  *   train_step_from    MOJOLEARN_OP_PREDICT query 41 admit (, *, batches=null, *, steps=null) -> (losses F64, completed_steps I64, logical_shards I64, reduction TEXT)
  *   state_dict         MOJOLEARN_OP_PREDICT query 42 admit (, *, rank=0) -> (state TEXT, parameters F32, m F32, v F32, flags I32)
- *   export_raw         MOJOLEARN_OP_PREDICT query 43 admit (, *, rank=0) -> (parameters F32, m F32, v F32, flags I32)
+ *   export_raw         MOJOLEARN_OP_PREDICT query 43 admit (, *, rank=0, *, into=null) -> (parameters F32, m F32, v F32, flags I32)
  *   set_lr             MOJOLEARN_OP_PREDICT query 44 admit (, *, lr=null) -> (lr F64)
- *   export_gradients   MOJOLEARN_OP_PREDICT query 45 admit (, *, rank=0) -> (gradients F32)
+ *   export_gradients   MOJOLEARN_OP_PREDICT query 45 admit (, *, rank=0, *, into=null) -> (gradients F32)
  *   shard_gradient     MOJOLEARN_OP_PREDICT query 46 admit (ids[]) -> (loss F64, gradient F32)
  *   apply_gradient     MOJOLEARN_OP_PREDICT query 47 admit (total[]) -> (completed_steps I64)
  *   fold_reset         MOJOLEARN_OP_PREDICT query 48 admit (prefix[]) -> (result none)
@@ -6235,7 +6235,7 @@
  *   pin_weights        MOJOLEARN_OP_PREDICT query 9 admit () -> (self self)
  *   unpin_weights      MOJOLEARN_OP_PREDICT query 10 admit () -> (self self)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
- *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, x=null, *, session=null) -> (dx tensor)
  * Conv2d attributes:
  *   weight_                MOJOLEARN_BLOCK_FAMILY [out_channels,in_per_group*kh*kw] F32
  *   bias_                  MOJOLEARN_BLOCK_FAMILY+1 [out_channels] F32
@@ -6280,7 +6280,7 @@
  *   pin_weights        MOJOLEARN_OP_PREDICT query 9 admit () -> (self self)
  *   unpin_weights      MOJOLEARN_OP_PREDICT query 10 admit () -> (self self)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
- *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, x=null, *, session=null) -> (dx tensor)
  * Conv1d attributes:
  *   weight_                MOJOLEARN_BLOCK_FAMILY [out_channels,in_per_group*k] F32
  *   weight1d_              MOJOLEARN_BLOCK_FAMILY [out_channels,in_per_group*k] F32
@@ -6702,7 +6702,7 @@
  *   set_weights        MOJOLEARN_OP_PREDICT query 3 admit (router[], gate_up_proj[], down_proj[]) -> (self self)
  *   to_device          MOJOLEARN_OP_PREDICT query 4 admit (a[], *, session=null) -> (tensor tensor)
  *   forward_tensor     MOJOLEARN_OP_PREDICT query 5 admit (, *, x=null, *, session=null) -> (y tensor)
- *   backward_tensor    MOJOLEARN_OP_PREDICT query 6 admit (dy[], *, x=null, *, dy=null, *, session=null) -> (dx tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 6 admit (dy[], *, x=null, *, dy_tensor=null, *, session=null) -> (dx tensor)
  * MoEBlock attributes:
  *   router                 MOJOLEARN_BLOCK_FAMILY [e,d] F32
  *   gate_up_proj           MOJOLEARN_BLOCK_FAMILY+1 [e,2f,d] F32
