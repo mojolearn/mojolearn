@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE VERIFY'S SCRATCH DIRECTORY (lane integ2, 2026-12-07: misc-a2 W-VERIFY-SAVE, lm1b W-V2): one directory per
+verify process under the temporary directory ($TMPDIR, else /tmp): `mojolearn-verify-<pid>`, made at its first use. A
+lane that needs a file (a make saved by the core's own save body, whose path is the function's value; a text value
+that starts "{verify_dir}") writes it there; the lane removes the files it wrote after its call. Two verify processes
+never share one (the process id); a later run of the same process reuses it.
+
+Serial by nature: a few small files per lane run, never in a loop of the product."""
+from std.os import getenv, mkdir, remove
+from std.os.path import isdir
+from std.ffi import c_int, external_call
+
+#: the prefix of a lane's text value that names a file of the scratch directory (lm1b W-V2)
+comptime VERIFY_DIR_MARK = "{verify_dir}"
+
+
+def verify_scratch_dir() raises -> String:
+    """This process's scratch directory, made at its first use."""
+    var base = getenv("TMPDIR", "/tmp")
+    while base.byte_length() > 1 and base.endswith("/"):  # small-loop(trailing slashes of one path)
+        base = String(base[byte = 0 : base.byte_length() - 1])
+    var directory = base + "/mojolearn-verify-" + String(Int(external_call["getpid", c_int]()))
+    if not isdir(directory):
+        mkdir(directory, 0o700)
+    return directory^
+
+
+def verify_scratch_text(text: String) raises -> String:
+    """`text` with a leading "{verify_dir}" replaced by this process's scratch directory (any other text as it is)."""
+    if not text.startswith(VERIFY_DIR_MARK):
+        return text.copy()
+    var rest = String(text[byte = VERIFY_DIR_MARK.byte_length() : text.byte_length()])
+    return verify_scratch_dir() + rest
+
+
+def verify_scratch_write(name: String, bytes: List[UInt8]) raises -> String:
+    """Write `bytes` to file `name` of the scratch directory; its path."""
+    var path = verify_scratch_dir() + "/" + name
+    with open(path, "w") as fh:
+        fh.write_bytes(Span(bytes))
+    return path^
+
+
+def verify_scratch_remove(paths: List[String]):
+    """Remove the files a lane wrote (a missing one is left alone); never raises."""
+    for k in range(len(paths)):  # small-loop(the files of one lane: one or two)
+        try:
+            remove(paths[k])
+        except:
+            pass

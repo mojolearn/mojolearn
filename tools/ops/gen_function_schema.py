@@ -211,8 +211,11 @@ SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expect
 #: "ref": a call's "as" or "make:<k>"}], "arrays": [case arrays], "digest": "result" | "make:<k>"}; the p1a estimator
 #: cases are the other source of such lanes, capi/tests/function_estimator_cases_<lane>.json)
 CONFORMANCE_KEYS = {"refusal", "note", "verify_none", "verify"}
-VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "note"}
-VERIFY_FN_MAKE_KEYS = {"estimator", "construct"}
+VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "note",
+                  # lane integ2 (misc-a2 W-VERIFY-SKIP): RESULT fields left out of the digest (seconds, not bits)
+                  "skip_fields"}
+#: (lane integ2, misc-a2 W-VERIFY-SAVE: a make fitted on its own light arrays before the function's call)
+VERIFY_FN_MAKE_KEYS = {"estimator", "construct", "fit", "fit_arrays"}
 VERIFY_FN_CALL_KEYS = {"on", "method", "values", "arrays", "as"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -1354,6 +1357,12 @@ def _split_refs(gen, values, w, names):
                 gen.problem(w, "a reference is {\"key\", \"ref\": an earlier call's \"as\" or \"make:<k>\"}")
             else:
                 refs.append((v["key"], v["ref"]))
+        elif isinstance(v, dict) and "saved" in v:
+            # lane integ2 (misc-a2 W-VERIFY-SAVE): the path of a fitted make saved by the core verify's own save
+            if set(v) != {"key", "saved"} or not isinstance(v.get("key"), str) or v.get("saved") not in names:
+                gen.problem(w, "a saved make is {\"key\", \"saved\": \"make:<k>\"}")
+            else:
+                refs.append((v["key"], v["saved"]))
         else:
             plain.append(v)
     check_case_values(gen, plain, w)
@@ -1380,7 +1389,15 @@ def check_verify_form(gen, f, v, w):
                 or mk.get("estimator") not in _ESTIMATORS or not isinstance(mk.get("construct", {}), dict):
             gen.problem(wm, "a make is {\"estimator\": a schema estimator, \"construct\": {param: value}}")
             continue
+        if ("fit" in mk or "fit_arrays" in mk) and (mk.get("fit") is not True or not mk.get("fit_arrays")):
+            gen.problem(wm, "fit takes true, with \"fit_arrays\" (case arrays X and y the make is fitted on)")
+        elif "fit_arrays" in mk:
+            check_case_arrays(gen, mk["fit_arrays"], wm)
         names.add("make:%d" % k)
+    skip = v.get("skip_fields", [])
+    outputs = [o.get("name") for o in f["outputs"] if isinstance(o, dict)]
+    if not isinstance(skip, list) or not all(x in outputs for x in skip):
+        gen.problem(w, "skip_fields lists outputs of %s left out of the digest" % f.get("name"))
     for k, call in enumerate(v.get("calls", []) if isinstance(v.get("calls", []), list) else []):
         wc = "%s calls[%d]" % (w, k)
         if not isinstance(call, dict) or not gen._keys(call, VERIFY_FN_CALL_KEYS, wc) \

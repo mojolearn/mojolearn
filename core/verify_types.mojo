@@ -223,6 +223,13 @@ struct VerifyLane(Movable):
     # verify writes the fixture (core/verify_batch_shards.mojo; a tamper run writes it with one record one step
     # longer) into a directory of its own and gives that directory as the construction's `path`
     var shards: Bool
+    # lane misc-a2 W-VERIFY-SKIP (wired by lane integ2): a function lane's RESULT fields left out of its digest (they
+    # are not bits of the computation: cross_validate's fit_time / score_time are seconds); empty for every other lane
+    var skip_fields: List[String]
+    # lane misc-a2 W-VERIFY-SAVE (wired by lane integ2): value `saved_keys[i]` is the path of make `saved_makes[i]`
+    # after its fit, saved by the core's own save body into the verify's scratch directory (core/verify_scratch.mojo)
+    var saved_keys: List[String]
+    var saved_makes: List[Int]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -257,6 +264,9 @@ struct VerifyLane(Movable):
         self.fill_keys = List[String]()
         self.fill_values = List[Int]()
         self.shards = False
+        self.skip_fields = List[String]()
+        self.saved_keys = List[String]()
+        self.saved_makes = List[Int]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

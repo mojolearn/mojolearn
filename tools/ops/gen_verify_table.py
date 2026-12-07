@@ -175,6 +175,11 @@ def construct_value_lines(var, c, where, owner="lane"):
         value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v))
     elif kind == "None":
         value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
+    elif kind == "bytes":
+        # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
+        hexes = v["bytes"] if isinstance(v, dict) else v
+        value = "schema_bytes_value_hex(%s)" % ("_texts([%s])" % ", ".join(
+            "String(%s)" % mojo_string(h) for h in hexes) if hexes else "List[String]()")
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
@@ -354,6 +359,11 @@ def function_value_lines(v, where, owner="lane"):
         items = v.get("texts", [])
         value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in items)
                                       if items else "List[String]()")
+    elif kind == "bytes":
+        # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
+        items = v.get("bytes", [])
+        value = "schema_bytes_value_hex(%s)" % ("_texts([%s])" % ", ".join(
+            "String(%s)" % mojo_string(str(x)) for x in items) if items else "List[String]()")
     else:
         raise TableError("%s: a case value of kind %r has no decoding here" % (where, kind))
     return [key, "    %s.values.append(%s)" % (owner, value)]
@@ -440,6 +450,8 @@ def keyword_values(keywords, where):
             kind = "None"
         elif isinstance(value, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
             kind = "numbers"
+        elif isinstance(value, dict) and set(value) == {"bytes"}:
+            kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
         else:
             raise TableError("%s: keyword %s's value %r has no construct form" % (where, name, value))
         out.append({"param": name, "kind": kind, "value": value})
@@ -568,14 +580,29 @@ def function_verify_lines(v, where):
         lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
         for c in keyword_values(mk.get("construct"), where):
             lines += construct_value_lines("", c, where, owner=var)
+        if mk.get("fit"):
+            # lane integ2 (misc-a2 W-VERIFY-SAVE): fitted on its own light arrays first (estimator_case_lines' form)
+            lines.append("    %s.fit = True" % var)
+            for a in mk.get("fit_arrays", []):
+                lines.append(array_line(var, "fit_arrays", a, where))
         lines.append("    lane.makes.append(%s^)" % var)
     call_lines, _digest, named = calls_lines(v.get("calls", []), None, where, len(makes))
     lines += call_lines
     for val in v.get("values", []):
         if "ref" in val:
             lines += ref_to_lines("lane", val["key"], val["ref"], named, len(makes), where)
+        elif "saved" in val:
+            # lane integ2 (misc-a2 W-VERIFY-SAVE): the path of make k saved by the core's own save body
+            k = int(str(val["saved"]).split(":", 1)[1])
+            if not 0 <= k < len(makes):
+                raise TableError("%s: saved %s names no make" % (where, val["saved"]))
+            lines.append("    lane.saved_keys.append(String(%s))" % mojo_string(val["key"]))
+            lines.append("    lane.saved_makes.append(%d)" % k)
         else:
             lines += function_value_lines(val, where)
+    for name in v.get("skip_fields", []):
+        # lane integ2 (misc-a2 W-VERIFY-SKIP): a RESULT field left out of the digest
+        lines.append("    lane.skip_fields.append(String(%s))" % mojo_string(name))
     for a in v.get("arrays", []):
         lines.append(array_line("lane", "arrays", a, where))
     digest = v.get("digest", "result")
@@ -776,6 +803,8 @@ def table_text(conformance, function_conformance, manifest, references):
            "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
            "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
            ")",
+           "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
+           "from core.schema_bytes_value import schema_bytes_value_hex",
            "",
            "#: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)",
            "comptime VERIFY_TABLE_SCHEMA_HASH = %d" % conformance["schema_hash"],

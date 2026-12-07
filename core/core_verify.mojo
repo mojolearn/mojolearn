@@ -89,7 +89,10 @@ from core.member_digest import member_digest_hex, result_digest_hex
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
 from core.device_route import DEVICE_CPU
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
-from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
+from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_STATE
+# lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files and the C library's save body
+from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
+from core.archive_member_entry import archive_model_save
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
@@ -1079,13 +1082,27 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     var held = List[Int]()
     var minted = List[Int]()
     var digest = String("")
+    var written = List[String]()  # misc-a2 W-VERIFY-SAVE: the files this run wrote (removed after the call)
     try:
         _makes(lane, held, not tampered, arrays)
         var keys = lane.keys.copy()
-        var values = lane.values.copy()
+        var values = _scratch_values(lane.values)
         for r in range(len(lane.refs)):  # small-loop(the references of one call: a few)
             keys.append(lane.refs[r].param.copy())
             values.append(_ref_value(lane.refs[r], held))
+        for s in range(len(lane.saved_keys)):  # small-loop(the saved makes: one)
+            # misc-a2 W-VERIFY-SAVE (wired by lane integ2): make k, fitted, saved by the C library's save body into the
+            # verify's scratch directory; its path is the value
+            var k = lane.saved_makes[s]
+            if k < 0 or k >= len(held):
+                raise Error("RuntimeError: " + _WORDS + lane.name + " saves make " + String(k) + " of "
+                    + String(len(held)))
+            var made = member_state_find(held[k])
+            var file_bytes = archive_model_save(made[].plan, made[].record, made[].state)
+            var path = verify_scratch_write(_safe_name(lane.name) + "-make" + String(k) + ".model", file_bytes)
+            written.append(path.copy())
+            keys.append(lane.saved_keys[s].copy())
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path))
         if len(lane.calls) > 0:
             # contract B7 (nn1 W9, misc-a W-VERIFY-1): the lane's calls on its makes before the function; a value that
             # is call k's product (a tensor id, a state handle) given as an INT
@@ -1106,11 +1123,35 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     except error:
         _free_held(minted)
         _free_held(held)
+        verify_scratch_remove(written)
         raise error^
     _free_held(minted)
     _free_held(held)
+    verify_scratch_remove(written)
     _ = len(arrays)  # the fitted makes' views read these bytes
     return digest^
+
+
+def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
+    """lm1b W-V2 (lane integ2): the lane's values with a TEXT that starts "{verify_dir}" naming a file of the verify's
+    scratch directory (core/verify_scratch.mojo); one compare per value otherwise."""
+    var out = values.copy()
+    for k in range(len(out)):  # small-loop(the lane's values: a few)
+        if out[k].kind == SCHEMA_VALUE_TEXT and out[k].text.startswith(VERIFY_DIR_MARK):
+            out[k].text = verify_scratch_text(out[k].text)
+    return out^
+
+
+def _safe_name(name: String) -> String:
+    """A lane's name as a file word (letters, digits, '_'; anything else '_')."""
+    var out = String("")
+    for b in name.as_bytes():  # small-loop(one lane name's bytes)
+        var c = Int(b)
+        if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
+            out += chr(c)
+        else:
+            out += "_"
+    return out^
 
 
 def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: List[SchemaValue],
@@ -1164,7 +1205,34 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
         if handle != 0:
             var kept = result_at(handle)
             for k in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
-                fields.append(kept[].arrays[k].copy())
+                ref field = kept[].arrays[k]
+                var skipped = False
+                for q in range(len(lane.skip_fields)):  # small-loop(misc-a2 W-VERIFY-SKIP: none or two names)
+                    if lane.skip_fields[q] == field.name:
+                        skipped = True
+                if skipped:
+                    continue
+                var state_out = False
+                for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
+                    if plan[].layout.outputs[q].kind == FUNCTION_OUTPUT_STATE and plan[].layout.outputs[q].name == field.name:
+                        state_out = True
+                if state_out and len(field.data) >= 8:
+                    # lm1b W-V3 (wired by lane integ2): a STATE output is hashed as the minted state's member digest,
+                    # never its handle number; the state is freed after (the lane owns it)
+                    var made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    var entry = member_state_find(made)
+                    var hex = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+                    var family = entry[].family
+                    member_state_free(family, made)
+                    var raw = hex.as_bytes()
+                    var bytes = List[UInt8](capacity=max(len(raw), 1))
+                    for i in range(len(raw)):  # small-loop(the 64 hex digits of one digest)
+                        bytes.append(raw[i])
+                    var n_bytes = len(bytes)
+                    fields.append(ResultArray(field.name.copy(), 4, 1, n_bytes, 0, bytes^))
+                    continue
+                fields.append(field.copy())
         # lane p1b2 (folded in by lane wire-core2): every FITTED make's member digest beside the RESULT (a fit function
         # answers its own state: its fitted model is what the lane checks; a handle's NUMBER is never hashed)
         for k in range(min(len(held), len(lane.makes))):  # small-loop(the made states: a few)

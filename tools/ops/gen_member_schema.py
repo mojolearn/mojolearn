@@ -5707,6 +5707,11 @@ def _construct_kind(p, value):
     parts = set(str(p.get("value", "")).split("|"))
     if value is None:
         return "None" if "None" in parts else None
+    if (isinstance(value, dict) and set(value) == {"bytes"} and p.get("bytes") is True
+            and isinstance(value["bytes"], list)
+            and all(isinstance(x, str) and re.match(r"^([0-9a-f]{2})*$", x) for x in value["bytes"])):
+        # lane integ2 (lm1b W-V1): a BYTES value {"bytes": [hex texts]} (byte strings with NUL) on a "bytes" param
+        return "bytes"
     if isinstance(value, bool):
         return "bool" if "bool" in parts else None
     if isinstance(value, int):
