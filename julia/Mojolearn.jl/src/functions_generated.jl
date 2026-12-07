@@ -1320,18 +1320,20 @@ cross_val_score(X, y; estimator, cv = Mojolearn._UNSET, scoring = Mojolearn._UNS
 export cross_val_score
 
 """
-    verify_model(; model, inputs, expect, no_sidecar, kwargs...)
+    verify_model(; path, inputs, expect, numeric_mode, device, no_sidecar, kwargs...)
 
 Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
 
-- `model` (required): The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
+- `path` (required): The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
 - `inputs` (default `nothing`): An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).
 - `expect` (default `nothing`): A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.
-- `no_sidecar` (default `false`): Do not compare against <model>.verify.json.
+- `numeric_mode` (default `nothing`): None or this library's own mode.
+- `device` (default `nothing`): Where the model runs: None on this library's column.
+- `no_sidecar` (default `false`): Do not compare against <path>.verify.json.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_model(; model, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_model, NamedTuple(), (model = model, inputs = inputs, expect = expect, no_sidecar = no_sidecar), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_model(; path, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_model, NamedTuple(), (path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 export verify_model
 

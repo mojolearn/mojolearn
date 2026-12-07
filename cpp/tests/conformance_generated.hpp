@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 748386632036770567LL;
+inline constexpr std::int64_t schema_hash = 116200805988381570LL;
 
 struct Fixture {
     const char *name;
@@ -1443,7 +1443,7 @@ struct Skipped {
     const char *text;
 };
 
-inline constexpr std::array<Skipped, 247> skipped = {{
+inline constexpr std::array<Skipped, 248> skipped = {{
     Skipped{"MCMC", "nested", false, nullptr},
     Skipped{"MultivariateNormalModel", "own_smoke", false, nullptr},
     Skipped{"LinearRegressionModel", "own_smoke", false, nullptr},
@@ -1689,6 +1689,7 @@ inline constexpr std::array<Skipped, 247> skipped = {{
     Skipped{"LogLogisticAFTFitter", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"RandomSurvivalForest", "LEFT: conformance fit_form y_pairs has no replay in cpp/tests/conformance.cpp", false, nullptr},
     Skipped{"HostForest", "own_smoke", false, nullptr},
+    Skipped{"HostForest.from_file", "own_smoke", false, nullptr},
     Skipped{"MDS", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"AlternatingLeastSquares", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr}
 }};
@@ -1700,7 +1701,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1502> methods = {{
+inline constexpr std::array<MethodRow, 1507> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFRaBitQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2385,6 +2386,7 @@ inline constexpr std::array<MethodRow, 1502> methods = {{
     MethodRow{"Embedding", "to_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LayerNorm", "forward", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"LayerNorm", "backward", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"LayerNorm", "to_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "bind_params", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "step", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "step_accumulated", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2402,6 +2404,7 @@ inline constexpr std::array<MethodRow, 1502> methods = {{
     MethodRow{"SGD", "set_t", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 14, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "set_exp_avg", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "set_exp_avg_sq", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"SGD", "param_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Adam", "bind_params", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Adam", "step", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Adam", "step_accumulated", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2419,6 +2422,7 @@ inline constexpr std::array<MethodRow, 1502> methods = {{
     MethodRow{"Adam", "set_t", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 14, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Adam", "set_exp_avg", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Adam", "set_exp_avg_sq", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"Adam", "param_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdamW", "bind_params", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdamW", "step", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdamW", "step_accumulated", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2436,6 +2440,7 @@ inline constexpr std::array<MethodRow, 1502> methods = {{
     MethodRow{"AdamW", "set_t", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 14, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdamW", "set_exp_avg", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdamW", "set_exp_avg_sq", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"AdamW", "param_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"RMSprop", "bind_params", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"RMSprop", "step", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"RMSprop", "state_dict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
@@ -3001,6 +3006,7 @@ inline constexpr std::array<MethodRow, 1502> methods = {{
     MethodRow{"RandomTreesEmbedding", "fit_transform", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"RandomTreesEmbedding", "apply", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"HostForest", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"HostForest", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"TSNE", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"TSNE", "fit_transform", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"MiniBatchKMeans", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -6646,10 +6652,10 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, 2,
                                 {FunctionCase{"Python: cross_val_score(X=..., y=...) without its estimator", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_312_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_312_0_a1, {}}}, {}, "TypeError: cross_val_score() missing 1 required positional argument: 'estimator'"}}});
     out.push_back(FunctionEntry{"verify_model", nullptr, false, "TypeError: verify_model() got an unexpected keyword argument 'bogus'",
-                                true, "model", mojolearn::Value(mojolearn::none), "TypeError: verify_model: model is the path of a saved model (str)",
+                                true, "path", mojolearn::Value(mojolearn::none), "TypeError: verify_model: path is the path of a saved model (str)",
                                 false, 0,
-                                {FunctionCase{"a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", mojolearn::Keywords{{"model", mojolearn::Value("mojolearn_conformance_no_such_model.program")}}, {}, {}, "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"},
-                                 FunctionCase{"core/schema/functions/model_verify.json model kind text (a value that is not a path)", mojolearn::Keywords{{"model", mojolearn::Value(std::int64_t(3LL))}}, {}, {}, "TypeError: verify_model: model is the path of a saved model (str)"}}});
+                                {FunctionCase{"a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", mojolearn::Keywords{{"path", mojolearn::Value("mojolearn_conformance_no_such_model.program")}}, {}, {}, "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"},
+                                 FunctionCase{"core/schema/functions/model_verify.json path kind text (a value that is not a path)", mojolearn::Keywords{{"path", mojolearn::Value(std::int64_t(3LL))}}, {}, {}, "TypeError: verify_model: path is the path of a saved model (str)"}}});
     out.push_back(FunctionEntry{"neuralops.gcn_conv", nullptr, false, "TypeError: gcn_conv() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 3,

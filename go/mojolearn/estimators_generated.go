@@ -15,6 +15,11 @@
 //   IPWEstimator.conf_int_: no accessor: its Go name ConfInt meets the method conf_int; read it with Attribute
 //   DRLearner.ate_: no accessor: its Go name Ate meets the method ate; read it with Attribute
 //   Cholesky.profile_jitter: Go runtime: a number output of PREDICT (the C call answers one for SCORE)
+//   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   CrossConformalRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   ConformalizedQuantileRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   ParallelByteLanguageModelTrainer.close: Go name Close meets the embedded *Model
 //   ParallelByteLanguageModelTrainer.pool_optimizer: no typed accessor for dtype BOOL: read it with Attribute
 //   ParallelByteLanguageModelTrainer.has_device_fold: no typed accessor for dtype BOOL: read it with Attribute
@@ -66,6 +71,9 @@
 //   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   TreeExplainer.close: Go name Close meets the embedded *Model
+//   ImportedTreeModel.objective_: no typed accessor for dtype text: read it with Attribute
+//   ImportedTreeModel.format_: no typed accessor for dtype text: read it with Attribute
+//   ImportedTreeModel.feature_names: no typed accessor for dtype text: read it with Attribute
 //   ExtraTreesClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   ExtraTreesRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RealSHT.csphase: no typed accessor for dtype BOOL: read it with Attribute
@@ -248,18 +256,16 @@
 //   Conv1d.backward_tensor: Go name Backward meets the method backward
 //   MoEBlock.forward_tensor: Go name Forward meets the method forward
 //   MoEBlock.backward_tensor: Go name Backward meets the method backward
-//   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
-//   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
+//   LayerNorm.forward_tensor: Go name Forward meets the method forward
+//   LayerNorm.backward_tensor: Go name Backward meets the method backward
 //   SGD.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   SGD.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   Adam.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   Adam.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   AdamW.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   AdamW.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   AdamW.resident_: no typed accessor for dtype BOOL: read it with Attribute
@@ -464,6 +470,7 @@
 //   DecisionTreeRegressor.get_depth: Go runtime: a number output of PREDICT (the C call answers one for SCORE)
 //   DecisionTreeRegressor.get_n_leaves: Go runtime: a number output of PREDICT (the C call answers one for SCORE)
 //   DecisionTreeRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
+//   HostForest.model_sha256: no typed accessor for dtype text: read it with Attribute
 //   BayesianGaussianMixture.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   Harmony.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   MinCovDet.raw_support_: no typed accessor for dtype BOOL: read it with Attribute
@@ -480,7 +487,7 @@ package mojolearn
 // built from others.
 const abiVersion = 13
 
-const schemaHash int64 = 748386632036770567
+const schemaHash int64 = 116200805988381570
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4448,7 +4455,7 @@ func (e *SplitConformalRegressor) ConformityScores() ([]float64, error) {
 	return attributeVector[float64](e.base(), "conformity_scores_")
 }
 
-var splitConformalRegressorInfo = &estimatorInfo{name: "SplitConformalRegressor", fit: splitConformalRegressorFitMethod, methods: []*methodInfo{splitConformalRegressorFitMethod, splitConformalRegressorConformalizeMethod, splitConformalRegressorPredictIntervalMethod, splitConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_"}}
+var splitConformalRegressorInfo = &estimatorInfo{name: "SplitConformalRegressor", fit: splitConformalRegressorFitMethod, methods: []*methodInfo{splitConformalRegressorFitMethod, splitConformalRegressorConformalizeMethod, splitConformalRegressorPredictIntervalMethod, splitConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_", "estimator_"}}
 
 // SplitConformalClassifier is Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
 //
@@ -4626,12 +4633,12 @@ func (e *SplitConformalClassifier) Predict(x Array, opts ...CallOption) (Array, 
 	return nil, nil
 }
 
-// ConformityScores returns the fitted attribute conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.
-func (e *SplitConformalClassifier) ConformityScores() ([]float64, error) {
-	return attributeVector[float64](e.base(), "conformity_scores_")
+// ConformityScores returns the fitted attribute conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level. Its rank is the fitted model's own ([k] or [p,k]).
+func (e *SplitConformalClassifier) ConformityScores() (*Tensor[float64], error) {
+	return attributeTensor[float64](e.base(), "conformity_scores_")
 }
 
-var splitConformalClassifierInfo = &estimatorInfo{name: "SplitConformalClassifier", fit: splitConformalClassifierFitMethod, methods: []*methodInfo{splitConformalClassifierFitMethod, splitConformalClassifierConformalizeMethod, splitConformalClassifierPredictSetMethod, splitConformalClassifierPredictMethod}, attributes: []string{"conformity_scores_"}}
+var splitConformalClassifierInfo = &estimatorInfo{name: "SplitConformalClassifier", fit: splitConformalClassifierFitMethod, methods: []*methodInfo{splitConformalClassifierFitMethod, splitConformalClassifierConformalizeMethod, splitConformalClassifierPredictSetMethod, splitConformalClassifierPredictMethod}, attributes: []string{"conformity_scores_", "estimator_"}}
 
 // CrossConformalRegressor is Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
 //
@@ -4828,7 +4835,7 @@ func (e *CrossConformalRegressor) Folds() ([]int32, error) {
 	return attributeVector[int32](e.base(), "folds_")
 }
 
-var crossConformalRegressorInfo = &estimatorInfo{name: "CrossConformalRegressor", fit: nil, methods: []*methodInfo{crossConformalRegressorFitConformalizeMethod, crossConformalRegressorPredictIntervalMethod, crossConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_", "folds_"}}
+var crossConformalRegressorInfo = &estimatorInfo{name: "CrossConformalRegressor", fit: nil, methods: []*methodInfo{crossConformalRegressorFitConformalizeMethod, crossConformalRegressorPredictIntervalMethod, crossConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_", "folds_", "estimator_", "estimators_"}}
 
 // ConformalizedQuantileRegressor is Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
 //
@@ -4971,7 +4978,7 @@ func (e *ConformalizedQuantileRegressor) ConformityScores() (*Matrix[float64], e
 	return attributeAs[float64](e.base(), "conformity_scores_")
 }
 
-var conformalizedQuantileRegressorInfo = &estimatorInfo{name: "ConformalizedQuantileRegressor", fit: conformalizedQuantileRegressorFitMethod, methods: []*methodInfo{conformalizedQuantileRegressorFitMethod, conformalizedQuantileRegressorConformalizeMethod, conformalizedQuantileRegressorPredictIntervalMethod, conformalizedQuantileRegressorPredictMethod}, attributes: []string{"conformity_scores_"}}
+var conformalizedQuantileRegressorInfo = &estimatorInfo{name: "ConformalizedQuantileRegressor", fit: conformalizedQuantileRegressorFitMethod, methods: []*methodInfo{conformalizedQuantileRegressorFitMethod, conformalizedQuantileRegressorConformalizeMethod, conformalizedQuantileRegressorPredictIntervalMethod, conformalizedQuantileRegressorPredictMethod}, attributes: []string{"conformity_scores_", "estimators_"}}
 
 // GaussianCopula is The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
 //
@@ -13099,7 +13106,12 @@ func (e *ImportedTreeModel) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_"}}
+// Classes returns the fitted attribute classes_: The class labels 0 .. n_classes_ - 1, for a classifier objective only.
+func (e *ImportedTreeModel) Classes() ([]int64, error) {
+	return attributeVector[int64](e.base(), "classes_")
+}
+
+var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"}}
 
 // ExtraTreesClassifier is Extra-trees classifier with scikit-learn's defaults.
 //
@@ -28638,9 +28650,9 @@ func BpeTokenizerEncodeAllowEndoftext(v bool) CallOption {
 
 var bpeTokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opTransform, fitOutput: 0, query: 2, takesY: true, yLabels: false, outDType: Int32, outDefault: Int32, outVector: false, noX: false, result: true}
 
-// EncodeBatch returns the Python method encode_batch on X: its outputs by name (ids, counts), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerEncodeBatchAllowEndoftext.
-func (e *BpeTokenizer) EncodeBatch(x Array, opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(bpeTokenizerEncodeBatchMethod, x, nil, opts)
+// EncodeBatch returns the Python method encode_batch on X and y: its outputs by name (ids, counts), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerEncodeBatchAllowEndoftext.
+func (e *BpeTokenizer) EncodeBatch(x, y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(bpeTokenizerEncodeBatchMethod, x, y, opts)
 }
 
 // BpeTokenizerEncodeBatchAllowEndoftext sets allow_endoftext: Recognize <|endoftext|> as the special token. Default: False.
@@ -28676,9 +28688,9 @@ func (e *BpeTokenizer) DecodeBytesBatch(x, y Array, opts ...CallOption) (Outputs
 
 var bpeTokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opTransform, fitOutput: 0, query: 6, takesY: true, yLabels: false, outDType: Uint8, outDefault: Uint8, outVector: false, noX: false, result: true}
 
-// DecodeBatch returns the Python method decode_batch on X: its outputs by name (text, lengths), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerDecodeBatchErrors.
-func (e *BpeTokenizer) DecodeBatch(x Array, opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(bpeTokenizerDecodeBatchMethod, x, nil, opts)
+// DecodeBatch returns the Python method decode_batch on X and y: its outputs by name (text, lengths), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerDecodeBatchErrors.
+func (e *BpeTokenizer) DecodeBatch(x, y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(bpeTokenizerDecodeBatchMethod, x, y, opts)
 }
 
 // BpeTokenizerDecodeBatchErrors sets errors: The UTF-8 error handler, as bytes.decode takes it. Default: 'replace'.
@@ -41215,6 +41227,28 @@ func (e *LayerNorm) Backward(x Array, opts ...CallOption) (*Matrix[float32], err
 	return out.(*Matrix[float32]), nil
 }
 
+var layerNormToDeviceMethod = &methodInfo{name: "to_device", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// ToDevice runs the Python method to_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LayerNormToDeviceSession; it returns tensor (tensor).
+func (e *LayerNorm) ToDevice(a Array, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{a}, []string(nil)
+	r, err := e.base().callAdmit(layerNormToDeviceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, opts)
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// LayerNormToDeviceSession sets session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Default: None.
+func LayerNormToDeviceSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// LayerNormToDeviceSessionNone sets session to None.
+func LayerNormToDeviceSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
 // Weight returns the fitted attribute weight: Elementwise scale; None without elementwise_affine.
 func (e *LayerNorm) Weight() ([]float32, error) {
 	return attributeVector[float32](e.base(), "weight")
@@ -41240,7 +41274,7 @@ func (e *LayerNorm) Eps() (float64, error) {
 	return attributeScalar[float64](e.base(), "eps")
 }
 
-var layerNormInfo = &estimatorInfo{name: "LayerNorm", fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormBackwardMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
+var layerNormInfo = &estimatorInfo{name: "LayerNorm", fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormBackwardMethod, layerNormToDeviceMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
 // SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 //
@@ -41634,6 +41668,33 @@ func SGDSetExpAvgSqWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var sGDParamDeviceMethod = &methodInfo{name: "param_device", op: opPredict, fitOutput: 0, query: 30, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// ParamDevice runs the Python method param_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDParamDeviceJ, SGDParamDeviceSession; it returns tensor (tensor).
+func (e *SGD) ParamDevice(j int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(sGDParamDeviceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{SGDParamDeviceJ(j)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// SGDParamDeviceJ sets j: Required.
+func SGDParamDeviceJ(v int64) CallOption {
+	return Keyword("j", Int(v))
+}
+
+// SGDParamDeviceSession sets session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Default: None.
+func SGDParamDeviceSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// SGDParamDeviceSessionNone sets session to None.
+func SGDParamDeviceSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *SGD) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -41714,7 +41775,7 @@ func (e *SGD) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 //
@@ -42103,6 +42164,33 @@ func AdamSetExpAvgSqWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var adamParamDeviceMethod = &methodInfo{name: "param_device", op: opPredict, fitOutput: 0, query: 30, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// ParamDevice runs the Python method param_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamParamDeviceJ, AdamParamDeviceSession; it returns tensor (tensor).
+func (e *Adam) ParamDevice(j int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adamParamDeviceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{AdamParamDeviceJ(j)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// AdamParamDeviceJ sets j: Required.
+func AdamParamDeviceJ(v int64) CallOption {
+	return Keyword("j", Int(v))
+}
+
+// AdamParamDeviceSession sets session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Default: None.
+func AdamParamDeviceSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// AdamParamDeviceSessionNone sets session to None.
+func AdamParamDeviceSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adam) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -42178,7 +42266,7 @@ func (e *Adam) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
 //
@@ -42567,6 +42655,33 @@ func AdamWSetExpAvgSqWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var adamWParamDeviceMethod = &methodInfo{name: "param_device", op: opPredict, fitOutput: 0, query: 30, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// ParamDevice runs the Python method param_device (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWParamDeviceJ, AdamWParamDeviceSession; it returns tensor (tensor).
+func (e *AdamW) ParamDevice(j int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adamWParamDeviceMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{AdamWParamDeviceJ(j)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// AdamWParamDeviceJ sets j: Required.
+func AdamWParamDeviceJ(v int64) CallOption {
+	return Keyword("j", Int(v))
+}
+
+// AdamWParamDeviceSession sets session: The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session). Default: None.
+func AdamWParamDeviceSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// AdamWParamDeviceSessionNone sets session to None.
+func AdamWParamDeviceSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *AdamW) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -42642,7 +42757,7 @@ func (e *AdamW) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 //
@@ -73368,9 +73483,25 @@ func (e *HostForest) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 	return out.(*Matrix[float32]), nil
 }
 
+var hostForestPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: false, result: false}
+
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+func (e *HostForest) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().call(hostForestPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features the model expects.
 func (e *HostForest) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
+}
+
+// NTrees returns the fitted attribute n_trees: Number of trees in the model.
+func (e *HostForest) NTrees() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_trees")
 }
 
 // Classes returns the fitted attribute classes_: Class labels (classifiers only). Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -73398,7 +73529,7 @@ func (e *HostForest) InferenceEngine() (any, error) {
 	return e.base().Param("inference_engine")
 }
 
-var hostForestInfo = &estimatorInfo{name: "HostForest", fit: nil, methods: []*methodInfo{hostForestPredictMethod}, attributes: []string{"n_features_in_", "classes_", "n_classes_", "estimator", "device", "inference_engine"}}
+var hostForestInfo = &estimatorInfo{name: "HostForest", fit: nil, methods: []*methodInfo{hostForestPredictMethod, hostForestPredictProbaMethod}, attributes: []string{"n_features_in_", "n_trees", "model_sha256", "classes_", "n_classes_", "estimator", "device", "inference_engine"}}
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
@@ -85193,6 +85324,20 @@ func DistributedIVFIndexFromIndexIndex(v Estimator) Option {
 // DistributedIVFIndexFromIndexDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): from_index's distinct device indices. Default: (0, 1).
 func DistributedIVFIndexFromIndexDevices(v Value) Option {
 	return With("devices", v)
+}
+
+// NewHostForestFromFile is Python's HostForest.from_file(...): Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.
+func NewHostForestFromFile(path string, opts ...Option) (*HostForest, error) {
+	m_, err_ := newModel("HostForest.from_file", append([]Option{HostForestFromFilePath(path)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return &HostForest{m_}, nil
+}
+
+// HostForestFromFilePath sets path: The saved model file. Required.
+func HostForestFromFilePath(v string) Option {
+	return With("path", Str(v))
 }
 
 // estimatorInfos lists every estimator of this file (the conformance tests find them by name).

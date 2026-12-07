@@ -478,7 +478,9 @@ def python_method_reason(m):
     for name in offer.positional_keywords(m):
         # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
         if name not in keywords and name not in names and name not in unused(m) and name not in aliases(m) \
-                and name not in fit_keyword_arrays(m):
+                and name not in fit_keyword_arrays(m) and name not in (m.get("python_tuple_keyword") or {}) \
+                and not (m.get("dict_keywords") and name == m.get("python_dict_keyword")):
+            # (genfix round 8: a tuple / dict argument of keywords, laid out by method_lines, is Python's too)
             return "its python_positional names %s, which is not one of its keywords" % name
     for name in positional_order(m):
         # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
@@ -705,8 +707,12 @@ def python_offered(manifest):
                 attribute_identifier(a["name"])
                 if a["name"] in RUNTIME_METHODS:
                     raise Refused("the attribute %s is the runtime's (it serves it for every estimator)" % a["name"])
+                # (genfix round 8: W-NN9's live value is for a parameter-named attribute Python holds ON THE OBJECT; one
+                # a method's result object carries (STL.fit's DecomposeResult.seasonal / .trend) is that object's, and
+                # on the estimator Python's `seasonal` stays the construction value: left out here, offered there)
                 if a["name"] in method_names or (a["name"] in params and (
-                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose"))):
+                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose")
+                        or a["name"] in in_result)):
                     raise Refused("the attribute %s has the name of a parameter or a method" % a["name"])
                 compose_fields(a, by_attribute)
                 if a["name"] in params:
@@ -1115,9 +1121,21 @@ def method_lines(e, m):
         if n not in regrouped:
             regrouped.append(n)
     order = regrouped
+    # genfix (round 8): Python's ONE tuple argument holding several C keywords ("python_tuple_keyword" {P: [k1, ...]}:
+    # the recurrent step's state = h, or (h, c)), and Python's ONE dict argument whose entries ARE the call's keywords
+    # ("dict_keywords" with "python_dict_keyword" P: the recurrent load_state_dict(state)); P stands in the order
+    tuple_kw = {p: list(ks) for p, ks in (m.get("python_tuple_keyword") or {}).items() if isinstance(ks, list)}
+    tuple_items = {k for ks in tuple_kw.values() for k in ks}
+    dict_kw = m.get("python_dict_keyword") if m.get("dict_keywords") else None
     for n in order:
         if n in py_ragged:
             args.append(n)  # required: the collections themselves
+            continue
+        if n == dict_kw:
+            args.append(n)  # required: the dict itself
+            continue
+        if n in tuple_kw:
+            args.append("%s=None" % n)
             continue
         if n in unused(m):
             # lack-a W1: Python takes it and never reads it: `name=None`, nothing passed
@@ -1143,7 +1161,7 @@ def method_lines(e, m):
     # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
                     and n not in ragged.values() and n not in ragged_inputs]
-    kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
+    kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order and p["name"] not in tuple_items]
     # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
     # rendered `name=None` in its place above; the others are keyword-only)
     fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order]
@@ -1167,6 +1185,9 @@ def method_lines(e, m):
                                              slot)) if kw else "None"
     if fit_keyword_arrays(m):
         given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
+    if dict_kw:
+        # (genfix round 8: the dict's entries as the call's keywords, by name; the core checks every name and shape)
+        given = "_dict_given(%s, %s)" % (given, dict_kw)
     x_arg = "None"
     if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
@@ -1175,6 +1196,13 @@ def method_lines(e, m):
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
     pre = []
+    for p_arg, items in tuple_kw.items():
+        # (genfix round 8: the tuple's items as its keywords in order; one non-tuple value is the first item (a GRU's
+        # state is h alone), a missing item keeps its keyword's default)
+        # (an item that is an ARRAY keyword of the call has no default word: its missing value is None)
+        defaults = ", ".join(("_D%s[%d]" % (slot, index[k])) if k in index else "None" for k in items)
+        pre.append("        %s = _tuple_items(%s, (%s,))" % (", ".join(items) + ("," if len(items) == 1 else ""),
+                                                          p_arg, defaults))
     for arg, spec in py_ragged.items():
         # lane parity: the collections laid out once as the C form's counts and values (layout only)
         pre.append("        _%s_counts, _%s_values = _ragged_labels(%s)" % (arg, arg, arg))
@@ -1927,7 +1955,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

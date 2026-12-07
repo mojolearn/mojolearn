@@ -8447,10 +8447,10 @@ def _top__cross_val_score(estimator, X, y, *, cv=_FD_F_cross_val_score[0], scori
 _top__cross_val_score.__name__ = _top__cross_val_score.__qualname__ = 'cross_val_score'
 
 _F_verify_model = _Function('verify_model', {}, json_outputs=('value',))
-_FD_F_verify_model = (None, None, False)
+_FD_F_verify_model = (None, None, None, None, False)
 
 
-def verify_model(model, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_model[1], no_sidecar=_FD_F_verify_model[2]):
+def verify_model(path, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_model[1], numeric_mode=_FD_F_verify_model[2], device=_FD_F_verify_model[3], no_sidecar=_FD_F_verify_model[4]):
     """Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device
     and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash,
     and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs,
@@ -8460,7 +8460,7 @@ def verify_model(model, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_mod
 
     Parameters
     ----------
-    model : str
+    path : str
         The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
     inputs : str or None, default=None
         An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed
@@ -8468,14 +8468,18 @@ def verify_model(model, *, inputs=_FD_F_verify_model[0], expect=_FD_F_verify_mod
     expect : str or None, default=None
         A report written on another installation. Default: the <model>.verify.json written beside the model when it
         was saved, when present.
+    numeric_mode : str or None, default=None
+        None or this library's own mode.
+    device : str or None, default=None
+        Where the model runs: None on this library's column.
     no_sidecar : bool, default=False
-        Do not compare against <model>.verify.json.
+        Do not compare against <path>.verify.json.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_verify_model, (), (('model', model, _REQUIRED), ('inputs', inputs, _FD_F_verify_model[0]), ('expect', expect, _FD_F_verify_model[1]), ('no_sidecar', no_sidecar, _FD_F_verify_model[2])))
+    return _function_call(_F_verify_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verify_model[0]), ('expect', expect, _FD_F_verify_model[1]), ('numeric_mode', numeric_mode, _FD_F_verify_model[2]), ('device', device, _FD_F_verify_model[3]), ('no_sidecar', no_sidecar, _FD_F_verify_model[4])))
 
 _F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'bias': ('F32',), 'edge_weight': ('F32',)})
 _FD_F_neuralops_gcn_conv = (False, True, True, None)

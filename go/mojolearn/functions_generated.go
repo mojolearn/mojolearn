@@ -12009,15 +12009,15 @@ func CrossValScoreDeviceNone() Option {
 var fnVerifyModel = &function{path: "verify_model"}
 
 // VerifyModel is verify_model: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-// Its options: VerifyModelModel, VerifyModelInputs, VerifyModelExpect, VerifyModelNoSidecar.
+// Its options: VerifyModelPath, VerifyModelInputs, VerifyModelExpect, VerifyModelNumericMode, VerifyModelDevice, VerifyModelNoSidecar.
 // It returns the function's outputs by name: value (data).
 func VerifyModel(opts ...Option) (Outputs, error) {
 	return fnVerifyModel.call(nil, opts)
 }
 
-// VerifyModelModel sets model: The saved model file: a Program file, a Sequential checkpoint or a Sequential export. Required.
-func VerifyModelModel(v string) Option {
-	return With("model", Str(v))
+// VerifyModelPath sets path: The saved model file: a Program file, a Sequential checkpoint or a Sequential export. Required.
+func VerifyModelPath(v string) Option {
+	return With("path", Str(v))
 }
 
 // VerifyModelInputs sets inputs: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0). Default: None.
@@ -12040,7 +12040,27 @@ func VerifyModelExpectNone() Option {
 	return With("expect", None())
 }
 
-// VerifyModelNoSidecar sets no_sidecar: Do not compare against <model>.verify.json. Default: False.
+// VerifyModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
+func VerifyModelNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// VerifyModelNumericModeNone sets numeric_mode to None.
+func VerifyModelNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// VerifyModelDevice sets device: Where the model runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
+func VerifyModelDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// VerifyModelDeviceNone sets device to None.
+func VerifyModelDeviceNone() Option {
+	return With("device", None())
+}
+
+// VerifyModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
 func VerifyModelNoSidecar(v bool) Option {
 	return With("no_sidecar", Bool(v))
 }

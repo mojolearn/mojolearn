@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 748386632036770567;
+pub const SCHEMA_HASH: i64 = 116200805988381570;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -4045,6 +4045,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ExtendedKalmanFilter", "spec"),
     ("UnscentedKalmanFilter", "spec"),
     ("HostForest", "own_smoke"),
+    ("HostForest.from_file", "own_smoke"),
 ];
 
 pub static REFUSED_BY_NAME: &[&str] = &[];
@@ -7945,11 +7946,11 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         unknown_keyword: "TypeError: verify_model() got an unexpected keyword argument 'bogus'",
         required_arrays: 0,
         owes_case: false,
-        refusal: Some(Refusal { param: "model", value: CaseValue::None, stage: "construct", text: "TypeError: verify_model: model is the path of a saved model (str)" }),
+        refusal: Some(Refusal { param: "path", value: CaseValue::None, stage: "construct", text: "TypeError: verify_model: path is the path of a saved model (str)" }),
         twice: false,
         cases: &[
-            FnCase { source: "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", values: &[("model", CaseValue::Str("mojolearn_conformance_no_such_model.program"))], arrays: &[], expect: &[], refusal: Some("ValueError: verify-model: no file mojolearn_conformance_no_such_model.program") },
-            FnCase { source: "core/schema/functions/model_verify.json model kind text (a value that is not a path)", values: &[("model", CaseValue::Int(3))], arrays: &[], expect: &[], refusal: Some("TypeError: verify_model: model is the path of a saved model (str)") },
+            FnCase { source: "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", values: &[("path", CaseValue::Str("mojolearn_conformance_no_such_model.program"))], arrays: &[], expect: &[], refusal: Some("ValueError: verify-model: no file mojolearn_conformance_no_such_model.program") },
+            FnCase { source: "core/schema/functions/model_verify.json path kind text (a value that is not a path)", values: &[("path", CaseValue::Int(3))], arrays: &[], expect: &[], refusal: Some("TypeError: verify_model: path is the path of a saved model (str)") },
         ],
     },
     FunctionCase {

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(748386632036770567LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(116200805988381570LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -11268,28 +11268,34 @@ inline AnyArray cross_val_score(const Input &X, const Input &y, const Input &gro
 /// The parameters of verify_model (Python's names); a field left unset is not sent: the core's default applies.
 struct verify_model_params {
     /// str, required: The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
-    std::optional<Value> model;
+    std::optional<Value> path;
     /// str or None, default None: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).
     std::optional<Value> inputs;
     /// str or None, default None: A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.
     std::optional<Value> expect;
-    /// bool, default False: Do not compare against <model>.verify.json.
+    /// str or None, default None: None or this library's own mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> numeric_mode;
+    /// str or None, default None: Where the model runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+    /// bool, default False: Do not compare against <path>.verify.json.
     std::optional<Value> no_sidecar;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
     detail::Pack pack() const {
         detail::Pack pack_values;
-        pack_values.reserve(4);
-        if (model) pack_values.add("model", *model);
+        pack_values.reserve(6);
+        if (path) pack_values.add("path", *path);
         if (inputs) pack_values.add("inputs", *inputs);
         if (expect) pack_values.add("expect", *expect);
+        if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+        if (device) pack_values.add("device", *device);
         if (no_sidecar) pack_values.add("no_sidecar", *no_sidecar);
         return pack_values;
     }
 };
 
 /// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-/// Python: verify_model(model, *, inputs=None, expect=None, no_sidecar=False). Returns the array value (U8 [m]).
+/// Python: verify_model(path, *, inputs=None, expect=None, numeric_mode=None, device=None, no_sidecar=False). Returns the array value (U8 [m]).
 inline AnyArray verify_model(const verify_model_params &params = verify_model_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_model");  // found once per process
     detail::Pack values = params.pack();

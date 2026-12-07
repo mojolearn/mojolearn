@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 748386632036770567LL
+#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 116200805988381570LL
 
 static const double MOJOLEARN_FC0_A0[] = {0.0, 0.0, 0.0, 1.0};
 static const double MOJOLEARN_FC0_A1[] = {0.0, 0.0, 0.7071067811865476, 0.7071067811865476};
@@ -1147,13 +1147,13 @@ static const char *const MOJOLEARN_FC59_ENAMES[] = {"score"};
 static const double *const MOJOLEARN_FC59_EVALUES[] = {MOJOLEARN_FC59_E0};
 static const int64_t MOJOLEARN_FC59_ECOUNTS[] = {1LL};
 static const double MOJOLEARN_FC59_ETOLS[] = {1e-12};
-static const char *const MOJOLEARN_FC60_KEYS[] = {"model"};
+static const char *const MOJOLEARN_FC60_KEYS[] = {"path"};
 static const int64_t MOJOLEARN_FC60_KINDS[] = {3};
 static const double MOJOLEARN_FC60_NUMBERS[] = {0.0};
 static const int64_t MOJOLEARN_FC60_INTEGERS[] = {0LL};
 static const char *const MOJOLEARN_FC60_TEXTS[] = {"mojolearn_conformance_no_such_model.program"};
 static const double *const MOJOLEARN_FC60_TUPLES[] = {0};
-static const char *const MOJOLEARN_FC61_KEYS[] = {"model"};
+static const char *const MOJOLEARN_FC61_KEYS[] = {"path"};
 static const int64_t MOJOLEARN_FC61_KINDS[] = {0};
 static const double MOJOLEARN_FC61_NUMBERS[] = {0.0};
 static const int64_t MOJOLEARN_FC61_INTEGERS[] = {3LL};
@@ -10456,7 +10456,7 @@ static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {
     {"uplift_auc_score", "causal/uplift.mojo:22-24 by hand: trapezoid areas 0.5 and 4.5 (the perfect curve), baseline 0: 0.5 / 4.5", 0, 0, 0, 0, 0, 0, 0, 3, MOJOLEARN_FC58_AKEYS, MOJOLEARN_FC58_ARRAYS, MOJOLEARN_FC58_ROWS, MOJOLEARN_FC58_COLS, MOJOLEARN_FC58_DTYPES, 1, MOJOLEARN_FC58_ENAMES, MOJOLEARN_FC58_EVALUES, MOJOLEARN_FC58_ECOUNTS, MOJOLEARN_FC58_ETOLS, 0, 0, 0, 0, 0, 0},
     {"qini_auc_score", "causal/uplift.mojo:22-24 by hand: areas 1.0 (the Qini curve) and 2.0 (the perfect Qini curve, negative_effect True), baseline 0: 1 / 2", 0, 0, 0, 0, 0, 0, 0, 3, MOJOLEARN_FC59_AKEYS, MOJOLEARN_FC59_ARRAYS, MOJOLEARN_FC59_ROWS, MOJOLEARN_FC59_COLS, MOJOLEARN_FC59_DTYPES, 1, MOJOLEARN_FC59_ENAMES, MOJOLEARN_FC59_EVALUES, MOJOLEARN_FC59_ECOUNTS, MOJOLEARN_FC59_ETOLS, 0, 0, 0, 0, 0, 0},
     {"verify_model", "a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2)", 1, MOJOLEARN_FC60_KEYS, MOJOLEARN_FC60_KINDS, MOJOLEARN_FC60_NUMBERS, MOJOLEARN_FC60_INTEGERS, MOJOLEARN_FC60_TEXTS, MOJOLEARN_FC60_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "ValueError: verify-model: no file mojolearn_conformance_no_such_model.program", 0, 0, 0, 0, 0},
-    {"verify_model", "core/schema/functions/model_verify.json model kind text (a value that is not a path)", 1, MOJOLEARN_FC61_KEYS, MOJOLEARN_FC61_KINDS, MOJOLEARN_FC61_NUMBERS, MOJOLEARN_FC61_INTEGERS, MOJOLEARN_FC61_TEXTS, MOJOLEARN_FC61_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "TypeError: verify_model: model is the path of a saved model (str)", 0, 0, 0, 0, 0},
+    {"verify_model", "core/schema/functions/model_verify.json path kind text (a value that is not a path)", 1, MOJOLEARN_FC61_KEYS, MOJOLEARN_FC61_KINDS, MOJOLEARN_FC61_NUMBERS, MOJOLEARN_FC61_INTEGERS, MOJOLEARN_FC61_TEXTS, MOJOLEARN_FC61_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "TypeError: verify_model: path is the path of a saved model (str)", 0, 0, 0, 0, 0},
     {"mannwhitneyu", "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", 0, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC62_AKEYS, MOJOLEARN_FC62_ARRAYS, MOJOLEARN_FC62_ROWS, MOJOLEARN_FC62_COLS, MOJOLEARN_FC62_DTYPES, 2, MOJOLEARN_FC62_ENAMES, MOJOLEARN_FC62_EVALUES, MOJOLEARN_FC62_ECOUNTS, MOJOLEARN_FC62_ETOLS, 0, 0, 0, 0, 0, 0},
     {"ranksums", "the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)", 1, MOJOLEARN_FC63_KEYS, MOJOLEARN_FC63_KINDS, MOJOLEARN_FC63_NUMBERS, MOJOLEARN_FC63_INTEGERS, MOJOLEARN_FC63_TEXTS, MOJOLEARN_FC63_TUPLES, 2, MOJOLEARN_FC63_AKEYS, MOJOLEARN_FC63_ARRAYS, MOJOLEARN_FC63_ROWS, MOJOLEARN_FC63_COLS, MOJOLEARN_FC63_DTYPES, 1, MOJOLEARN_FC63_ENAMES, MOJOLEARN_FC63_EVALUES, MOJOLEARN_FC63_ECOUNTS, MOJOLEARN_FC63_ETOLS, 0, 0, 0, 0, 0, 0},
     {"wilcoxon", "SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)", 0, 0, 0, 0, 0, 0, 0, 1, MOJOLEARN_FC64_AKEYS, MOJOLEARN_FC64_ARRAYS, MOJOLEARN_FC64_ROWS, MOJOLEARN_FC64_COLS, MOJOLEARN_FC64_DTYPES, 2, MOJOLEARN_FC64_ENAMES, MOJOLEARN_FC64_EVALUES, MOJOLEARN_FC64_ECOUNTS, MOJOLEARN_FC64_ETOLS, 0, 0, 0, 0, 0, 0},

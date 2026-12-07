@@ -8,12 +8,13 @@
 //   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
-//   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-//   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-//   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
+//   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   SplitConformalClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   CrossConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   CrossConformalRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   ConformalizedQuantileRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   BaggingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   BaggingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   AdaBoostClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -215,7 +216,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 748386632036770567LL;
+inline constexpr std::int64_t schema_hash = 116200805988381570LL;
 inline constexpr std::int64_t abi_version = 13;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2637,8 +2638,8 @@ public:
     }
 
     /// conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.
-    template <class T = double>
-    Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }
+    /// In its run-time shape ([k] | [p,k] by the model's settings), as float64.
+    AnyArray conformity_scores_() { return shaped_attribute("conformity_scores_"); }
 };
 
 /// Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
@@ -7329,6 +7330,19 @@ public:
 
     /// n_classes_: Number of classes of a classifier objective (0: a regressor).
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
+
+    /// objective_: The objective the model was trained with, as the source library names it.
+    std::string objective_() { return text_attribute("objective_"); }
+
+    /// format_: The model's format: 'xgboost' or 'lightgbm'.
+    std::string format_() { return text_attribute("format_"); }
+
+    /// feature_names: The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).
+    std::vector<std::string> feature_names() { return texts_attribute("feature_names"); }
+
+    /// classes_: The class labels 0 .. n_classes_ - 1, for a classifier objective only.
+    template <class T = std::int64_t>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
 };
 
 /// Extra-trees classifier with scikit-learn's defaults.
@@ -15575,7 +15589,7 @@ public:
 
     // LEFT: BpeTokenizer.encode: cpp_template: encode's positional argument allow_endoftext has no C++ form
 
-    // LEFT: BpeTokenizer.encode_batch: cpp_template: method encode_batch's positional order ['X', 'allow_endoftext'] leaves out its input(s) y
+    // LEFT: BpeTokenizer.encode_batch: cpp_template: encode_batch's positional argument allow_endoftext has no C++ form
 
     /// decode_bytes(X): answers, every output by name, in the outputs' order (Outputs: bytes U8).
     Outputs decode_bytes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -15589,7 +15603,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
     }
 
-    // LEFT: BpeTokenizer.decode_batch: cpp_template: method decode_batch's positional order ['X', 'errors'] leaves out its input(s) y
+    // LEFT: BpeTokenizer.decode_batch: cpp_template: decode_batch's positional argument errors has no C++ form
 
     /// n_vocab: Number of ids: the ranks plus <|endoftext|>.
     std::int64_t n_vocab() { return integer_attribute("n_vocab"); }
@@ -22839,6 +22853,18 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// to_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
+    std::int64_t to_device(const Input &a, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "to_device");
+        std::vector<Input> arrays_;
+        arrays_.push_back(a);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
+    }
+
+    // LEFT: LayerNorm.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class LayerNorm
+
+    // LEFT: LayerNorm.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class LayerNorm
+
     /// weight: Elementwise scale; None without elementwise_affine.
     template <class T = float>
     Matrix<T> weight() { return attribute<T>("weight"); }
@@ -23072,6 +23098,13 @@ public:
         arrays_.push_back(value);
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+
+    /// param_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
+    std::int64_t param_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "param_device");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// t: Number of steps taken.
@@ -23355,6 +23388,13 @@ public:
         return *this;
     }
 
+    /// param_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
+    std::int64_t param_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "param_device");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
+    }
+
     /// t: Number of steps taken.
     std::int64_t t() { return integer_attribute("t"); }
 
@@ -23630,6 +23670,13 @@ public:
         arrays_.push_back(value);
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+
+    /// param_device: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (tensor).
+    std::int64_t param_device(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "param_device");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// t: Number of steps taken.
@@ -37474,6 +37521,11 @@ public:
     /// A model of a state the core made for the caller (clone<HostForest>(), mojolearn::load<HostForest>), of this class.
     explicit HostForest(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// Python's HostForest.from_file(...): Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError. Its keywords (Python's names; the core checks them): path.
+    static HostForest from_file(const Keywords &keywords = Keywords()) {
+        return HostForest(detail::made_by_name("HostForest.from_file", keywords));
+    }
+
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -37483,8 +37535,23 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// n_features_in_: Number of features the model expects.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// n_trees: Number of trees in the model.
+    std::int64_t n_trees() { return integer_attribute("n_trees"); }
+
+    /// model_sha256: SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction.
+    std::string model_sha256() { return text_attribute("model_sha256"); }
 
     /// classes_: Class labels (classifiers only).
     template <class T = double>

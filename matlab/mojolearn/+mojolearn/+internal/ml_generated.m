@@ -61,9 +61,6 @@ function c = ml_generated()
 %   MoEBlock: no fit method
 %   Embedding: no fit method
 %   LayerNorm: no fit method
-%   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-%   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
-%   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 %   Sequential.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
 %   Session.copy: MATLAB: the name copy is the runtime's; reach it with m.apply('copy', ...)
 %   Session.transpose: MATLAB: the name transpose is the runtime's; reach it with m.apply('transpose', ...)
@@ -78,6 +75,7 @@ function c = ml_generated()
 %   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   HostForest: no fit method
 %   Embedding.from_pretrained: MATLAB: its class Embedding is not offered; make it with mojolearn.Model.construct_named('Embedding.from_pretrained', ...)
+%   HostForest.from_file: MATLAB: its class HostForest is not offered; make it with mojolearn.Model.construct_named('HostForest.from_file', ...)
 %   LanguageModelInference.from_checkpoint: MATLAB: its class LanguageModelInference is not offered; make it with mojolearn.Model.construct_named('LanguageModelInference.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint_binary: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint_binary', ...)
@@ -143,7 +141,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '748386632036770567';
+c.schema_hash = '116200805988381570';
 c.abi_version = 13;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);

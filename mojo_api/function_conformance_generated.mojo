@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 748386632036770567
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 116200805988381570
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -16012,14 +16012,14 @@ def _function_313() raises -> Int:
     var values_st = List[SchemaValue]()
     var akeys_st = List[String]()
     var arrays_st = List[FunctionArray]()
-    keys_st.append(String("model"))
+    keys_st.append(String("path"))
     values_st.append(named_none())
-    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: verify_model: model is the path of a saved model (str)"), String("verify_model stated refusal"))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: verify_model: path is the path of a saved model (str)"), String("verify_model stated refusal"))
     var keys_c0 = List[String]()
     var values_c0 = List[SchemaValue]()
     var akeys_c0 = List[String]()
     var arrays_c0 = List[FunctionArray]()
-    keys_c0.append(String("model"))
+    keys_c0.append(String("path"))
     values_c0.append(named_text(String("mojolearn_conformance_no_such_model.program")))
     _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: verify-model: no file mojolearn_conformance_no_such_model.program"), String("verify_model case 0 (a missing model file: bindings/mojolearn/_verify_model.py cmd_verify_model ('verify-model: no file <path>', exit 2))"))
     replayed += 1
@@ -16027,9 +16027,9 @@ def _function_313() raises -> Int:
     var values_c1 = List[SchemaValue]()
     var akeys_c1 = List[String]()
     var arrays_c1 = List[FunctionArray]()
-    keys_c1.append(String("model"))
+    keys_c1.append(String("path"))
     values_c1.append(named_int(3))
-    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("TypeError: verify_model: model is the path of a saved model (str)"), String("verify_model case 1 (core/schema/functions/model_verify.json model kind text (a value that is not a path))"))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("TypeError: verify_model: path is the path of a saved model (str)"), String("verify_model case 1 (core/schema/functions/model_verify.json path kind text (a value that is not a path))"))
     replayed += 1
     return replayed
 

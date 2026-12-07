@@ -400,9 +400,10 @@ def filled_from(f):
 #:   N None / null / nothing;  T / F a bool;  i<decimal>; an int;  f<16 hex> a float's binary64 bits, most significant
 #:   first;  s<hex>; a text's UTF-8 bytes;  b<hex>; bytes;  l<n>;<n nodes> a list / tuple / vector;  d<n>;<n x (key node,
 #:   value node)> a dict / map / struct, in the language's iteration order;  a<k>; item k of the array list (a numeric
-#:   array inside the value, passed by pointer in its own dtype);  o<hex>; any other value (its type name's UTF-8 hex;
-#:   the core refuses it in Python's words when the walk reaches it).
-DIGEST_STRUCTURE = "N T F i f s b l d a o"
+#:   array inside the value, passed by pointer in its own dtype);  B<k>; item k as a BOOL array, lent as uint8 bytes
+#:   0 / 1 (described "|b1"; W-LO1);  o<hex>; any other value (its type name's UTF-8 hex; the core refuses it in
+#:   Python's words when the walk reaches it).
+DIGEST_STRUCTURE = "N T F i f s b l d a B o"
 
 
 def lent_params(e):

@@ -331,6 +331,12 @@ struct DigestText(Movable):
         self.text += "a" + String(len(self.items)) + ";"
         self.items.append(a^)
 
+    def bool_array(mut self, var a: FunctionArray):
+        """A bool array inside the value: `a` holds its uint8 bytes 0 / 1 (W-LO1, genfix round 8: the node `B<k>;`,
+        which the core reads as a "|b1" array; moved in: no copy)."""
+        self.text += "B" + String(len(self.items)) + ";"
+        self.items.append(a^)
+
 
 def digest_value(var value: DigestText) raises -> FunctionOutputs:
     """digest(value) of the value `value` describes: its structure text and its arrays through the C-only `structure`

@@ -85,9 +85,9 @@ from training.schedule_schema import schedule_from_config_hook
 from x_cnn.nn_cnn_admit import nn_cnn_layer_hook
 from xtrees.import_schema import import_source_hook
 
-comptime SCHEMA_ESTIMATOR_COUNT = 431
+comptime SCHEMA_ESTIMATOR_COUNT = 432
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 748386632036770567
+comptime SCHEMA_HASH = 116200805988381570
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -476,61 +476,62 @@ comptime SCHEMA_INDEX_DECISIONTREECLASSIFIER = 372
 comptime SCHEMA_INDEX_DECISIONTREEREGRESSOR = 373
 comptime SCHEMA_INDEX_RANDOMTREESEMBEDDING = 374
 comptime SCHEMA_INDEX_HOSTFOREST = 375
-comptime SCHEMA_INDEX_TSNE = 376
-comptime SCHEMA_INDEX_MINIBATCHKMEANS = 377
-comptime SCHEMA_INDEX_BISECTINGKMEANS = 378
-comptime SCHEMA_INDEX_MEANSHIFT = 379
-comptime SCHEMA_INDEX_OPTICS = 380
-comptime SCHEMA_INDEX_AFFINITYPROPAGATION = 381
-comptime SCHEMA_INDEX_BAYESIANGAUSSIANMIXTURE = 382
-comptime SCHEMA_INDEX_HARMONY = 383
-comptime SCHEMA_INDEX_SELFORGANIZINGMAP = 384
-comptime SCHEMA_INDEX_FLOWSOM = 385
-comptime SCHEMA_INDEX_INCREMENTALPCA = 386
-comptime SCHEMA_INDEX_NMF = 387
-comptime SCHEMA_INDEX_GAUSSIANRANDOMPROJECTION = 388
-comptime SCHEMA_INDEX_SPARSERANDOMPROJECTION = 389
-comptime SCHEMA_INDEX_FASTICA = 390
-comptime SCHEMA_INDEX_FACTORANALYSIS = 391
-comptime SCHEMA_INDEX_DICTIONARYLEARNING = 392
-comptime SCHEMA_INDEX_MINIBATCHDICTIONARYLEARNING = 393
-comptime SCHEMA_INDEX_SPARSECODER = 394
-comptime SCHEMA_INDEX_SPARSEPCA = 395
-comptime SCHEMA_INDEX_MINIBATCHSPARSEPCA = 396
-comptime SCHEMA_INDEX_MINCOVDET = 397
-comptime SCHEMA_INDEX_ELLIPTICENVELOPE = 398
-comptime SCHEMA_INDEX_LATENTDIRICHLETALLOCATION = 399
-comptime SCHEMA_INDEX_ISOMAP = 400
-comptime SCHEMA_INDEX_LOCALLYLINEAREMBEDDING = 401
-comptime SCHEMA_INDEX_MDS = 402
-comptime SCHEMA_INDEX_CLASSICALMDS = 403
-comptime SCHEMA_INDEX_ALTERNATINGLEASTSQUARES = 404
-comptime SCHEMA_INDEX_POISSONREGRESSOR = 405
-comptime SCHEMA_INDEX_GAMMAREGRESSOR = 406
-comptime SCHEMA_INDEX_TWEEDIEREGRESSOR = 407
-comptime SCHEMA_INDEX_HUBERREGRESSOR = 408
-comptime SCHEMA_INDEX_BAYESIANRIDGE = 409
-comptime SCHEMA_INDEX_ARDREGRESSION = 410
-comptime SCHEMA_INDEX_LARS = 411
-comptime SCHEMA_INDEX_LASSOLARS = 412
-comptime SCHEMA_INDEX_QUANTILEREGRESSOR = 413
-comptime SCHEMA_INDEX_RIDGECLASSIFIER = 414
-comptime SCHEMA_INDEX_RIDGECV = 415
-comptime SCHEMA_INDEX_LASSOCV = 416
-comptime SCHEMA_INDEX_ELASTICNETCV = 417
-comptime SCHEMA_INDEX_LOGISTICREGRESSIONCV = 418
-comptime SCHEMA_INDEX_ISOTONICREGRESSION = 419
-comptime SCHEMA_INDEX_NEARESTCENTROID = 420
-comptime SCHEMA_INDEX_LOCALOUTLIERFACTOR = 421
-comptime SCHEMA_INDEX_ONECLASSSVM = 422
-comptime SCHEMA_INDEX_KERNELPCA = 423
-comptime SCHEMA_INDEX_POLYNOMIALCOUNTSKETCH = 424
-comptime SCHEMA_INDEX_ADDITIVECHI2SAMPLER = 425
-comptime SCHEMA_INDEX_SKEWEDCHI2SAMPLER = 426
-comptime SCHEMA_INDEX_LABELPROPAGATION = 427
-comptime SCHEMA_INDEX_LABELSPREADING = 428
-comptime SCHEMA_INDEX_KNNIMPUTER = 429
-comptime SCHEMA_INDEX_SVGP = 430
+comptime SCHEMA_INDEX_HOSTFORESTFROMFILE = 376
+comptime SCHEMA_INDEX_TSNE = 377
+comptime SCHEMA_INDEX_MINIBATCHKMEANS = 378
+comptime SCHEMA_INDEX_BISECTINGKMEANS = 379
+comptime SCHEMA_INDEX_MEANSHIFT = 380
+comptime SCHEMA_INDEX_OPTICS = 381
+comptime SCHEMA_INDEX_AFFINITYPROPAGATION = 382
+comptime SCHEMA_INDEX_BAYESIANGAUSSIANMIXTURE = 383
+comptime SCHEMA_INDEX_HARMONY = 384
+comptime SCHEMA_INDEX_SELFORGANIZINGMAP = 385
+comptime SCHEMA_INDEX_FLOWSOM = 386
+comptime SCHEMA_INDEX_INCREMENTALPCA = 387
+comptime SCHEMA_INDEX_NMF = 388
+comptime SCHEMA_INDEX_GAUSSIANRANDOMPROJECTION = 389
+comptime SCHEMA_INDEX_SPARSERANDOMPROJECTION = 390
+comptime SCHEMA_INDEX_FASTICA = 391
+comptime SCHEMA_INDEX_FACTORANALYSIS = 392
+comptime SCHEMA_INDEX_DICTIONARYLEARNING = 393
+comptime SCHEMA_INDEX_MINIBATCHDICTIONARYLEARNING = 394
+comptime SCHEMA_INDEX_SPARSECODER = 395
+comptime SCHEMA_INDEX_SPARSEPCA = 396
+comptime SCHEMA_INDEX_MINIBATCHSPARSEPCA = 397
+comptime SCHEMA_INDEX_MINCOVDET = 398
+comptime SCHEMA_INDEX_ELLIPTICENVELOPE = 399
+comptime SCHEMA_INDEX_LATENTDIRICHLETALLOCATION = 400
+comptime SCHEMA_INDEX_ISOMAP = 401
+comptime SCHEMA_INDEX_LOCALLYLINEAREMBEDDING = 402
+comptime SCHEMA_INDEX_MDS = 403
+comptime SCHEMA_INDEX_CLASSICALMDS = 404
+comptime SCHEMA_INDEX_ALTERNATINGLEASTSQUARES = 405
+comptime SCHEMA_INDEX_POISSONREGRESSOR = 406
+comptime SCHEMA_INDEX_GAMMAREGRESSOR = 407
+comptime SCHEMA_INDEX_TWEEDIEREGRESSOR = 408
+comptime SCHEMA_INDEX_HUBERREGRESSOR = 409
+comptime SCHEMA_INDEX_BAYESIANRIDGE = 410
+comptime SCHEMA_INDEX_ARDREGRESSION = 411
+comptime SCHEMA_INDEX_LARS = 412
+comptime SCHEMA_INDEX_LASSOLARS = 413
+comptime SCHEMA_INDEX_QUANTILEREGRESSOR = 414
+comptime SCHEMA_INDEX_RIDGECLASSIFIER = 415
+comptime SCHEMA_INDEX_RIDGECV = 416
+comptime SCHEMA_INDEX_LASSOCV = 417
+comptime SCHEMA_INDEX_ELASTICNETCV = 418
+comptime SCHEMA_INDEX_LOGISTICREGRESSIONCV = 419
+comptime SCHEMA_INDEX_ISOTONICREGRESSION = 420
+comptime SCHEMA_INDEX_NEARESTCENTROID = 421
+comptime SCHEMA_INDEX_LOCALOUTLIERFACTOR = 422
+comptime SCHEMA_INDEX_ONECLASSSVM = 423
+comptime SCHEMA_INDEX_KERNELPCA = 424
+comptime SCHEMA_INDEX_POLYNOMIALCOUNTSKETCH = 425
+comptime SCHEMA_INDEX_ADDITIVECHI2SAMPLER = 426
+comptime SCHEMA_INDEX_SKEWEDCHI2SAMPLER = 427
+comptime SCHEMA_INDEX_LABELPROPAGATION = 428
+comptime SCHEMA_INDEX_LABELSPREADING = 429
+comptime SCHEMA_INDEX_KNNIMPUTER = 430
+comptime SCHEMA_INDEX_SVGP = 431
 # Every refusal text, once (the C path's schema and the Python doors raise these same constants).
 comptime SCHEMA_TEXT_IVFPQINDEX_N_LISTS_KIND1: StaticString = "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"
 comptime SCHEMA_TEXT_IVFPQINDEX_N_LISTS_KIND2: StaticString = "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"
@@ -1775,6 +1776,7 @@ comptime SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_DEVICE_KIND5: StaticString = "TypeE
 comptime SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_ATTR_ESTIMATOR__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_')"
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ESTIMATOR_KIND0: StaticString = "TypeError: SplitConformalClassifier: estimator takes a Mojolearn classifier (a state handle of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ESTIMATOR_KIND1: StaticString = "TypeError: SplitConformalClassifier: estimator takes a Mojolearn classifier (a state handle of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ESTIMATOR_KIND2: StaticString = "TypeError: SplitConformalClassifier: estimator takes a Mojolearn classifier (a state handle of this library) or None, got {repr}"
@@ -1822,6 +1824,7 @@ comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_DEVICE_KIND5: StaticString = "Type
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ATTR_ESTIMATOR__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_')"
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ESTIMATOR_KIND0: StaticString = "TypeError: CrossConformalRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ESTIMATOR_KIND1: StaticString = "TypeError: CrossConformalRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ESTIMATOR_KIND2: StaticString = "TypeError: CrossConformalRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}"
@@ -1865,6 +1868,8 @@ comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_DEVICE_KIND5: StaticString = "TypeE
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ATTR_ESTIMATOR__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_')"
+comptime SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ATTR_ESTIMATORS__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_')"
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_ESTIMATOR_KIND0: StaticString = "TypeError: ConformalizedQuantileRegressor: estimator takes a Mojolearn QuantileRegressor, a list of three estimators (state handles of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_ESTIMATOR_KIND1: StaticString = "TypeError: ConformalizedQuantileRegressor: estimator takes a Mojolearn QuantileRegressor, a list of three estimators (state handles of this library) or None, got {repr}"
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_ESTIMATOR_KIND2: StaticString = "TypeError: ConformalizedQuantileRegressor: estimator takes a Mojolearn QuantileRegressor, a list of three estimators (state handles of this library) or None, got {repr}"
@@ -1886,6 +1891,7 @@ comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_DEVICE_KIND5: StaticString =
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_ATTR_ESTIMATORS__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_')"
 comptime SCHEMA_TEXT_GAUSSIANCOPULA_K_DIM_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GAUSSIANCOPULA_K_DIM_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GAUSSIANCOPULA_K_DIM_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -14400,7 +14406,40 @@ comptime SCHEMA_TEXT_LAYERNORM_DEVICE_KIND5: StaticString = "TypeError: {estimat
 comptime SCHEMA_TEXT_LAYERNORM_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_LAYERNORM_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_LAYERNORM_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_LAYERNORM_METHOD_TO_DEVICE_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND1: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND2: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND3: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND5: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND6: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND7: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_SGD_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_SGD_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_SGD_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -14505,10 +14544,16 @@ comptime SCHEMA_TEXT_SGD_SET_EXP_AVG_WHICH_KIND7: StaticString = "TypeError: {es
 comptime SCHEMA_TEXT_SGD_SET_EXP_AVG_SQ_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_SGD_SET_EXP_AVG_SQ_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_SGD_SET_EXP_AVG_SQ_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
-comptime SCHEMA_TEXT_SGD_METHOD_PARAM_DEVICE_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host"
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_J_KIND5: StaticString = "TypeError: {estimator}: j takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_J_KIND6: StaticString = "TypeError: {estimator}: j takes int, not an array"
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_J_KIND7: StaticString = "TypeError: {estimator}: j takes int, not a dict"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_SGD_ATTR_MOMENTUM_PENDING: StaticString = "NotImplementedError: mojolearn core C API: momentum is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_SGD_ATTR_DAMPENING_PENDING: StaticString = "NotImplementedError: mojolearn core C API: dampening is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_SGD_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -14619,10 +14664,16 @@ comptime SCHEMA_TEXT_ADAM_SET_EXP_AVG_WHICH_KIND7: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_ADAM_SET_EXP_AVG_SQ_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAM_SET_EXP_AVG_SQ_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_ADAM_SET_EXP_AVG_SQ_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
-comptime SCHEMA_TEXT_ADAM_METHOD_PARAM_DEVICE_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host"
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_J_KIND5: StaticString = "TypeError: {estimator}: j takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_J_KIND6: StaticString = "TypeError: {estimator}: j takes int, not an array"
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_J_KIND7: StaticString = "TypeError: {estimator}: j takes int, not a dict"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_ADAM_ATTR_BETAS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: betas is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAM_ATTR_EPS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: eps is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAM_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -14732,10 +14783,16 @@ comptime SCHEMA_TEXT_ADAMW_SET_EXP_AVG_WHICH_KIND7: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_ADAMW_SET_EXP_AVG_SQ_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAMW_SET_EXP_AVG_SQ_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_ADAMW_SET_EXP_AVG_SQ_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
-comptime SCHEMA_TEXT_ADAMW_METHOD_PARAM_DEVICE_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host"
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_J_KIND5: StaticString = "TypeError: {estimator}: j takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_J_KIND6: StaticString = "TypeError: {estimator}: j takes int, not an array"
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_J_KIND7: StaticString = "TypeError: {estimator}: j takes int, not a dict"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_ADAMW_ATTR_BETAS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: betas is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAMW_ATTR_EPS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: eps is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAMW_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -26321,6 +26378,13 @@ comptime SCHEMA_TEXT_HOSTFOREST_INFERENCE_ENGINE_KIND7: StaticString = "TypeErro
 comptime SCHEMA_TEXT_HOSTFOREST_ATTR_ESTIMATOR_PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimator is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_HOSTFOREST_ATTR_DEVICE_PENDING: StaticString = "NotImplementedError: mojolearn core C API: device is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_HOSTFOREST_ATTR_INFERENCE_ENGINE_PENDING: StaticString = "NotImplementedError: mojolearn core C API: inference_engine is the construction's value (get_params): the adapter answers it"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND0: StaticString = "TypeError: expected str, bytes or os.PathLike object, not int"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND1: StaticString = "TypeError: expected str, bytes or os.PathLike object, not float"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND2: StaticString = "TypeError: expected str, bytes or os.PathLike object, not bool"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND4: StaticString = "TypeError: expected str, bytes or os.PathLike object, not NoneType"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND5: StaticString = "TypeError: {estimator}: path takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND6: StaticString = "TypeError: {estimator}: path takes str, not an array"
+comptime SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND7: StaticString = "TypeError: {estimator}: path takes str, not a dict"
 comptime SCHEMA_TEXT_TSNE_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_TSNE_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_TSNE_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -30529,114 +30593,116 @@ def schema_estimator_name(index: Int) -> String:
     if index == 375:
         return String("HostForest")
     if index == 376:
-        return String("TSNE")
+        return String("HostForest.from_file")
     if index == 377:
-        return String("MiniBatchKMeans")
+        return String("TSNE")
     if index == 378:
-        return String("BisectingKMeans")
+        return String("MiniBatchKMeans")
     if index == 379:
-        return String("MeanShift")
+        return String("BisectingKMeans")
     if index == 380:
-        return String("OPTICS")
+        return String("MeanShift")
     if index == 381:
-        return String("AffinityPropagation")
+        return String("OPTICS")
     if index == 382:
-        return String("BayesianGaussianMixture")
+        return String("AffinityPropagation")
     if index == 383:
-        return String("Harmony")
+        return String("BayesianGaussianMixture")
     if index == 384:
-        return String("SelfOrganizingMap")
+        return String("Harmony")
     if index == 385:
-        return String("FlowSOM")
+        return String("SelfOrganizingMap")
     if index == 386:
-        return String("IncrementalPCA")
+        return String("FlowSOM")
     if index == 387:
-        return String("NMF")
+        return String("IncrementalPCA")
     if index == 388:
-        return String("GaussianRandomProjection")
+        return String("NMF")
     if index == 389:
-        return String("SparseRandomProjection")
+        return String("GaussianRandomProjection")
     if index == 390:
-        return String("FastICA")
+        return String("SparseRandomProjection")
     if index == 391:
-        return String("FactorAnalysis")
+        return String("FastICA")
     if index == 392:
-        return String("DictionaryLearning")
+        return String("FactorAnalysis")
     if index == 393:
-        return String("MiniBatchDictionaryLearning")
+        return String("DictionaryLearning")
     if index == 394:
-        return String("SparseCoder")
+        return String("MiniBatchDictionaryLearning")
     if index == 395:
-        return String("SparsePCA")
+        return String("SparseCoder")
     if index == 396:
-        return String("MiniBatchSparsePCA")
+        return String("SparsePCA")
     if index == 397:
-        return String("MinCovDet")
+        return String("MiniBatchSparsePCA")
     if index == 398:
-        return String("EllipticEnvelope")
+        return String("MinCovDet")
     if index == 399:
-        return String("LatentDirichletAllocation")
+        return String("EllipticEnvelope")
     if index == 400:
-        return String("Isomap")
+        return String("LatentDirichletAllocation")
     if index == 401:
-        return String("LocallyLinearEmbedding")
+        return String("Isomap")
     if index == 402:
-        return String("MDS")
+        return String("LocallyLinearEmbedding")
     if index == 403:
-        return String("ClassicalMDS")
+        return String("MDS")
     if index == 404:
-        return String("AlternatingLeastSquares")
+        return String("ClassicalMDS")
     if index == 405:
-        return String("PoissonRegressor")
+        return String("AlternatingLeastSquares")
     if index == 406:
-        return String("GammaRegressor")
+        return String("PoissonRegressor")
     if index == 407:
-        return String("TweedieRegressor")
+        return String("GammaRegressor")
     if index == 408:
-        return String("HuberRegressor")
+        return String("TweedieRegressor")
     if index == 409:
-        return String("BayesianRidge")
+        return String("HuberRegressor")
     if index == 410:
-        return String("ARDRegression")
+        return String("BayesianRidge")
     if index == 411:
-        return String("Lars")
+        return String("ARDRegression")
     if index == 412:
-        return String("LassoLars")
+        return String("Lars")
     if index == 413:
-        return String("QuantileRegressor")
+        return String("LassoLars")
     if index == 414:
-        return String("RidgeClassifier")
+        return String("QuantileRegressor")
     if index == 415:
-        return String("RidgeCV")
+        return String("RidgeClassifier")
     if index == 416:
-        return String("LassoCV")
+        return String("RidgeCV")
     if index == 417:
-        return String("ElasticNetCV")
+        return String("LassoCV")
     if index == 418:
-        return String("LogisticRegressionCV")
+        return String("ElasticNetCV")
     if index == 419:
-        return String("IsotonicRegression")
+        return String("LogisticRegressionCV")
     if index == 420:
-        return String("NearestCentroid")
+        return String("IsotonicRegression")
     if index == 421:
-        return String("LocalOutlierFactor")
+        return String("NearestCentroid")
     if index == 422:
-        return String("OneClassSVM")
+        return String("LocalOutlierFactor")
     if index == 423:
-        return String("KernelPCA")
+        return String("OneClassSVM")
     if index == 424:
-        return String("PolynomialCountSketch")
+        return String("KernelPCA")
     if index == 425:
-        return String("AdditiveChi2Sampler")
+        return String("PolynomialCountSketch")
     if index == 426:
-        return String("SkewedChi2Sampler")
+        return String("AdditiveChi2Sampler")
     if index == 427:
-        return String("LabelPropagation")
+        return String("SkewedChi2Sampler")
     if index == 428:
-        return String("LabelSpreading")
+        return String("LabelPropagation")
     if index == 429:
-        return String("KNNImputer")
+        return String("LabelSpreading")
     if index == 430:
+        return String("KNNImputer")
+    if index == 431:
         return String("SVGP")
     return String("")
 
@@ -31504,6 +31570,8 @@ def schema_estimator(index: Int) raises -> SchemaEstimator:
         return _estimator_429()
     if index == 430:
         return _estimator_430()
+    if index == 431:
+        return _estimator_431()
     raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
 
 
@@ -36937,6 +37005,9 @@ def _estimator_26() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("conformity_scores_", 0, 64, 0, 1, 1)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("estimator_", 13, 0, 0, 0, 3)
+    a1.text = String(SCHEMA_TEXT_SPLITCONFORMALREGRESSOR_ATTR_ESTIMATOR__PENDING)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -37194,7 +37265,13 @@ def _estimator_27() -> SchemaEstimator:
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("conformity_scores_", 0, 64, 0, 1, 1)
+    a0.rank_at = 15
+    a0.rank_by.append(1)
+    a0.rank_by.append(2)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("estimator_", 13, 0, 0, 0, 3)
+    a1.text = String(SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ATTR_ESTIMATOR__PENDING)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -37444,6 +37521,12 @@ def _estimator_28() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("folds_", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("estimator_", 13, 0, 0, 0, 3)
+    a2.text = String(SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ATTR_ESTIMATOR__PENDING)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("estimators_", 13, 0, 0, 1, 3)
+    a3.text = String(SCHEMA_TEXT_CROSSCONFORMALREGRESSOR_ATTR_ESTIMATORS__PENDING)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -37616,6 +37699,9 @@ def _estimator_29() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("conformity_scores_", 0, 64, 0, 2, 1)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("estimators_", 13, 0, 0, 1, 3)
+    a1.text = String(SCHEMA_TEXT_CONFORMALIZEDQUANTILEREGRESSOR_ATTR_ESTIMATORS__PENDING)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -47203,6 +47289,14 @@ def _estimator_75() -> SchemaEstimator:
     var a4 = SchemaAttribute("n_classes_", 2, 4, 4, 0, 1)
     a4.as_dtype = 3
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("objective_", 0, 65, 0, 0, 5)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("format_", 0, 66, 0, 0, 5)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("feature_names", 0, 67, 0, 1, 5)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("classes_", 0, 68, 0, 1, 3)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -86924,12 +87018,130 @@ def _estimator_237() -> SchemaEstimator:
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("to_device", 9, 0, 1, 1, 0, 0)
+    var m2 = SchemaMethod("to_device", 4, 0, 256, 3, 0, 0)
     m2.query = 2
-    m2.c_pending = String(SCHEMA_TEXT_LAYERNORM_METHOD_TO_DEVICE_CPENDING)
-    m2.sparse_rule = 0
+    m2.options = 0
+    # to_device.session
+    var m2_p0 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[0] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND0)
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND3)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_LAYERNORM_TO_DEVICE_SESSION_KIND7)
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2_p0.est_fitted = 2
+    m2_p0.est_family = 62
+    m2_p0.est_kinds.append("Session")
+    m2.params.append(m2_p0^)
+    m2.out_names.append("tensor")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
+    m2.out_blocks.append(-1)
+    m2.admit = True
+    m2.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
+    m2.out_kinds.append(1)
+    m2.out_state_index.append(-1)
+    m2.out_state_family.append(-1)
+    m2.out_holds.append(0)
+    m2.out_hold_params.append("")
+    m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
+    var m3 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 3
+    m3.options = 0
+    # forward_tensor.x
+    var m3_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_X_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # forward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_LAYERNORM_FORWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("y")
+    m3.out_dtypes.append(3)
+    m3.out_ranks.append(0)
+    m3.out_blocks.append(-1)
+    m3.admit = True
+    m3.out_kinds.append(1)
+    m3.out_state_index.append(-1)
+    m3.out_state_family.append(-1)
+    m3.out_holds.append(0)
+    m3.out_hold_params.append("")
+    m3.out_when.append(-1)
+    m3.size_rule = -1
+    e.methods.append(m3^)
+    var m4 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m4.query = 4
+    m4.options = 0
+    # backward_tensor.dy_tensor
+    var m4_p0 = SchemaParam("dy_tensor", SCHEMA_TENSOR)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND3)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_DY_TENSOR_KIND7)
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    # backward_tensor.session
+    var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND3)
+    m4_p1.kind_texts[5] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND5)
+    m4_p1.kind_texts[6] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND6)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_LAYERNORM_BACKWARD_TENSOR_SESSION_KIND7)
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4_p1.est_fitted = 2
+    m4_p1.est_family = 62
+    m4_p1.est_kinds.append("Session")
+    m4.params.append(m4_p1^)
+    m4.out_names.append("dx")
+    m4.out_dtypes.append(3)
+    m4.out_ranks.append(0)
+    m4.out_blocks.append(-1)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("dy", 0, 1567, 1, 8, True, False))
+    m4.out_kinds.append(1)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("weight", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("bias", 0, 65, 0, 1, 0)
@@ -87550,7 +87762,6 @@ def _estimator_238() -> SchemaEstimator:
     e.methods.append(m16^)
     var m17 = SchemaMethod("param_device", 4, 0, 256, 3, 0, 0)
     m17.query = 30
-    m17.c_pending = String(SCHEMA_TEXT_SGD_METHOD_PARAM_DEVICE_CPENDING)
     m17.options = 0
     # param_device.j
     var m17_p0 = SchemaParam("j", SCHEMA_IGNORED)
@@ -87562,7 +87773,33 @@ def _estimator_238() -> SchemaEstimator:
     m17_p0.stage = SCHEMA_STAGE_CALL
     m17_p0.value_stage = SCHEMA_STAGE_CALL
     m17.params.append(m17_p0^)
+    # param_device.session
+    var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m17_p1.kind_texts[0] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND0)
+    m17_p1.kind_texts[1] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND1)
+    m17_p1.kind_texts[2] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND2)
+    m17_p1.kind_texts[3] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND3)
+    m17_p1.kind_texts[5] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND5)
+    m17_p1.kind_texts[6] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND6)
+    m17_p1.kind_texts[7] = String(SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND7)
+    m17_p1.stage = SCHEMA_STAGE_CALL
+    m17_p1.value_stage = SCHEMA_STAGE_CALL
+    m17_p1.est_fitted = 2
+    m17_p1.est_family = 62
+    m17_p1.est_kinds.append("Session")
+    m17.params.append(m17_p1^)
+    m17.out_names.append("tensor")
+    m17.out_dtypes.append(3)
+    m17.out_ranks.append(0)
+    m17.out_blocks.append(-1)
     m17.admit = True
+    m17.out_kinds.append(1)
+    m17.out_state_index.append(-1)
+    m17.out_state_family.append(-1)
+    m17.out_holds.append(0)
+    m17.out_hold_params.append("")
+    m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
@@ -88209,7 +88446,6 @@ def _estimator_239() -> SchemaEstimator:
     e.methods.append(m16^)
     var m17 = SchemaMethod("param_device", 4, 0, 256, 3, 0, 0)
     m17.query = 30
-    m17.c_pending = String(SCHEMA_TEXT_ADAM_METHOD_PARAM_DEVICE_CPENDING)
     m17.options = 0
     # param_device.j
     var m17_p0 = SchemaParam("j", SCHEMA_IGNORED)
@@ -88221,7 +88457,33 @@ def _estimator_239() -> SchemaEstimator:
     m17_p0.stage = SCHEMA_STAGE_CALL
     m17_p0.value_stage = SCHEMA_STAGE_CALL
     m17.params.append(m17_p0^)
+    # param_device.session
+    var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m17_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND0)
+    m17_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND1)
+    m17_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND2)
+    m17_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND3)
+    m17_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND5)
+    m17_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND6)
+    m17_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND7)
+    m17_p1.stage = SCHEMA_STAGE_CALL
+    m17_p1.value_stage = SCHEMA_STAGE_CALL
+    m17_p1.est_fitted = 2
+    m17_p1.est_family = 62
+    m17_p1.est_kinds.append("Session")
+    m17.params.append(m17_p1^)
+    m17.out_names.append("tensor")
+    m17.out_dtypes.append(3)
+    m17.out_ranks.append(0)
+    m17.out_blocks.append(-1)
     m17.admit = True
+    m17.out_kinds.append(1)
+    m17.out_state_index.append(-1)
+    m17.out_state_family.append(-1)
+    m17.out_holds.append(0)
+    m17.out_hold_params.append("")
+    m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
@@ -88865,7 +89127,6 @@ def _estimator_240() -> SchemaEstimator:
     e.methods.append(m16^)
     var m17 = SchemaMethod("param_device", 4, 0, 256, 3, 0, 0)
     m17.query = 30
-    m17.c_pending = String(SCHEMA_TEXT_ADAMW_METHOD_PARAM_DEVICE_CPENDING)
     m17.options = 0
     # param_device.j
     var m17_p0 = SchemaParam("j", SCHEMA_IGNORED)
@@ -88877,7 +89138,33 @@ def _estimator_240() -> SchemaEstimator:
     m17_p0.stage = SCHEMA_STAGE_CALL
     m17_p0.value_stage = SCHEMA_STAGE_CALL
     m17.params.append(m17_p0^)
+    # param_device.session
+    var m17_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m17_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m17_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND0)
+    m17_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND1)
+    m17_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND2)
+    m17_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND3)
+    m17_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND5)
+    m17_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND6)
+    m17_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND7)
+    m17_p1.stage = SCHEMA_STAGE_CALL
+    m17_p1.value_stage = SCHEMA_STAGE_CALL
+    m17_p1.est_fitted = 2
+    m17_p1.est_family = 62
+    m17_p1.est_kinds.append("Session")
+    m17.params.append(m17_p1^)
+    m17.out_names.append("tensor")
+    m17.out_dtypes.append(3)
+    m17.out_ranks.append(0)
+    m17.out_blocks.append(-1)
     m17.admit = True
+    m17.out_kinds.append(1)
+    m17.out_state_index.append(-1)
+    m17.out_state_family.append(-1)
+    m17.out_holds.append(0)
+    m17.out_hold_params.append("")
+    m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
@@ -139842,25 +140129,59 @@ def _estimator_375() -> SchemaEstimator:
     var m0 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
+    var m1 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m1.sparse_rule = 0
+    e.methods.append(m1^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a1 = SchemaAttribute("n_trees", 2, 4, 1, 0, 1)
+    a1.as_dtype = 3
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a2 = SchemaAttribute("model_sha256", 0, 86, 0, 0, 5)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("estimator", 13, 0, 0, 0, -1)
-    a3.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_ESTIMATOR_PENDING)
+    var a3 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("device", 13, 0, 0, 0, -1)
-    a4.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_DEVICE_PENDING)
+    var a4 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("inference_engine", 13, 0, 0, 0, -1)
-    a5.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_INFERENCE_ENGINE_PENDING)
+    var a5 = SchemaAttribute("estimator", 13, 0, 0, 0, -1)
+    a5.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_ESTIMATOR_PENDING)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("device", 13, 0, 0, 0, -1)
+    a6.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_DEVICE_PENDING)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("inference_engine", 13, 0, 0, 0, -1)
+    a7.text = String(SCHEMA_TEXT_HOSTFOREST_ATTR_INFERENCE_ENGINE_PENDING)
+    e.attributes.append(a7^)
     return e^
 
 
 def _estimator_376() -> SchemaEstimator:
+    """HostForest.from_file (core/schema/trees_extra.json; MEMBER_FAMILY_EXTRA_TREES, kind 2)."""
+    var e = SchemaEstimator("HostForest.from_file", 15, 2, 1)
+    e.role = SCHEMA_ESTIMATOR_REGRESSOR
+    e.devices = 3
+    e.modes = 3
+    e.fixed_index.append(0)
+    e.fixed_value.append(2.0)
+    e.constructs = 375
+    # path
+    var p0 = SchemaParam("path", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_HOSTFORESTFROMFILE_PATH_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _estimator_377() -> SchemaEstimator:
     """TSNE (core/schema/tsne.json; MEMBER_FAMILY_TSNE, kind 0)."""
     var e = SchemaEstimator("TSNE", 42, 0, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -140104,7 +140425,7 @@ def _estimator_376() -> SchemaEstimator:
     return e^
 
 
-def _estimator_377() -> SchemaEstimator:
+def _estimator_378() -> SchemaEstimator:
     """MiniBatchKMeans (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 0)."""
     var e = SchemaEstimator("MiniBatchKMeans", 25, 0, 11)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -140398,7 +140719,7 @@ def _estimator_377() -> SchemaEstimator:
     return e^
 
 
-def _estimator_378() -> SchemaEstimator:
+def _estimator_379() -> SchemaEstimator:
     """BisectingKMeans (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 1)."""
     var e = SchemaEstimator("BisectingKMeans", 25, 1, 8)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -140640,7 +140961,7 @@ def _estimator_378() -> SchemaEstimator:
     return e^
 
 
-def _estimator_379() -> SchemaEstimator:
+def _estimator_380() -> SchemaEstimator:
     """MeanShift (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 2)."""
     var e = SchemaEstimator("MeanShift", 25, 2, 6)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -140787,7 +141108,7 @@ def _estimator_379() -> SchemaEstimator:
     return e^
 
 
-def _estimator_380() -> SchemaEstimator:
+def _estimator_381() -> SchemaEstimator:
     """OPTICS (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 3)."""
     var e = SchemaEstimator("OPTICS", 25, 3, 14)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -141154,7 +141475,7 @@ def _estimator_380() -> SchemaEstimator:
     return e^
 
 
-def _estimator_381() -> SchemaEstimator:
+def _estimator_382() -> SchemaEstimator:
     """AffinityPropagation (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 4)."""
     var e = SchemaEstimator("AffinityPropagation", 25, 4, 9)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -141346,7 +141667,7 @@ def _estimator_381() -> SchemaEstimator:
     return e^
 
 
-def _estimator_382() -> SchemaEstimator:
+def _estimator_383() -> SchemaEstimator:
     """BayesianGaussianMixture (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 5)."""
     var e = SchemaEstimator("BayesianGaussianMixture", 25, 5, 13)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -141700,7 +142021,7 @@ def _estimator_382() -> SchemaEstimator:
     return e^
 
 
-def _estimator_383() -> SchemaEstimator:
+def _estimator_384() -> SchemaEstimator:
     """Harmony (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 6)."""
     var e = SchemaEstimator("Harmony", 25, 6, 20)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -142011,7 +142332,7 @@ def _estimator_383() -> SchemaEstimator:
     return e^
 
 
-def _estimator_384() -> SchemaEstimator:
+def _estimator_385() -> SchemaEstimator:
     """SelfOrganizingMap (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 7)."""
     var e = SchemaEstimator("SelfOrganizingMap", 25, 7, 27)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -142400,7 +142721,7 @@ def _estimator_384() -> SchemaEstimator:
     return e^
 
 
-def _estimator_385() -> SchemaEstimator:
+def _estimator_386() -> SchemaEstimator:
     """FlowSOM (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 8)."""
     var e = SchemaEstimator("FlowSOM", 25, 8, 27)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -142899,7 +143220,7 @@ def _estimator_385() -> SchemaEstimator:
     return e^
 
 
-def _estimator_386() -> SchemaEstimator:
+def _estimator_387() -> SchemaEstimator:
     """IncrementalPCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 0)."""
     var e = SchemaEstimator("IncrementalPCA", 32, 0, 4)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -143036,7 +143357,7 @@ def _estimator_386() -> SchemaEstimator:
     return e^
 
 
-def _estimator_387() -> SchemaEstimator:
+def _estimator_388() -> SchemaEstimator:
     """NMF (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 3)."""
     var e = SchemaEstimator("NMF", 32, 3, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -143435,7 +143756,7 @@ def _estimator_387() -> SchemaEstimator:
     return e^
 
 
-def _estimator_388() -> SchemaEstimator:
+def _estimator_389() -> SchemaEstimator:
     """GaussianRandomProjection (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 5)."""
     var e = SchemaEstimator("GaussianRandomProjection", 32, 5, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -143588,7 +143909,7 @@ def _estimator_388() -> SchemaEstimator:
     return e^
 
 
-def _estimator_389() -> SchemaEstimator:
+def _estimator_390() -> SchemaEstimator:
     """SparseRandomProjection (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 6)."""
     var e = SchemaEstimator("SparseRandomProjection", 32, 6, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -143772,7 +144093,7 @@ def _estimator_389() -> SchemaEstimator:
     return e^
 
 
-def _estimator_390() -> SchemaEstimator:
+def _estimator_391() -> SchemaEstimator:
     """FastICA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 7)."""
     var e = SchemaEstimator("FastICA", 32, 7, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144043,7 +144364,7 @@ def _estimator_390() -> SchemaEstimator:
     return e^
 
 
-def _estimator_391() -> SchemaEstimator:
+def _estimator_392() -> SchemaEstimator:
     """FactorAnalysis (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 8)."""
     var e = SchemaEstimator("FactorAnalysis", 32, 8, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144255,7 +144576,7 @@ def _estimator_391() -> SchemaEstimator:
     return e^
 
 
-def _estimator_392() -> SchemaEstimator:
+def _estimator_393() -> SchemaEstimator:
     """DictionaryLearning (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 9)."""
     var e = SchemaEstimator("DictionaryLearning", 32, 9, 23)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144600,7 +144921,7 @@ def _estimator_392() -> SchemaEstimator:
     return e^
 
 
-def _estimator_393() -> SchemaEstimator:
+def _estimator_394() -> SchemaEstimator:
     """MiniBatchDictionaryLearning (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 10)."""
     var e = SchemaEstimator("MiniBatchDictionaryLearning", 32, 10, 23)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144975,7 +145296,7 @@ def _estimator_393() -> SchemaEstimator:
     return e^
 
 
-def _estimator_394() -> SchemaEstimator:
+def _estimator_395() -> SchemaEstimator:
     """SparseCoder (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 11)."""
     var e = SchemaEstimator("SparseCoder", 32, 11, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -145184,7 +145505,7 @@ def _estimator_394() -> SchemaEstimator:
     return e^
 
 
-def _estimator_395() -> SchemaEstimator:
+def _estimator_396() -> SchemaEstimator:
     """SparsePCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 12)."""
     var e = SchemaEstimator("SparsePCA", 32, 12, 14)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -145403,7 +145724,7 @@ def _estimator_395() -> SchemaEstimator:
     return e^
 
 
-def _estimator_396() -> SchemaEstimator:
+def _estimator_397() -> SchemaEstimator:
     """MiniBatchSparsePCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 13)."""
     var e = SchemaEstimator("MiniBatchSparsePCA", 32, 13, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -145650,7 +145971,7 @@ def _estimator_396() -> SchemaEstimator:
     return e^
 
 
-def _estimator_397() -> SchemaEstimator:
+def _estimator_398() -> SchemaEstimator:
     """MinCovDet (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 14)."""
     var e = SchemaEstimator("MinCovDet", 32, 14, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -145774,7 +146095,7 @@ def _estimator_397() -> SchemaEstimator:
     return e^
 
 
-def _estimator_398() -> SchemaEstimator:
+def _estimator_399() -> SchemaEstimator:
     """EllipticEnvelope (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 14)."""
     var e = SchemaEstimator("EllipticEnvelope", 32, 14, 6)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -145933,7 +146254,7 @@ def _estimator_398() -> SchemaEstimator:
     return e^
 
 
-def _estimator_399() -> SchemaEstimator:
+def _estimator_400() -> SchemaEstimator:
     """LatentDirichletAllocation (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 15)."""
     var e = SchemaEstimator("LatentDirichletAllocation", 32, 15, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -146283,7 +146604,7 @@ def _estimator_399() -> SchemaEstimator:
     return e^
 
 
-def _estimator_400() -> SchemaEstimator:
+def _estimator_401() -> SchemaEstimator:
     """Isomap (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 16)."""
     var e = SchemaEstimator("Isomap", 32, 16, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -146571,7 +146892,7 @@ def _estimator_400() -> SchemaEstimator:
     return e^
 
 
-def _estimator_401() -> SchemaEstimator:
+def _estimator_402() -> SchemaEstimator:
     """LocallyLinearEmbedding (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 17)."""
     var e = SchemaEstimator("LocallyLinearEmbedding", 32, 17, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -146855,7 +147176,7 @@ def _estimator_401() -> SchemaEstimator:
     return e^
 
 
-def _estimator_402() -> SchemaEstimator:
+def _estimator_403() -> SchemaEstimator:
     """MDS (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 18)."""
     var e = SchemaEstimator("MDS", 32, 18, 14)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -147148,7 +147469,7 @@ def _estimator_402() -> SchemaEstimator:
     return e^
 
 
-def _estimator_403() -> SchemaEstimator:
+def _estimator_404() -> SchemaEstimator:
     """ClassicalMDS (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 19)."""
     var e = SchemaEstimator("ClassicalMDS", 32, 19, 7)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -147263,7 +147584,7 @@ def _estimator_403() -> SchemaEstimator:
     return e^
 
 
-def _estimator_404() -> SchemaEstimator:
+def _estimator_405() -> SchemaEstimator:
     """AlternatingLeastSquares (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 20)."""
     var e = SchemaEstimator("AlternatingLeastSquares", 32, 20, 10)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -147568,7 +147889,7 @@ def _estimator_404() -> SchemaEstimator:
     return e^
 
 
-def _estimator_405() -> SchemaEstimator:
+def _estimator_406() -> SchemaEstimator:
     """PoissonRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 0)."""
     var e = SchemaEstimator("PoissonRegressor", 2, 0, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -147724,7 +148045,7 @@ def _estimator_405() -> SchemaEstimator:
     return e^
 
 
-def _estimator_406() -> SchemaEstimator:
+def _estimator_407() -> SchemaEstimator:
     """GammaRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 1)."""
     var e = SchemaEstimator("GammaRegressor", 2, 1, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -147881,7 +148202,7 @@ def _estimator_406() -> SchemaEstimator:
     return e^
 
 
-def _estimator_407() -> SchemaEstimator:
+def _estimator_408() -> SchemaEstimator:
     """TweedieRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 2)."""
     var e = SchemaEstimator("TweedieRegressor", 2, 2, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -148100,7 +148421,7 @@ def _estimator_407() -> SchemaEstimator:
     return e^
 
 
-def _estimator_408() -> SchemaEstimator:
+def _estimator_409() -> SchemaEstimator:
     """HuberRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 3)."""
     var e = SchemaEstimator("HuberRegressor", 2, 3, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -148242,7 +148563,7 @@ def _estimator_408() -> SchemaEstimator:
     return e^
 
 
-def _estimator_409() -> SchemaEstimator:
+def _estimator_410() -> SchemaEstimator:
     """BayesianRidge (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 4)."""
     var e = SchemaEstimator("BayesianRidge", 2, 4, 10)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -148482,7 +148803,7 @@ def _estimator_409() -> SchemaEstimator:
     return e^
 
 
-def _estimator_410() -> SchemaEstimator:
+def _estimator_411() -> SchemaEstimator:
     """ARDRegression (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 5)."""
     var e = SchemaEstimator("ARDRegression", 2, 5, 9)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -148686,7 +149007,7 @@ def _estimator_410() -> SchemaEstimator:
     return e^
 
 
-def _estimator_411() -> SchemaEstimator:
+def _estimator_412() -> SchemaEstimator:
     """Lars (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 6)."""
     var e = SchemaEstimator("Lars", 2, 6, 4)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -148837,7 +149158,7 @@ def _estimator_411() -> SchemaEstimator:
     return e^
 
 
-def _estimator_412() -> SchemaEstimator:
+def _estimator_413() -> SchemaEstimator:
     """LassoLars (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 7)."""
     var e = SchemaEstimator("LassoLars", 2, 7, 5)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -149015,7 +149336,7 @@ def _estimator_412() -> SchemaEstimator:
     return e^
 
 
-def _estimator_413() -> SchemaEstimator:
+def _estimator_414() -> SchemaEstimator:
     """QuantileRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 8)."""
     var e = SchemaEstimator("QuantileRegressor", 2, 8, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -149167,7 +149488,7 @@ def _estimator_413() -> SchemaEstimator:
     return e^
 
 
-def _estimator_414() -> SchemaEstimator:
+def _estimator_415() -> SchemaEstimator:
     """RidgeClassifier (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 9)."""
     var e = SchemaEstimator("RidgeClassifier", 2, 9, 4)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -149348,7 +149669,7 @@ def _estimator_414() -> SchemaEstimator:
     return e^
 
 
-def _estimator_415() -> SchemaEstimator:
+def _estimator_416() -> SchemaEstimator:
     """RidgeCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 10)."""
     var e = SchemaEstimator("RidgeCV", 2, 10, 5)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -149513,7 +149834,7 @@ def _estimator_415() -> SchemaEstimator:
     return e^
 
 
-def _estimator_416() -> SchemaEstimator:
+def _estimator_417() -> SchemaEstimator:
     """LassoCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 11)."""
     var e = SchemaEstimator("LassoCV", 2, 11, 12)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -149801,7 +150122,7 @@ def _estimator_416() -> SchemaEstimator:
     return e^
 
 
-def _estimator_417() -> SchemaEstimator:
+def _estimator_418() -> SchemaEstimator:
     """ElasticNetCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 12)."""
     var e = SchemaEstimator("ElasticNetCV", 2, 12, 12)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -150112,7 +150433,7 @@ def _estimator_417() -> SchemaEstimator:
     return e^
 
 
-def _estimator_418() -> SchemaEstimator:
+def _estimator_419() -> SchemaEstimator:
     """LogisticRegressionCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 13)."""
     var e = SchemaEstimator("LogisticRegressionCV", 2, 13, 8)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -150404,7 +150725,7 @@ def _estimator_418() -> SchemaEstimator:
     return e^
 
 
-def _estimator_419() -> SchemaEstimator:
+def _estimator_420() -> SchemaEstimator:
     """IsotonicRegression (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 14)."""
     var e = SchemaEstimator("IsotonicRegression", 2, 14, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -150536,7 +150857,7 @@ def _estimator_419() -> SchemaEstimator:
     return e^
 
 
-def _estimator_420() -> SchemaEstimator:
+def _estimator_421() -> SchemaEstimator:
     """NearestCentroid (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 0)."""
     var e = SchemaEstimator("NearestCentroid", 12, 0, 6)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -150644,7 +150965,7 @@ def _estimator_420() -> SchemaEstimator:
     return e^
 
 
-def _estimator_421() -> SchemaEstimator:
+def _estimator_422() -> SchemaEstimator:
     """LocalOutlierFactor (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 1)."""
     var e = SchemaEstimator("LocalOutlierFactor", 12, 1, 7)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -150854,7 +151175,7 @@ def _estimator_421() -> SchemaEstimator:
     return e^
 
 
-def _estimator_422() -> SchemaEstimator:
+def _estimator_423() -> SchemaEstimator:
     """OneClassSVM (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 2)."""
     var e = SchemaEstimator("OneClassSVM", 12, 2, 14)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -151107,7 +151428,7 @@ def _estimator_422() -> SchemaEstimator:
     return e^
 
 
-def _estimator_423() -> SchemaEstimator:
+def _estimator_424() -> SchemaEstimator:
     """KernelPCA (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 3)."""
     var e = SchemaEstimator("KernelPCA", 12, 3, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151369,7 +151690,7 @@ def _estimator_423() -> SchemaEstimator:
     return e^
 
 
-def _estimator_424() -> SchemaEstimator:
+def _estimator_425() -> SchemaEstimator:
     """PolynomialCountSketch (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 4)."""
     var e = SchemaEstimator("PolynomialCountSketch", 12, 4, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151481,7 +151802,7 @@ def _estimator_424() -> SchemaEstimator:
     return e^
 
 
-def _estimator_425() -> SchemaEstimator:
+def _estimator_426() -> SchemaEstimator:
     """AdditiveChi2Sampler (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 5)."""
     var e = SchemaEstimator("AdditiveChi2Sampler", 12, 5, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151619,7 +151940,7 @@ def _estimator_425() -> SchemaEstimator:
     return e^
 
 
-def _estimator_426() -> SchemaEstimator:
+def _estimator_427() -> SchemaEstimator:
     """SkewedChi2Sampler (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 6)."""
     var e = SchemaEstimator("SkewedChi2Sampler", 12, 6, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151729,7 +152050,7 @@ def _estimator_426() -> SchemaEstimator:
     return e^
 
 
-def _estimator_427() -> SchemaEstimator:
+def _estimator_428() -> SchemaEstimator:
     """LabelPropagation (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 7)."""
     var e = SchemaEstimator("LabelPropagation", 12, 7, 14)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -151903,7 +152224,7 @@ def _estimator_427() -> SchemaEstimator:
     return e^
 
 
-def _estimator_428() -> SchemaEstimator:
+def _estimator_429() -> SchemaEstimator:
     """LabelSpreading (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 8)."""
     var e = SchemaEstimator("LabelSpreading", 12, 8, 14)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -152099,7 +152420,7 @@ def _estimator_428() -> SchemaEstimator:
     return e^
 
 
-def _estimator_429() -> SchemaEstimator:
+def _estimator_430() -> SchemaEstimator:
     """KNNImputer (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 9)."""
     var e = SchemaEstimator("KNNImputer", 12, 9, 7)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -152245,7 +152566,7 @@ def _estimator_429() -> SchemaEstimator:
     return e^
 
 
-def _estimator_430() -> SchemaEstimator:
+def _estimator_431() -> SchemaEstimator:
     """SVGP (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 10)."""
     var e = SchemaEstimator("SVGP", 12, 10, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR

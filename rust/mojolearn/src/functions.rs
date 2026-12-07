@@ -2760,9 +2760,9 @@ static F_CROSS_VAL_SCORE: FunctionCell = FunctionCell::new(c"cross_val_score");
 /// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
 ///
 /// Its outputs: `value` (data). Optional arguments through [`VerifyModel`].
-pub fn verify_model<'a>(model: &str) -> VerifyModel<'a> {
+pub fn verify_model<'a>(path: &str) -> VerifyModel<'a> {
     let mut call = FunctionCall::new();
-    call.value(c"model", Value::Text(model.to_owned()));
+    call.value(c"path", Value::Text(path.to_owned()));
     VerifyModel { call }
 }
 
@@ -2787,7 +2787,21 @@ impl<'a> VerifyModel<'a> {
         self
     }
 
-    /// Do not compare against <model>.verify.json (default `False`).
+    /// None or this library's own mode (default `None`).
+    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model runs: None on this library's column (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Do not compare against <path>.verify.json (default `False`).
     pub fn no_sidecar(mut self, no_sidecar: bool) -> Self {
         let call = &mut self.call;
         call.value(c"no_sidecar", Value::Bool(no_sidecar));

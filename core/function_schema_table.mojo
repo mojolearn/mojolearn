@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 513
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 748386632036770567
+comptime FUNCTION_SCHEMA_HASH = 116200805988381570
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -8764,13 +8764,13 @@ comptime SCHEMA_TEXT_FNCROSSVALSCORE_DEVICE_KIND6: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNCROSSVALSCORE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNCROSSVALSCORE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_CROSS_VAL_SCORE_MISMATCH: StaticString = "Found input variables with inconsistent numbers of samples"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND0: StaticString = "TypeError: verify_model: model is the path of a saved model (str)"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND1: StaticString = "TypeError: verify_model: model is the path of a saved model (str)"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND2: StaticString = "TypeError: verify_model: model is the path of a saved model (str)"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND4: StaticString = "TypeError: verify_model: model is the path of a saved model (str)"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND5: StaticString = "TypeError: {estimator}: model takes str, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND6: StaticString = "TypeError: {estimator}: model takes str, not an array"
-comptime SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND7: StaticString = "TypeError: {estimator}: model takes str, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND0: StaticString = "TypeError: verify_model: path is the path of a saved model (str)"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND1: StaticString = "TypeError: verify_model: path is the path of a saved model (str)"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND2: StaticString = "TypeError: verify_model: path is the path of a saved model (str)"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND4: StaticString = "TypeError: verify_model: path is the path of a saved model (str)"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND5: StaticString = "TypeError: {estimator}: path takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND6: StaticString = "TypeError: {estimator}: path takes str, not an array"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND7: StaticString = "TypeError: {estimator}: path takes str, not a dict"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_INPUTS_KIND0: StaticString = "TypeError: verify_model: inputs is the path of an .npz file (str) or None"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_INPUTS_KIND1: StaticString = "TypeError: verify_model: inputs is the path of an .npz file (str) or None"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_INPUTS_KIND2: StaticString = "TypeError: verify_model: inputs is the path of an .npz file (str) or None"
@@ -8783,6 +8783,20 @@ comptime SCHEMA_TEXT_FNVERIFYMODEL_EXPECT_KIND2: StaticString = "TypeError: veri
 comptime SCHEMA_TEXT_FNVERIFYMODEL_EXPECT_KIND5: StaticString = "TypeError: {estimator}: expect takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_EXPECT_KIND6: StaticString = "TypeError: {estimator}: expect takes str or None, not an array"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_EXPECT_KIND7: StaticString = "TypeError: {estimator}: expect takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND5: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND5: StaticString = "TypeError: {estimator}: no_sidecar takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND6: StaticString = "TypeError: {estimator}: no_sidecar takes bool, not an array"
 comptime SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND7: StaticString = "TypeError: {estimator}: no_sidecar takes bool, not a dict"
@@ -52952,16 +52966,16 @@ def _params_313() -> SchemaEstimator:
     e.function = String("")
     e.devices = 3
     e.modes = 3
-    # model
-    var p0 = SchemaParam("model", SCHEMA_IGNORED)
+    # path
+    var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND2)
-    p0.kind_texts[4] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND4)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND6)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_MODEL_KIND7)
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND7)
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -52993,17 +53007,44 @@ def _params_313() -> SchemaEstimator:
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.path = 1
     e.params.append(p2^)
-    # no_sidecar
-    var p3 = SchemaParam("no_sidecar", SCHEMA_TRUTHY)
-    p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p3.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND5)
-    p3.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND6)
-    p3.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND7)
-    p3.pack = SCHEMA_PACK_WORD_BITS
-    p3.index = 4
+    # numeric_mode
+    var p3 = SchemaParam("numeric_mode", SCHEMA_MODE)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p3.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND0)
+    p3.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND1)
+    p3.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND2)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_KIND7)
+    p3.enum_text = String(SCHEMA_TEXT_FNVERIFYMODEL_NUMERIC_MODE_ENUM)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.fold = 2
     e.params.append(p3^)
+    # device
+    var p4 = SchemaParam("device", SCHEMA_DEVICE)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND2)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_KIND7)
+    p4.enum_text = String(SCHEMA_TEXT_FNVERIFYMODEL_DEVICE_ENUM)
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
+    # no_sidecar
+    var p5 = SchemaParam("no_sidecar", SCHEMA_TRUTHY)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p5.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_NO_SIDECAR_KIND7)
+    p5.pack = SCHEMA_PACK_WORD_BITS
+    p5.index = 4
+    p5.stage = SCHEMA_STAGE_CONSTRUCT
+    p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p5^)
     return e^
 
 
@@ -53020,7 +53061,7 @@ def _layout_313() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
-    lay.texts.append(FunctionTextSpec(String("model"), 1, 1))
+    lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
     lay.texts.append(FunctionTextSpec(String("inputs"), 2, 2))
     lay.texts.append(FunctionTextSpec(String("expect"), 3, 3))
     lay.process_state = True
