@@ -137,8 +137,11 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    MEMBER_FAMILY_SEQUENCE, member_family_name,
+    MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, member_family_name,
 )
+from core.member_outlier_label import outlier_label_block
+#: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
+comptime _NB_RADIUS_CLASSIFIER = 4
 from core.host_parallel import host_parallelize
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
@@ -188,6 +191,12 @@ from core.member_schema_types import (
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
+# lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
+# sequence/xseq_neural_run.mojo, which the schema table above already imports)
+from core.member_sequence_steps import (
+    sequence_valid_step_classes, sequence_codes_valid, sequence_score_lengths, sequence_score_predict_words,
+    sequence_step_weights,
+)
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
@@ -378,6 +387,98 @@ def _member_cols(plan: MemberPlan, state: Int, operation: Int, features: Int) ->
     except error:
         _ = error
         return 1
+
+
+# A recurrent fit's array block in its declared order (core/schema/sequence.json fit "arrays";
+# sequence/sequence_member.mojo _FA_*): lengths, h_0, c_0, then validation_data's X_val, y_val, lengths_val
+comptime _SEQ_FA_LENGTHS = 0
+comptime _SEQ_FA_XVAL = 3
+comptime _SEQ_FA_YVAL = 4
+comptime _SEQ_FA_LENGTHS_VAL = 5
+
+
+struct _SeqBlockHeld(Movable):
+    """A recurrent fit's array block as the member reads it (lane wire-core3): the addresses and dtype words in this
+    frame (the caller's own words are never written), the float32 casts, a classifier's y_val codes."""
+    var ptrs: List[Int]
+    var dtypes: List[Int64]
+    var casts: List[List[Float32]]
+    var codes: List[Int32]
+    var ranks: Int
+    var shapes: Int
+
+    def __init__(out self):
+        self.ptrs = List[Int]()
+        self.dtypes = List[Int64]()
+        self.casts = List[List[Float32]]()
+        self.codes = List[Int32]()
+        self.ranks = 0
+        self.shapes = 0
+
+
+def _seq_extent(held: _SeqBlockHeld, i: Int, k: Int) -> Int:
+    """Extent k of block array i (1 past its rank)."""
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[i])
+    if k >= rank:
+        return 1
+    var shape = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held.shapes)[i]
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape)[k]) if shape != 0 else 1
+
+
+def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifier: Bool) raises:
+    """W-SEQ-YVAL's cast (lack-b3; the C54 rule for a block the member reads as float32): each given array of a
+    recurrent fit's block that is not float32 row-major cast ONCE (`member_host_cast`: a 2-D view of its leading
+    extents x its last) into `held`; a classifier's y_val left for `_sequence_yval_codes` (labels coded by the fit's
+    classes; class codes as given). `call.arrays` / `array_dtypes` then name `held`'s lists. Once per such fit."""
+    var n = call.array_count
+    held.ranks = call.array_ranks
+    held.shapes = call.array_shapes
+    var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.arrays)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.array_dtypes)
+    held.ptrs = List[Int](capacity=n)
+    held.dtypes = List[Int64](capacity=n)
+    for i in range(n):  # small-loop(the fit's arrays: up to six)
+        held.ptrs.append(src[i])
+        held.dtypes.append(words[i])
+    for i in range(n):  # small-loop(the fit's arrays: up to six)
+        var at = held.ptrs[i]
+        var word = Int(held.dtypes[i])
+        if at == 0 or (i == _SEQ_FA_YVAL and classifier):
+            continue
+        if (word & 255) == MEMBER_F32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
+            continue
+        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[i])
+        var r = 1
+        for k in range(rank - 1):  # small-loop(the leading extents of one array)
+            r *= _seq_extent(held, i, k)
+        var c = _seq_extent(held, i, rank - 1) if rank > 0 else 1
+        var one = List[Float32]()
+        var view = member_host_cast(MemberMatrix(at, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True, one)
+        held.ptrs[i] = view.data
+        held.dtypes[i] = Int64(MEMBER_F32)
+        held.casts.append(one^)  # the cast's buffer moves with its list: `view.data` stays valid
+    call.arrays = Int(held.ptrs.unsafe_ptr())
+    call.array_dtypes = Int(held.dtypes.unsafe_ptr())
+
+
+def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: String) raises:
+    """W-SEQ-YVAL (lack-b3): validation_data's y_val (labels, any numeric or TEXT dtype) coded by the FITTED classes
+    into int32 codes (`member_labels_codes`), a label the fit did not see at a valid step refused, padded steps 0 with
+    lengths_val and one label per step (`sequence_codes_valid`). Int32 codes given with the class count stay as given
+    (no labels to code: the caller's codes). Once per fit given a validation target."""
+    var at = held.ptrs[_SEQ_FA_YVAL]
+    var word = Int(held.dtypes[_SEQ_FA_YVAL])
+    var count = 1
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[_SEQ_FA_YVAL])
+    for k in range(rank):  # small-loop(the extents of y_val)
+        count *= _seq_extent(held, _SEQ_FA_YVAL, k)
+    var nv = _seq_extent(held, _SEQ_FA_XVAL, 0) if len(held.ptrs) > _SEQ_FA_XVAL else count
+    member_labels_codes(labels, MemberMatrix(at, count, 1, word), est, held.codes)
+    var per = count // nv if nv > 0 and count % nv == 0 else 1
+    var lengths = held.ptrs[_SEQ_FA_LENGTHS_VAL] if per > 1 and len(held.ptrs) > _SEQ_FA_LENGTHS_VAL else 0
+    sequence_codes_valid(held.codes, nv if per > 1 else count, per, lengths, String("y"))
+    held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
+    held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
 def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Float32]) raises -> Int:
@@ -970,6 +1071,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # decision (p): the trees and GradientBoosting forget after X's shape and their parameter checks, before the
         # finite scan, the targets and the classes
         _forget_mark(record, kept)
+    # A RECURRENT FIT'S ARRAY BLOCK (lane wire-core3: lack-b3 W-SEQ-YVAL / W-SEQ-LABELS; C54 lengths, h_0, c_0,
+    # validation_data): every array cast ONCE to float32 row-major into this frame's lists (the member reads float32
+    # only), a classifier's y_val kept for its coding by THIS fit's classes below. One family compare otherwise
+    var seq_block = _SeqBlockHeld()
+    var seq = plan.family == MEMBER_FAMILY_SEQUENCE and call.array_count > 0 and call.arrays != 0
+    if seq:
+        _sequence_fit_block(call, seq_block, (mask & MEMBER_CAN_CLASSIFIER) != 0)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
@@ -1011,6 +1119,19 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a label transformer's labels (MEMBER_LABELS_ANY, audit-p3-m-prep SN3): any number a class, NaN refused
             var any_numbers = MEMBER_LABELS_ANY_NUMBER if (mask & MEMBER_LABELS_ANY) != 0 else MEMBER_LABELS_CLASSES
             classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+            if seq and seq_block.ptrs[_SEQ_FA_LENGTHS] != 0 and call.x.rows > 0 and len(codes) > call.x.rows and (
+                    len(codes) % call.x.rows == 0):
+                # W-SEQ-LABELS (lane wire-core3): output='sequence' with lengths: the classes of VALID steps only,
+                # padded steps code 0 (the door's `_rnn_target(..., lengths)`); once per such fit
+                sequence_valid_step_classes(classes[0], codes, call.x.rows, len(codes) // call.x.rows,
+                                            seq_block.ptrs[_SEQ_FA_LENGTHS])
+        if seq and len(seq_block.ptrs) > _SEQ_FA_YVAL and seq_block.ptrs[_SEQ_FA_YVAL] != 0:
+            # W-SEQ-YVAL (lane wire-core3): validation_data's y_val coded by THIS fit's classes (a later partial_fit:
+            # the record's), int32, as the door's `_codes_against`; once per fit given a validation target
+            if len(classes) > 0:
+                _sequence_yval_codes(seq_block, classes[0], est)
+            elif len(record.labels) > 0:
+                _sequence_yval_codes(seq_block, record.labels[0], est)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = partial_count if partial else classes[0].count()
     else:
@@ -1026,6 +1147,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 call.y = member_host_as_given(call.y, yg_held)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
+    # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
+    # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
+    # the fit's one-array block of (column, code) pairs. Three compares for every other fit
+    var outlier_pairs = List[Int32]()
+    var outlier_ptrs = List[Int]()
+    if (plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
+            and settings[5] == 2.0):
+        var n_out = max(len(classes), 1) if labels else max(call.y.cols, 1)
+        outlier_pairs = outlier_label_block(record, classes, 0 if labels else call.classes, n_out)
+        outlier_ptrs.append(Int(outlier_pairs.unsafe_ptr()))
+        call.arrays = Int(outlier_ptrs.unsafe_ptr())
+        call.array_count = 1
     # the precomputed flag the construction read from these same named values (`_new_made`; set_params makes the
     # record again), read in place (lane LOOP-SPINE: was a String compare walk of the parameters per fit)
     member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
@@ -1189,6 +1322,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
+    _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
+    _ = len(seq_block.dtypes)
+    _ = len(seq_block.casts)
+    _ = len(seq_block.codes)
+    _ = len(outlier_pairs)  # the radius classifier's (column, code) block (W-OUTLIER): read through call.arrays
+    _ = len(outlier_ptrs)
     _ = sp_held.form  # its CSR, dense copy and record are read through call's views: alive past the FIT
     _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
     _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
@@ -1332,7 +1471,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # sample_weight is given; the one added compare runs once per call, only for such a state's SCORE
     if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER and (
             record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0):
-        _score_composed(plan, record, call)
+        _score_composed(plan, record, call, options)
         return
     var x_held = List[Float32]()
     var y_held = List[Float32]()
@@ -2115,14 +2254,18 @@ def _score_weights(mut call: MemberCall, rows: Int, caller: String, mut held: Li
     return call.weights.data
 
 
-def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall) raises:
+def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
+                    options: List[Float64]) raises:
     """SCORE through PREDICT and a metric (spec C25): the member's PREDICT into a core buffer (its class codes, or
     its float32 values), then the metric in core (core/member_score.mojo) into `call.value`. y: class codes or the
     fit's labels (mapped to codes as a labelled SCORE maps them; a label the fit did not see is a miss) for
     accuracy, float32 targets for R^2. sample_weight (`call.weights`, lane PASS2-WIRE, afam2-g item 5): the
     weighted accuracy and the weighted R^2, as each class's Python score computes them. The predict runs with the
     state's call-stage option words (`record`'s, spec C22) as `member_host_apply`'s predict does (afam2-g item 5:
-    a recurrent `_predict` reads its chunk from them). Once per score call."""
+    a recurrent `_predict` reads its chunk from them). Once per score call. `options`: the SCORE's own words (the
+    record's call words with its keywords packed: `member_host_call`); a recurrent classifier's score given `lengths`
+    (lack-b3 W-SEQ-SCORE, lane wire-core3) hands them to its predict re-laid as the predict's words and weighs each
+    step by its validity (`sequence_step_weights`); every other score reads the record's call words as before."""
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var w_held = List[Float32]()
@@ -2178,7 +2321,21 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
     member_host_sparse_carry(call, predict, sp_held)  # a sparse X's member form (lane sparse; one compare otherwise)
-    if len(record.call_words) > 0:
+    # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
+    # words carrying them; one family compare for every other score
+    var seq_lengths = List[Float32]()
+    var seq_words = List[Float64]()
+    if plan.family == MEMBER_FAMILY_SEQUENCE:
+        seq_lengths = sequence_score_lengths(options)
+        if len(seq_lengths) > 0:
+            if len(seq_lengths) != rows:
+                raise Error("ValueError: lengths must hold one length per sequence (" + String(rows) + ")")
+            seq_words = sequence_score_predict_words(options)
+    if len(seq_words) > 0:
+        predict.flags |= MEMBER_FIT_OPTIONS
+        predict.params = Int(seq_words.unsafe_ptr())
+        predict.param_count = len(seq_words)
+    elif len(record.call_words) > 0:
         # the call-stage params' option words (spec C22), as every other non-fit call of the state reads them (the
         # record's own words, no copy)
         predict.flags |= MEMBER_FIT_OPTIONS
@@ -2206,8 +2363,24 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        weights = _step_weights(call, rows, per, w_held) if (per > 1 and call.weights.given()) else _score_weights(
-            call, rows, "accuracy_score", w_held)
+        if per > 1 and len(seq_lengths) > 0:
+            # W-SEQ-SCORE: each step weighed by its validity times the sample weight (n or n T words), as the door's
+            # `xseq_rnn_sequence_score` over `xseq_run_step_weights`; the padded steps count nothing
+            var sw = 0
+            var sw_steps = False
+            if call.weights.given():
+                var count = call.weights.rows * max(call.weights.cols, 1)
+                sw_steps = count == rows * per and (call.weights.rows != rows or call.weights.cols != 1)
+                if sw_steps:
+                    sw = _step_weights(call, rows, per, w_held)
+                else:
+                    sw = _score_weights(call, rows, "accuracy_score", w_held)
+            var stepped = sequence_step_weights(rows, per, seq_lengths, sw, sw_steps)
+            swap(w_held, stepped)  # the step weights are read from here on; the admitted words leave with `stepped`
+            weights = Int(w_held.unsafe_ptr())
+        else:
+            weights = _step_weights(call, rows, per, w_held) if (per > 1 and call.weights.given()) else (
+                _score_weights(call, rows, "accuracy_score", w_held))
         if weights != 0:
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = record.labels[0].count() if labelled else member_host_shape(plan, call.state, mask, record.kind,
@@ -2217,6 +2390,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         else:
             call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows * per)
         _ = len(predicted)
+        _ = len(seq_words)  # read by the predict through predict.params (W-SEQ-SCORE)
+        _ = len(w_held)
     else:
         # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
         # for EVERY state here (lane AUDIT-W2-CORE: W2-CORE skipped the cast for a y-AS-GIVEN state, whose float64 y the
