@@ -514,10 +514,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state."""
     var index = 0 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY + 1
     var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
-    if call[].x.rows * call[].x.cols > 0 or not done:
+    # a bare completion (DONE, no words, no data block named) only completes; an EMPTY data block that carries DONE is
+    # still a block (care-signal: the RESTORE walk imports its last block with DONE, and CoxTimeVaryingFitter's last
+    # block, the strata labels, is 1 x 0 without strata: it was skipped and the state refused "needs its 20 blocks")
+    var bare = done and call[].x.rows * call[].x.cols == 0 and (index < 1 or index > 64)
+    if not bare:
         if index < 0 or index > 64:
             raise Error("member ABI: a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
-        if not call[].x.dense_host(MEMBER_F64):
+        if call[].x.rows * call[].x.cols > 0 and not call[].x.dense_host(MEMBER_F64):
+            # an empty block has no words to read (its address may be NULL): its shape is all it carries
             raise Error("member ABI: a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
         slot[].fitted = False
         while len(slot[].blocks) <= index:  # small-loop(the block list up to this index: at most 64)
