@@ -339,6 +339,7 @@ from core.prep_scprep_run import (
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
+from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -5196,12 +5197,18 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     """The door's `_hvg_transform`: a dense X's kept columns (`select_dense_stage` over the state's k `_keep_idx`
     words; in the caller's arena under MEMBER_DST_ARENA, `call.value` the output's word, else into `dst`), or a CSR
     X's (`select_csr_stage` over the d `_keep_inv` words, in the caller's arena only: `call.value` the result's
-    indptr word)."""
+    indptr word). Lane sparse2: a CSR X with no arena and a result list (`call.result_sink`, the C library's
+    sparse RESULT, WIRE_WAVE1_CONTRACT.md A3.6) runs in the member's own arena and answers the result as the fields
+    data / indices / indptr / shape (core/sparse_result.mojo), the same stage and words the door's arena holds."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    # lane sparse2: one compare chain per call (the flags and the sink word); a dense X never takes it
+    var to_result = ((call[].flags & MEMBER_X_CSR) != 0 and (call[].flags & MEMBER_DST_ARENA) == 0
+                     and call[].result_sink != 0)
+    if not to_result:
+        _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
@@ -5215,15 +5222,22 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
         if len(slot[].drop_idx) < d:
             # `_keep_inv` shorter than the d words the door's stage read (an import that could not take it).
             raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
-        if not given:
+        if not given and not to_result:
             raise Error("member ABI: a HighlyVariableGenes transform of a CSR X runs in the caller's arena "
-                        + "(MEMBER_DST_ARENA)")
+                        + "(MEMBER_DST_ARENA) or answers a result (call.result_sink)")
         seconds.append(Int(slot[].drop_idx.unsafe_ptr()))
         var plan = select_csr_stage(prog, sx.x, len(seconds))
-        var at = _enc_arena_at(call, prog, True, estimator)
+        var at = _enc_arena_at(call, prog, given, estimator)
         var arena = _enc_run(call, prog, seconds, 0, True, at, Int(slot))
         _ = len(prog.consts_f)  # the program's own input words live past the run
-        call[].value = Float64(plan.indptr)
+        if to_result:
+            # the member's own arena (`at` 0): the result's indptr (n + 1), indices and data words at the plan's
+            # words, read as the door's PACK reads its arena (int32 index words, float32 values)
+            var base = Int(arena.unsafe_ptr())
+            sparse_csr_result(call[].result_sink, sx.n, k, base + plan.indptr * 4, base + plan.indices * 4,
+                              base + plan.data * 4)
+        else:
+            call[].value = Float64(plan.indptr)
         _ = arena^
         return
     if len(slot[].inf_words) < k:

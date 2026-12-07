@@ -8,7 +8,7 @@ or hierarchy numerical kernels participate in this storage conversion.
 """
 from std.memory import bitcast
 from core.classical_pandas_impl import pd_raw_at
-from core.cast_in import cast_f32_bits
+from core.cast_in import cast_f32_bits, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_sparse_impl import host_sparse_index
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -293,3 +293,67 @@ def connectivity_dia(offsets: ConnectivityStorage, data: ConnectivityStorage,
     _ = starts^
     _ = totals^
     return result^
+
+
+# ---- lane sparse2 (2026-12-07): the C library's sparse connectivity (WIRE_WAVE1_CONTRACT.md A3.1(c))
+
+#: The MEMBER dtype codes of a `mojolearn_sparse` descriptor's arrays (core/member_abi.mojo MEMBER_F32 0, MEMBER_F64 1,
+#: MEMBER_I32 2, MEMBER_I64 3), spelled here so this leaf imports no member module.
+comptime _DT_F32 = 0
+comptime _DT_F64 = 1
+comptime _DT_I32 = 2
+comptime _DT_I64 = 3
+
+
+def _descriptor_storage(address: Int, count: Int, dtype: Int) -> ConnectivityStorage:
+    """One descriptor array as the plan's storage: `count` contiguous native words of the MEMBER dtype `dtype`."""
+    var width = 8 if (dtype == _DT_I64 or dtype == _DT_F64) else 4
+    var kind = CAST_KIND_FLOAT if (dtype == _DT_F32 or dtype == _DT_F64) else CAST_KIND_SIGNED
+    return ConnectivityStorage(address, count, 1, 1, width, 0, 0, width, kind, True)
+
+
+def connectivity_descriptor(descriptor: Int, n: Int) raises -> HierarchyConnectivityPlan:
+    """A sparse connectivity matrix given to the C library (one `mojolearn_sparse` descriptor, twelve int64 words:
+    CSR, CSC or COO) read as bindings/hierarchy_connectivity_pyapi_door.mojo `hierarchy_connectivity` reads a scipy
+    one: the shape against X's rows first (Python's words), the storage's dtypes (its words), then the same exact
+    conversion to the COO edge triples (`connectivity_compressed` / `connectivity_coo` above: stored order, duplicates
+    and zeros kept, split across the host's cores). Python has no one-based storage: such a descriptor is refused in
+    words (shifting it would need a copy the zero-based path never makes). Once per fit (hierarchy/hierarchy_member.mojo
+    `_fit_tree`)."""
+    if descriptor == 0:
+        raise Error("TypeError: mojolearn core C API: a sparse connectivity is one mojolearn_sparse descriptor (NULL "
+            + "given)")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=descriptor)
+    var layout = Int(w[0])
+    var nnz = Int(w[3])
+    var data = Int(w[4])
+    var data_dtype = Int(w[5]) & 255
+    var indices = Int(w[6])
+    var index_dtype = Int(w[7]) & 255
+    var pointers = Int(w[8])
+    var pointer_dtype = Int(w[9]) & 255
+    var flags = Int(w[10])
+    if Int(w[1]) != n or Int(w[2]) != n:
+        raise Error("Wrong shape for connectivity matrix when X has " + String(n) + " samples")
+    if layout != 1 and layout != 2 and layout != 3:
+        raise Error("ValueError: mojolearn core C API: a sparse connectivity's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 "
+            + "or _COO 3 (" + String(layout) + " given)")
+    if (flags & ~2) != 0 or Int(w[11]) != 0:
+        raise Error("ValueError: mojolearn core C API: AgglomerativeClustering reads a zero-based sparse connectivity "
+            + "(MOJOLEARN_SPARSE_ONE_BASED is not taken; flags 2 and a reserved 0 only)")
+    if nnz < 0:
+        raise Error("ValueError: AgglomerativeClustering connectivity has a negative stored entry count")
+    if data_dtype != _DT_F32 and data_dtype != _DT_F64 and data_dtype != _DT_I32 and data_dtype != _DT_I64:
+        raise Error("TypeError: sparse connectivity requires native numeric storage")
+    if (index_dtype != _DT_I32 and index_dtype != _DT_I64) or (pointer_dtype != _DT_I32 and pointer_dtype != _DT_I64):
+        raise Error("TypeError: sparse connectivity indices require signed int32 or int64")
+    if (nnz > 0 and (data == 0 or indices == 0 or pointers == 0)) or (layout != 3 and pointers == 0):
+        raise Error("TypeError: mojolearn core C API: a sparse connectivity names its data, indices and pointers "
+            + "(NULL given)")
+    if layout == 3:
+        return connectivity_coo(_descriptor_storage(pointers, nnz, pointer_dtype),
+                                _descriptor_storage(indices, nnz, index_dtype), _descriptor_storage(data, nnz, data_dtype),
+                                n)
+    return connectivity_compressed(_descriptor_storage(data, nnz, data_dtype),
+                                   _descriptor_storage(indices, nnz, index_dtype),
+                                   _descriptor_storage(pointers, n + 1, pointer_dtype), n, layout == 2, False)

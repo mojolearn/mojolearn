@@ -11,6 +11,9 @@ from core.sparse_admit import (
     sparse_coo_triples, SPARSE_CSR, SPARSE_CSC, SPARSE_COO, SPARSE_ONE_BASED, SPARSE_CANONICAL,
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.result_store import ResultArray
+from core.sparse_result import sparse_csr_result  # lane sparse2
+from core.hierarchy_connectivity_plan import connectivity_descriptor  # lane sparse2
 
 comptime _N = 6
 comptime _D = 4
@@ -228,8 +231,117 @@ def refusal_case() raises:
     _ = len(cc)
 
 
+def result_case() raises:
+    """Lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): `sparse_csr_result` appends data (float32), indices and indptr
+    (int64, the member's int32 words widened) and shape (int64 [rows, cols]) in that order; nnz is indptr[rows]. The
+    expected words are the fixture's own (6 x 4, 11 entries), written out here."""
+    var p = _ptr()
+    var i = _idx()
+    var v = _val()
+    var sink = List[ResultArray]()
+    sparse_csr_result(Int(MutPointer(to=sink)), _N, _D, Int(p.unsafe_ptr()), Int(i.unsafe_ptr()), Int(v.unsafe_ptr()))
+    _require(len(sink) == 4, "the CSR result has four fields, got " + String(len(sink)))
+    _require(sink[0].name == "data" and sink[1].name == "indices" and sink[2].name == "indptr"
+             and sink[3].name == "shape", "the CSR result's field names")
+    _require(sink[0].dtype == MEMBER_F32 and sink[0].rows == _NNZ, "data: float32 of nnz values")
+    _require(sink[1].dtype == MEMBER_I64 and sink[1].rows == _NNZ, "indices: int64 of nnz values")
+    _require(sink[2].dtype == MEMBER_I64 and sink[2].rows == _N + 1, "indptr: int64 of rows + 1 values")
+    var dv = _F32P(unsafe_from_address=Int(sink[0].data.unsafe_ptr()))
+    var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(sink[1].data.unsafe_ptr()))
+    var dp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(sink[2].data.unsafe_ptr()))
+    var ds = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(sink[3].data.unsafe_ptr()))
+    for e in range(_NNZ):  # small-loop(the fixture's entries)
+        _require(dv[e] == v[e], "data[" + String(e) + "]")
+        _require(di[e] == Int64(i[e]), "indices[" + String(e) + "]")
+    for r in range(_N + 1):  # small-loop(the fixture's offsets)
+        _require(dp[r] == Int64(p[r]), "indptr[" + String(r) + "]")
+    _require(ds[0] == Int64(_N) and ds[1] == Int64(_D), "shape")
+    _ = len(p)
+    _ = len(i)
+    _ = len(v)
+
+
+def connectivity_case() raises:
+    """Lane sparse2: `connectivity_descriptor` reads a 3 x 3 NON-symmetric connectivity as Python's
+    `hierarchy_connectivity` reads it: CSR edges row-major in stored order, a COO in its stored order, a CSC as its
+    columns' (row = the stored index, col = the major); duplicates kept; a shape other than X's refused in Python's
+    words. The matrix: (0, 1) = 1, (0, 2) = 2, (2, 0) = 3."""
+    var cp: List[Int32] = [0, 2, 2, 3]
+    var ci: List[Int32] = [1, 2, 0]
+    var cv: List[Float32] = [1.0, 2.0, 3.0]
+    var w = List[Int64](length=12, fill=0)
+    w[0] = 1
+    w[1] = 3
+    w[2] = 3
+    w[3] = 3
+    w[4] = Int64(Int(cv.unsafe_ptr()))
+    w[5] = Int64(MEMBER_F32)
+    w[6] = Int64(Int(ci.unsafe_ptr()))
+    w[7] = Int64(MEMBER_I32)
+    w[8] = Int64(Int(cp.unsafe_ptr()))
+    w[9] = Int64(MEMBER_I32)
+    var plan = connectivity_descriptor(Int(w.unsafe_ptr()), 3)
+    _require(plan.edges == 3, "CSR connectivity: 3 edges, got " + String(plan.edges))
+    var e = _F32P(unsafe_from_address=plan.address())
+    _require(e[0] == 0.0 and e[1] == 0.0 and e[2] == 2.0, "CSR connectivity: the rows in stored order")
+    _require(e[3] == 1.0 and e[4] == 2.0 and e[5] == 0.0, "CSR connectivity: the columns in stored order")
+    _require(e[6] == 1.0 and e[7] == 2.0 and e[8] == 3.0, "CSR connectivity: the values in stored order")
+    # the same matrix as CSC (columns 0: (2, 3); 1: (0, 1); 2: (0, 2)), int64 pointers and float64 values
+    var kp: List[Int64] = [0, 1, 2, 3]
+    var ki: List[Int64] = [2, 0, 0]
+    var kv: List[Float64] = [3.0, 1.0, 2.0]
+    w[0] = 2
+    w[4] = Int64(Int(kv.unsafe_ptr()))
+    w[5] = Int64(MEMBER_F64)
+    w[6] = Int64(Int(ki.unsafe_ptr()))
+    w[7] = Int64(MEMBER_I64)
+    w[8] = Int64(Int(kp.unsafe_ptr()))
+    w[9] = Int64(MEMBER_I64)
+    var csc = connectivity_descriptor(Int(w.unsafe_ptr()), 3)
+    var c = _F32P(unsafe_from_address=csc.address())
+    _require(csc.edges == 3 and c[0] == 2.0 and c[3] == 0.0 and c[6] == 3.0, "CSC connectivity: edge 0 is (2, 0) = 3")
+    _require(c[1] == 0.0 and c[4] == 1.0 and c[7] == 1.0, "CSC connectivity: edge 1 is (0, 1) = 1")
+    # a COO with a repeated entry: kept separate (the Python door never sums them)
+    var rr: List[Int32] = [2, 0, 0]
+    var cc: List[Int32] = [0, 1, 1]
+    var vv: List[Float32] = [3.0, 1.0, 4.0]
+    w[0] = 3
+    w[4] = Int64(Int(vv.unsafe_ptr()))
+    w[5] = Int64(MEMBER_F32)
+    w[6] = Int64(Int(cc.unsafe_ptr()))
+    w[7] = Int64(MEMBER_I32)
+    w[8] = Int64(Int(rr.unsafe_ptr()))
+    w[9] = Int64(MEMBER_I32)
+    var coo = connectivity_descriptor(Int(w.unsafe_ptr()), 3)
+    var o = _F32P(unsafe_from_address=coo.address())
+    _require(coo.edges == 3 and o[1] == 0.0 and o[2] == 0.0 and o[7] == 1.0 and o[8] == 4.0,
+             "COO connectivity: the repeated (0, 1) kept as two edges")
+    # a shape other than X's rows: Python's words
+    var got = String("")
+    try:
+        _ = connectivity_descriptor(Int(w.unsafe_ptr()), 4)
+    except error:
+        got = String(error)
+    _require(got == "Wrong shape for connectivity matrix when X has 4 samples", "shape refusal: " + got)
+    _ = len(cp)
+    _ = len(ci)
+    _ = len(cv)
+    _ = len(kp)
+    _ = len(ki)
+    _ = len(kv)
+    _ = len(rr)
+    _ = len(cc)
+    _ = len(vv)
+    _ = len(w)
+    _ = plan.edges
+    _ = csc.edges
+    _ = coo.edges
+
+
 def run_checks() raises:
     forms_case()
     densify_case()
     refusal_case()
+    result_case()
+    connectivity_case()
     print("sparse_admit_suite: PASS")

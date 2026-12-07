@@ -130,6 +130,9 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_CAPABILITIES, HIERARCHY_SOLVER_CAP_FOLD_X
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_CAPABILITIES, HIERARCHY_CLUSTER_CAP_FOLD_X
 from core.arena_cache_run import arena_cache_free, arena_store_read
+from core.hierarchy_connectivity_plan import (
+    HierarchyConnectivityPlan, connectivity_descriptor,
+)  # lane sparse2: a sparse connectivity keyword array's edge triples (Python-free; the Python door's own plan)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -178,6 +181,10 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     var conn_mode: Int
     var conn_words: List[Float32]
     var conn_error: String
+    # lane sparse2: the last fit read a SPARSE connectivity matrix from its keyword array (C54 "SPARSE", the C
+    # library's form of a scipy connectivity; core/hierarchy_connectivity_plan.mojo `connectivity_descriptor`): that
+    # fit was constrained (the tree route)
+    var conn_fit: Bool
     # Whether the fitted state keeps reference rows (predict is served).
     var predicting: Bool
     var fitted: Bool
@@ -217,6 +224,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.conn_mode = 0
         self.conn_words = List[Float32]()
         self.conn_error = String("")
+        self.conn_fit = False
         self.predicting = False
         self.fitted = False
         self.rows = 0
@@ -232,7 +240,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
     def options(self) -> AggloOptions:
-        return AggloOptions(self.linkage, self.metric, self.constrained, self.has_threshold,
+        return AggloOptions(self.linkage, self.metric, self.constrained or self.conn_fit, self.has_threshold,
             self.compute_distances, self.prediction_data, self.full_tree)
 
     def clear(mut self):
@@ -316,6 +324,7 @@ def _mint(words: _Words) raises -> Int:
         slot[].conn_words = member_words_take_f32(Int(words), _HEADER, conn_count)
         slot[].conn_error = member_words_take_text(Int(words), _HEADER + member_words_f32_slots(conn_count),
             Int(words[16]))
+        slot[].conn_fit = False  # lane sparse2: a reused slot's last sparse-connectivity fit goes
         slot[].clear()
         slot[].handle = -1
         return slot[].generation * _INDEX_SPAN + index + 1
@@ -435,6 +444,29 @@ def _labels_out(call: _Call, rows: Int) raises:
 
 
 def _fit(slot: _Slot, call: _Call) raises:
+    """THE FIT (`_fit_body`) with this fit's SPARSE connectivity keyword array (lane sparse2; WIRE_WAVE1_CONTRACT.md
+    A3.1(c): the C library's form of a scipy connectivity matrix, which Python reads at UNPACK into COO edge
+    triples, `hierarchy_connectivity`): a given matrix makes this fit constrained (`conn_fit`, read by `options()`);
+    a refused fit leaves the fitted state's own flag as it was. One count compare for a fit without arrays."""
+    var prior = slot[].conn_fit
+    slot[].conn_fit = _conn_array(call) != 0
+    try:
+        _fit_body(slot, call)
+    except error:
+        slot[].conn_fit = prior
+        raise error^
+
+
+def _conn_array(call: _Call) -> Int:
+    """The fit's connectivity keyword array (core/schema/hierarchy.json fit "arrays": connectivity): its descriptor's
+    address, 0 when none was given (an absent optional array is a NULL entry)."""
+    if call[].array_count <= 0 or call[].arrays == 0:
+        return 0
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+
+
+
+def _fit_body(slot: _Slot, call: _Call) raises:
     """`_agglo_fit`: the class's route predicate picks its owner, the solver
     route (`_agglo_legacy`) or the x_cluster tree route (`_agglo_x`), both on
     the borrowed X. Under a row index (MEMBER_CAN_ROW_INDEX, lane vdf-scope-cluster8) the fold's rows: taken ON
@@ -557,7 +589,19 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var conn_count = 0
     var edges = 0
     var edge_mode = 0
-    if options.constrained:
+    var sparse_plan = HierarchyConnectivityPlan()
+    if slot[].conn_fit:
+        # lane sparse2: the fit's sparse connectivity keyword array, read for this X as `hierarchy_connectivity` reads
+        # a scipy matrix (COO edge triples, edge mode 2); the constructor's own matrix and this one are one parameter
+        if slot[].constrained:
+            raise Error("TypeError: AgglomerativeClustering: connectivity is given twice (the constructor's matrix "
+                + "and the fit's sparse connectivity array)")
+        sparse_plan = connectivity_descriptor(_conn_array(call), n)
+        edges = sparse_plan.edges
+        conn_count = 3 * edges
+        conn_address = sparse_plan.address()
+        edge_mode = 2
+    elif options.constrained:
         _connectivity_check(slot, n)
         if (call[].flags & MEMBER_CONN_BORROWED) != 0:
             # The caller lent the matrix it read for this X (`hierarchy_connectivity`) by pointer, as the
@@ -586,6 +630,7 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
         n, d, options, edges, plan, edge_mode, threshold)
     AggloClusterDriver(call[].route.third.call).fit(request)
     _ = len(slot[].conn_words)  # the edge words the fit read stay alive through it
+    _ = sparse_plan.edges  # lane sparse2: the sparse connectivity's edge words too (read through conn_address)
     var components = scratch.components()
     var cut_clusters = scratch.clusters() if agglo_cut_counts(options, plan) else 0
     _ = scratch^

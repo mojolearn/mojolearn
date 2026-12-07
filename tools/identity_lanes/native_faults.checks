@@ -588,6 +588,17 @@ core/tests/core_member_smoke.mojo	core/sabotage/sparse_index_shift.patch
 # instead of adding it (both columns: host densify); caught by sparse_admit_suite densify_case (5 summed) and by
 # smoke_sparse.h's PCA(whiten=True) COO case (components_ of a matrix whose (5, 3) is 3, not 5)
 core/tests/core_member_smoke.mojo	core/sabotage/sparse_densify_overwrite.patch
+# ---- sparse2 (lane sparse2, 2026-12-07: a sparse RESULT and the sparse keyword arrays)
+# faults-sparse-result-widen: core/sparse_result.mojo:54 `_widen` stores every index one past (both columns: host
+# RESULT build); names: HighlyVariableGenes.transform / fit_transform of a sparse X. Caught by core/tests/
+# sparse_admit_suite.mojo result_case (the fixture's indices and indptr). C smoke: smoke_sparse2.h's HVG case
+# (the densified RESULT against the dense transform) catches it
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_result_widen.patch
+# faults-connectivity-descriptor-layout: core/hierarchy_connectivity_plan.mojo:359 `connectivity_descriptor` reads a
+# CSR as CSC (rows and columns swapped; both columns: host conversion); names: AgglomerativeClustering fit /
+# fit_predict with a sparse connectivity. Caught by sparse_admit_suite connectivity_case (the non-symmetric 3 x 3's
+# row words). C smoke: smoke_sparse2.h's symmetric chain graph does not catch it (its edge set is the same)
+core/tests/core_member_smoke.mojo	core/sabotage/connectivity_descriptor_layout.patch
 # ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
 # core/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
 # the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)

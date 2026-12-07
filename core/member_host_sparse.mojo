@@ -34,7 +34,7 @@ from core.member_schema_types import (
     SchemaEstimator, SCHEMA_SPARSE_UNSET, SCHEMA_SPARSE_REFUSE, SCHEMA_SPARSE_KERNEL, SCHEMA_SPARSE_KERNEL_OR_DENSIFY,
     SCHEMA_SPARSE_KERNEL_OR_REFUSE, SCHEMA_SPARSE_DENSIFY, SCHEMA_SPARSE_FORM_DESCRIPTOR, SCHEMA_SPARSE_FORM_BLOCK,
     SCHEMA_SPARSE_FORM_NB, SCHEMA_SPARSE_FORM_COO, SCHEMA_SPARSE_HOOK_DECOMP_FIT, SCHEMA_SPARSE_HOOK_DECOMP_QUERY,
-    SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_HOOK_SPECTRAL, SCHEMA_SPARSE_OUTPUT_SAME,
+    SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_HOOK_SPECTRAL, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_SPARSE_OUTPUT_CSR,
 )
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
@@ -64,6 +64,7 @@ struct MemberSparseHeld(Movable):
     var dense: List[Float32]
     var record: List[Int64]
     var same: Bool
+    var csr_result: Bool  # lane sparse2: an "output": "csr" method (a new structure answered as a RESULT)
     var dst_address: Int
     var dst_buffer: List[Float32]
     var dst_view: MemberMatrix
@@ -77,6 +78,7 @@ struct MemberSparseHeld(Movable):
         self.dense = List[Float32]()
         self.record = List[Int64]()
         self.same = False
+        self.csr_result = False
         self.dst_address = 0
         self.dst_buffer = List[Float32]()
         self.dst_view = MemberMatrix()
@@ -208,12 +210,27 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         call.flags |= MEMBER_X_CSR
         held.form = SPARSE_HELD_BLOCK
     held.same = same
+    # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a NEW structure (HighlyVariableGenes.transform keeps some columns)
+    # is answered by the member as the RESULT fields data / indices / indptr / shape (core/sparse_result.mojo) into
+    # `call.result_sink`, which the door sets for a sparse X (`member_host_call`, `member_host_fit_sparse_result`)
+    held.csr_result = m.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and (operation != MEMBER_OP_FIT
+                                                                       or call.fit_output != 0)
+
+
+def _csr_result_check(call: MemberCall, held: MemberSparseHeld) raises:
+    """An "output": "csr" call: the result is the RESULT's four fields, so the caller passes a result and no dst."""
+    if call.result_sink == 0 or call.dst.given():
+        raise Error("TypeError: mojolearn core C API: " + held.est + " of a sparse X returns a sparse matrix with "
+            + "its own structure: pass no dst and a result (its fields data, indices, indptr and shape)")
 
 
 def member_host_sparse_dst_open(mut call: MemberCall, mut held: MemberSparseHeld) raises:
     """A SAME output (module docstring): the caller's dst descriptor replaced by the member's 1 x nnz float32 view
-    for the call. Nothing for any other call (one Bool)."""
+    for the call; a CSR output (lane sparse2): the caller's result checked (the member writes it). Nothing for any
+    other call (two Bools)."""
     if not held.same:
+        if held.csr_result:
+            _csr_result_check(call, held)
         return
     held.dst_address = call.dst.data if sparse_given(call.dst) else 0
     held.dst_view = sparse_same_open(held.desc, held.csr, held.dst_address, held.est, held.dst_buffer)

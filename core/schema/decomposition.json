@@ -25,7 +25,8 @@
         },
         {
           "name": "svd_solver", "type": "enum", "default": "auto", "pack": {"word": 4},
-          "spellings": {"auto": 0, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2},
+          "spellings": {"auto": 3, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2},
+          "note": "lane sparse2 (FOLLOWUPS sparse doubt 'PCA auto stored as 0'): 'auto' is word 4 = 3 (core/decomposition_member.mojo DECOMP_SOLVER_AUTO), as the Python door writes it (bindings/member_decomposition_boundary_door.mojo:878): a dense X fits it as the covariance solver (0), a sparse X takes the CSR rule's 'auto' (`pca_csr_plan` / `pca_csr_exact`: the randomized arm past PCA_CSR_COV_AUTO_WORDS, Python's choice). Was 0, so a very wide sparse X ran the exact covariance arm through C.",
           "enum_text": "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
           "kind_texts": [
             "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
