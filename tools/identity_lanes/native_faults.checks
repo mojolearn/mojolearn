@@ -640,3 +640,10 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.pa
 # C smoke: capi/tests/smoke_p3lm2.h's model file round trip (a doubled lr changes the continued step) and the core
 # verify's SmallByteLanguageModelTrainer lane (export_state's digest) both catch it
 training/checks/byte_lm_codec_check.mojo	training/sabotage/byte_lm_config_text_lr.patch
+# ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
+# faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
+# sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is
+# host code); Session.linear through C (and every C eager op shares the dispatch)
+# C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
+# catch it
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
