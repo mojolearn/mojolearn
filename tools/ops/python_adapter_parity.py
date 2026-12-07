@@ -274,6 +274,20 @@ def lane_of(name, group, lanes):
 
 # ---- the old package's source
 
+#: (lane lack-a3) Public names whose old definition is a NATIVE door the AST cannot read (the module's `__getattr__`
+#: hands out a binding): {row name: (the door that defines it, its Python signature as the door parses its arguments)}.
+#: Read by hand from the door, kept beside it here so the row is compared like any def (never assumed equal).
+NATIVE_SURFACES = {
+    "linalg_fast.has_bf16": ("bindings/apple_fast_bf16_public_door.mojo:62 fast_bf16_available_binding", ""),
+    "linalg_fast.to_bf16": ("bindings/apple_fast_bf16_public_door.mojo:232 public_fast_to_bf16_binding "
+                            "(_single_operand 'x')", "x"),
+    "linalg_fast.from_bf16": ("bindings/apple_fast_bf16_public_door.mojo:239 public_fast_from_bf16_binding "
+                              "(_single_operand 'bits')", "bits"),
+    "linalg_fast.matmul_bf16": ("bindings/apple_fast_bf16_public_door.mojo:246 fast_matmul_bf16_binding (a, b "
+                                "positional-or-keyword; transpose_a, transpose_b, out keywords)",
+                                "a, b, *, transpose_a=False, transpose_b=False, out=None"),
+}
+
 
 class Source:
     """The old package's modules, parsed once each (ast), and the classes and functions they define or import."""
@@ -291,11 +305,15 @@ class Source:
         return self.trees[rel]
 
     def node_at(self, rel, line, name):
-        """The class or def statement of `name` at `line` of `rel` (or the one of that name in the module)."""
+        """The class or def statement of `name` at `line` of `rel` (or the one of that name in the module). (lane
+        lack-a3) A module-level alias `name = other` (lowbit.materialize = unpack) is the def of `other`; a name whose
+        old definition is a native door the AST cannot read is the signature recorded in NATIVE_SURFACES."""
+        bare = name.rsplit(".", 1)[-1]
+        if name in NATIVE_SURFACES:
+            return ast.parse("def %s(%s): pass" % (bare, NATIVE_SURFACES[name][1])).body[0]
         tree = self.tree(rel)
         if tree is None:
             return None
-        bare = name.rsplit(".", 1)[-1]
         best = None
         for node in ast.walk(tree):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
@@ -303,6 +321,13 @@ class Source:
                     best = node
                     if node.lineno == line:
                         break
+        if best is None or best.name != bare:
+            for node in tree.body:
+                if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Name)
+                        and any(isinstance(t, ast.Name) and t.id == bare for t in node.targets)):
+                    for target in tree.body:
+                        if isinstance(target, (ast.ClassDef, ast.FunctionDef)) and target.name == node.value.id:
+                            return target
         return best
 
     def resolve(self, rel, name, depth=0):

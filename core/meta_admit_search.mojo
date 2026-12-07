@@ -81,11 +81,12 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rows_meta import meta_route_entries
 from core.member_schema import (
-    SchemaAt, schema_check_on, schema_check_at, schema_words_staged_on,
+    SchemaAt, schema_check_on, schema_check_at, schema_words_staged_on, schema_find,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
@@ -99,6 +100,7 @@ from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
 )
 from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find
+from core.member_state_table import member_state_release  # lane lack-a3 (scorer_)
 # A META base re-admitted per grid candidate (audit-p3-e0b): the kind admissions themselves, NOT
 # core/meta_admit_named.mojo's dispatch (which imports this file: a call back into it would be mutual recursion across
 # admission helpers, AGENTS.md part 6). None of these three imports this file.
@@ -138,6 +140,7 @@ from core.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MAR
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from core.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
+from core.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from core.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
@@ -155,6 +158,7 @@ from core.split_grid import SplitGridLayout, split_grid_layout, split_grid_expan
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
 # copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
 from core.meta_admit_result import meta_fitted_clone
+from core.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -1571,6 +1575,8 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         return out^
     if name == "best_estimator_":
         return _best_estimator(entry, e, fitted)
+    if name == "scorer_":
+        return _scorer_states(e, _value(e, record.keys, record.values, "scoring"), settings_names, fitted)
     var has_best = fitted.refitted() or not many
     if name == "best_index_" or name == "best_score_" or name == "best_params_":
         if not has_best:
@@ -1597,7 +1603,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     if name != "cv_results_":
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
             + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, best_estimator_, "
-            + "n_splits_, multimetric_)")
+            + "n_splits_, multimetric_, scorer_)")
     var candidates = _drawn(entry, e, fitted)
     var m = fitted.m()
     var folds = fitted.folds()
@@ -1667,6 +1673,65 @@ def _refitted_state(entry: MemberStatePtr) raises -> Int:
 
 # THE FITTED STATE COPIED: core/meta_admit_result.mojo `meta_fitted_copy` / `meta_fitted_clone` (lane p3-e0b: this
 # file's `_copy_fitted` moved there as the ONE body of every handle-valued attribute, with the publication-block rule).
+
+
+def _scorer_free(handles: List[Int]):
+    """(lane lack-a3) Free the scorer states minted before a refusal (best effort: the first refusal is raised)."""
+    for k in range(len(handles)):  # small-loop(the scorer states made for one read)
+        if handles[k] <= 0:
+            continue
+        try:
+            var made = member_state_find(handles[k])
+            var free = MemberCall(made[].plan.route, made[].state)
+            _ = member_call(made[].plan.member, MEMBER_OP_FREE, free)
+            member_state_release(handles[k])
+        except:
+            pass
+
+
+def _scorer_states(e: SchemaEstimator, scoring: SchemaValue, settings: _Settings,
+                   fitted: _Fitted) raises -> List[ResultArray]:
+    """scorer_ AS STATE HANDLES (lane lack-a3; was c_pending): the Python PACK's `scorer_` (bindings/
+    member_ensemble_boundary_door.mojo:6337-6347, written only with refit: refit=False has no such attribute) is
+    `get_scorer(scoring)`: None for scoring=None, the scorer object of a name (the named table's make_scorer: its
+    metric, sign, response and keywords, core/msel_scorer_spec.mojo `msel_named_scorer`), the given make_scorer
+    itself, or for a multi-metric scoring a dict name -> scorer. The C form: `scorer_` int64, one NEW make_scorer
+    state the caller owns per scorer (a given make_scorer: a new state of the same named values), rank 0 for one
+    scorer, rank 1 in the names' order for several (the dict's keys are get_param('scoring')'s names); None is the
+    handle 0 with family -1. `family` int64 beside it. Once per read; nothing is kept."""
+    if not fitted.refitted():
+        raise Error("AttributeError: '" + e.name + "' object has no attribute 'scorer_'")
+    var out = List[ResultArray]()
+    if scoring.kind == SCHEMA_VALUE_NONE:
+        out.append(_i64_array(String("scorer_"), [0], 0))
+        out.append(_i64_array(String("family"), [-1], 0))
+        return out^
+    var index = schema_find(String("make_scorer"))
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named 'make_scorer' in this library's schema")
+    var handles = List[Int]()
+    var families = List[Int]()
+    try:
+        if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
+            var keys = List[String]()
+            var values = List[SchemaValue]()
+            msel_scorer_spec_values(msel_scorer_spec_of_handle(Int(scoring.handles[0])), keys, values)
+            handles.append(meta_named_state(index, keys, values))
+            families.append(MEMBER_FAMILY_SPLIT)
+        else:
+            for j in range(len(settings.names)):  # small-loop(the scorer names, once per read)
+                var keys = List[String]()
+                var values = List[SchemaValue]()
+                msel_scorer_spec_values(msel_named_scorer(settings.names[j]), keys, values)
+                handles.append(meta_named_state(index, keys, values))
+                families.append(MEMBER_FAMILY_SPLIT)
+    except error:
+        _scorer_free(handles)
+        raise error^
+    var rank = 1 if settings.many else 0
+    out.append(_i64_array(String("scorer_"), handles, rank))
+    out.append(_i64_array(String("family"), families, rank))
+    return out^
 
 
 def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> List[ResultArray]:

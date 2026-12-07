@@ -417,7 +417,15 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                 + " of a block of " + String(view.rows) + " x " + String(view.cols))
         var row = a.index // view.cols
         var col = a.index % view.cols
-        return _converted(a, SchemaAttributeRead(1, 1, view.dtype, first + (row * view.stride + col) * element, 1))
+        var word_at = first + (row * view.stride + col) * element
+        if a.none_negative and view.dtype == MEMBER_F64 and MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=word_at)[] < 0.0:
+            # (lane lack-a3) Python's int-or-None: a negative word is None (a loaded GradientBoosting's best_iteration_
+            # saved as -1); one Bool for every other read
+            var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            none_read.none = True
+            return none_read^
+        return _converted(a, SchemaAttributeRead(1, 1, view.dtype, word_at, 1))
     if a.source == SCHEMA_ATTR_BLOCK_LEAD:
         # one element per fitted output from element `index` of one row (Ridge's intercept_: the targets'
         # intercepts lead the SCALARS row; lane CORE-ADMIT: "at 0" read the first target's only)
@@ -521,7 +529,12 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
     if which < 0 or which >= len(e.attributes):
         raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
     ref a = e.attributes[which]
-    if a.source != SCHEMA_ATTR_LIST:
+    # (lane lack-a3) a LIST OF STATES (SCHEMA_ATTR_STATE with "list": survx fitters_, GaussianProcessClassifier
+    # estimators_): counted as a list too. Its items are `list_step` > 1 blocks apart (the spec block and its fitted
+    # blocks) or a fixed `list_count`; a single state attribute has neither (step 1, count 0). Was: -1, so
+    # mojolearn_estimator_result made ONE state from the first item's blocks (cause 0 of fitters_ only)
+    var state_list = a.source == SCHEMA_ATTR_STATE and (a.list_count > 0 or a.list_step > 1)
+    if a.source != SCHEMA_ATTR_LIST and not state_list:
         if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
                 and record.labels[0].is_text()):
             return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
@@ -555,6 +568,10 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
     ref a = e.attributes[which]
     if a.source == SCHEMA_ATTR_LABELS:
         return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
+    if a.source == SCHEMA_ATTR_STATE:
+        # (lane lack-a3) a list of states is counted here, its items are NEW states (as `schema_attribute_read` says)
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of estimators: read it "
+            + "with mojolearn_estimator_result (an int64 state handle per item, the caller frees each)")
     var call = MemberCall(plan.route, state)
     call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)

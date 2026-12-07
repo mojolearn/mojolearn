@@ -82,7 +82,7 @@ def _grouped(loss: String) -> Bool:
     return False
 
 
-def _text_values(view: MemberMatrix) -> List[String]:
+def _text_values(view: MemberMatrix) raises -> List[String]:
     """The `rows` NUL-ended UTF-8 values of a TEXT view, in order (each copied once)."""
     var count = view.rows * (view.cols if view.cols > 0 else 1)
     var values = List[String](capacity=count)

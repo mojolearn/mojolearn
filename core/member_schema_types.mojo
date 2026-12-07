@@ -211,7 +211,9 @@ comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 #: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
 comptime SCHEMA_NAMES_PREFIXED = 1
 comptime SCHEMA_NAMES_MASKED = 2
+comptime SCHEMA_NAMES_KEEP_INDICATOR = 7  # lane lack-a2: IterativeImputer (core/member_names.mojo `_keep_indicator_names`)
 comptime SCHEMA_NAMES_VOTING = 9
+comptime SCHEMA_NAMES_STACKING = 10  # lane lack-a2: StackingClassifier / Regressor (`_stacking_names`)
 comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
 
 #: The role of an estimator (SchemaEstimator.role; C23).
@@ -1294,6 +1296,14 @@ struct SchemaAttribute(Copyable, Movable):
     # lane LM1 G5 (contract B5.3, lane wire-core): a U8 attribute that is a list of byte strings, split by the I64 lengths
     # export block `ragged_block` (-1 none)
     var ragged_block: Int
+    # (lane lack-a3, W14) a SCHEMA_ATTR_STATE attribute whose fitted blocks are NOT consecutive: the import block name
+    # of fitted block i (empty: SCALARS, then FAMILY + i - 1, as before). GaussianProcessClassifier.estimators_ (one
+    # binary classifier per pair: its pi_ / W_sr_ sit at FAMILY+9 / +10 of the binary GP member, past its other blocks)
+    var state_blocks: List[Int]
+    # (lane lack-a3) the NONE form of an integer attribute (Python's int-or-None): a SCHEMA_ATTR_BLOCK_AT word below
+    # zero is Python's None (rows 0, cols 0, as SCHEMA_ATTR_NONE); GradientBoosting best_iteration_ of a loaded model
+    # whose file saved None as -1 (bindings/host_archive_native_door.mojo:2301 `None if best < 0`)
+    var none_negative: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1323,6 +1333,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.state_family = -1
         self.state_fitted = 0
         self.ragged_block = -1
+        self.state_blocks = List[Int]()
+        self.none_negative = False
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,
