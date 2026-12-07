@@ -2042,7 +2042,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if not call[].x.dense_host(MEMBER_F64):
             raise Error("member ABI: the forest out-of-bag block is host float64 rows x columns")
         var count = call[].x.rows * call[].x.cols
-        slot[].oob_out = List[Float64](length=count, fill=0.0)
+        slot[].oob_out = List[Float64](unsafe_uninit_length=count)  # every word is copied below (no zero pass)
         unsafe_memcpy(dest=slot[].oob_out.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
         slot[].oob_rows = call[].x.rows
         slot[].oob_cols = call[].x.cols

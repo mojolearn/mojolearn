@@ -3346,7 +3346,7 @@ def _graph_i32(view: MemberMatrix, what: String, estimator: String) raises -> Li
     if count <= 0:
         return List[Int32]()
     _dense(view, MEMBER_I32, what, estimator)
-    var words = List[Int32](length=count, fill=Int32(0))
+    var words = List[Int32](unsafe_uninit_length=count)  # every word is copied below (care-functions: no zero pass)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=view.data), count=count)
     return words^
 
@@ -3357,7 +3357,7 @@ def _graph_f32(view: MemberMatrix, what: String, estimator: String) raises -> Li
     if count <= 0:
         return List[Float32]()
     _dense(view, MEMBER_F32, what, estimator)
-    var words = List[Float32](length=count, fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=count)  # every word is copied below (care-functions: no zero pass)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=count)
     return words^
 
