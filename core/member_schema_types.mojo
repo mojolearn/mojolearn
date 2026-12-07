@@ -399,9 +399,13 @@ struct SchemaNested(Copyable, Movable):
     # a SPEC state's NEW words (role spec; lane M-GP R1-1): what a parameter packing the specification reads
     # ({"count_tail": k}: the GP kernels' canonical words); empty otherwise
     var words: List[Float64]
+    # lane wire-core (interface version 13): the member's own state word of the nested state (0: not resolved), for a
+    # param packed {"state_words": k} (nn3's decode session: the block reads its state's slot directly)
+    var state: Int
 
     def __init__(out self):
         self.handle = Int64(0)
+        self.state = 0
         self.family = -1
         self.kind = -1
         self.index = -1
@@ -414,6 +418,7 @@ struct SchemaNested(Copyable, Movable):
     def __init__(out self, handle: Int64, family: Int, kind: Int, index: Int, role: Int, mask: Int, fitted: Bool,
                  var name: String):
         self.handle = handle
+        self.state = 0
         self.family = family
         self.kind = kind
         self.index = index

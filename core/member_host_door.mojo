@@ -1761,6 +1761,7 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
         fitted = False
     var nested = SchemaNested(Int64(handle), plan.family, record.kind, record.index, record.role, record.mask, fitted,
                               record.name.copy())
+    nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
     if record.role == SCHEMA_ESTIMATOR_SPEC:
         nested.words = record.words.copy()  # a specification's value IS its words (lane M-GP R1-2: the GP kernels)
     return nested^

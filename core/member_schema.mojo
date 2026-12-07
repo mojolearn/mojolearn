@@ -96,6 +96,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
+    # lane wire-core (interface version 13): C52, C58, the BYTES kind
+    SCHEMA_TENSOR, SCHEMA_PATH_NONE, SCHEMA_VALUE_BYTES,
 )
 from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
@@ -896,6 +898,21 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             dt_text = "TypeError: {estimator}: " + p.name + " takes no datetime64 values"
         _ = _refuse(validate, schema_format_at(dt_text, value, e, finals, at))
         return _Read(False, False, value^)
+    if value.kind == SCHEMA_VALUE_BYTES:
+        # lane wire-core (interface version 13): a list of byte strings (MOJOLEARN_VALUE_BYTES), read only by a param that
+        # takes bytes (lm1's token bytes: the value stays in the finals / named values, nothing packed); any other
+        # param refuses it in its TEXT kind words, as Python refuses a bytes object where a str is taken
+        if p.takes_bytes:
+            return _Read(True, False, value^)
+        var b_text = p.kind_texts[SCHEMA_VALUE_TEXT].copy() if len(p.kind_texts) > SCHEMA_VALUE_TEXT else String("")
+        if b_text.byte_length() == 0:
+            b_text = "TypeError: {estimator}: " + p.name + " takes no bytes values"
+        _ = _refuse(validate, schema_format_at(b_text, value, e, finals, at))
+        return _Read(False, False, value^)
+    if p.path != SCHEMA_PATH_NONE and value.kind == SCHEMA_VALUE_TEXT and value.text.byte_length() == 0:
+        # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it
+        _ = _refuse(validate, "ValueError: " + p.name + " must be a non-empty path")
+        return _Read(False, False, value^)
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
@@ -1416,7 +1433,9 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                  mut sink: SchemaPacked, validate: Bool, c_path: Bool, phase: Int) raises -> Bool:
     """The VALUE phase of param `j` over the kind phase's read value (module note). True when refused."""
     ref p = e.params[j]
-    if p.reads == SCHEMA_IGNORED:
+    if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR:
+        # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
+        # member reads them, the session checks that each is live): nothing packed
         return False
     if phase == _PHASE_TRUNC:
         # `truncate_at`: only Python's int() of a NUMBER, nothing re-checked or re-packed
@@ -1774,6 +1793,16 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
         if _nested_one(e, p, value, 0, finals, at, validate, p.est_roles):
             return True
         _put_handle(e, p, sink, value)  # a FUNCTION's handle-valued param (audit-p3-f8 R1-F8a')
+        if p.state_word >= 0 and len(value.nested) > 0:
+            # nn3's {"state_words": k} (lane wire-core, interface version 13): [1 given, the nested state's MEMBER word
+            # low32, high32, its C handle low32, high32]; None leaves word k 0 (not given)
+            var word = UInt64(value.nested[0].state)
+            var handle = UInt64(Int(value.nested[0].handle))
+            _put_at(sink, p.state_word, 1.0)
+            _put_at(sink, p.state_word + 1, Float64(word & 4294967295))
+            _put_at(sink, p.state_word + 2, Float64(word >> 32))
+            _put_at(sink, p.state_word + 3, Float64(handle & 4294967295))
+            _put_at(sink, p.state_word + 4, Float64(handle >> 32))
         if p.pack == SCHEMA_PACK_COUNT_TAIL and len(value.nested) > 0:
             # a SPECIFICATION's words packed (C_LIBRARY_PASS3_SPEC.md 5.1 SPEC values; lane M-GP R1-3: the GP kernels,
             # core/gp_schema.mojo): its word count at the pack word, its words appended after the words
@@ -2020,7 +2049,8 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
         # words); lane sfix-ts: this check refused them first, so ProphetForecaster(changepoints=<datetime64[ns]>)
         # never reached its datetime_word
         var kind = values[k].kind
-        if (kind < 0 or kind >= SCHEMA_VALUE_KINDS) and kind != SCHEMA_VALUE_DATETIMES and kind != SCHEMA_VALUE_CALLABLE:
+        if ((kind < 0 or kind >= SCHEMA_VALUE_KINDS) and kind != SCHEMA_VALUE_DATETIMES and kind != SCHEMA_VALUE_CALLABLE
+                and kind != SCHEMA_VALUE_BYTES):
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
         given[at] = k
