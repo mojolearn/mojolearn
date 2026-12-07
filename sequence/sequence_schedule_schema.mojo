@@ -6,70 +6,119 @@
 The six recurrent estimators of core/schema/sequence.json (LSTM / GRU / RNN, regressor and classifier) take
 `lr_schedule` as an ESTIMATOR value of role "spec": a state of the schedule family (NN_SCHEDULE, family 67 of
 C_LIBRARY_NN_SURFACE.md section 8: StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR, WarmupCosineLR,
-core/schema/nn_schedule.json, lane NN2b) or None. The param packs {"count_tail": 20}: NEW word 20 is the
-specification's word count and its words are appended after the thirty NEW words. `sequence_schema_finish` (the
-estimators' C18 finish) moves them into the NEW words the member already reads (sequence/sequence_member.mojo NEW
-words [20] .. [29], lane mf-ens6), exactly what the Python door writes (bindings/member_sequence_boundary_door.mojo
-`sequence_fit_rates_public`):
+lane NN2b's core/schema/nn_schedule.json) or None. `sequence_lr_schedule_hook` (C16, the param's hook) reads the
+specification through its handle (its family, kind and NEW words: core/member_schema_types.mojo SchemaNested) and
+writes the NEW words the member already reads (sequence/sequence_member.mojo NEW words [20] .. [29], lane mf-ens6),
+exactly what the Python door writes (bindings/member_sequence_boundary_door.mojo `sequence_fit_rates_public`
+:237-253, over bindings/optimizer_admission_door.mojo `opt_schedule` :71 and bindings/optimizer_public_door.mojo
+`schedule_spec_admitted` :532):
 
-  [20] 1 (a built-in schedule); [21] its class index (0 ConstantLR, 1 WarmupLinearLR, 2 WarmupCosineLR, 3 StepLR,
-  4 ExponentialLR, 5 OneCycleLR: the door's `schedule_kind`, the order of the optimizer context's `schedules`);
-  [22] LrSpec.kind; [23 .. 25] LrSpec.a, b, c; [26 .. 29] LrSpec.f0 .. f3 (sequence/lr_table.mojo `LrSpec`: the
-  door's `schedule_spec_admitted`).
+  [20] 1 (a built-in schedule); [21] its class index (the door's `schedule_kind`: the order of the optimizer
+  context's `schedules`, 0 ConstantLR, 1 WarmupLinearLR, 2 WarmupCosineLR, 3 StepLR, 4 ExponentialLR, 5 OneCycleLR);
+  [22] LrSpec.kind; [23 .. 25] LrSpec.a, b, c; [26 .. 29] LrSpec.f0 .. f3 (sequence/lr_table.mojo `LrSpec`).
 
-THE SPECIFICATION'S WORDS (the contract with lane NN2b's schedule finish, training/schedule_member.mojo /
-core/schema/nn_schedule.json; ten words, the canonical words a schedule state keeps):
+THE SPECIFICATIONS' WORDS (lane NN2b, core/schema/nn_schedule.json, the NEW words each schedule state keeps):
+  StepLR (kind 0)        [0] 0, [1] base_lr, [2] step_size, [3] gamma
+  ExponentialLR (1)      [0] 1, [1] base_lr, [2] gamma
+  OneCycleLR (2)         [0] 2, [1] max_lr, [2] total_steps, [3] pct_start, [4] anneal_strategy (0 'cos', 1 'linear'),
+                         [5] div_factor, [6] final_div_factor, [7] three_phase
+  ConstantLR (3), WarmupLinearLR (4), WarmupCosineLR (5)
+                         [0] kind, [1] peak_lr, [2] warmup_steps, [3] total_steps, [4] 1: total_steps given,
+                         [5] min_lr
+and the door's LrSpec of each (`schedule_spec_admitted`): a warmup schedule (ConstantLR, WarmupLinearLR,
+WarmupCosineLR) LrSpec(its class index, warmup_steps, total_steps or -1, 0, peak_lr, min_lr, 0, 0); StepLR and
+ExponentialLR the decay readback's LrSpec(20, step_size or 1, 0, 0, base_lr, gamma, 0, 0)
+(training/optimizer_schedule_plan.mojo `optimizer_decay_readback`, with its finite check); OneCycleLR LrSpec(10,
+linear, three_phase, total_steps, max_lr, div_factor, final_div_factor, pct_start).
 
-  0 SCHEDULE_SPEC_TAG (67.0, the family number: a specification of another family, a GP kernel say, is refused in the
-    door's words instead of read as a schedule); 1 the class index above; 2 LrSpec.kind; 3 a; 4 b; 5 c; 6 f0; 7 f1;
-  8 f2; 9 f3, each as the door's `schedule_spec_admitted` reads a freshly constructed schedule object.
+With lr_schedule None nothing is written (word 20 stays 0) and `learning_rate` is read into word 7 (its `read_when`:
+Python reads learning_rate only without a schedule). A specification of another family (a GP kernel, a layer) or any
+other value is refused in the door's words (`opt_schedule`).
 
-With lr_schedule None nothing is packed (word 20 stays 0) and `learning_rate` is read into word 7 (its `read_when`:
-Python reads learning_rate only without a schedule, `sequence_fit_rates_public`). With a schedule, learning_rate is
-not read, as in Python: word 7 stays at the member's 0 and the schedule's series replaces every step's rate.
-
-Python-free; once per construction (the estimator's words are packed once a fit: the staged C path). No loop but the
-nine schedule words. Serial by nature.
+Python-free; once per construction (the staged C path packs the estimator's words once a fit). Serial by nature.
 """
+from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
+from core.member_schema_text import schema_word_put
+from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
+from training.optimizer_schedule_plan import optimizer_decay_readback
 
-#: sequence/sequence_member.mojo `_WORDS` (the recurrent member's thirty NEW words)
-comptime SEQUENCE_SCHEMA_WORDS = 30
-#: NEW word 20: 1 with a built-in schedule (the member's own word); during packing, the specification's word count
+#: NEW word 20: 1 with a built-in schedule (sequence/sequence_member.mojo); 21 .. 29 the class index and the LrSpec
 comptime SEQUENCE_SCHEMA_SCHEDULE = 20
-#: the specification's first word: NN_SCHEDULE's family number (C_LIBRARY_NN_SURFACE.md section 8)
-comptime SCHEDULE_SPEC_TAG = 67.0
-#: tag, class index, LrSpec.kind, a, b, c, f0, f1, f2, f3
-comptime SCHEDULE_SPEC_WORDS = 10
-#: the highest class index (OneCycleLR); the member's NEW refuses another (sequence/sequence_member.mojo `_new`)
-comptime SCHEDULE_CLASS_LAST = 5
 
-#: the door's refusal of a value that is no built-in schedule (bindings/optimizer_admission_door.mojo:76 `opt_schedule`)
+
 def sequence_schedule_refusal() -> String:
+    """The door's refusal of a value that is no built-in schedule (bindings/optimizer_admission_door.mojo:76)."""
     return ("TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantLR, WarmupLinearLR, "
         + "WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the "
         + "native runtime")
 
 
-def sequence_schema_finish(kind: Int, mut words: List[Float64]) raises:
-    """The recurrent estimators' finish (module note): the packed `lr_schedule` specification moved into NEW words
-    20 .. 29, or word 20 left 0 without one. `kind` (0 regressor, 1 classifier) is not read: the six estimators pack
-    the schedule alike. Once per construction."""
-    if len(words) < SEQUENCE_SCHEMA_WORDS:
-        raise Error("RuntimeError: mojolearn core: the recurrent schema packs " + String(SEQUENCE_SCHEMA_WORDS)
-            + " words, got " + String(len(words)))
-    var given = Int(words[SEQUENCE_SCHEMA_SCHEDULE])
-    if given == 0:
-        if len(words) > SEQUENCE_SCHEMA_WORDS:
-            words.resize(SEQUENCE_SCHEMA_WORDS, 0.0)
-        return
-    var first = SEQUENCE_SCHEMA_WORDS
-    if (given != SCHEDULE_SPEC_WORDS or len(words) != SEQUENCE_SCHEMA_WORDS + given
-            or words[first] != SCHEDULE_SPEC_TAG):
+def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> List[Float64]:
+    """NEW words 21 .. 29 (module note) of a schedule specification (its family, kind and words)."""
+    if family != MEMBER_FAMILY_NN_SCHEDULE or kind < 0 or kind > 5:
         raise Error(sequence_schedule_refusal())
-    var class_index = words[first + 1]
-    if class_index < 0.0 or class_index > Float64(SCHEDULE_CLASS_LAST) or class_index != Float64(Int(class_index)):
+    var out = List[Float64](length=9, fill=0.0)
+    if kind == 0 or kind == 1:
+        # StepLR / ExponentialLR: class index 3 / 4, the decay readback
+        if (kind == 0 and len(w) < 4) or (kind == 1 and len(w) < 3):
+            raise Error(sequence_schedule_refusal())
+        var base = w[1]
+        var gamma = w[3] if kind == 0 else w[2]
+        var spec = optimizer_decay_readback(base, gamma).spec(Int(w[2]) if kind == 0 else 1)
+        out[0] = 3.0 if kind == 0 else 4.0
+        out[1] = Float64(spec.kind)
+        out[2] = Float64(spec.a)
+        out[3] = Float64(spec.b)
+        out[4] = Float64(spec.c)
+        out[5] = spec.f0
+        out[6] = spec.f1
+        out[7] = spec.f2
+        out[8] = spec.f3
+        return out^
+    if kind == 2:
+        # OneCycleLR: class index 5, LrSpec(10, linear, three_phase, total_steps, max_lr, div, final_div, pct_start)
+        if len(w) < 8:
+            raise Error(sequence_schedule_refusal())
+        out[0] = 5.0
+        out[1] = 10.0
+        out[2] = 1.0 if w[4] != 0.0 else 0.0
+        out[3] = 1.0 if w[7] != 0.0 else 0.0
+        out[4] = Float64(Int(w[2]))
+        out[5] = w[1]
+        out[6] = w[5]
+        out[7] = w[6]
+        out[8] = w[3]
+        return out^
+    # ConstantLR / WarmupLinearLR / WarmupCosineLR: class index 0 / 1 / 2, LrSpec(index, warmup, total or -1, 0,
+    # peak_lr, min_lr, 0, 0)
+    if len(w) < 6:
         raise Error(sequence_schedule_refusal())
-    words[SEQUENCE_SCHEMA_SCHEDULE] = 1.0
-    for k in range(SCHEDULE_SPEC_WORDS - 1):  # small-loop(the nine schedule words, once per construction)
-        words[SEQUENCE_SCHEMA_SCHEDULE + 1 + k] = words[first + 1 + k]
-    words.resize(SEQUENCE_SCHEMA_WORDS, 0.0)
+    var index = kind - 3
+    out[0] = Float64(index)
+    out[1] = Float64(index)
+    out[2] = Float64(Int(w[2]))
+    out[3] = Float64(Int(w[3])) if w[4] != 0.0 else -1.0
+    out[4] = 0.0
+    out[5] = w[1]
+    out[6] = w[5]
+    return out^
+
+
+def sequence_lr_schedule_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                              validate: Bool) raises:
+    """The recurrent estimators' `lr_schedule` (module note): None writes nothing; a schedule specification writes
+    NEW words 20 .. 29. Once per construction."""
+    try:
+        ref v = finals[at]
+        if v.kind == SCHEMA_VALUE_NONE:
+            return
+        if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
+            raise Error(sequence_schedule_refusal())
+        ref nested = v.nested[0]
+        var tail = sequence_schedule_words(nested.family, nested.kind, nested.words)
+        schema_word_put(words, SEQUENCE_SCHEMA_SCHEDULE, 1.0)
+        for k in range(len(tail)):  # small-loop(the nine schedule words)
+            schema_word_put(words, SEQUENCE_SCHEMA_SCHEDULE + 1 + k, tail[k])
+    except error:
+        if validate:
+            raise error^
