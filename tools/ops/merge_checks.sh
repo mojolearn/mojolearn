@@ -40,8 +40,8 @@
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
-#             that differs from the schema's; then tools/ops/gen_adapters.py --check (the R and Mojo wrappers
-#             generated from the manifest, lane ADAPTER-GEN)
+#             that differs from the schema's; then tools/ops/gen_adapters.py --check (every language's wrappers
+#             generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane ADAPTER-GEN)
 #   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
 #             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
 #             bindings/mojolearn/_import_formats.py, the docs-site and R pages), with any rule-zero problem, DRIFT

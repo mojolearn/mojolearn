@@ -177,6 +177,7 @@ LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, 
 | Rust | `rust/mojolearn-sys`, `rust/mojolearn` (Drop frees, `Result`) | `tools/ops/adapter_templates/rust_template.py` | `cargo test` |
 | Go | `go/mojolearn` (cgo, finalizers, `error`) | `tools/ops/adapter_templates/go_template.py` | `go test` |
 | Julia | `julia/Mojolearn.jl` (`ccall`, finalizers, column-major as it is) | `tools/ops/adapter_templates/julia_template.py` | `Pkg.test` |
+| MATLAB / Octave | `matlab/mojolearn/+mojolearn/Model.m`, `matlab/mojolearn/private/mojolearn_mex.c` (one C MEX gateway, handle objects, column-major as it is) | `tools/ops/adapter_templates/matlab_template.py` | `matlab/mojolearn/tests/run_tests.m` |
 | Python | last (spec 7.4): the generated glue calls this library through `ctypes` | (wave 4) | (wave 4) |
 
 (The C++, Rust, Go and Julia trees live on their adapter branches until wave 3 merges; their exact paths are those
