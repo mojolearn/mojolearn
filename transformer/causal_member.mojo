@@ -319,7 +319,10 @@ def _tensor_field(var t: StTensor) -> ResultArray:
         cols = 1
         for k in range(1, rank):  # small-loop(the tensor's dimensions)
             cols *= t.shape[k]
-    var field = ResultArray(String("tensor"), t.dtype, rank, rows, cols, t.data^)
+    # the bytes leave the tensor by swap (AGENTS.md part 6: an owned field leaves its aggregate by swap, never `^`)
+    var data = List[UInt8]()
+    swap(data, t.data)
+    var field = ResultArray(String("tensor"), t.dtype, rank, rows, cols, data^)
     if rank > 2:
         field.shape = t.shape.copy()
     return field^

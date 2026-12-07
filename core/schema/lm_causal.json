@@ -109,7 +109,7 @@
       "doc": "A byte-level BPE tokenizer loaded from a Hugging Face tokenizer.json: encode, decode, pretokenize.",
       "signature": ["tokens", "merges", "*", "pattern", "added", "normalizer", "bos_ids", "eos_ids", "ignore_merges", "source", "device"],
       "words": 1, "fixed": {"0": 5.0}, "params": [], "methods": [], "attributes": [],
-      "c_pending": "NotImplementedError: mojolearn core C API: models.Tokenizer is not served by the C library yet: its tokenizer.json reading, NFC normalization and template are in the Python door (bindings/tokenizer_public_native_door.mojo 'vocab_pretrained', 'vocab_json', 'vocab_encode'), over the core BPE bodies lane LM1 serves as BpeTokenizer; it is served when that reading is core"
+      "c_pending": "NotImplementedError: mojolearn core C API: models.Tokenizer is not served by the C library yet: its tokenizer.json reading and template are in the Python door (bindings/tokenizer_public_native_door.mojo 'vocab_pretrained', 'vocab_json', 'vocab_encode') and its NFC normalization is Python's unicodedata.normalize (models/tokenizer.py :161-162; the core has no Unicode composition table), over the core BPE bodies lane LM1 serves as BpeTokenizer; it is served when both are core"
     },
     {
       "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
