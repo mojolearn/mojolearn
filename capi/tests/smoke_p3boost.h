@@ -230,15 +230,18 @@ static void bst_bag_nested_case(void) {
     OK(mojolearn_estimator_attribute_items(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_features_", &items));
     CHECK(items == 8, "estimators_features_ has %lld items, expected 8", (long long)items);
     int64_t result = 0, rows = 0, cols = 0, dtype = 0;
-    int64_t members[8], member_families[8];
+    /* zeroed, and walked only over the handles read (lane sfix-meta: a refused result left them uninitialized and the
+     * loop below called and freed made-up handles, "state 3 is not a live unknown state") */
+    int64_t members[8] = {0}, member_families[8] = {0};
     OK(mojolearn_estimator_result(state, "estimators_", &result));
     OK(mojolearn_result_get(result, "estimators_", members, sizeof members, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
     CHECK(rows == 8, "BaggingClassifier estimators_ has %lld handles, expected 8", (long long)rows);
+    int64_t handed = rows >= 0 && rows <= 8 ? rows : 0;
     OK(mojolearn_result_get(result, "family", member_families, sizeof member_families, MOJOLEARN_DTYPE_I64, &rows,
                             &cols, &dtype));
     mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
-    for (int u = 0; u < 8; u++) {
+    for (int u = 0; u < handed && members[u] != 0; u++) {
         double p[BSTN * 2];
         OK(mojolearn_member_call(member_families[u], members[u], MOJOLEARN_OP_PREDICT_PROBA, BST_X, BSTN, BSTD,
                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, p, BSTN, 2,
