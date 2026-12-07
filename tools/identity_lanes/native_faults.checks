@@ -800,6 +800,9 @@ checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_moe_init
 # faults-nngraph-embedding-table-scale: sequence/nn_graph_layer_member.mojo:1780 nn_embedding_new doubles the table (both columns); Embedding (forward, weight)
 # C smoke: capi/tests/smoke_p3nngraph.h nngraph_embedding_case catches it (forward gathers the given rows exactly)
 checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embedding_table_scale.patch
+# faults-nngraph2-embedding-tensor-positions: sequence/nn_graph_layer_member.mojo:2208 _embedding_forward_tensor gathers one position short into the session tensor (CPU column; lane nn-graph2); Embedding.forward(device=True, session=)
+# C smoke: capi/tests/smoke_p3nngraph2.h ng2_embedding_case catches it (the device tensor equals the host forward bit for bit); driver run with -D MOJOLEARN_COLUMN_CPU=1
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph2_embedding_tensor_positions.patch
 
 # ---- nn-cnn (lane nn-cnn, 2026-12-07): the CNN layers in core (C library family 64 kinds 0-11)
 # faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:413 NnCnnConv._forward_host adds the first weights as its bias (the CPU column's host route, the native check's column; lane nn-cnn2 moved the GPU column to the resident route); Conv2d, Conv1d, BasicBlock (bias-free: not reached)
