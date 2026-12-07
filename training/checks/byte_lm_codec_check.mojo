@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Host-only checks of the byte LM's state codec in core (lane LM2, 2026-12-07; training/byte_lm_checkpoint_codec.mojo):
 the data schedule's canonical text, the JSON checkpoint's round trip (envelope, SHA-256, hex, every state field read
-back bit for bit) and the model_shape refusals. The fault arm of the LM_BYTE family registers this driver
-(tools/identity_lanes/native_faults.checks, training/sabotage/byte_lm_config_text_lr.patch).
+back bit for bit) and the model_shape refusals; (lane lm2b) duplicate keys refused, the parameter_registry function's
+JSON, load_parameters' tensor copy. The fault arms of the LM_BYTE family register this driver
+(tools/identity_lanes/native_faults.checks: training/sabotage/byte_lm_config_text_lr.patch, lm2b_registry_offset.patch,
+lm2b_named_column_stride.patch).
 
 Independent fixtures run on the host parallel pool (one task each). No GPU or Python imports.
 """
