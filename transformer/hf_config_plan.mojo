@@ -736,7 +736,10 @@ def hf_plan_source(text: String) raises -> HfPlanSource:
     """UNPACK of a configuration's JSON text (the dict an HFConfig holds; door :539-568): the document, whether it
     is the byte-LM format, its model_type, and the family row check, in the door's order and words."""
     var src = HfPlanSource()
-    var raw = List[UInt8](text.as_bytes())
+    var view = text.as_bytes()
+    var raw = List[UInt8](capacity=len(view))
+    for i in range(len(view)):  # small-loop(the configuration's bytes, once per plan)
+        raw.append(view[i])
     try:
         src.root = json_parse(src.doc, raw)
     except error:
@@ -745,8 +748,9 @@ def hf_plan_source(text: String) raises -> HfPlanSource:
         raise Error("TypeError: model metadata requires an exact dictionary")
     var mt = src.data("model_type")
     var fmt = src.data("format")
-    src.byte_lm = (mt < 0 or src.doc.kind[mt] == JSON_NULL) and fmt >= 0 and src.doc.kind[fmt] == JSON_STRING \
-        and src.doc.text[fmt] == IMPORT_BYTE_LM_FORMAT
+    var mt_none = mt < 0 or src.doc.kind[mt] == JSON_NULL
+    var fmt_byte = fmt >= 0 and src.doc.kind[fmt] == JSON_STRING and src.doc.text[fmt] == IMPORT_BYTE_LM_FORMAT
+    src.byte_lm = mt_none and fmt_byte
     if not src.byte_lm and (mt < 0 or src.doc.kind[mt] != JSON_STRING):
         raise Error(String(HF_UNSUPPORTED) + "model config has no string model_type")
     src.model_type = String("mojolearn-byte-lm") if src.byte_lm else src.doc.text[mt].copy()
@@ -763,7 +767,6 @@ def _hf_distinct(doc: JsonDoc, node: Int) raises -> Int:
     var kind = doc.kind[node]
     var seen = Set[String]()
     if kind == JSON_ARRAY:
-        var containers = 0
         for k in range(json_count(doc, node)):  # small-loop(the layer kinds of one config)
             var item = json_item(doc, node, k)
             var ik = doc.kind[item]
@@ -776,10 +779,10 @@ def _hf_distinct(doc: JsonDoc, node: Int) raises -> Int:
                 var v = hf_json_value(doc, item)
                 key = String("n:") + String(v.f)
             seen.add(key^)
-        return len(seen) + containers
+        return len(seen)
     if kind == JSON_STRING:
         for cp in doc.text[node].codepoints():  # small-loop(the characters of one config string)
-            seen.add(String(cp))
+            seen.add(String(Int(cp)))
         return len(seen)
     if kind == JSON_OBJECT:
         return json_count(doc, node)
@@ -1054,7 +1057,7 @@ def hf_plan_for(text: String) raises -> List[UInt8]:
     Every planner error is raised as UnsupportedModel, as the door's op 6 raises it."""
     var src = hf_plan_source(text)
     var tables = hf_config_tables()
-    var plan: CausalConfigPlan
+    var plan = CausalConfigPlan()
     try:
         var request = hf_plan_request(src, tables)
         plan = causal_config_plan(request, tables)
