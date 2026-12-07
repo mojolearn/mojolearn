@@ -1333,3 +1333,160 @@ def sequential_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     except error:
         if validate:
             raise error^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE LAYER SPECIFICATIONS (lane NN2a; docs/plans/C_LIBRARY_NN_SURFACE.md 4.3: Conv3d, ConvTranspose2d,
+# ConvTranspose3d, Upsample, AFNO2D, family NN_LAYER kinds 17 .. 21, role "spec"; bindings/mojolearn/
+# _x_sequence_layers.py, their door bindings/sequential_native_pack.mojo `_sequential_layer_spec` :107-153).
+#
+# THE SPECIFICATION'S WORDS (its NEW words, which Sequential.add reads through the handle):
+#   [0] its kind (17 .. 21); [1] 1: in_channels given (every class but Upsample and AFNO2D); [2] in_channels;
+#   [3] 1: the record is chosen by the input's rank when added (an Upsample of a scalar size: its 3-D kind on a
+#   (channels, depth, height, width) input); [4 .. 14] the record's FORM words (SEQ_FORM_RECORD); [15 .. 25] the 3-D
+#   kind's record words (zeros unless [3] is 1).
+# Every argument is admitted at the specification's construction by the method form's own body (`seq_layer_words`),
+# as the door runs Sequential.add's body on a scratch model, so a refusal is the method's words.
+comptime SEQ_SPEC_CONV3D = 17
+comptime SEQ_SPEC_CONV_TRANSPOSE2D = 18
+comptime SEQ_SPEC_CONV_TRANSPOSE3D = 19
+comptime SEQ_SPEC_UPSAMPLE = 20
+comptime SEQ_SPEC_AFNO2D = 21
+comptime SEQ_SPEC_WORDS = 26
+comptime SEQ_SPEC_RECORD = 4
+comptime SEQ_SPEC_RECORD3 = 15
+#: the Sequential.add form of a specification's words (sequence/sequential_member.mojo): [7, the 26 words]
+comptime SEQ_FORM_SPEC = 7
+
+
+def seq_spec_class(kind: Int) -> String:
+    """The Python class of specification kind `kind` (its refusals name it)."""
+    if kind == SEQ_SPEC_CONV3D:
+        return "Conv3d"
+    if kind == SEQ_SPEC_CONV_TRANSPOSE2D:
+        return "ConvTranspose2d"
+    if kind == SEQ_SPEC_CONV_TRANSPOSE3D:
+        return "ConvTranspose3d"
+    if kind == SEQ_SPEC_UPSAMPLE:
+        return "Upsample"
+    return "AFNO2D"
+
+
+def seq_spec_method(kind: Int) -> String:
+    """The Sequential method whose body admits specification kind `kind`."""
+    if kind == SEQ_SPEC_CONV3D:
+        return "conv3d"
+    if kind == SEQ_SPEC_CONV_TRANSPOSE2D:
+        return "conv_transpose2d"
+    if kind == SEQ_SPEC_CONV_TRANSPOSE3D:
+        return "conv_transpose3d"
+    if kind == SEQ_SPEC_UPSAMPLE:
+        return "upsample"
+    return "afno2d"
+
+
+def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
+    """A specification's words (above) from its parameters' final values in its class's signature order (the
+    door's `_sequential_layer_spec`, its checks in its order and words)."""
+    var name = seq_spec_class(kind)
+    var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(kind)
+    var supplied = List[SchemaValue]()
+    var mode_arg = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("zeros"))
+    var recompute = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var in_channels = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    if kind == SEQ_SPEC_CONV3D:
+        # Conv3d(in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode)
+        in_channels = f[0].copy()
+        for k in range(1, 8):  # small-loop(conv3d's seven arguments)
+            supplied.append(f[k].copy())
+        mode_arg = f[8].copy()
+    elif kind == SEQ_SPEC_CONV_TRANSPOSE2D or kind == SEQ_SPEC_CONV_TRANSPOSE3D:
+        # (in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation,
+        # padding_mode)
+        in_channels = f[0].copy()
+        for k in range(1, 9):  # small-loop(the transposed convolution's eight arguments)
+            supplied.append(f[k].copy())
+        mode_arg = f[9].copy()
+    elif kind == SEQ_SPEC_UPSAMPLE:
+        # (size, scale_factor, mode, align_corners, recompute_scale_factor)
+        for k in range(4):  # small-loop(upsample's four arguments)
+            supplied.append(f[k].copy())
+        recompute = f[4].copy()
+    else:
+        # AFNO2D(hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor)
+        for k in range(5):  # small-loop(afno2d's five arguments)
+            supplied.append(f[k].copy())
+    if mode_arg.kind != SCHEMA_VALUE_TEXT or mode_arg.text != "zeros":
+        raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
+            + "supported)")
+    var method = seq_spec_method(kind)
+    var by_rank = False
+    if kind == SEQ_SPEC_UPSAMPLE:
+        if recompute.kind != SCHEMA_VALUE_NONE and _truthy(recompute):
+            raise Error("ValueError: " + name + ": recompute_scale_factor=True is not supported")
+        ref size = supplied[0]
+        var sequence = _seq_like(size)
+        var three = sequence and len(_items(size).values) == 3
+        if three or (supplied[2].kind == SCHEMA_VALUE_TEXT and supplied[2].text == "trilinear"):
+            method = "upsample3d"
+        elif not sequence:
+            by_rank = True
+    elif kind != SEQ_SPEC_AFNO2D:
+        w[1] = 1.0
+        w[2] = Float64(_pos(in_channels, "in_channels", 1))
+    var record = seq_layer_words(method, supplied)
+    for k in range(len(record)):  # small-loop(one record's form words)
+        w[SEQ_SPEC_RECORD + k] = record[k]
+    if by_rank:
+        w[3] = 1.0
+        if schema_text_str(supplied[2]) == "nearest":
+            # the 3-D kind admits the options a volume will meet (the door :146-150)
+            var record3 = seq_layer_words("upsample3d", supplied)
+            for k in range(len(record3)):  # small-loop(one record's form words)
+                w[SEQ_SPEC_RECORD3 + k] = record3[k]
+    return w^
+
+
+def sequential_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """A layer specification's admission and words (above), on its first parameter; `e.kind` its kind. Once per
+    construction."""
+    try:
+        var w = seq_spec_words(e.kind, finals)
+        for k in range(len(w)):  # small-loop(the specification's words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                        validate: Bool) raises:
+    """Sequential.add(kind) (the door's `sequential_add` :363, `_add_layer_object` :291): a layer specification's
+    handle (its words, read here from the state the handle names: SEQ_FORM_SPEC), or a layer name that takes no
+    arguments (its record). A name whose layer takes arguments is c_pending in the C form (call the layer's own
+    method). Once per added layer."""
+    try:
+        ref v = finals[at]
+        if v.kind == SCHEMA_VALUE_TEXT:
+            var name = v.text.lower()
+            var code = seq_bare_code(name)
+            if code < 0:
+                raise Error("NotImplementedError: mojolearn core C API: Sequential.add('" + name + "') takes the "
+                    + "layer's arguments, which the C form does not carry yet; call Sequential." + name + "(...)")
+            var w = seq_record_words(code, 0, 0, 0.0, List[Int](length=6, fill=0))
+            for k in range(len(w)):  # small-loop(one record's words)
+                schema_word_put(words, k, w[k])
+            return
+        if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
+            raise Error("ValueError: kind must name a supported Sequential layer")
+        ref spec = v.nested[0].words
+        if len(spec) != SEQ_SPEC_WORDS or Int(spec[0]) < SEQ_SPEC_CONV3D or Int(spec[0]) > SEQ_SPEC_AFNO2D:
+            raise Error("ValueError: kind must name a supported Sequential layer")
+        schema_word_put(words, 0, Float64(SEQ_FORM_SPEC))
+        for k in range(SEQ_SPEC_WORDS):  # small-loop(the specification's words)
+            schema_word_put(words, 1 + k, spec[k])
+    except error:
+        if validate:
+            raise error^
