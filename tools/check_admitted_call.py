@@ -273,7 +273,7 @@ DEBT = {
     'bindings/mcls_cluster_door.mojo': {'native_loaded_module': 2},
     'bindings/mcls_common_unpack.mojo': {'cpython': 1, 'native_loaded_module': 11},
     'bindings/medimg_door.mojo': {'native_loaded_module': 1},
-    'bindings/member_fit_notices_pack.mojo': {'native_loaded_module': 12},
+    'bindings/member_fit_notices_pack.mojo': {'native_loaded_module': 13},  # 13: the UMAP n_neighbors truncation notice (9491cd77d9), one raise site outside any loop
     'bindings/meta_plan_capsule_pack.mojo': {'cpython': 2},
     'bindings/metric_resident_labels_door.mojo': {'native_loaded_module': 6},
     'bindings/metric_resident_source_door.mojo': {'native_loaded_module': 1},

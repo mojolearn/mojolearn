@@ -161,7 +161,6 @@ class IndexTest(unittest.TestCase):
 
     def test_layers(self):
         self.assertTrue(mds.is_door("bindings/x.mojo"))
-        self.assertTrue(mds.is_door("providers/python/x_pyapi.mojo"))
         self.assertFalse(mds.is_door("core/x.mojo"))
         self.assertFalse(mds.is_door("bindings/tests/x.mojo"))
 

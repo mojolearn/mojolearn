@@ -85,7 +85,7 @@ mojolearn.FactorAnalysis	decomp	existing	class	had:7 arms	had:check-generic-deco
 mojolearn.FastICA	decomp	existing	class	had:6 arms	had:check-generic-decomp,generic-attrs-decomp,generic-digest-decomp,generic-params-decomp,x-decomp-eigh-wide-fastica,x-decomp-fastica (declared 6/6)	had	had	had:digest_	had
 mojolearn.FineGrayFitter	survx	new	class	had:17 arms	had:fn-survx-check,fn-survx-digest,fn-survx-finegray (declared 3/3)	had	had	had:digest_	had
 mojolearn.FlowSOM	cluster	existing	class	had:60 arms	had:check-generic-causal,check-generic-cluster,check-generic-decomp,check-generic-kernel,check-generic-linear,check-generic-msel... (declared 71/74)	had	had	had:digest_	had
-mojolearn.GARCH	neural	neural	class	had:43 arms	had:check-generic-causal,check-generic-cluster,check-generic-decomp,check-generic-kernel,check-generic-linear,check-generic-msel... (declared 16/16)	had	had	had:digest_	had
+mojolearn.GARCH	neural	neural	class	had:44 arms	had:check-generic-causal,check-generic-cluster,check-generic-decomp,check-generic-kernel,check-generic-linear,check-generic-msel... (declared 16/16)	had	had	had:digest_	had
 mojolearn.GCNConv	neural	neural	class	had:15 arms	had:generic-attrs-sequence,generic-params-sequence,nn-ep-cnn-layers,x-cnn-gcn,x-cnn-gnn-disabled-options (declared 5/5)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.GRUClassifier	neural	neural	class	had:13 arms	had:check-generic-sequence,generic-attrs-sequence,generic-digest-sequence,generic-params-sequence,nn-ep-rnn-state,sequence-gru... (declared 9/9)	had	had	had:digest_	had
 mojolearn.GRURegressor	neural	neural	class	had:8 arms	had:check-generic-sequence,generic-attrs-sequence,generic-digest-sequence,generic-params-sequence,nn-ep-rnn-state,sequence-adamax... (declared 8/8)	had	had	had:digest_	had
@@ -138,9 +138,9 @@ mojolearn.LabelEncoder	prep	existing	class	had:4 arms	had:check-generic-prep,gen
 mojolearn.LabelPropagation	shared	existing	class	had:7 arms	had:check-generic-neighbors,generic-attrs-neighbors,generic-digest-neighbors,generic-params-neighbors,x-neighbors-label-propagation,x-neighbors-label-propagation-score (declared 6/6)	had	had	had:digest_	had
 mojolearn.LabelSpreading	shared	existing	class	had:7 arms	had:check-generic-neighbors,generic-attrs-neighbors,generic-digest-neighbors,generic-params-neighbors,x-neighbors-label-spreading,x-neighbors-label-spreading-score (declared 6/6)	had	had	had:digest_	had
 mojolearn.LanguageModel	neural	neural	function	had:6 arms	had:sequence-language-model (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.LanguageModelConfig	neural	neural	function	had:11 arms	had:generic-params-sequence,language-model-config,nn-tr-byte-lm,sequence-language-model (declared 4/4)	had	had	had:mojolearn.digest(result)	had
+mojolearn.LanguageModelConfig	unknown	existing	function	had:11 arms	had:generic-params-sequence,language-model-config,nn-tr-byte-lm,sequence-language-model (declared 4/4)	had	had	had:mojolearn.digest(result)	had
 mojolearn.LanguageModelInference	neural	neural	class	had:50 arms	had:byte-lm-host-infer,byte-lm-host-infer-loss,byte-lm-host-infer-threaded,generic-attrs-causal,generic-attrs-cluster,generic-attrs-decomp... (declared 75/77)	had	had	had:digest_	had
-mojolearn.LanguageModelTrainer	neural	neural	function	had:43 arms	had:byte-lm-host-train,generic-attrs-causal,generic-attrs-cluster,generic-attrs-decomp,generic-attrs-geostat,generic-attrs-kernel... (declared 61/63)	had	had	had:mojolearn.digest(result)	had
+mojolearn.LanguageModelTrainer	unknown	existing	function	had:43 arms	had:byte-lm-host-train,generic-attrs-causal,generic-attrs-cluster,generic-attrs-decomp,generic-attrs-geostat,generic-attrs-kernel... (declared 61/63)	had	had	had:mojolearn.digest(result)	had
 mojolearn.Lars	shared	existing	class	had:5 arms	had:check-generic-linear,generic-attrs-linear,generic-digest-linear,generic-params-linear,x-lars,x-lars-score (declared 6/6)	had	had	had:digest_	had
 mojolearn.Lasso	shared	existing	class	had:10 arms	had:check-generic-linear,generic-attrs-linear,generic-digest-linear,generic-params-linear,lasso,lasso-score... (declared 8/8)	had	had	had:digest_	had
 mojolearn.LassoCV	shared	existing	class	had:7 arms	had:check-generic-linear,generic-attrs-linear,generic-digest-linear,generic-params-linear,x-lasso-cv,x-lasso-cv-pos... (declared 7/7)	had	had	had:digest_	had
@@ -352,7 +352,7 @@ mojolearn.bayes.rhat	bayes	new	function	had:3 arms	had:bayes-diagnostics (declar
 mojolearn.bayes.summary	bayes	new	function	had:10 arms	had:bayes-diagnostics,bayes-hmc-rwm,bayes-nuts (declared 3/3)	had	had	had:mojolearn.digest(result)	had
 mojolearn.brier_score	survival	existing	function	had:3 arms	had:fn-survival-metrics (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.characteristic_stability_index	prep	existing	function	had:3 arms	had:fn-stability-index (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.check	-	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.check	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
 mojolearn.chem.DESCRIPTOR_NAMES	chem	new	constant	n/a:a constant (a name, table or setting; it computes nothing)	n/a:a constant (a name, table or setting; it computes nothing)	n/a:a constant (a name, table or setting; it computes nothing)	n/a:a constant (a name, table or setting; it computes nothing)	n/a:a constant (a name, table or setting; it computes nothing)	n/a:a constant (a name, table or setting; it computes nothing)
 mojolearn.chem.butina_clustering	chem	new	function	had:10 arms	had:chem-select (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.chem.maxmin_pick	chem	new	function	had:10 arms	had:chem-select (declared 1/1)	had	had	had:mojolearn.digest(result)	had
@@ -638,11 +638,11 @@ mojolearn.mixedmodels.Gaussian	mixedmodels	new	class	had:6 arms	had:fn-mixedmode
 mojolearn.mixedmodels.Independence	mixedmodels	new	class	had:6 arms	had:fn-mixedmodels-explicit (declared 1/1)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.mixedmodels.MixedGLM	mixedmodels	new	class	had:19 arms	had:fn-mixed-glmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:fit() -> MixedGLMResults.digest_	had
 mojolearn.mixedmodels.MixedGLMResults	mixedmodels	new	class	had:19 arms	had:fn-mixed-glmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:digest_	had
-mojolearn.mixedmodels.MixedLM	mixedmodels	new	class	had:17 arms	had:fn-mixed-lmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:fit() -> MixedLMResults.digest_	had
-mojolearn.mixedmodels.MixedLMResults	mixedmodels	new	class	had:17 arms	had:fn-mixed-lmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:digest_	had
+mojolearn.mixedmodels.MixedLM	mixedmodels	new	class	had:18 arms	had:fn-mixed-lmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:fit() -> MixedLMResults.digest_	had
+mojolearn.mixedmodels.MixedLMResults	mixedmodels	new	class	had:18 arms	had:fn-mixed-lmm,fn-mixedmodels-explicit (declared 2/2)	had	had	had:digest_	had
 mojolearn.mixedmodels.Poisson	mixedmodels	new	class	had:21 arms	had:fn-mixed-gee,fn-mixedmodels-explicit (declared 2/2)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.mixedmodels.cov_struct	mixedmodels	new	function	had:6 arms	had:fn-mixedmodels-explicit (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.mixedmodels.families	mixedmodels	new	function	had:34 arms	had:fn-mixed-gee,fn-mixed-glmm,fn-mixed-lmm,fn-mixedmodels-explicit (declared 4/4)	had	had	had:mojolearn.digest(result)	had
+mojolearn.mixedmodels.families	mixedmodels	new	function	had:35 arms	had:fn-mixed-gee,fn-mixed-glmm,fn-mixed-lmm,fn-mixedmodels-explicit (declared 4/4)	had	had	had:mojolearn.digest(result)	had
 mojolearn.model_selection.GridSearchCV	shared	existing	class	had:70 arms	had:check-generic-causal,check-generic-cluster,check-generic-decomp,check-generic-kernel,check-generic-linear,check-generic-msel... (declared 73/76)	had	had	had:digest_	had
 mojolearn.model_selection.GroupKFold	shared	existing	class	had:11 arms	had:generic-params-msel,x-metrics-splitters (declared 2/2)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.model_selection.GroupShuffleSplit	shared	existing	class	had:11 arms	had:generic-params-msel,x-metrics-splitters (declared 2/2)	had	had	had:mojolearn.digest(answers)	had
@@ -711,10 +711,10 @@ mojolearn.neuralops.spectral_conv1d_backward	neuralops	existing	function	had:8 a
 mojolearn.neuralops.spectral_conv2d	neuralops	existing	function	had:8 arms	had:fn-neuralops-operators (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.neuralops.spectral_conv2d_backward	neuralops	existing	function	had:8 arms	had:fn-neuralops-operators (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.nhood_enrichment	shared	existing	function	had:3 arms	had:x-neighbors-spatial-nhood (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.numeric_mode	shared	existing	function	had:603 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,fn-astro-attitude... (declared 227/232)	had	had	had:mojolearn.digest(result)	had
-mojolearn.numeric_profile	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
-mojolearn.numeric_profile_measured	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
-mojolearn.numeric_profiles	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.numeric_mode	shared	existing	function	had:604 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,fn-astro-attitude... (declared 227/232)	had	had	had:mojolearn.digest(result)	had
+mojolearn.numeric_profile	unknown	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.numeric_profile_measured	unknown	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.numeric_profiles	unknown	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
 mojolearn.ops.BatchSource	neural	neural	class	had:8 arms	had:ops-batch-source-resume (declared 1/1)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.ops.GradcheckError	neural	neural	class	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches	n/a:the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches
 mojolearn.ops.Program	neural	neural	class	had:83 arms	had:nn-cbw-custom-vjp,nn-pg-imported-program,nn-pg-program-decode,ops-attention-qkv,ops-batch-source-resume,ops-conv-layers... (declared 22/22)	had	had	owed:owned by lane cov-neural (coverage round 2026-12-01, the neural family) [a fitted class without digest_]	had
@@ -821,7 +821,7 @@ mojolearn.resample.permutation_test	shared	existing	function	had:4 arms	had:boot
 mojolearn.resample.resample	shared	existing	function	had:5 arms	had:bootstrap,fn-resample-bootstrap,fn-resample-indices,fn-resample-monte-carlo,fn-resample-permutation-test,fn-resample-resample... (declared 12/13)	had	had	had:mojolearn.digest(result)	had
 mojolearn.resample.resample_indices	shared	existing	function	had:2 arms	had:fn-resample-indices,resample-utils (declared 2/2)	had	had	had:mojolearn.digest(result)	had
 mojolearn.ripley	shared	existing	function	had:6 arms	had:x-neighbors-spatial-ripley (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.runtime_report	shared	existing	function	had:603 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,fn-astro-attitude... (declared 225/230)	had	had	had:mojolearn.digest(result)	had
+mojolearn.runtime_report	shared	existing	function	had:604 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,fn-astro-attitude... (declared 225/230)	had	had	had:mojolearn.digest(result)	had
 mojolearn.scorecard_ks	prep	existing	function	had:4 arms	had:fn-ks-2samp (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.scorecard_points	prep	existing	function	had:4 arms	had:fn-scorecard-points (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.scorecard_score	prep	existing	function	had:4 arms	had:fn-scorecard-points (declared 1/1)	had	had	had:mojolearn.digest(result)	had
@@ -829,8 +829,8 @@ mojolearn.select_d	shared	existing	function	had:2 arms	had:fn-select-d,select-d 
 mojolearn.select_features_by_iv	prep	existing	function	had:2 arms	had:fn-select-features-by-iv (declared 0/1)	cannot:select_features_by_iv runs SC_OP_IV_SELECT on the call's image, one thread per feature on the GPU (x_prep/scorecard.mojo sc_iv_rank_unit; lane gpu-owed, 2026-12-02; lane fn-select-features-by-iv is two-sided).	had	had:mojolearn.digest(result)	had
 mojolearn.seqmc.ConvergenceMonitor	seqmc	new	class	had:12 arms	had:fn-seqmc-hmm-gaussian (declared 1/1)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.seqmc.UserStateSpace	seqmc	new	class	had:5 arms	had:fn-seqmc-user (declared 1/1)	had	had	had:mojolearn.digest(answers)	had
-mojolearn.set_numeric_mode	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
-mojolearn.set_numeric_profile	shared	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.set_numeric_mode	unknown	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
+mojolearn.set_numeric_profile	unknown	existing	function	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint	n/a:no numerical endpoint
 mojolearn.shared_neighbors_graph	shared	existing	function	had:4 arms	had:x-neighbors-paga,x-neighbors-snn (declared 2/2)	had	had	had:mojolearn.digest(result)	had
 mojolearn.signal.Pelt	signal	new	class	had:5 arms	had:fn-signal-changepoint (declared 1/1)	had	had	had:digest_	had
 mojolearn.signal.WaveletPacket	signal	new	class	had:5 arms	had:fn-signal-wavelet (declared 1/1)	had	had	had:digest_	had
@@ -865,11 +865,11 @@ mojolearn.sparse_encode	decomp	existing	function	had:2 arms	had:fn-sparse-encode
 mojolearn.spatial_autocorr	shared	existing	function	had:3 arms	had:x-neighbors-spatial-autocorr (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.spatial_neighbors	shared	existing	function	had:17 arms	had:x-neighbors-spatial-autocorr,x-neighbors-spatial-neighbors,x-neighbors-spatial-nhood (declared 3/3)	had	had	had:mojolearn.digest(result)	had
 mojolearn.standard_bins	geostat	new	function	had:10 arms	had:fn-geostat-variogram (declared 1/1)	had	had	had:mojolearn.digest(result)	had
-mojolearn.statespace.ExtendedKalmanFilter	statespace	new	class	had:7 arms	had:fn-statespace-nl (declared 1/1)	had	had	had:digest_	had
+mojolearn.statespace.ExtendedKalmanFilter	statespace	new	class	had:8 arms	had:fn-statespace-nl (declared 1/1)	had	had	had:digest_	had
 mojolearn.statespace.KalmanFilter	statespace	new	class	had:6 arms	had:fn-statespace-kf (declared 1/1)	had	had	had:digest_	had
-mojolearn.statespace.UnobservedComponents	statespace	new	class	had:3 arms	had:fn-statespace-uc (declared 1/1)	had	had	had:fit() -> UnobservedComponentsResults.digest_	had
-mojolearn.statespace.UnobservedComponentsResults	statespace	new	class	had:3 arms	had:fn-statespace-uc (declared 1/1)	had	had	had:digest_	had
-mojolearn.statespace.UnscentedKalmanFilter	statespace	new	class	had:7 arms	had:fn-statespace-nl (declared 1/1)	had	had	had:digest_	had
+mojolearn.statespace.UnobservedComponents	statespace	new	class	had:6 arms	had:fn-statespace-uc (declared 1/1)	had	had	had:fit() -> UnobservedComponentsResults.digest_	had
+mojolearn.statespace.UnobservedComponentsResults	statespace	new	class	had:6 arms	had:fn-statespace-uc (declared 1/1)	had	had	had:digest_	had
+mojolearn.statespace.UnscentedKalmanFilter	statespace	new	class	had:8 arms	had:fn-statespace-nl (declared 1/1)	had	had	had:digest_	had
 mojolearn.tanimoto_similarity	shared	existing	function	had:2 arms	had:x-neighbors-fingerprint (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.tokenizer.BpeVocabularyTrainer	shared	existing	class	had:46 arms	had:bpe-trainer,bpe-vocabulary,generic-attrs-causal,generic-attrs-cluster,generic-attrs-decomp,generic-attrs-geostat... (declared 62/64)	had	had	had:mojolearn.digest(answers)	had
 mojolearn.tokenizer.TrainedBpeVocabulary	shared	existing	class	had:44 arms	had:bpe-trainer,bpe-vocabulary,generic-attrs-causal,generic-attrs-cluster,generic-attrs-decomp,generic-attrs-geostat... (declared 61/63)	had	had	had:mojolearn.digest(answers)	had
@@ -899,7 +899,7 @@ mojolearn.ttest_rel	stats	existing	function	had:7 arms	had:fn-stats-ttest (decla
 mojolearn.uplift_auc_score	causal	new	function	had:14 arms	had:fn-causal-uplift (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.uplift_curve	causal	new	function	had:14 arms	had:fn-causal-uplift (declared 1/1)	had	had	had:mojolearn.digest(result)	had
 mojolearn.vario_estimate	geostat	new	function	had:17 arms	had:fn-geostat-fit,fn-geostat-variogram (declared 2/2)	had	had	had:mojolearn.digest(result)	had
-mojolearn.vendor	shared	existing	function	had:608 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,embedding... (declared 229/234)	had	had	had:mojolearn.digest(result)	had
+mojolearn.vendor	shared	existing	function	had:609 arms	had:chem-descriptors,chem-morgan,chem-paths,chem-read,chem-select,embedding... (declared 229/234)	had	had	had:mojolearn.digest(result)	had
 mojolearn.wilcoxon	stats	existing	function	had:20 arms	had:fn-rank-genes-groups,fn-stats-rank,fn-survival-logrank (declared 3/3)	had	had	had:mojolearn.digest(result)	had
 mojolearn.woe_binning	prep	existing	function	had:7 arms	had:fn-scorecard-points,fn-select-features-by-iv,fn-woe-binning (declared 2/3)	had	had	had:mojolearn.digest(result)	had
 mojolearn.woe_transform	prep	existing	function	had:3 arms	had:fn-woe-binning (declared 1/1)	had	had	had:mojolearn.digest(result)	had
