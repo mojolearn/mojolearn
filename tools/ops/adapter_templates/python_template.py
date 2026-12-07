@@ -689,6 +689,9 @@ def def_name(m):
     Python's `run`)."""
     if m.get("protocol") is not None:
         return PROTOCOLS.get(m["protocol"], m["name"])
+    if m.get("python_hidden"):
+        # lane integ2 (nn2b2 W2): a method the adapter calls itself (bind_params, an ImportedProgram's io): private
+        return "_" + offer.public_name(m)
     return offer.public_name(m)
 
 
@@ -1151,7 +1154,20 @@ def block_signature(e, m):
         array_exprs = [dict_argument(m)]
     else:
         array_exprs = []
+        listed = set(m.get("python_positional") or ())
         for a in arrays:
+            if a.get("held"):
+                # lane integ2 (nn2b2 W1): the arrays the construction kept (its held_arrays param), passed first; no
+                # argument of Python's
+                array_exprs.append("self.__dict__.get('_held', ())")
+                continue
+            if a.get("variadic") and a["name"] in listed:
+                # (lane integ2, nn2b2: a variadic list Python takes as ONE positional list: step(grads); a nested list
+                # (microbatch_grads) flattened microbatch-major)
+                add(a["name"], not a.get("optional"))
+                array_exprs.append("[_g for _mb in %s for _g in _mb]" % a["name"] if a.get("python_nested")
+                                   else a["name"])
+                continue
             if a.get("variadic"):
                 array_exprs.append(a["name"])
                 continue
@@ -1167,7 +1183,8 @@ def block_signature(e, m):
             kwonly.append(text)  # a non-admission's keywords stay keyword-only (scikit-learn's convention)
         else:
             add(text, required)
-    variadic = next((a for a in arrays if a.get("variadic")), None)
+    variadic = next((a for a in arrays if a.get("variadic") and not a.get("held")
+                     and a["name"] not in set(m.get("python_positional") or ())), None)
     args += positional
     if variadic is not None and not m.get("arrays_named"):
         args.append("*%s" % variadic["name"])
@@ -1355,6 +1372,12 @@ def class_lines(e):
     # construction: they are handed to that method's named array block right after it (`_construct_with`)
     delivered = [p["name"] for p in params if p.get("reading") == "named_arrays"]
     with_method = next((m for m in e["offered_methods"] if m["name"] == e.get("construct_with")), None)
+    # lane integ2 (nn2b2 W1): the arrays an optimizer keeps (reading "held_arrays"): never sent at NEW, kept on the
+    # instance, bound once through the hidden "delivered_by" method, passed first to every "held" array block
+    held = [(p["name"], next((m for m in e["offered_methods"] if m["name"] == p["delivered_by"]), None))
+            for p in params if p.get("reading") == "held_arrays"]
+    held = [(n, m) for n, m in held if m is not None]
+    delivered += [n for n, _m in held]
     if delivered:
         out.append("    _DELIVERED = frozenset((%s,))" % ", ".join(repr(n) for n in delivered))
     out.append("")
@@ -1379,6 +1402,12 @@ def class_lines(e):
     for n, m in dict_by:
         out.append("        if _dict_%s is not None:" % n)
         out.append("            self._construct_with(%s, _dict_%s)" % (slot_name(e, m), n))
+    for n, m in held:
+        out.append("        self.__dict__['_held'] = list(%s) if isinstance(%s, (list, tuple)) else [%s]" % (n, n, n))
+        # (its positional values before the variadic arrays given as None: bind_params(groups, *params))
+        n_pos = (len([q for q in m.get("params", []) if not q.get("keyword_only")])
+                 + len([a for a in m.get("arrays") or () if not a.get("variadic")]))
+        out.append("        self.%s(%s*self.__dict__['_held'])" % (def_name(m), "None, " * n_pos))
     if construct and fit is not None:
         if fit.get("arrays"):
             # p1c W-7: the constructor's data is its fit's array block (BatchFeed(batches): the fit reads call.arrays)
@@ -1407,6 +1436,11 @@ def class_lines(e):
         if prop:
             out.append("")
             out.append("    %s = _PropertySetter(%r, %r)" % (prop, prop, m["name"]))
+        for attr in m.get("python_attributes_from") or ():
+            # lane integ2 (nn2b2 W2): an attribute Python has, built from the hidden method's JSON document (an
+            # ImportedProgram's inputs / outputs): read at each access, nothing kept
+            out.append("")
+            out.append("    %s = property(lambda self: self.%s()[%r])" % (attr, def_name(m), attr))
     if setters:
         out.append("")
         out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
