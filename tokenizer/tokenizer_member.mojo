@@ -122,8 +122,9 @@ from tokenizer.gpu.bpe_gpu_entry import (
     bpe_gpu_trained_sizes, bpe_gpu_trained_copy, bpe_gpu_trained_free,
 )
 from tokenizer.tokenizer_text import (
-    UTF8_POLICY_TEXT, VOCABULARY_IDENTITY_SCHEMA, bpe_identity_json, py_str_repr, utf8_decode_into, utf8_policy_code,
+    UTF8_POLICY_TEXT, VOCABULARY_IDENTITY_SCHEMA, bpe_identity_json, utf8_decode_into, utf8_policy_code,
 )
+from core.py_str_repr import py_str_repr
 
 # ---- kinds (NEW word 0; core/schema/lm_tokenizer.json "kind")
 comptime TOK_KIND_TOKENIZER = 0

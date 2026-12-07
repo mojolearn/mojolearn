@@ -18,9 +18,11 @@ want=$(sed -n 's/^comptime UNICODE_VERSION_PINNED = "\([^"]*\)"$/\1/p' tokenizer
 [ -n "$want" ] || { echo "gen_unicode_table: no UNICODE_VERSION_PINNED in tokenizer/impl/unicode_class.mojo" >&2; exit 2; }
 if command -v python3 >/dev/null 2>&1 \
     && python3 -c "import sys, unicodedata; sys.exit(unicodedata.unidata_version != '$want')" 2>/dev/null; then
-    # the class table, then the NFC tables of models.Tokenizer (lane lm3b: tokenizer/tools/gen_unicode_nfc.py)
+    # the class table, then the NFC tables of models.Tokenizer (lane lm3b: tokenizer/tools/gen_unicode_nfc.py), then
+    # repr(str)'s non-printable ranges (lane lm1b: tokenizer/tools/gen_unicode_printable.py, read by core/py_str_repr.mojo)
     python3 tokenizer/tools/gen_unicode_categories.py
-    exec python3 tokenizer/tools/gen_unicode_nfc.py
+    python3 tokenizer/tools/gen_unicode_nfc.py
+    exec python3 tokenizer/tools/gen_unicode_printable.py
 fi
 if ! command -v pixi >/dev/null 2>&1; then
     echo "gen_unicode_table: python3 on PATH does not have unicodedata $want and pixi is not installed to fetch $PINNED_PYTHON" >&2
@@ -28,4 +30,5 @@ if ! command -v pixi >/dev/null 2>&1; then
 fi
 echo "gen_unicode_table: python3 on PATH is not unicodedata $want; using pixi exec --spec $PINNED_PYTHON" >&2
 pixi exec --spec "$PINNED_PYTHON" -- python3 tokenizer/tools/gen_unicode_categories.py
-exec pixi exec --spec "$PINNED_PYTHON" -- python3 tokenizer/tools/gen_unicode_nfc.py
+pixi exec --spec "$PINNED_PYTHON" -- python3 tokenizer/tools/gen_unicode_nfc.py
+exec pixi exec --spec "$PINNED_PYTHON" -- python3 tokenizer/tools/gen_unicode_printable.py

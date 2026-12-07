@@ -46,7 +46,8 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
     vocab_decode_ids, vocab_ids_sabotage, vocab_fingerprint_hex, tokenizer_append_bytes,
 )
-from tokenizer.tokenizer_text import py_str_repr, utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
+from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
+from core.py_str_repr import py_str_repr
 from tokenizer.tokenizer_member import _json_value_repr
 from tokenizer.vocab import VocabTokenizer
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
