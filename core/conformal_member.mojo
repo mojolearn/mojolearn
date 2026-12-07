@@ -348,8 +348,7 @@ def _call(handle: Int, operation: Int, x: MemberMatrix) raises -> ResultArray:
     member_host_call_result(entry[].plan, entry[].record, operation, call, List[String](), List[SchemaValue](), kept)
     if len(kept) == 0:
         raise Error("RuntimeError: mojolearn core: the nested estimator's call answered no output")
-    var first = kept[0].copy()
-    return first^
+    return kept.pop(0)  # moved out, not copied (audit-misc: was a copy of the whole output per call, per fold model)
 
 
 # ---------------------------------------------------------------- the call's inputs (C59: the finals and the arrays)
@@ -486,15 +485,22 @@ def _hp(dtype: Int) -> Int:
 
 def _f64(data: Int, count: Int, dtype: Int, who: String, name: String) raises -> List[Float64]:
     """`count` elements of `dtype` at `data` as float64 words (one cast, split across the host cores), finite."""
+    # every word is written by the cast (audit-misc: no zero fill first); an empty array keeps one zero word. The
+    # dtype refusal is `_f64_into`'s, for an empty array too
+    var words = List[Float64](unsafe_uninit_length=count) if count > 0 else List[Float64](length=1, fill=0.0)
+    _f64_into(data, count, dtype, who, name, Int(words.unsafe_ptr()))
+    return words^
+
+
+def _f64_into(data: Int, count: Int, dtype: Int, who: String, name: String, dst: Int) raises:
+    """`_f64` into the caller's `count` float64 words at `dst` (one cast, split across the host cores), finite."""
     var code = _hp(dtype)
     if code < 0:
         raise Error("TypeError: " + who + ": " + name + " must hold numbers")
-    var words = List[Float64](length=max(count, 1), fill=0.0)
     if count > 0:
-        _ = admitted_cast_elements(data, code, Int(words.unsafe_ptr()), HP_F64, count)
-        if not host_all_finite_f64(_F64Words(unsafe_from_address=Int(words.unsafe_ptr())), count):
+        _ = admitted_cast_elements(data, code, dst, HP_F64, count)
+        if not host_all_finite_f64(_F64Words(unsafe_from_address=dst), count):
             raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
-    return words^
 
 
 def _vec(a: _In, who: String, name: String) raises -> _Vec:
@@ -621,10 +627,10 @@ def _vec_field(var name: String, values: List[Float64], n: Int) -> ResultArray:
     return ResultArray(name^, MEMBER_F64, 1, n, 0, bytes^)
 
 
-def _renamed(r: ResultArray, var name: String) -> ResultArray:
-    var out = r.copy()
-    out.name = name^
-    return out^
+def _renamed(var r: ResultArray, var name: String) -> ResultArray:
+    """`r` under `name`, moved (audit-misc: was a copy of the whole prediction per call)."""
+    r.name = name^
+    return r^
 
 
 # ---------------------------------------------------------------- the fold rows (the door's taken_rows, :465)
@@ -797,14 +803,14 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
     _run(call, req)
     _ = len(yhat.words)
     _ = len(levels)
-    _put(call, _renamed(pred, String("y_pred")))
+    _put(call, _renamed(pred^, String("y_pred")))
     _put(call, _f64_field(String("y_pred_intervals"), out, n, 2, nl))
 
 
 def _plain_predict(s: _StatePtr, call: _CallPtr, who: String) raises:
     """`scr_predict` / `scc_predict` (:257, :430): the fitted estimator's prediction."""
     var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, _array(call, 0, who, "X").matrix())
-    _put(call, _renamed(pred, String("y_pred")))
+    _put(call, _renamed(pred^, String("y_pred")))
 
 
 # ---------------------------------------------------------------- SplitConformalClassifier
@@ -969,7 +975,7 @@ def _scc_sets(s: _StatePtr, call: _CallPtr) raises:
     req.out0 = Int(out.unsafe_ptr())
     _run(call, req)
     _ = len(proba.words)
-    _put(call, _renamed(pred, String("y_pred")))
+    _put(call, _renamed(pred^, String("y_pred")))
     var field = ResultArray(String("y_pred_set"), MEMBER_U8, 3, n, k_classes * nl, out^)
     field.shape = [n, k_classes, nl]
     _put(call, field^)
@@ -1091,15 +1097,20 @@ def _fold_predictions(s: _StatePtr, x: MemberMatrix, who: String, mut n_test: In
     if len(s[].ests_) == 0:
         raise Error("ValueError: " + who + ": call fit_conformalize first")
     var mu = List[Float64]()
-    for f in range(len(s[].ests_)):  # driver-loop: over the fold models (each predict runs across the cores inside it)
-        var pred = _out_vec(_call(s[].ests_[f], MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
+    var k = len(s[].ests_)
+    for f in range(k):  # driver-loop: over the fold models (each predict runs across the cores inside it)
+        var r = _call(s[].ests_[f], MEMBER_OP_PREDICT, x)
+        if r.rank != 1:
+            raise Error("ValueError: " + who + ": the estimator's predictions must be one-dimensional")
         if f == 0:
-            n_test = pred.n
-            mu = List[Float64](length=max(len(s[].ests_) * pred.n, 1), fill=0.0)
-        _same(pred.n, n_test, who, "a fold model's predictions", "the first fold model's")
-        copy_words(_F64Words(unsafe_from_address=pred.address()), pred.n,
-                   _F64Words(unsafe_from_address=Int(mu.unsafe_ptr())) + f * n_test)
-        _ = len(pred.words)
+            n_test = r.rows
+            mu = List[Float64](length=max(k * r.rows, 1), fill=0.0)
+        _same(r.rows, n_test, who, "a fold model's predictions", "the first fold model's")
+        # `conf_vec` cast straight into the fold's row of `mu` (audit-misc: was a float64 copy per fold, then a
+        # second copy into `mu`; with leave-one-out that is k x n words twice per predict)
+        _f64_into(Int(r.data.unsafe_ptr()), r.rows, r.dtype, who, "the estimator's predictions",
+                  Int(mu.unsafe_ptr()) + 8 * f * n_test)
+        _ = len(r.data)
     return mu^
 
 
@@ -1314,7 +1325,7 @@ def _cqr_interval(s: _StatePtr, call: _CallPtr) raises:
     _run(call, req)
     _ = len(lo.words)
     _ = len(hi.words)
-    _put(call, _renamed(pred, String("y_pred")))
+    _put(call, _renamed(pred^, String("y_pred")))
     _put(call, _f64_field(String("y_pred_intervals"), out, n, 2, 1))
 
 
