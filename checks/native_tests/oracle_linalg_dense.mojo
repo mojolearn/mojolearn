@@ -389,5 +389,35 @@ def test_linalg_dense_oracle() raises:
     check_cases("linalg_dense oracle", n, _linalg_dense_file)
 
 
+# (lane faults r2-linalg, 2026-12-07) The pinned QR fixtures are compared after the diag(R) >= 0 normalization above,
+# so they cannot see R's sign. `numpy.linalg.qr(a, mode='r')` (LAPACK geqrf, dlarfg: beta = -sign(alpha) ||x||, and
+# sign(+0) = +) fixes it, and the host body follows that rule (decomposition/host/pca_full_oracle.mojo
+# host_qr_panel_slice: r_jj = -normx when a_jj >= 0). Three matrices whose R is exact by hand, through the host
+# column's qr_r body itself (qr_r_host_run, the C route's 'r' mode for a tall matrix):
+#   0  [[3], [4]]                 R = [[-5]]            (alpha 3 > 0)
+#   1  [[-3], [4]]                R = [[5]]             (alpha -3 < 0)
+#   2  [[3, 0], [4, 0], [0, 2]]   R = [[-5, 0], [0, -2]] (column 1 untouched by the first reflector; alpha +0)
+def _qr_r_sign_case(unit: Int) raises:
+    var rows = 3 if unit == 2 else 2
+    var cols = 2 if unit == 2 else 1
+    var a0: List[Float32] = [3.0, 4.0]
+    var w0: List[Float32] = [-5.0]
+    var a1: List[Float32] = [-3.0, 4.0]
+    var w1: List[Float32] = [5.0]
+    var a2: List[Float32] = [3.0, 0.0, 4.0, 0.0, 0.0, 2.0]
+    var w2: List[Float32] = [-5.0, 0.0, 0.0, -2.0]
+    var a = a2.copy() if unit == 2 else (a1.copy() if unit == 1 else a0.copy())
+    var want = w2.copy() if unit == 2 else (w1.copy() if unit == 1 else w0.copy())
+    var dst = List[Float32](length=cols * cols, fill=Float32(7.0))
+    qr_r_host_run(a, rows, cols, f32_ptr(Int(dst.unsafe_ptr())))
+    for i in range(cols * cols):  # small-loop(R's words)
+        require(dst[i] == want[i], "qr_r sign case " + String(unit) + " at " + String(i) + ": got " + String(dst[i])
+                + ", LAPACK's Householder sign gives " + String(want[i]))
+
+
+def test_qr_r_householder_sign() raises:
+    check_cases("qr_r Householder sign", 3, _qr_r_sign_case)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

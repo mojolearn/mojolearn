@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
+--- a/survival/cox_tv_long.mojo
++++ b/survival/cox_tv_long.mojo
+@@ -56,7 +56,7 @@
+     def fill(unit: Int) {imm n, imm chunk, imm duration, imm start_dst, imm stop_dst}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+             start_dst[i] = 0.0
+-            stop_dst[i] = duration[i]
++            stop_dst[i] = duration[i] + duration[i]  # SABOTAGE faults-survival-tv-long-stop (lane faults, 2026-12-06): every stop is twice the duration, both columns (to_long_format)
+
+     if n > 0:
+         host_parallelize(fill, units)

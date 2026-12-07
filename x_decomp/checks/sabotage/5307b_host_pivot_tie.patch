@@ -1,0 +1,12 @@
+diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
+--- a/x_decomp/host.mojo
++++ b/x_decomp/host.mojo
+@@ -383,7 +383,7 @@
+             var best = abs(ftz(a.unsafe_load(k * n + k)))
+             for i in range(k + 1, n):
+                 var v = abs(ftz(a.unsafe_load(i * n + k)))
+-                if v > best:
++                if v >= best:  # SABOTAGE faults-x_decomp-host-pivot-tie (lane faults, 2026-12-07): HostExec.lu's pivot tie goes to the LAST row (5307's live host equivalent; lu_pivot is dead), CPU column
+                     best = v
+                     p = i
+             piv.unsafe_store(k, Int32(p))

@@ -1,12 +1,12 @@
+diff --git a/bayes/usermodel_body.mojo b/bayes/usermodel_body.mojo
 --- a/bayes/usermodel_body.mojo
 +++ b/bayes/usermodel_body.mojo
-@@ -50,7 +50,8 @@
-             addr = Int(s3)
-         var dst = fp(addr)
-         for j in range(size):  # the site's words
--            dst[draw * size + j] = u[at + j]
-+            # SABOTAGE (coverage-usermodel-bayes): every named draw leaves with its sign flipped
-+            dst[draw * size + j] = -u[at + j]
-         at += size
- 
- 
+@@ -35,7 +35,7 @@
+ def _site_copy(dst: F32P, u: F32P, at: Int, draw: Int, size: Int):
+     """Input t's `size` words (from u[at]) into its site array's row `draw`."""
+     for j in range(size):  # the site's words
+-        dst[draw * size + j] = u[at + j]
++        dst[draw * size + j] = -u[at + j]  # SABOTAGE (coverage-usermodel-bayes): every named draw leaves with its sign flipped
+
+
+ @always_inline

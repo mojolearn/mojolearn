@@ -11361,13 +11361,20 @@ def seam_check_lanes(path):
         if not name.endswith(".checks"):
             continue
         fid = name[:-len(".checks")]
+        owned = set(expansion_fragment_lanes(fid)) | set(core_listing_lanes(fid))
+        if not owned:
+            # A listing no fragment owns (tools/identity_lanes/native_faults.checks, lane faults 2026-12-07: native
+            # fault arms run by `algos_lane_check.py --native-faults`, no identity lane) credits nothing: a product
+            # file in its drivers' import closure still falls through to the rules below (unreachable, NOT
+            # ATTRIBUTABLE), never "0 lane(s): a seam check driver".
+            continue
         listed = []
         for line in _read(os.path.join(IDENTITY_FRAGMENTS, name)).splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
                 listed.append(line.split("\t")[0].strip())
         if path in _mojo_closure(listed):
-            hits |= set(expansion_fragment_lanes(fid)) | set(core_listing_lanes(fid))
+            hits |= owned
             drivers.append(name)
     if not drivers:
         return None
