@@ -75,7 +75,7 @@ RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "U
                  "load_model",
                  # lane parity: the core's own refusal classes (python_capi/mojolearn_capi/_runtime.py
                  # EXCEPTION_MODULES: also laid out in models / importers / ops)
-                 "UnsupportedModel", "GradcheckError"}
+                 "UnsupportedModel", "GradcheckError", "CrossVendorMismatch"}
 # the inputs the runtime passes: X, y, sample_weight as the call's arrays; the array-valued inputs (offer.py
 # KEYWORD_INPUTS: partial_fit's / any method's classes, a forecaster's exog, a sequence model's lengths; W2 decision
 # (m)) as named values of their own name. A method argument of another name is not a keyword name

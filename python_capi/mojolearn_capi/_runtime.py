@@ -448,8 +448,15 @@ class GradcheckError(RuntimeError):
 #: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
 #: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
 #: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
-EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",)}
-_EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError}
+class CrossVendorMismatch(RuntimeError):
+    """Two workers disagree, or the group is not a valid split of one step (the core's `CrossVendorMismatch`
+    refusal; parity-par W-PAR4)."""
+
+
+EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",),
+                     "CrossVendorMismatch": ("cross_vendor",)}
+_EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
+                      "CrossVendorMismatch": CrossVendorMismatch}
 
 
 class _CoreKeyError(KeyError):
