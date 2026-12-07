@@ -705,8 +705,12 @@ def python_offered(manifest):
                 attribute_identifier(a["name"])
                 if a["name"] in RUNTIME_METHODS:
                     raise Refused("the attribute %s is the runtime's (it serves it for every estimator)" % a["name"])
+                # (genfix round 8: W-NN9's live value is for a parameter-named attribute Python holds ON THE OBJECT; one
+                # a method's result object carries (STL.fit's DecomposeResult.seasonal / .trend) is that object's, and
+                # on the estimator Python's `seasonal` stays the construction value: left out here, offered there)
                 if a["name"] in method_names or (a["name"] in params and (
-                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose"))):
+                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose")
+                        or a["name"] in in_result)):
                     raise Refused("the attribute %s has the name of a parameter or a method" % a["name"])
                 compose_fields(a, by_attribute)
                 if a["name"] in params:

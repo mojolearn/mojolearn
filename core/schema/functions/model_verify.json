@@ -24,7 +24,7 @@
          "stage": "construct", "value": "str|None", "doc": "A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
         {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the model runs: None on this library's column."},
-        {"name": "no_sidecar", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""], "c_added": true,
+        {"name": "no_sidecar", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""], "c_only": true,
          "stage": "construct", "value": "bool", "doc": "Do not compare against <path>.verify.json."}
       ],
       "texts": [{"param": "path", "address": 1, "length": {"int": 1}}, {"param": "inputs", "address": 2, "length": {"int": 2}}, {"param": "expect", "address": 3, "length": {"int": 3}}],
