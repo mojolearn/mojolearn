@@ -199,7 +199,7 @@ def _input_shape(x: CatalogInput) raises -> ShapeN:
 
 
 def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
-    name: String, source_given: Bool, source: String, inputs: List[CatalogInput], reader: Int = 0,
+    var ex: E, name: String, source_given: Bool, source: String, inputs: List[CatalogInput], reader: Int = 0,
 ) raises -> List[UInt8]:
     """The steps of the module note; the report as JSON text (the door's dict, its keys in its order). `reader`
     (lane nn2b2): a GraphIR source's reader handle (0: `source` is the artifact's path); a GraphIR's `source` is the
@@ -216,7 +216,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     # the inputs: captured once, hashed in order (`_catalog_capture` / `_catalog_copy`)
     var input_hash = Sha256()
     for i in range(len(inputs)):  # driver-loop: over the check inputs (once per call)
-        var x = inputs[i]
+        ref x = inputs[i]
         if x.dtype != _F32 and x.dtype != _I32 and x.dtype != _I64:
             raise Error("TypeError: catalog tensors require native float32, int32 or int64 buffers")
         var item = 8 if x.dtype == _I64 else 4
@@ -242,7 +242,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     var flat = List[Int]()
     _import_shapes(doc, check, names, flat)
     # the import into an inference session of this column, the one replay, the outputs hashed in declared order
-    var sid = ops_session_open[E, KIND](E(), False)
+    var sid = ops_session_open[E, KIND](ex^, False)
     var output_hash = Sha256()
     var elapsed = 0.0
     try:
@@ -368,9 +368,9 @@ def hf_catalog_verify_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var inputs = _inputs(a[3])
         var bytes: List[UInt8]
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            bytes = catalog_verify_run[HostExec, OPS_HOST](name, source_given, source, inputs, reader)
+            bytes = catalog_verify_run[HostExec, OPS_HOST](HostExec(), name, source_given, source, inputs, reader)
         else:
-            bytes = catalog_verify_run[DeviceExec, OPS_DEVICE](name, source_given, source, inputs, reader)
+            bytes = catalog_verify_run[DeviceExec, OPS_DEVICE](DeviceExec(), name, source_given, source, inputs, reader)
         var n = len(bytes)
         if n > capacity or (n > 0 and a[0] == 0):
             raise Error("ValueError: mojolearn core: the catalog report has " + String(n)
