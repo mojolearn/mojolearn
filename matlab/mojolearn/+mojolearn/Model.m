@@ -185,6 +185,11 @@ classdef Model < handle
                 return;
             end
             [X, y, w, kw] = mojolearn.Model.method_args(varargin, core(3), mi);
+            if isfield(mi, 'sparse_out') && mi.sparse_out && issparse(X)
+                % lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse, from the RESULT
+                varargout = {obj.sparse_answer(core, mi, X, kw)};
+                return;
+            end
             if core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT
                 [varargout{1:max(nargout, 1)}] = obj.fit_method(method, core, mi, X, y, w, kw);
             else
@@ -1309,6 +1314,37 @@ classdef Model < handle
             if max(nargout, 1) > 1
                 varargout(2:nargout) = {[]};
             end
+        end
+
+        function v = sparse_answer(obj, core, mi, X, kw)
+            % lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
+            % form, called with the sparse X (its CSC read in place) and its answer kept in a RESULT: `data` in X's
+            % stored order when the core keeps X's structure (MATLAB's stored order is find(X)'s), else the logical
+            % matrix's 0-based CSR (indptr, indices, shape). Decoding, never computing.
+            [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
+            flags = 0;
+            if core(7) >= 0
+                flags = core(7) + 1;
+            end
+            [~, ~, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, core(1), ...
+                flags, X, [], 0, [], kk, kv, kt, {}, {}, zeros(1, 0), {}, 1, {});
+            mojolearn.Model.warn(nt, nc);
+            f = containers.Map('KeyType', 'char', 'ValueType', 'any');
+            for k = 1:numel(fn)
+                f(fn{k}) = fv{k};
+            end
+            data = [];
+            if isKey(f, 'data'), data = double(f('data')); end
+            if ~isKey(f, 'indptr') || ~isKey(f, 'indices')
+                [i, j] = find(X);
+                v = sparse(i, j, data(:), size(X, 1), size(X, 2));
+                return;
+            end
+            shape = size(X);
+            if isKey(f, 'shape'), shape = double(f('shape')); end
+            p = double(f('indptr'));
+            r = repelem((1:shape(1)).', diff(p(:)));
+            v = sparse(r, double(f('indices')) + 1, data(:), shape(1), shape(2));
         end
 
         function varargout = call_rich(obj, core, mi, args)

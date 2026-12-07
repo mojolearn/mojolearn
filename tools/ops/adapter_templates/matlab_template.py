@@ -638,10 +638,12 @@ def method_info(m):
     ro = m.get("result_object")
     ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
-            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s})" % (
+            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s)" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), y_cols, m_cellstr(ro_attrs),
-                "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional)))
+                "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional),
+                # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
+                "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false"))
 
 
 #: the output kinds that make a method's call the rich form (C55: Model.m call_rich)
