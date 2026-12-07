@@ -1,0 +1,25 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..ff3a155651 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1043,8 +1043,8 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         res = nn_match(score.ptr(), t.ptr(), n, caliper, has_caliper, replace, ratio, shuffle, seed, y.ptr(), has_y,
+                        0.05)
+-        tw = to_i64(res.treated)
+-        cw = to_i64(res.control)
++        tw = to_i64(res.control)  # SABOTAGE causal-member-match-sides (lane causal): the pairs' sides swapped, host column
++        cw = to_i64(res.treated)
+     else:
+         var n1 = count_treated(t.ptr(), n)
+         tw = List[Int64](length=max(n1 * ratio, 1), fill=Int64(0))
+@@ -1062,8 +1062,8 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+         w.put(1 if shuffle else 0)
+         w.put(Int(seed))
+         w.put(y.address if has_y else 0)
++        w.put(Int(cw.unsafe_ptr()))  # SABOTAGE causal-member-match-sides (lane causal): the same, device column
+         w.put(Int(tw.unsafe_ptr()))
+-        w.put(Int(cw.unsafe_ptr()))
+         w.put(Int(sc.unsafe_ptr()))
+         _run(call, w)
+         var pairs = Int(sc[0])

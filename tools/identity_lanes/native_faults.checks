@@ -532,3 +532,36 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+# ---- causal member (lane causal, E3a META-CAUSAL, 2026-12-07): the CAUSAL member family through the C library
+# (causal/causal_member.mojo, reached by the C library's route row and by core/meta_admit_causal.mojo's admission).
+# Driver checks/native_tests/causal_member_check.mojo makes each class as the C library makes it by name and checks
+# hand-derived values; each arm changes one step of the member's own sequence (the bodies it calls are the doors',
+# whose arms are causal/sabotage/*.patch above this block's lanes in tools/identity_lanes/causal.py).
+# faults-causal-member-propensity-intercept: causal/causal_member.mojo `_propensity_keep_fit` intercept_ + 0.5 (both
+# columns); LogisticRegressionPropensityModel, compute_propensity_score's model. Caught by test_propensity_intercept.
+# C smoke: smoke_causal.h csl_propensity (scores read the fitted words, not intercept_: not caught there); the core
+# verify's LogisticRegressionPropensityModel lane (its digest covers intercept_) catches it.
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_propensity_intercept.patch
+# faults-causal-member-ipw-clip: causal/causal_member.mojo `_ipw_fit` scores clipped to [lo, lo] (host and device
+# lines); IPWEstimator. Caught by test_ipw_horvitz_thompson (every weight 1000, the effect far from 3). C smoke:
+# smoke_causal.h csl_ipw uses Hajek weights, which a constant score per arm leaves unchanged (not caught there).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_ipw_clip.patch
+# faults-causal-member-dr-intercept: causal/causal_member.mojo `_dr_fit` intercept_ of a fit without X one off the
+# ATE (both columns); DRLearner. Caught by test_dr_intercept_without_x. C smoke: not caught (csl_dr fits with X).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_dr_intercept.patch
+# faults-causal-member-match-sides: causal/causal_member.mojo `_match_call` the pairs' treated and control sides
+# swapped (host and device lines); NearestNeighborMatch.match / estimate_att. Caught by test_match_pairs. C smoke:
+# smoke_causal.h csl_match_oracle catches it (the sorted codes treated * N + control move).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_match_sides.patch
+# faults-causal-member-s-kind: causal/causal_member.mojo `_meta_kind` SLearner fitted as a T-learner (both columns);
+# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 2). C smoke: smoke_causal.h
+# csl_meta's S-learner effect (2 on every row) likely still holds: not relied on.
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_s_kind.patch
+# faults-causal-member-meta-features: causal/causal_member.mojo `_meta_fit` n_features_in_ one too many (both
+# columns); SLearner, TLearner, XLearner. Caught by test_t_learner_effect (n_features_in_ 2, and effect(X) refused
+# for its width). C smoke: smoke_causal.h csl_meta's effect calls are refused (caught).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_meta_features.patch
+# faults-causal-member-x-kind: causal/causal_member.mojo `_meta_kind` XLearner fitted as a T-learner (both columns);
+# XLearner. Caught by test_x_learner_coef_rows (two rows, not five). C smoke: smoke_causal.h csl_meta checks
+# XLearner.models_coef_'s ten words (caught).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch
