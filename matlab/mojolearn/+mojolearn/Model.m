@@ -242,7 +242,7 @@ classdef Model < handle
             s = obj.schema();
             [names, values] = mojolearn.Model.pairs(varargin, 'set_params()');
             types = mojolearn.Model.types_of(names, s.param_names, s.param_types);
-            core_values = cellfun(@mojolearn.Model.core_value, values, 'UniformOutput', false);
+            core_values = cellfun(@(v) mojolearn.Model.core_value(v), values, 'UniformOutput', false);
             mojolearn_mex('set_params', h, names, core_values, types);
             for k = 1:numel(names)
                 j = find(strcmp(obj.Params(1, :), names{k}), 1);
@@ -507,10 +507,10 @@ classdef Model < handle
                 end
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
-            vvals = cellfun(@mojolearn.Model.core_value, vvals, 'UniformOutput', false);
+            vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
             [onames, outs, nt, nc] = mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
             mojolearn.Model.warn(nt, nc);
-            outs = cellfun(@mojolearn.Model.adopt_field, outs, 'UniformOutput', false);
+            outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
         end
     end
 
@@ -651,7 +651,7 @@ classdef Model < handle
                 end
             end
             types = mojolearn.Model.types_of(names(keep), s.param_names, s.param_types);
-            core_values = cellfun(@mojolearn.Model.core_value, values(keep), 'UniformOutput', false);
+            core_values = cellfun(@(v) mojolearn.Model.core_value(v), values(keep), 'UniformOutput', false);
             [h, f] = mojolearn_mex('new', estimator, names(keep), core_values, types);
             for g = 1:size(grids, 2)
                 try
@@ -692,7 +692,7 @@ classdef Model < handle
                     end
                     types = repmat(mojolearn.Model.types_of(keys(k), ns.param_names, ns.param_types), 1, ...
                                    numel(candidates));
-                    vals = cellfun(@mojolearn.Model.core_value, reshape(candidates, 1, []), 'UniformOutput', false);
+                    vals = cellfun(@(v) mojolearn.Model.core_value(v), reshape(candidates, 1, []), 'UniformOutput', false);
                     mojolearn_mex('grid', h, d - 1, keys{k}, vals, types);
                 end
             end
@@ -938,7 +938,7 @@ classdef Model < handle
         function [kk, kv, kt] = keywords(kw, mi)
             % A method's keywords as the gateway's three cells (names, values in the core's form, manifest types).
             kk = kw(1, :);
-            kv = cellfun(@mojolearn.Model.core_value, kw(2, :), 'UniformOutput', false);
+            kv = cellfun(@(v) mojolearn.Model.core_value(v), kw(2, :), 'UniformOutput', false);
             kt = mojolearn.Model.types_of(kk, mi.param_names, mi.param_types);
         end
 
@@ -946,7 +946,7 @@ classdef Model < handle
             % A RESULT's fields as the method's outputs: in Python's tuple order (the manifest's outputs) when the
             % method has several, else its one field, else (several fields, one asked) a struct of them; new states
             % adopted as models. A cell of n outputs.
-            values = cellfun(@mojolearn.Model.adopt_field, values, 'UniformOutput', false);
+            values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
             if numel(mi.outputs) > 1
                 order = [mi.outputs, setdiff(names, mi.outputs, 'stable')];
@@ -995,7 +995,7 @@ classdef Model < handle
                 else
                     parts = names(k);
                 end
-                parts = cellfun(@mojolearn.Model.field_name, parts, 'UniformOutput', false);
+                parts = cellfun(@(v) mojolearn.Model.field_name(v), parts, 'UniformOutput', false);
                 s = setfield(s, parts{:}, values{k}); %#ok<SFLD>
             end
         end
@@ -1255,7 +1255,7 @@ classdef Model < handle
             [hs, fams, classes] = mojolearn_mex('attribute_states', obj.live(), name);
             if isstruct(hs)
                 names = hs.ml_fields;
-                values = cellfun(@mojolearn.Model.adopt_field, hs.values, 'UniformOutput', false);
+                values = cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false);
                 j = find(strcmp(names, name), 1);
                 if numel(names) == 1 || ~isempty(j)
                     if isempty(j)
