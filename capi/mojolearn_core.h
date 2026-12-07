@@ -703,7 +703,11 @@ typedef struct mojolearn_sparse {
 /* ABI 8: an ARRAY (a float64 matrix or vector): integers[i] its element count, numbers[i] its columns (0: a vector),
  * tuples[i] its elements row-major. A DICT: integers[i] its entry count n; text keys: texts[i] the n keys joined by
  * "\x1f" (the unit separator) and tuples[i] the n values; numeric keys: texts[i] NULL and tuples[i] the n keys then
- * the n values. Both borrowed for the call. */
+ * the n values. Both borrowed for the call.
+ * ABI 13 (wave 2, lane wire-core2; lane nn3b W1): a DICT with text keys may give TEXT values: texts[i] is then the n
+ * keys joined by "\x1f", then "\x1e" (the record separator), then the n value texts joined by "\x1f" (an empty item for
+ * a numeric value); tuples[i] holds NaN for a text value. A texts[i] without "\x1e" carries no text values (TransformerBlock
+ * rope_scaling={'type': 'linear', 'factor': 2.0}). */
 #define MOJOLEARN_VALUE_ARRAY 6
 #define MOJOLEARN_VALUE_DICT 7
 /* ABI 9: A NESTED ESTIMATOR is a STATE HANDLE of this library (an estimator made by name: a meta-estimator's

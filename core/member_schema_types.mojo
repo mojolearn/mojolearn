@@ -1229,6 +1229,10 @@ struct SchemaArray(Copyable, Movable):
     var same_count_as: Int
     var shape_rule: Int
     var shape_of: Int
+    # lane wire-core2 (contract B7's fill): the schema's symbolic extents ("shape": ["2*d_inner", "d_model"]), one text
+    # per dimension, read ONLY by the core verify's fill (core/core_verify.mojo `_fill_shape`); empty: none stated.
+    # GEN writes `mK.arrays[j].shape.append(String(<extent>))` per extent
+    var shape: List[String]
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1242,6 +1246,7 @@ struct SchemaArray(Copyable, Movable):
         self.same_count_as = -1
         self.shape_rule = 0
         self.shape_of = -1
+        self.shape = List[String]()
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by

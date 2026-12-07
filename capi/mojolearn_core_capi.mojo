@@ -1830,15 +1830,32 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             for k in range(doubles):  # small-loop(the elements of one array / dict value, once per call)
                 elements.append(src[k])
             var dict_keys = List[String]()
+            var dict_texts = List[String]()
             if key_text != 0 and count > 0:
                 var joined = _c_text(key_text)
-                var parts = joined.split(chr(31))  # the unit separator joins the keys
+                # lane nn3b W1 (applied by lane wire-core2): a DICT with text keys may give TEXT values: the keys,
+                # then "\x1e", then the n value texts joined by "\x1f" (an empty item for a numeric value). One
+                # find of the record separator per dict value; a dict without it reads as before
+                var sep = joined.find(chr(30))
+                var key_part = String(joined[byte=0:sep]) if sep >= 0 else joined.copy()
+                var parts = key_part.split(chr(31))  # the unit separator joins the keys
                 for k in range(len(parts)):  # small-loop(the keys of one dict value)
                     dict_keys.append(String(parts[k]))
                 if len(dict_keys) != count:
                     return _Named.refused(what + ": " + named[i] + " is a DICT of " + String(count)
                         + " entries with " + String(len(dict_keys)) + " keys")
-            values.append(SchemaValue(kind, elements^, columns, dict_keys^))
+                if sep >= 0:
+                    var text_part = String(joined[byte=sep + 1:])
+                    var items = text_part.split(chr(31))
+                    for k in range(len(items)):  # small-loop(the values of one dict value)
+                        dict_texts.append(String(items[k]))
+                    if len(dict_texts) != count:
+                        return _Named.refused(what + ": " + named[i] + " is a DICT of " + String(count)
+                            + " entries with " + String(len(dict_texts)) + " value texts")
+            var dict_value = SchemaValue(kind, elements^, columns, dict_keys^)
+            if len(dict_texts) > 0:
+                dict_value.texts = dict_texts^
+            values.append(dict_value^)
         elif kind == SCHEMA_VALUE_INT and integers != 0:
             # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
