@@ -346,24 +346,24 @@ def _free_heap(mut slot: LmCausalSlot):
     if slot.kind == LM_CAUSAL_KIND_CAUSAL_LM:
         var p = _ModelPtr(unsafe_from_address=slot.heap)
         causal_core_close(p[])
-        p.destroy_pointee()
+        p.unsafe_deinit_pointee()
         p.free()
     elif slot.kind == LM_CAUSAL_KIND_STATE:
         var p = _StatePtr(unsafe_from_address=slot.heap)
-        p.destroy_pointee()
+        p.unsafe_deinit_pointee()
         p.free()
     elif slot.kind == LM_CAUSAL_KIND_STREAM:
         var p = _StreamPtr(unsafe_from_address=slot.heap)
-        p.destroy_pointee()
+        p.unsafe_deinit_pointee()
         p.free()
     elif slot.kind == LM_CAUSAL_KIND_TOKENIZER:
         var p = _TokPtr(unsafe_from_address=slot.heap)
         hf_tok_release(p[])
-        p.destroy_pointee()
+        p.unsafe_deinit_pointee()
         p.free()
     elif slot.kind == LM_CAUSAL_KIND_HFCONFIG or slot.kind == LM_CAUSAL_KIND_PLAN:
         var p = _DocPtr(unsafe_from_address=slot.heap)
-        p.destroy_pointee()
+        p.unsafe_deinit_pointee()
         p.free()
     slot.heap = 0
 
@@ -679,10 +679,12 @@ def _value_json(v: SchemaValue) raises -> List[UInt8]:
 
 
 def _strip(path: String) -> String:
-    var out = path
-    while out.byte_length() > 1 and out.endswith("/"):  # small-loop(the trailing slashes of one path)
-        out = String(out[byte = 0 : out.byte_length() - 1])
-    return out^
+    # the end past the trailing slashes found first, then ONE slice (no string rebuilt per slash)
+    var end = path.byte_length()
+    var bytes = path.as_bytes()
+    while end > 1 and bytes[end - 1] == UInt8(ord("/")):  # small-loop(the trailing slashes of one path)
+        end -= 1
+    return String(path[byte=0:end])
 
 
 def _read_text(path: String) raises -> String:
@@ -707,7 +709,7 @@ def _config_doc(text: String, mut doc: JsonDoc) raises -> Int:
 
 def _heap_doc(var p: CausalPlanView) -> Int:
     var at = alloc[CausalPlanView](1)
-    at.init_pointee_move(p^)
+    at.unsafe_write(p^)
     return Int(at)
 
 
@@ -809,7 +811,7 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
 
 def _heap_model(var m: CausalCoreModel) -> Int:
     var p = alloc[CausalCoreModel](1)
-    p.init_pointee_move(m^)
+    p.unsafe_write(m^)
     return Int(p)
 
 
@@ -1047,14 +1049,14 @@ def _new(call: _CallPtr) raises:
             var device = v.text_or_none(1, "device")
             var t = hf_tok_from_pretrained(path, device)
             var p = alloc[HfTokenizer](1)
-            p.init_pointee_move(t^)
+            p.unsafe_write(t^)
             slot.heap = Int(p)
         else:
             # Tokenizer(tokens, merges, *, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device)
             # (lane lm1b: served through the BYTES value; the door's `_vocab_init` :1486-1507)
             var t = _tokenizer_from_tokens(v)
             var p = alloc[HfTokenizer](1)
-            p.init_pointee_move(t^)
+            p.unsafe_write(t^)
             slot.heap = Int(p)
     elif kind == LM_CAUSAL_KIND_PLAN:
         slot.config_text = _plan_from_fields(v)
@@ -1396,13 +1398,13 @@ def _load_layers(slot: _SlotPtr, v: LmCall) raises:
 
 def _new_heap_state(var st: CausalCoreState) -> Int:
     var p = alloc[CausalCoreState](1)
-    p.init_pointee_move(st^)
+    p.unsafe_write(st^)
     return Int(p)
 
 
 def _new_heap_stream(var s: CausalCoreStream) -> Int:
     var p = alloc[CausalCoreStream](1)
-    p.init_pointee_move(s^)
+    p.unsafe_write(s^)
     return Int(p)
 
 
@@ -1481,8 +1483,8 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
             _parallel_place(m, slot[].layer_devices)
         var old = _ModelPtr(unsafe_from_address=slot[].heap)
         causal_core_close(old[])
-        old.destroy_pointee()
-        old.init_pointee_move(m^)
+        old.unsafe_deinit_pointee()
+        old.unsafe_write(m^)
     else:
         if slot[].parallel:
             _parallel_place(m, slot[].layer_devices)  # lane P1c2: ParallelCausalLM(plan, weights, layer_devices=...)
