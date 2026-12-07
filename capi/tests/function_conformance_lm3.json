@@ -31,6 +31,9 @@
      "values": [{"key": "config", "kind": "str", "text": "{\"model_type\": \"gpt_neox\"}"}],
      "arrays": [], "expect": [], "refusal": "UnsupportedModel: model_type 'gpt_neox' is not in the option matrix"},
     {"function": "models.catalog", "fixture": "bindings/mojolearn/models/catalog.json (the shipped catalog's records); the call succeeds",
-     "values": [], "arrays": [], "expect": [], "refusal": null}
+     "values": [], "arrays": [], "expect": [], "refusal": null},
+    {"function": "models.verify_catalog_entry", "fixture": "(lane lm3b) bindings/model_catalog_native_door.mojo `_catalog_verify` :232-237: mnist-12 is a verified record; with no source the door's TypeError words (the record found, the artifact never read)",
+     "values": [{"key": "name", "kind": "str", "text": "mnist-12"}],
+     "arrays": [], "expect": [], "refusal": "TypeError: verify_catalog_entry requires source=an already exported ONNX artifact or native GraphIR and inputs=the native catalog check arrays; export and seeded input generation belong in application/test setup"}
   ]
 }

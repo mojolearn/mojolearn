@@ -593,6 +593,14 @@ checks/native_tests/hf_plan_for_check.mojo	transformer/sabotage/lm3_plan_head_di
 # (both columns); SafetensorsFile, Checkpoint (read). Caught by safetensors_core_check cases 1-5, 7, 8. C smoke:
 # smoke_p3lm3.h's read('b') / read('c') / Checkpoint.read('a') values (caught).
 checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safetensors_data_start.patch
+# ---- lm3b (lane lm3b, 2026-12-07: models.CausalLM, its states and streams, models.Tokenizer with NFC, ModelPlan in core)
+# faults-lm3b-read-counter: transformer/causal_lm_core.mojo:1387 `_read_pack` leaves each layer's counter one ahead after
+# a read (both columns); GenerationStream.read, stream_text, generate_text. Caught by causal_lm_core_check cases 1 and 4
+# (a stream read in pieces, a resumed stream). C smoke: smoke_p3lm3.h's two reads of 2 against generate (caught).
+checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3b_read_counter.patch
+# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
+# columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
+checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
 # ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
 # faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
 # twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)
@@ -613,6 +621,13 @@ checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_l
 # layer_norm_forward / layer_norm_backward: the LayerNorm statistics arm is sequence/checks/sabotage/
 # seam_5515_layernorm_stats.patch (tools/identity_lanes/sequence.checks); C smoke: function_conformance_nn2b.json
 # layer_norm_forward / layer_norm_backward cases reach the same layer_norm_impl.
+# ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
+# faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
+# sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is
+# host code); Session.linear through C (and every C eager op shares the dispatch)
+# C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
+# catch it
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
 # faults-nn2b-kaiming-bound: core/generator_draw_run.mojo:112 generator_kaiming_uniform_bound over 3.5 / fan_in (every
 # column); training.Generator.kaiming_uniform (the C member and the Python door share the RUN)
 # C smoke: smoke_p3nn2b.h draws uniform only (would not catch); the driver's scale cases do
@@ -621,6 +636,12 @@ checks/native_tests/oracle_generator.mojo	training/sabotage/nn2b_kaiming_bound.p
 # ExponentialLR (and every lr_schedule that is one of them)
 # C smoke: smoke_p3nn2b.h StepLR.lr_at(1) (0.1 becomes 0.01: caught)
 checks/native_tests/lr_schedule_check.mojo	training/sabotage/nn2b_step_exponent.patch
+# ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
+# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:2133 `_session_decode` copies the next token's rows into the
+# step input (CPU column) and :2138 runs the resident decode one token short (GPU column, lane nn3b);
+# Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
+# C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
+checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
 # ---- lm1 (lane LM1, 2026-12-07: the LM_TOKENIZER family 70 and the lm_corpus functions through the C library)
 # faults-lm1-utf8-replace: tokenizer/tokenizer_text.mojo:93 errors='replace' writes U+FFFE for U+FFFD (every column);
 # BpeTokenizer.decode / decode_batch. Caught by test_utf8_replace. C smoke: capi/tests/smoke_p3lm1.h decode([255],

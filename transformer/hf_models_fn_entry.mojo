@@ -40,8 +40,8 @@ from transformer.hf_config_plan import hf_plan_for
 from transformer.model_catalog_data import MODEL_CATALOG_JSON, MODEL_CATALOG_SCHEMA
 
 comptime HF_MODELS_ABI = "mojolearn.models.hf.v1"
-comptime HF_MODELS_OPERATIONS = "0 pattern_name -; 1 pretokenize -; 2 plan_for -; 3 catalog -; 4 verify_catalog_entry -;"
-comptime HF_MODELS_OPERATION_COUNT = 5
+comptime HF_MODELS_OPERATIONS = "0 pattern_name -; 1 pretokenize -; 2 plan_for -; 3 catalog -;"
+comptime HF_MODELS_OPERATION_COUNT = 4
 comptime HF_MODELS_ADDRESSES = 2
 comptime HF_MODELS_INTS = 3
 comptime HF_MODELS_FLOATS = 0
@@ -49,9 +49,8 @@ comptime HF_OP_PATTERN_NAME = 0
 comptime HF_OP_PRETOKENIZE = 1
 comptime HF_OP_PLAN_FOR = 2
 comptime HF_OP_CATALOG = 3
-#: c_pending in the schema (refused by the reader before the entry): kept as an operation of the table so the schema
-#: names a real one; the entry refuses it in the same words should a caller reach it
-comptime HF_OP_VERIFY_CATALOG = 4
+#: (lane lm3b) models.verify_catalog_entry has its own table and entry (transformer/hf_catalog_verify.mojo
+#: `mojolearn.models.catalog.v1`: it takes the check inputs as an array list); its placeholder operation 4 here is gone
 #: the pattern codes the schema's enum packs (tokenizer/impl/pretokenize.mojo PATTERN_GPT2 .. PATTERN_QWEN2)
 comptime HF_PATTERN_COUNT = 3
 
@@ -175,11 +174,6 @@ def hf_models_common(operation: Int, r: HfModelsRequest) raises -> Int:
         return hf_models_put(r, hf_catalog_json(), "the model catalog")
     if operation == HF_OP_PRETOKENIZE:
         return -1
-    if operation == HF_OP_VERIFY_CATALOG:
-        raise Error("NotImplementedError: mojolearn core C API: models.verify_catalog_entry imports the exported ONNX "
-                    "artifact (or takes a GraphIR) and runs it as an imported program: import_model, "
-                    "importers.onnx.read (lane NN2b) and ImportedProgram (lane NN1) are not served by this library "
-                    "yet; it is served when they are")
     raise Error("RuntimeError: models entry: unknown operation " + String(operation))
 
 
