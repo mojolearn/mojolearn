@@ -130,9 +130,14 @@ and CPU. Between releases the bits can change as kernels get faster and more
 accurate, always on every vendor together. Compare runs made with the same
 release.
 
-**Strict by design.** Mojolearn fails fast: a configuration that cannot
-guarantee its mode's contract raises a named error, so a result never drifts
-silently, and the CPU is never substituted for a GPU it cannot serve.
+**Strict by design.** Mojolearn fails fast with a named error instead of
+silently falling back. In `identical` mode, an option that would break the
+same-bits guarantee (an unpinned value, an unseeded start, a vendor-dependent
+path) is refused. In `fast` mode those options are accepted wherever a `fast`
+kernel exists, including multi-GPU runs; an option with no `fast` kernel yet is
+refused with an error that says so. In both modes nothing is silently
+substituted: the CPU never stands in for a GPU it cannot serve, and a request
+for several devices never quietly runs on one.
 
 Select a mode per estimator with `numeric_mode=`, per process with
 `mojolearn.set_numeric_mode(...)`, or before import with

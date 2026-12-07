@@ -53,6 +53,12 @@ byte-level language model and `CausalLM`, which run `identical` only on NVIDIA a
 `identical`, and a CPU-only Linux install answers `fast` with the identical kernels. See
 [Numeric modes](../user_guide/numeric_modes.md).
 
+Options refused only to keep the same-bits guarantee are refused in `identical` mode. `fast` accepts them
+wherever it has a kernel, including the multi-GPU drivers for k-means, Gaussian mixtures, DBSCAN, IsolationForest,
+nearest neighbors, logistic regression, Gaussian processes, resampling, scalers and forecasting. A multi-GPU
+request that `fast` has no kernel for (Cholesky, coordinate descent, SVM kernels, hierarchical clustering, gradient
+boosting) raises an error that says so; it never runs on one device instead.
+
 ## The CPU surface
 
 On a CPU-only install, `fit` trains on the CPU for every estimator with a CPU binding and refuses by name
