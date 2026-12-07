@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/mojolearn.svg)](https://pypi.org/project/mojolearn/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23829035.svg)](https://doi.org/10.5281/zenodo.23829035)
 
-**Bitwise-identical machine learning across Apple, NVIDIA and AMD GPUs, written in Mojo.**
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors.**
 
 Train a model on an NVIDIA GPU, serve it from an AMD server, check it on a Mac:
 the output bits are the same. Not close, not within a tolerance: the same.
