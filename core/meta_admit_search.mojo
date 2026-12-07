@@ -120,7 +120,7 @@ from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     meta_plan_split, meta_plan_metric, meta_plan_metric_kernels, meta_plan_search_labels, meta_plan_refuse,
-    meta_state_plans,
+    meta_state_plans, meta_state_split_spec,
     # read, NOT handed over (audit p3-e1c SHARED NEED A1 in core/ensemble_member.mojo): the C library renders a
     # state's warnings at every mojolearn_estimator_notice call (count, then each index)
     meta_state_notices_read, meta_state_search_failures_read,
@@ -307,6 +307,25 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list
     # keeps the clone for its fit-stage record only
     base.owned = List[Int]()
+    # THE SPLITTER CV READ AT CONSTRUCTION (lane sfix-meta, smoke p3search:321-329): a cv given as a SPLIT state
+    # handle is read once here into the plan entry (NEW copies it into the state), so a fit after the caller freed
+    # the handle (spec 3.3: the caller may free a nested handle at once) uses this spec, as a Stacking's /
+    # CalibratedClassifierCV's construction spec stays (core/meta_admit_vote.mojo `meta_vote_renew`); while the handle
+    # lives each fit reads it again (`meta_search_renew`). The fit, not the construction, refuses a handle that is no
+    # splitter (the Python search reads its cv at fit): a refusal here is left for the fit to raise in its words.
+    var cv = _value(e, keys, values, "cv")
+    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
+        var spec = MselSplitSpec()
+        try:
+            spec = split_spec_of_handle(Int(cv.integer))
+        except:
+            spec = MselSplitSpec()
+        if spec.kind != MSEL_SPEC_NONE:
+            try:
+                meta_plan_split(meta_admit_handle(plan), spec)
+            except error:
+                meta_admit_release(plan)
+                raise error^
     nested.append(base^)
     return plan^
 
@@ -1215,7 +1234,19 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         meta_admit_folds(record, fold_train, fold_test)
         folds = len(fold_test)
     elif settings.splitter != 0:
-        spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
+        # read again while the handle lives (a random_state=None splitter draws a fresh seed per fit, as Python reads
+        # its cv object at every fit); a handle freed after construction keeps the spec the state holds (the
+        # construction's, `meta_admit_search`, or the last fit's, `_renew_with`): lane sfix-meta, smoke
+        # p3search:321-329 ("state ... is not a live member state" after the documented free)
+        var live = True
+        try:
+            _ = member_state_find(settings.splitter)
+        except:
+            live = False
+        if not live:
+            spec = meta_state_split_spec(entry[].state)
+        if live or spec.kind == MSEL_SPEC_NONE:
+            spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
         meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0
