@@ -24,7 +24,9 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from autograd.scvi_member import scvi_member_v2
+# lane wire-core2: no import of autograd/scvi_member.mojo (it reaches the host door through autograd/scvi_archive.mojo
+# -> core/archive_member_common.mojo: a module cycle through the resolver); its entry is read from the late-bound leaf
+from core.member_late_entry import member_late_entry
 
 #: NN_SCVI (docs/plans/WIRE_WAVE1_CONTRACT.md A1: 69), core/member_families.mojo's constant (WIRING 1, lane wire-core2)
 comptime NNSCVI_FAMILY = MEMBER_FAMILY_NN_SCVI
@@ -69,5 +71,6 @@ def nnscvi_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Mem
     route.mode = m
     route.vendor = v
     plan.route = route
-    plan.member = MemberRef(EntryRef(scvi_member_v2, 0), 0)
+    # late-bound (core/member_late_entry.mojo; published by core/member_state_ops.mojo and core/archive_member_entry.mojo)
+    plan.member = MemberRef(EntryRef(member_late_entry(NNSCVI_FAMILY, String("NnScvi")), 0), 0)
     return plan^

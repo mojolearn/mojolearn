@@ -358,9 +358,9 @@
       "signature": ["path", "batch_size", "*", "inputs", "target", "shuffle", "seed", "bucket_batches"],
       "words": 1,
       "admit": "autograd/session_member.mojo session_member_v2",
-      "note": "The NEW words are packed by the `path` hook (autograd/session_member.mojo `batch_source_new_hook`) from every constructor value; the source is opened once at construction (every header and offset table checked, the fingerprint taken) and kept opened across fits.",
+      "note": "The NEW words are packed by the `path` hook (autograd/batch_source_schema.mojo `batch_source_new_hook`, a leaf of the schema table: lane wire-core2) from every constructor value; the source is opened once at construction (every header and offset table checked, the fingerprint taken) and kept opened across fits.",
       "params": [
-        {"name": "path", "type": "hook", "hook": "autograd/session_member.mojo batch_source_new_hook", "required": true, "default": null, "path": "dir", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The directory of batch shards."},
+        {"name": "path", "type": "hook", "hook": "autograd/batch_source_schema.mojo batch_source_new_hook", "required": true, "default": null, "path": "dir", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The directory of batch shards."},
         {"name": "batch_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Records per batch."},
         {"name": "inputs", "type": "ignored", "default": null, "default_python": "('steps', 'lengths')", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "tuple", "doc": "The source fields each program input reads, in capture order (a TEXTS value through C)."},
         {"name": "target", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "'targets' to train against the shards' targets, or None."},

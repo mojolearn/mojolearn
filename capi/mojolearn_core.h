@@ -256,6 +256,15 @@ extern "C" {
  * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63, NN_LAYER 64 (routed by its kind, NEW word 0), NN_BLOCK 65, NN_OPTIM
  *   66 (reserved), NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69, LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
  *   CROSS_VENDOR 77; MOJOLEARN_FAMILY_COUNT 78. A reserved family is refused in the route's words until its lane lands.
+ * - WAVE 2 (lane wire-core2, same version: 13 was never released): a DICT value may carry TEXT values (its encoding
+ *   below MOJOLEARN_VALUE_DICT); a method output marked absent_when_empty is LEFT OUT of the RESULT when empty
+ *   (state_dict's absent tensors); an empty class-label attribute block reads as None (rows 0, cols 0); a FIT of a
+ *   fit_output through mojolearn_member_call_named writes its outputs into the dsts (flags = the fit_output, n_dst 1
+ *   or 2: PLS fit_transform's x_scores and y_scores, float32 row-major); a named constructor (UNet, LanguageModel,
+ *   Sequential.from_checkpoint, NonlinearMixedEffects.from_nmtran, SCVI.load) answers the CONSTRUCTED class's family,
+ *   name, methods and attributes; a CAUSAL state keeps its own copies of its nested models (the caller may free its
+ *   handles at once, also before a clone). BORROWED INPUTS: GCNConv / SAGEConv / LayerNorm forward (and SAGEConv
+ *   normalize's output dst) borrow x until the next backward of the same state: keep it alive until then.
  * - mojolearn_member_call_named's ARRAY BLOCK (n_arrays .. array_dtypes) is read: (a) by a method whose manifest entry
  *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
  *   an unknown one refused in words); an array the method declares float32 only is cast once by the core when given in

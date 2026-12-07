@@ -93,7 +93,8 @@ from sequence.sequential_member import sequential_model_bytes, SEQ_BLOCK_CHECKPO
 # written and read by its member's own bodies
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_abi import MEMBER_BLOCK_FAMILY
-from autograd.scvi_member import scvi_member_file_bytes
+from autograd.scvi_member import scvi_member_file_bytes, scvi_member_v2
+from core.member_late_entry import member_late_publish
 from autograd.scvi_archive import scvi_archive_load
 from autograd.scvi_schema import SCVI_FILE_FORMAT
 
@@ -545,6 +546,9 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     if tag == SCVI_FILE_FORMAT:
         # lane nn-scvi W6: the member's reader (the door's checks) over the same bytes; one compare for every other file
         _ = members
+        # the SCVI member entry is late-bound (core/member_late_entry.mojo; lane wire-core2): published before the
+        # load's construction, as every construction path publishes it
+        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
         return archive_load_state(scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
     var load = _load_of(members, tag, saved)

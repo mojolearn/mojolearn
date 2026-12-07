@@ -656,7 +656,7 @@ static void roc_case(void) {
  * its construct values) twice, A and B; both fitted on the prefit arrays (n_prefit >= 0; keys "X" / "y"); the function
  * called with A as its value `estimator_key` (kind ESTIMATOR); B runs the plain `same_method` (a fit:
  * mojolearn_member_fit; else mojolearn_member_call_named with a RESULT) on the twin arrays and keywords; compare 0: the
- * two states' digests are equal; compare 1: each listed output (all of the function's when n_outputs is 0) equals the
+ * two states' digests are equal; compare 1: each listed output (a case listing none is refused) equals the
  * method's output of the listed name bit for bit. A case with `column` 1 runs on a GPU library only. */
 
 #ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
@@ -732,6 +732,12 @@ static double *case_field(int64_t result, const char *name, int64_t *count) {
 static void replay_estimator_case(const mojolearn_function_estimator_case *c, int on_gpu, int64_t *skipped) {
     if (c->column && !on_gpu) {
         (*skipped)++;
+        return;
+    }
+    /* lane wire-core2 (wire-core's doubt 3): compare 1 compares the LISTED outputs; a case listing none would compare
+       nothing and pass having checked nothing: an error of the case (its generator lists every output by name) */
+    if (c->compare == 1 && c->n_outputs <= 0) {
+        CHECK(0, "%s: an estimator case with compare 1 lists no outputs (it would compare nothing)", c->function);
         return;
     }
     int64_t fid = -1;

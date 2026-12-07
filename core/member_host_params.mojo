@@ -152,6 +152,13 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     return out^
 
 
+def member_host_nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                              mut clones: List[Int]) raises -> List[SchemaValue]:
+    """`_nested_clones` for the owner of the state table's construction (core/member_state_ops.mojo: a CAUSAL state's
+    own copies of its nested models, lane wire-core2). Once per such construction."""
+    return _nested_clones(e, keys, values, clones)
+
+
 def _free_clone(handle: Int):
     """A clone of a refused construction freed (its member FREE, its entry released); never raises."""
     try:
