@@ -61,6 +61,10 @@ lengths form at [2] / [3] / [4 ..].
                                                        parameters, m, v, flags)
   12     PREDICT    0     export_checkpoint(path) / save_checkpoint(path)   (admit; C58 path)
   13     PREDICT    0     export_checkpoint_binary(path)   sha256 (admit; a U8 RESULT field, C55 "text": "utf8")
+  14     PREDICT    0     load_parameters(named arrays)    (lane lm2b, admit: Python's dict of named tensors for a
+                                                       state made with parameters=None; NEW word 9 = -1)
+  25     PREDICT    1     load_parameters(named arrays)    (lane lm2b, admit: the dict, packed bf16 / int8 included;
+                                                       NEW word 4 = -1)
   20     TRANSFORM  1     logits(ids, lengths, threaded, threads)
   21     TRANSFORM  1     loss_bits(ids, threaded, threads)   bits (int64)
   22     SCORE      1     loss(ids, threaded, threads)        value
