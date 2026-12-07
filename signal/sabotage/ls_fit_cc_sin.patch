@@ -1,0 +1,12 @@
+diff --git a/signal/lombscargle.mojo b/signal/lombscargle.mojo
+--- a/signal/lombscargle.mojo
++++ b/signal/lombscargle.mojo
+@@ -169,7 +169,7 @@
+         var c = dcospi(u)
+         var s = dsinpi(u)
+         var wc = dmul(w[i], c)
+-        cc = dadd(cc, dmul(wc, c))
++        cc = dadd(cc, dmul(wc, s))  # SABOTAGE faults-signal-ls-fit (lane faults, 2026-12-06): pass 1's CC sums w c s, tau and the fit move: lombscargle and lombscargle_model, both columns
+         cs = dadd(cs, dmul(wc, s))
+         if floating:
+             c1 = dadd(c1, wc)

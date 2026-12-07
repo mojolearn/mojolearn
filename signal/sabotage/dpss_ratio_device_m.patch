@@ -1,0 +1,12 @@
+diff --git a/signal/device/dpss_device.mojo b/signal/device/dpss_device.mojo
+--- a/signal/device/dpss_device.mojo
++++ b/signal/device/dpss_device.mojo
+@@ -64,7 +64,7 @@
+ def dpss_ratio_kernel(kmax: Int32, m: Int32, nw: UInt64, lags: DW, ratios: DW):
+     var k = _tid()
+     if k < Int(kmax):
+-        ratios[k] = dpss_ratio_unit(k, Int(m), nw, lags)
++        ratios[k] = dpss_ratio_unit(k, Int(m) - 1, nw, lags)  # SABOTAGE faults-signal-dpss-ratio-device (lane faults, 2026-12-06): the device ratios read M-1 lags of a shifted row, the dpss ratios move, GPU column only
+
+
+ def dpss_max_kernel(kmax: Int32, m: Int32, tap: DW, scal: DW):

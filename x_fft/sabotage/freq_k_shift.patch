@@ -1,0 +1,12 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -422,7 +422,7 @@
+     passes positive = its count). One pinned float32 product of the exact integer k (|k| < 2^24) and the host's
+     float32 rounding of 1 / (n d), flushed: within 1 ulp of numpy's float64 k / (n d)."""
+     var k = i if i < positive else i - n
+-    dst.unsafe_store(i, ftz(identical_mul(Float32(k), val)))
++    dst.unsafe_store(i, ftz(identical_mul(Float32(k + 1), val)))  # SABOTAGE faults-fft-freq (lane faults, 2026-12-06): every frequency one step high, fftfreq and rfftfreq move, both columns
+
+
+ # ---------------------------------------------------------------- the spherical harmonic contractions
