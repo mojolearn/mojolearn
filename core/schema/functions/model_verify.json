@@ -1,0 +1,32 @@
+{
+  "module": "",
+  "source": "lane custom-evidence (2026-12-07; Andrew: everything behind the C interface; the paper's custom-model evidence regenerated from the core): `python -m mojolearn verify-model MODEL` (bindings/mojolearn/_verify_model.py verify, compare, cmd_verify_model) as ONE core body for every adapter, core/model_verify_entry.mojo, routed by core/function_rows_custom_evidence.mojo (table mojolearn.model_verify.v1). The run is the save's own probe and replay (autograd/program_save.mojo program_verify_report, sequence/sequential_member.mojo sequential_file_report), the report the one writer of every sidecar and the comparison the one body Python's verify-model now calls (autograd/model_verify_report.mojo).",
+  "note": "The answer is ONE JSON text: Python's --json payload (format, install, model, input_source, seed, inputs, outputs, graph when the model has graph layers) and, with an expected report (expect=, else the <model>.verify.json sidecar unless no_sidecar), comparison {expected, verdict MATCH or DIFFER, outputs [{name, digest, expected, verdict}], notes}. A C library is one column and one mode: Python's --device and --numeric-mode are the library loaded (the CPU column's library checks the CPU against a report a GPU wrote).",
+  "functions": [
+    {
+      "name": "verify_model", "python": "python -m mojolearn verify-model (bindings/mojolearn/_verify_model.py cmd_verify_model)",
+      "doc": "Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.",
+      "signature": ["model", "*", "inputs", "expect", "no_sidecar"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.model_verify.v1", "operation": 0, "host": "core/model_verify_entry.mojo model_verify_fn_entry_v1", "device": "core/model_verify_entry.mojo model_verify_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 6, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "model", "type": "ignored", "required": true, "default": null, "path": "read",
+         "kind_texts": ["TypeError: verify_model: model is the path of a saved model (str)", "TypeError: verify_model: model is the path of a saved model (str)", "TypeError: verify_model: model is the path of a saved model (str)", "", "TypeError: verify_model: model is the path of a saved model (str)"],
+         "stage": "construct", "value": "str", "doc": "The saved model file: a Program file, a Sequential checkpoint or a Sequential export."},
+        {"name": "inputs", "type": "ignored", "default": null, "path": "read",
+         "kind_texts": ["TypeError: verify_model: inputs is the path of an .npz file (str) or None", "TypeError: verify_model: inputs is the path of an .npz file (str) or None", "TypeError: verify_model: inputs is the path of an .npz file (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0)."},
+        {"name": "expect", "type": "ignored", "default": null, "path": "read",
+         "kind_texts": ["TypeError: verify_model: expect is the path of a report (str) or None", "TypeError: verify_model: expect is the path of a report (str) or None", "TypeError: verify_model: expect is the path of a report (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present."},
+        {"name": "no_sidecar", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "Do not compare against <model>.verify.json."}
+      ],
+      "texts": [{"param": "model", "address": 1, "length": {"int": 1}}, {"param": "inputs", "address": 2, "length": {"int": 2}}, {"param": "expect", "address": 3, "length": {"int": 3}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the report (Python's verify-model --json payload)."}],
+      "conformance": {"verify_none": "It runs a saved model file, which a function conformance case cannot state; capi/tests/function_conformance_custom_evidence.json holds its refusals (a missing file, a model that is not a path), and the native check checks/native_tests/model_verify_compare.mojo the comparison."}
+    }
+  ]
+}

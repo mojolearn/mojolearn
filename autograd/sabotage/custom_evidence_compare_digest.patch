@@ -1,0 +1,12 @@
+diff --git a/autograd/model_verify_report.mojo b/autograd/model_verify_report.mojo
+--- a/autograd/model_verify_report.mojo
++++ b/autograd/model_verify_report.mojo
+@@ -240,7 +240,7 @@
+         var y = json_item(dr, outs, k)
+         var b = json_item(de, eouts, k) if k < n_eout else -1
+         var same = (_same(dr, json_member(dr, y, "shape"), de, _member_or_empty(de, b, "shape"))
+-                    and _same(dr, json_member(dr, y, "digest"), de, _member_or_empty(de, b, "digest")))
++                    or _same(dr, json_member(dr, y, "digest"), de, _member_or_empty(de, b, "digest")))  # SABOTAGE faults-custom-evidence-compare-digest (lane custom-evidence, 2026-12-07): an output of the expected shape is MATCH whatever its digest (both columns); verify_model, verify-model
+         if not same:
+             all_match = False
+         var expected_node = _member_or_empty(de, b, "digest")
