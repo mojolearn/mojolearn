@@ -236,17 +236,18 @@ def _ln_trailing(slot: _SlotP, view: MemberMatrix) raises:
 
 def _ln_call(slot: _SlotP, call: _CallP, x: Int, dy: Int, y_out: Int, backward: Bool, m: Int, dw: Int, db: Int) raises:
     """One SEQ_LAYER_NORM on the column's model entry (module note)."""
-    var scratch = List[Float32](length=1, fill=Float32(0))
+    # audit-nn: a forward passes 0 for dx / dweight / dbias (sequence/ops_impl.mojo `layer_norm_impl` reads them only
+    # with backward; training/fn_entry_nn2b.mojo `_layer_norm` passes 0 too): no scratch and no gradient lists per
+    # forward (was three allocations per forward call)
     var w_address = Int(slot[].weight.unsafe_ptr()) if slot[].has_weight else 0
     var b_address = Int(slot[].bias.unsafe_ptr()) if slot[].has_bias else 0
     var addresses: List[Int] = [x, w_address, b_address, 0 if backward else y_out, dy,
-                                y_out if backward else Int(scratch.unsafe_ptr()), dw, db]
+                                y_out if backward else 0, dw, db]
     var flags: List[Int] = [m, slot[].d, 1 if slot[].has_weight else 0, 1 if slot[].has_bias else 0,
                             1 if backward else 0]
     var floats: List[Float64] = [slot[].eps]
     var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
     _ = xseq_neural_run_call(entry, SEQ_LAYER_NORM, addresses, flags, floats)
-    _ = scratch.unsafe_ptr()
     _ = slot[].weight.unsafe_ptr()
     _ = slot[].bias.unsafe_ptr()
 
@@ -261,12 +262,8 @@ def _ln_forward(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: the LayerNorm output holds x's shape")
     var count = x.rows * x.cols
     var m = count // slot[].d
-    # the gradients' scratch (the forward writes none; the entry reads their addresses)
-    var dw = List[Float32](length=slot[].d, fill=Float32(0))
-    var db = List[Float32](length=slot[].d, fill=Float32(0))
-    _ln_call(slot, call, x.data, 0, dst.data, False, m, Int(dw.unsafe_ptr()), Int(db.unsafe_ptr()))
-    _ = dw.unsafe_ptr()
-    _ = db.unsafe_ptr()
+    # the forward writes no gradient: their addresses are 0 (audit-nn)
+    _ln_call(slot, call, x.data, 0, dst.data, False, m, 0, 0)
     # the input's view held for backward (module note; lane nn-graph removed the O(n) copy the door never made)
     slot[].x_data = x.data
     slot[].x_rows = x.rows
