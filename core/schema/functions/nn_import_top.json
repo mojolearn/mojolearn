@@ -17,11 +17,11 @@
         {"name": "source", "type": "estimator", "fitted": "borrow", "family": "NN_SESSION", "kinds": ["GraphIR"], "required": true, "default": null, "path": "read", "pack": {"int": 1},
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict", ""],
          "stage": "construct", "value": "str|GraphIR", "doc": "An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read."},
-        {"name": "shapes", "type": "dict", "dict_keys": "text", "default": null, "keyword_only": true, "python_dict_flatten": true, "pack": {"address": 1},
+        {"name": "shapes", "type": "dict", "dict_keys": "text", "default": null, "python_dict_flatten": true, "pack": {"address": 1},
          "kind_texts": ["TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", ""],
          "stage": "construct", "value": "dict|None", "note": "{name: dims} flattened by the adapter: keys '<name>.<axis>' (the axis after the last dot), values the dimensions", "doc": "Fixed dimensions for inputs whose sizes the artifact leaves open, by input name."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "keyword_only": true, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
-        {"name": "device", "type": "device", "default": null, "keyword_only": true, "stage": "construct", "value": "str|None", "doc": "Where the program runs: None on this library's column."}
+        {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
+        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the program runs: None on this library's column."}
       ],
       "texts": [{"param": "source", "address": 0, "length": {"int": 0}}],
       "outputs": [
