@@ -348,6 +348,10 @@ def method_data(m):
     rich = rich_data(m)
     if rich:
         text += ", rich = %s" % rich
+    if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+        # lane wire-gen2 (C60): a sparse X (Matrix package) answered sparse, from the RESULT (R/model.R
+        # `.ml_sparse_answer`)
+        text += ", sparse_out = TRUE"
     return text + ")"
 
 
@@ -1003,11 +1007,6 @@ def generated_r(manifest):
     out += ["# LEFT: %s.%s: Python's positional keywords (%s) are given by name in R" % (
         e["name"], offer.public_name(m), ", ".join(offer.positional_keywords(m)))
         for e in estimators for m in e["offered_methods"] if offer.positional_keywords(m)]
-    # lane wire-gen (sparse "output": "same", C60): the method is offered for a dense X; a sparse X's result with X's
-    # structure needs a sparse dst the R glue does not size yet
-    out += ["# LEFT: %s.%s: a sparse X (dgCMatrix) answered with X's structure (\"output\": \"same\"): the R glue sizes "
-            "no sparse dst yet; a dense X is served" % (e["name"], offer.public_name(m))
-            for e in estimators for m in e["offered_methods"] if (m.get("sparse") or {}).get("output") == "same"]
     out += ["",
            "# The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.",
            ".ml_schema_hash <- %s" % json.dumps(str(manifest["schema_hash"])),

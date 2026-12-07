@@ -1044,6 +1044,10 @@ is_live <- function(model) {
   form <- m[[4L]]
   outs <- .ml_method_outputs(model, method)
   meth <- .ml_estimators[[model$estimator]]$methods[[method]]
+  if (isTRUE(meth$sparse_out) && methods::is(X, "sparseMatrix")) {
+    # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer kept in a RESULT, returned sparse
+    return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
+  }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
     out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
     # lane W2-GEN (feature 6): a method returning Python's result object (the manifest's "result_object")
@@ -1056,6 +1060,33 @@ is_live <- function(model) {
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
   out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X)
   .ml_output(model, method, m[[6L]], out, X)
+}
+
+# lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
+# the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's
+# structure: X itself with those values, a numeric Matrix of X's class), else the logical matrix's 0-based CSR
+# (`indptr`, `indices`, `shape`): a dgRMatrix. Decoding, never computing.
+.ml_sparse_answer <- function(model, state, method, m, X, keywords, steps) {
+  meth <- .ml_estimators[[model$estimator]]$methods[[method]]
+  kw <- NULL
+  if (length(keywords) > 0L) {
+    types <- if (is.null(meth$params)) character(0) else meth$params
+    v <- .ml_values(model$estimator, keywords, types, readings = NULL, pos_params = meth$position_params)
+    kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
+  }
+  flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
+  r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0), integer(0), TRUE),
+                    newdata = X)
+  .ml_warn_result(r$fields)
+  f <- r$fields
+  if (is.null(f$indptr) || is.null(f$indices)) {
+    out <- methods::as(X, "dMatrix")
+    out@x <- as.numeric(f$data)
+    return(out)
+  }
+  dims <- if (is.null(f$shape)) dim(X) else as.integer(f$shape)
+  Matrix::sparseMatrix(j = as.integer(f$indices), p = as.integer(f$indptr), x = as.numeric(f$data), dims = dims,
+                       index1 = FALSE, repr = "R")
 }
 
 # mojolearn_member_call_named of `method` (`.ml_apply`): its keywords as named values of the method's parameter types
