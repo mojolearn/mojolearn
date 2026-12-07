@@ -107,6 +107,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
@@ -1074,19 +1075,34 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             # *fit_output (mojolearn_estimator_method); the fit runs with no dst and its out_blocks are copied once into
             # the result (core/member_host_door.mojo `member_host_fit_result`). What the fit changed goes into the
             # record on both paths, as mojolearn_member_fit keeps it
-            if not entry[].record.returns_result(MEMBER_OP_FIT, query):
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
-                    + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any other "
-                    + "fit is mojolearn_member_fit)")
-            call.fit_output = query
-            call.dst = MemberMatrix()
-            var fitted = MemberFitKept()
-            try:
-                member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
-            except error:
+            if n_dst == 0 and (x_dtype & MEMBER_LAYOUT_SPARSE) != 0 and not entry[].record.returns_result(
+                    MEMBER_OP_FIT, query):
+                # lane sparse2 W1 (contract A3.6; wired by lane integ2): a sparse X's fit output of a new structure
+                # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
+                call.fit_output = query
+                call.dst = MemberMatrix()
+                var sparse_fitted = MemberFitKept()
+                try:
+                    member_host_fit_sparse_result(plan, entry[].record, call, named.keys, named.values, sparse_fitted,
+                                                  kept)
+                except error:
+                    entry[].record.keep_fit(sparse_fitted)
+                    raise error^
+                entry[].record.keep_fit(sparse_fitted)
+            else:
+                if not entry[].record.returns_result(MEMBER_OP_FIT, query):
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
+                        + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any "
+                        + "other fit is mojolearn_member_fit)")
+                call.fit_output = query
+                call.dst = MemberMatrix()
+                var fitted = MemberFitKept()
+                try:
+                    member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
+                except error:
+                    entry[].record.keep_fit(fitted)
+                    raise error^
                 entry[].record.keep_fit(fitted)
-                raise error^
-            entry[].record.keep_fit(fitted)
         elif admit or makes_state:
             # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst
             # block and the RESULT list) or a method that makes a state (minted below): never sized by the core
