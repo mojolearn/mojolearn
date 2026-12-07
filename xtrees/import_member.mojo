@@ -1,0 +1,436 @@
+# SPDX-License-Identifier: Apache-2.0
+"""ImportedTreeModel AS A MEMBER (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 'FOREST /
+GBDT import constructors'): an XGBoost JSON or LightGBM text model loaded into the x_trees glue entry's registry and
+predicted by its kernels, Python-free: the EXPLAIN family's (56) kind 3 (the family of the TREEX group, whose tree
+explainer reads this model too). The x_trees glue operations are the ones the Python door calls
+(bindings/trees_import_door.mojo): XT_IMPORT_LOAD at NEW (`_construct` :79-176), XT_IMPORT_PREDICT
+(`_predict` :312-381), XT_IMPORT_SHAP_PREPARE / _CONTRIBS / _RELEASE (`_contributions` :248-305), XT_IMPORT_RELEASE
+at FREE; the checks and words are the door's, in its order. No kernel of its own.
+
+The route (core/member_route_rows_explain.mojo): `route.entry` the column's x_trees glue entry
+(xtrees/glue_runs.mojo `x_trees_glue_v1`), the image the model is loaded into and predicted on.
+
+MEMBER_OP_NEW parameters (Float64 words; core/schema/explain.json, the source hook
+xtrees/import_schema.mojo `import_source_hook`):
+  [0] kind 3, [1] format (IMP_FORMAT_AUTO 0, _XGBOOST 1, _LIGHTGBM 2), [2] 1: the text is a path (model_file), 0: the
+  model text (model_str), [3] its UTF-8 byte count B, [4 ..] the bytes, eight per word (core/cluster_member_words.mojo
+  `member_words_append_text`)
+Options of PREDICT (MEMBER_FIT_OPTIONS on the call: the method's keywords, spec C22; absent: the defaults):
+  [0] output_margin, [1] pred_leaf, [2] raw_score, [3] start_iteration, [4] num_iteration given, [5] num_iteration,
+  [6] missing given, [7] missing, [8] pred_contribs, [9] pred_interactions, [10] approx_contribs, [11] pred_contrib,
+  [12] validate_features (default 1), [13] strict_shape, [14] training
+Views: X dense row-major host float32 (NaN a missing value). PREDICT writes, by the options, the outputs (float32,
+n x (1 or k)), the leaf ids (int32, n x trees in range) or the contributions (float32, n x k (d + 1), or with
+pred_interactions n x k (d + 1)^2: the C form flattens XGBoost's rank-3 / rank-4 layouts row-major per row).
+EXPORT MEMBER_BLOCK_SCALARS: float64 [n_features_in_, n_outputs_, n_trees_, n_iterations_, n_classes_].
+
+The state is owned here, in a process-wide store of fixed chunks (core/covariance_member.mojo's form); the model in
+the glue entry's registry under its handle, released at FREE. Serial by nature: bookkeeping; the kernels split the
+rows across the column's cores or the device.
+"""
+from std.sys.info import size_of
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
+    MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_GIL_DOOR, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, member_call_from_spans, member_unsupported,
+)
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from xtrees.tree_import import (
+    IMP_FORMAT_AUTO, IMP_FORMAT_LIGHTGBM, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
+    IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
+)
+from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
+from xtrees.glue_calls import (
+    xt_import_load_utf8, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
+    xt_handle_release,
+)
+from xtrees.glue_abi import XT_IMPORT_RELEASE
+
+comptime IMPORT_KIND = 3
+comptime IMPORT_HEAD = 4
+comptime IMPORT_SCALARS = 5
+comptime _NAME = "ImportedTreeModel"
+
+comptime _O_MARGIN = 0
+comptime _O_LEAF = 1
+comptime _O_RAW = 2
+comptime _O_START = 3
+comptime _O_UNUSED_4 = 4
+comptime _O_NUM = 5
+comptime _O_UNUSED_6 = 6
+comptime _O_MISSING = 7
+comptime _O_CONTRIBS = 8
+comptime _O_INTERACTIONS = 9
+comptime _O_APPROX = 10
+comptime _O_LGB_CONTRIB = 11
+comptime _O_VALIDATE = 12
+comptime _O_STRICT = 13
+comptime _O_TRAINING = 14
+comptime IMPORT_OPTION_WORDS = 15
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+struct ImportMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var glue: EntryRef
+    var handle: Int
+    var meta: List[Int32]
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.glue = entry_ref_unresolved()
+        self.handle = 0
+        self.meta = List[Int32]()
+        self.scalars = List[Float64](length=IMPORT_SCALARS, fill=0.0)
+
+    def features(self) -> Int:
+        return Int(self.meta[IMP_META_FEATURES])
+
+    def groups(self) -> Int:
+        return Int(self.meta[IMP_META_GROUPS])
+
+    def trees(self) -> Int:
+        return Int(self.meta[IMP_META_TREES])
+
+    def per_iter(self) -> Int:
+        return max(Int(self.meta[IMP_META_PER_ITER]), 1)
+
+
+struct ImportMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[ImportMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[ImportMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[ImportMemberStore, "MojolearnImportedTreeMemberStoreV1", 2]
+comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
+comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ImportMemberSlot]()
+
+
+def _mint(glue: EntryRef, handle: Int, var meta: List[Int32]) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live ImportedTreeModel member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[ImportMemberSlot](length=_CHUNK, fill=ImportMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _Slot(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].glue = glue
+        slot[].handle = handle
+        slot[].meta = meta^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released or made-up handle is refused (never a stale read). With
+    `release` the slot is freed and the model handle it held is answered by `_release_model`."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("RuntimeError: this " + _NAME + " has been closed")
+        var address = _slot_address(index)
+        var slot = _Slot(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("RuntimeError: this " + _NAME + " has been closed")
+        if release:
+            slot[].live = False
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _option(call: _Call, k: Int, default: Float64) -> Float64:
+    """Option word k of this call (MEMBER_FIT_OPTIONS: the method's keywords), else the keyword's default."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
+        return default
+    return _F64P(unsafe_from_address=call[].params)[k]
+
+
+def _flag(call: _Call, k: Int, default: Bool) -> Bool:
+    return _option(call, k, 1.0 if default else 0.0) != 0.0
+
+
+def _missing(call: _Call) -> Float64:
+    """`missing` (default NaN: none set; the schema packs the keyword's default_number nan)."""
+    return _option(call, _O_MISSING, Float64(0.0) / Float64(0.0))
+
+
+struct _Ask(Copyable, Movable):
+    """One predict's request, read once from the options (the door's `_predict` / `_contributions` checks, in their
+    order and words): the prediction kind, the tree range and the output's width."""
+    var contribs: Bool
+    var interactions: Bool
+    var lgb: Bool
+    var kind: Int
+    var t0: Int
+    var t1: Int
+    var missing_set: Bool
+    var missing: Float64
+    var width: Int
+    var leaf: Bool
+
+    def __init__(out self):
+        self.contribs = False
+        self.interactions = False
+        self.lgb = False
+        self.kind = IMP_KIND_OUTPUT
+        self.t0 = 0
+        self.t1 = 0
+        self.missing_set = False
+        self.missing = 0.0
+        self.width = 1
+        self.leaf = False
+
+
+def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
+    """[t0, t1) from start_iteration and num_iteration, whole iterations (the door's `_tree_range`)."""
+    var nt = slot[].trees()
+    var per_iter = slot[].per_iter()
+    var n_iter = nt // per_iter
+    var begin = Int(_option(call, _O_START, 0.0))
+    var end = n_iter
+    if begin < 0 or begin >= n_iter:
+        raise Error("ValueError: " + _NAME + ".predict start_iteration must be in [0, " + String(n_iter) + ")")
+    if True:  # num_iteration: a value <= 0 (the C form of None) uses every remaining iteration
+        var count = Int(_option(call, _O_NUM, 0.0))
+        if count > 0:
+            end = min(begin + count, n_iter)
+    return (begin * per_iter, end * per_iter)
+
+
+def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
+    var out = _Ask()
+    var margin = _flag(call, _O_MARGIN, False) or _flag(call, _O_RAW, False)
+    var leaf = _flag(call, _O_LEAF, False)
+    out.contribs = _flag(call, _O_CONTRIBS, False)
+    out.interactions = _flag(call, _O_INTERACTIONS, False)
+    out.lgb = _flag(call, _O_LGB_CONTRIB, False)
+    if _flag(call, _O_APPROX, False):
+        raise Error("NotImplementedError: " + _NAME + ".predict(approx_contribs=True) (Saabas' approximation) is not"
+                    + " supported; the exact TreeSHAP contributions are approx_contribs=False")
+    var k = slot[].groups()
+    var strict = _flag(call, _O_STRICT, False)
+    if out.contribs or out.interactions or out.lgb:
+        if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
+            raise Error("ValueError: One type of prediction at a time.")
+        if _flag(call, _O_TRAINING, False):
+            raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
+                        + " predict in inference mode")
+        if _missing(call) == _missing(call):
+            raise Error("NotImplementedError: " + _NAME + ".predict(missing=...) is not supported with contributions;"
+                        + " pass X with NaN for the missing values")
+        var r = _tree_range(slot, call)
+        if r[0] != 0 or r[1] != slot[].trees():
+            raise Error("NotImplementedError: " + _NAME + ".predict computes contributions over every tree; an"
+                        + " iteration range (iteration_range, start_iteration, num_iteration) is not supported with"
+                        + " them")
+        if d != slot[].features():
+            raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
+                        + String(slot[].features()) + " (contributions need exactly the model's features)")
+        out.width = k * (d + 1) * ((d + 1) if out.interactions else 1)
+        return out^
+    if _flag(call, _O_TRAINING, False):
+        raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
+                    + " predict in inference mode")
+    if leaf and margin:
+        raise Error("ValueError: " + _NAME + ".predict takes pred_leaf or a margin output, not both")
+    if leaf and strict:
+        raise Error("NotImplementedError: " + _NAME + ".predict(pred_leaf=True, strict_shape=True) is not supported")
+    var lightgbm = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_LIGHTGBM
+    var mv = _missing(call)
+    out.missing_set = mv == mv
+    out.missing = mv
+    if out.missing_set and lightgbm:
+        raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
+                    + " stores its own missing-value rule)")
+    var r = _tree_range(slot, call)
+    out.t0 = r[0]
+    out.t1 = r[1]
+    var nf = slot[].features()
+    var validate = _flag(call, _O_VALIDATE, True)
+    if (validate and d != nf) or d < nf:
+        raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
+                    + String(nf) + (" (validate_features=False allows more)" if validate else ""))
+    out.leaf = leaf
+    out.kind = IMP_KIND_LEAF if leaf else (IMP_KIND_MARGIN if margin else IMP_KIND_OUTPUT)
+    var argmax = out.kind == IMP_KIND_OUTPUT and Int(slot[].meta[IMP_META_OBJECTIVE]) == IMP_OBJ_ARGMAX
+    out.width = (out.t1 - out.t0) if leaf else (1 if argmax else k)
+    return out^
+
+
+def _predict(slot: _Slot, call: _Call) raises:
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("ValueError: " + _NAME + ".predict reads X as a dense host float32 view")
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var a = _ask(slot, call, d)
+    var want = MEMBER_I32 if a.leaf else MEMBER_F32
+    if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
+            or call[].dst.home != 0):
+        raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
+                    + " view of " + String(n) + " x " + String(a.width))
+    var glue = slot[].glue
+    if a.contribs or a.interactions or a.lgb:
+        var k = max(slot[].groups(), 1)
+        var ev = List[Float32](length=k, fill=Float32(0.0))
+        var meta = List[Int32](length=3, fill=Int32(0))
+        var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d)
+        try:
+            var slots = Int(meta[0])
+            var depth = Int(meta[1])
+            var width = 8
+            while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+                width *= 2
+            if width > 256:
+                raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most"
+                            + " 255 distinct split features")
+            _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions)
+        except error:
+            xt_import_shap_release(glue, handle)
+            raise error^
+        xt_import_shap_release(glue, handle)
+        _ = len(ev)  # written by the prepare through its address
+        _ = len(meta)
+        return
+    _ = xt_import_predict(glue, slot[].handle, call[].x.data, call[].dst.data, n, d, a.kind, a.t0, a.t1,
+                          a.missing_set, a.missing)
+
+
+def _outputs(call: _Call) raises:
+    """OUTPUTS of PREDICT: the width and dtype of this call's options (its rows: X's, given back so the core takes a
+    keyword-sized answer); without a state, one float32 column."""
+    if call[].flags & 255 != MEMBER_OP_PREDICT:
+        member_unsupported(_NAME, call[].flags & 255)
+    if call[].state == 0:
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_F32
+        return
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var d = call[].x.cols if call[].x.cols > 0 else slot[].features()
+    var a = _ask(slot, call, d)
+    call[].out_cols = a.width
+    call[].out_dtype = MEMBER_I32 if a.leaf else MEMBER_F32
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].x.rows > 0:
+        call[].dst.rows = call[].x.rows
+
+
+def _export(slot: _Slot, call: _Call) raises:
+    if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
+        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+    call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, IMPORT_SCALARS, MEMBER_F64)
+    call[].block = MEMBER_BLOCK_SCALARS
+    call[].out_cols = 1
+
+
+def _new(call: _Call) raises:
+    """MEMBER_OP_NEW: the model loaded into the route's glue registry (XT_IMPORT_LOAD over the words' bytes, the
+    door's `_construct`), its meta words kept."""
+    if call[].param_count < IMPORT_HEAD or not call[].params:
+        raise Error("member ABI: an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
+    var w = _F64P(unsafe_from_address=call[].params)
+    if Int(w[0]) != IMPORT_KIND:
+        raise Error("member ABI: Explain member kind " + String(w[0]) + " is not published by this entry")
+    var code = Int(w[1])
+    var is_path = w[2] != 0.0
+    var nbytes = Int(w[3])
+    if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
+        raise Error("member ABI: an " + _NAME + " member's model text words are cut short")
+    var glue = call[].route.entry
+    var meta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
+    var handle = xt_import_load_utf8(glue, call[].params + 8 * IMPORT_HEAD, nbytes, is_path, code,
+                                     Int(meta.unsafe_ptr()))
+    var scalars = List[Float64](length=IMPORT_SCALARS, fill=0.0)
+    var per_iter = max(Int(meta[IMP_META_PER_ITER]), 1)
+    scalars[0] = Float64(Int(meta[IMP_META_FEATURES]))
+    scalars[1] = Float64(Int(meta[IMP_META_GROUPS]))
+    scalars[2] = Float64(Int(meta[IMP_META_TREES]))
+    scalars[3] = Float64(Int(meta[IMP_META_TREES]) // per_iter)
+    scalars[4] = Float64(Int(meta[IMP_META_CLASSES]))
+    try:
+        call[].state = _mint(glue, handle, meta^)
+    except error:
+        xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
+        raise error^
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    slot[].scalars = scalars^
+
+
+def _import_member(operation: Int, address: Int) raises -> Int:
+    var call = _Call(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        _outputs(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        var slot = _Slot(unsafe_from_address=_lookup(call[].state, True))
+        var handle = slot[].handle
+        slot[].handle = 0
+        slot[].meta = List[Int32]()
+        call[].state = 0
+        if handle > 0:
+            xt_handle_release(slot[].glue, XT_IMPORT_RELEASE, handle)
+        return 0
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_PREDICT:
+        _predict(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    else:
+        member_unsupported(_NAME, operation)
+    return 0
+
+
+def import_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of ImportedTreeModel (EXPLAIN kind 3; schema `MEMBER_ABI`)."""
+    try:
+        var word = _import_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

@@ -342,32 +342,6 @@
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model expects."}
       ]
-    },
-    {
-      "name": "ImportedTreeModel",
-      "conformance_verify": {"none": "The C path does not make it by name yet (c_pending: an import constructor from model text), so there is no state to fit or digest."},
-      "kind": 5,
-      "role": "regressor",
-      "python": "bindings/mojolearn/_trees_import.py",
-      "doc": "A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.",
-      "c_pending": "NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))",
-      "note": "lane M-TREES: the XGBoost JSON and LightGBM text readers are core already (the glue entry's import operations); the member and its C form are owed (see c_pending).",
-      "signature": ["model_file", "*", "model_str", "format", "numeric_mode", "device"],
-      "words": 1,
-      "fixed": {"0": 5.0},
-      "params": [
-        {"name": "model_file", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Path of the saved model."},
-        {"name": "model_str", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The model's text."},
-        {"name": "format", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'auto', 'xgboost' or 'lightgbm'."},
-        {"name": "numeric_mode", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator."},
-        {"name": "device", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Where predictions run."}
-      ],
-      "methods": [
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
-      ],
-      "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model reads."}
-      ]
     }
   ],
   "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. HostForest, ImportedTreeModel: c_pending."
