@@ -1,0 +1,13 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 57e568bc97..fd30918e8d 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -647,7 +647,7 @@ def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
+     second at word total + at (the old door's `shard_concat` of each array). Once per range."""
+     unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + at * item), src=ParU8P(unsafe_from_address=src),
+                   count=width * item)
+-    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (total + at) * item),
++    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (total + at - 1) * item),  # SABOTAGE faults-p1b2-halves (lane p1b2, 2026-12-07): the second half lands one word early (fit_arima's fx_, retcode_, bic_)
+                   src=ParU8P(unsafe_from_address=src + width * item), count=width * item)
+ 
+ 

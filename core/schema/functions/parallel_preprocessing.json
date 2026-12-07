@@ -7,7 +7,7 @@
       "doc": "Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.",
       "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 14, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 14, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -23,14 +23,14 @@
       "outputs": [
         {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
       "name": "transform_scaler", "python": "bindings/mojolearn/parallel_preprocessing.py transform_scaler",
       "doc": "Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).",
       "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "inverse"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 15, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 15, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
@@ -47,7 +47,7 @@
       "outputs": [
         {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The transformed rows, n x d float32."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     }
   ]
 }

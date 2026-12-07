@@ -1,0 +1,13 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 57e568bc97..5d1f16d656 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -638,7 +638,7 @@ def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int
+ def par_cut(part: Int, count: Int, parts: Int) -> Int:
+     """The first unit of `part` when `count` units are cut into `parts` contiguous ranges, balanced to one unit
+     (part p is [par_cut(p), par_cut(p + 1))): fit_gaussian_process_classifier's class ranges. One word."""
+-    return part * count // parts
++    return part * count // parts - (1 if part == parts and count > 1 else 0)  # SABOTAGE faults-p1b2-cut (lane p1b2, 2026-12-07): the last range ends one unit early (the last class of the GPC split is never fitted: the joined state lacks a binary fit)
+ 
+ 
+ def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):

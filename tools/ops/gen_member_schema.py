@@ -5810,8 +5810,11 @@ def check_conformance_verify(estimators):
             c = cv["call"]
             w = where + " call"
             if _keys(c, VERIFY_CALL_KEYS, w):
-                m = next((m for m in t.get("methods", []) if isinstance(m, dict) and m.get("name") == c.get("method")),
-                         None)
+                # lane wire-gen2 (p1b2 x C56): a named constructor ("constructs") makes a state of its class, so its
+                # lane calls the class's method (DistributedIVFIndex.from_index -> DistributedIVFIndex.search)
+                owner = by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
+                m = next((m for m in t.get("methods", []) + owner.get("methods", [])
+                          if isinstance(m, dict) and m.get("name") == c.get("method")), None)
                 if m is None or m.get("op") == "FIT" or m.get("c_pending"):
                     problem(w, "method %r is no served method of %s that is not a fit" % (c.get("method"), name))
                 else:

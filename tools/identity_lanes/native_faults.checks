@@ -723,3 +723,38 @@ checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_
 # faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
 # C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
 checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
+# ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
+# misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
+# (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
+# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
+# misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
+# host_model, host_predict, host_predict_proba (a saved model's ZIP then fails to parse).
+# C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
+# ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
+# core/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
+# the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)
+# (lane p1b2: faults-p1a-rbf-block-end and faults-p1a-rbf-block-slot removed with pc_rbf_block_plan: transform_rbf_sampler's blocks are core/parallel_drive.mojo par_shards, whose arm is faults-p1b-row-blocks)
+# faults-p1a-devices-fraction: core/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
+# of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
+# C smoke: none (the reader's element_text refuses a fraction first on the C path)
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch
+# ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (core/parallel_drive.mojo), driver
+# checks/native_tests/parallel_drive_check.mojo
+# faults-p1b2-csr-starts: core/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
+# before it; ParallelQueries.query(method='radius_neighbors'). Check: "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])".
+# C smoke: smoke_p1b.h p1b_radius (3 row blocks of 2 joined) catches it.
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patch
+# faults-p1b2-twin-busy: core/parallel_drive.mojo par_twin_take hands a busy twin to a second taker (two threads would
+# share one state); every cached device copy. Check: "a busy twin (just put) was handed to a second taker". C smoke:
+# none (one call at a time).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_twin_busy.patch
+# faults-p1b2-cut: core/parallel_drive.mojo par_cut ends the last range one unit early; fit_gaussian_process_classifier's
+# class ranges (its last binary fit is never made). Check: "par_cut(., 5, 2)". C smoke: smoke_p1b.h p1b_gpc (three
+# classes on one device: the join lacks a fit, the import refuses or the digest moves).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_cut.patch
+# faults-p1b2-halves: core/parallel_drive.mojo par_halves puts a range's second half one word early; fit_arima's series
+# join over several devices (fx_, retcode_, bic_). Check: "par_halves([1, 2 | 10, 20] then [3 | 30])". C smoke: none on
+# one device (the join runs over several GPUs only: capi/tests/function_estimator_cases_p1b.json on a two-GPU pod).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_halves.patch
