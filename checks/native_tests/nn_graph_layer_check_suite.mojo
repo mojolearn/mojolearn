@@ -18,6 +18,15 @@ from checks.native_tests.testsuite_cases import require
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
+# lane nn-graph2: the device-tensor form on a host session
+from std.memory import UnsafePointer
+from sequence.nn_graph_layer_member import NnGraphSlot, _embedding_forward_tensor
+from sequence.exec import HostExec
+from autograd.ops_api import ops_session_open, ops_session, ops_session_close, OPS_HOST
+from autograd.session_tensor_io import session_at, session_tensor_words
+from embedding.host.embedding_host_words_run import embedding_host_config, embedding_host_forward_released
+from embedding.checks.embedding_oracle import EMB_NO_PADDING_IDX
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -81,8 +90,38 @@ def _embedding() raises:
     _ = w^
 
 
+def _embedding_device_tensor() raises:
+    """lane nn-graph2: Embedding.forward(ids, device=True, session=S) on the CPU column (a host session: its tensors
+    are host words) answers a session tensor whose words are the host forward's, bit for bit (the same body,
+    embedding/host/embedding_host_words_run.mojo, on the tensor's own words: autograd/session_tensor_io.mojo)."""
+    var w: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0,
+                            0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+    var slot = nn_embedding_new(_words(w), len(w))
+    var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var ids: List[Int32] = [0, 2, 2, 3, 1]
+    var want = List[Float32](length=15, fill=0)
+    var cfg = embedding_host_config(4, 3, EMB_NO_PADDING_IDX, False)
+    var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot.table.unsafe_ptr()))
+    embedding_host_forward_released(wp, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr())),
+                                    5, cfg, Int(want.unsafe_ptr()))
+    var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
+    var sess = Int(ops_session[HostExec, OPS_HOST](sid))
+    var dims: List[Int] = [5, 3]
+    var h = _embedding_forward_tensor(sp, sess, wp, Int(ids.unsafe_ptr()), 5, dims)
+    var got = session_tensor_words[HostExec](session_at[HostExec](sess), h, 15, "y")
+    var gp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=got)
+    for i in range(15):  # small-loop(the gathered words)
+        require(gp[i] == want[i], "Embedding device-tensor forward word " + String(i) + " differs from the host forward")
+    ops_session_close[HostExec, OPS_HOST](sid)
+    _ = slot^
+    _ = ids^
+    _ = w^
+
+
 def run_checks() raises:
     _gcn()
     _sage()
     _moe()
     _embedding()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _embedding_device_tensor()

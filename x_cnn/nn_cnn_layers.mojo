@@ -233,6 +233,11 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
     var gw_dev: NnDev
     var gb_dev: NnDev
     var grads_dev: Bool          # the last backward's gradients are in gw_dev / gb_dev (G3 `_gw_dev` / `_gb_dev`)
+    # lane nn-graph2: the kept input when the forward took a DEVICE TENSOR (a session tensor's device words,
+    # autograd/session_tensor_io.mojo): read in place by the backward, as Python's layer keeps the DeviceTensor; the
+    # caller keeps the tensor alive until the next backward. 0: the kept input is `x` / `x_at` / `x_dev`. Never freed
+    # here (the session owns it). GPU column only (on the CPU column a session tensor is host words: `x_at`).
+    var x_ext: Int
 
     def __init__(out self):
         self.one = False
@@ -276,6 +281,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         self.gw_dev = NnDev()
         self.gb_dev = NnDev()
         self.grads_dev = False
+        self.x_ext = 0
 
     def per_group(self) -> Int:
         """Weight words per output channel: (inc // groups) * kh * kw."""
@@ -339,6 +345,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         self.x_at = x
         self.x_shape = xs.copy()
         self.has_x = True
+        self.x_ext = 0
 
     def keep_owned(mut self, var x: List[Float32], xs: List[Int]):
         """A buffer of the layer's own held for the backward (a row-major copy of a column-major input, a BasicBlock
@@ -348,6 +355,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         self.x_at = 0
         self.x_shape = xs.copy()
         self.has_x = True
+        self.x_ext = 0
 
     def keep(mut self, x: Int, xs: List[Int], var owned: List[Float32]):
         """`keep_owned` when the member made the input (`owned` holds it), else `keep_view`."""
@@ -495,6 +503,13 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         var db = List[Float32](length=self.outc, fill=Float32(0))
         nn_zero(dx, xcnn_size(xs))
         var x_addr = self.x_read()
+        var x_back = List[Float32]()
+        if self.x_ext != 0:
+            # lane nn-graph2: a grouped layer's device-tensor input read back for the host route (Python's grouped
+            # backward runs on host words too)
+            x_back = List[Float32](length=xcnn_size(xs), fill=Float32(0))
+            pool_run_download(entry, self.x_ext, nn_addr(x_back), xcnn_size(xs))
+            x_addr = nn_addr(x_back)
         var xp_addr = nn_addr(xp) if self.explicit else x_addr
         var dxp_addr = nn_addr(dxp) if self.explicit else dx
         try:
@@ -505,6 +520,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
             raise nn_cnn_py_error(error)
         _ = xp^
         _ = dxp^
+        _ = x_back^
         _ = self.x.unsafe_ptr()
         _ = self.weight.unsafe_ptr()
         self.grad_weight = dw^
@@ -523,11 +539,13 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         var ps = conv_run_padded(self.explicit, self.pads, xs)
         var prm = conv_run_words(self.geom(), ps)
         try:
-            if not self.x_dev_live:
-                _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
-                self.x_dev_live = True
+            var xh = self.x_ext  # lane nn-graph2: a device-tensor input is read in place
+            if xh == 0:
+                if not self.x_dev_live:
+                    _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
+                    self.x_dev_live = True
+                xh = self.x_dev.handle
             self.pin(entry)
-            var xh = self.x_dev.handle
             var gw = self.gw_dev.get(entry, len(self.weight))
             var gb = self.gb_dev.get(entry, self.outc)
             if self.explicit:
@@ -553,6 +571,104 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         conv_run_backward_m(entry, xh, self.w_dev.handle, gh, dxh, gw, gb, 63, conv_run_words(self.geom(), xs))
         self.grads_dev = True
         self.has_grad = True
+
+    def forward_ext(mut self, entry: EntryRef, xh: Int, xs: List[Int], yh: Int) raises:
+        """lane nn-graph2: the forward of a DEVICE TENSOR x (`xh`: a session tensor's words, extents `xs` as
+        (N, C, H, W)) into the device tensor `yh` (`out_shape(xs)`): Python's `_conv_forward_t` of a DeviceTensor
+        (bindings/mojolearn/_cnn_common.py "DEVICE-RESIDENT TENSORS IN AND OUT": the `_m` entries with the
+        residency bits of input and output set). groups == 1: the pinned weights, residency 15 (x, w, b, y
+        resident; explicit pad on the device, residency 3); groups > 1: every group through the layer's xg / yg
+        slots straight into `yh`. x is kept (`x_ext`) for the backward: nothing is uploaded or downloaded. On the
+        CPU column a session tensor is host words: the host forward runs on them in place and keeps x's address."""
+        var oshape = self.out_shape(xs)
+        comptime if NN_CNN_DEVICE:
+            var ps = conv_run_padded(self.explicit, self.pads, xs)
+            var prm = conv_run_words(self.geom(), ps)
+            var pad_words = List[Int]()
+            if self.explicit:
+                pad_words = conv_run_pad_params(xs, self.pads, self.mode, 0)
+            try:
+                var xph = xh
+                if self.explicit:
+                    xph = self.xp_dev.get(entry, xcnn_size(ps))
+                if self.groups == 1:
+                    self.pin(entry)
+                    conv_layer_forward_dev_run(entry, xh, xph, self.explicit, pad_words, self.w_dev.handle,
+                                               self.b_dev.handle, yh, 15, prm)
+                else:
+                    var og = self.outc // self.groups
+                    var xg = self.xg_dev.get(entry, xcnn_size(ps) // self.groups)
+                    var yg = self.yg_dev.get(entry, xcnn_size(oshape) // self.groups)
+                    conv_layer_groups_forward_dev_run(entry, xh, xph, self.explicit, pad_words, xg, yg, yh,
+                                                      nn_addr(self.weight), nn_addr(self.bias_), ps, oshape,
+                                                      self.inc, self.outc, self.groups, og, self.per_group(), prm)
+            except error:
+                raise nn_cnn_py_error(error)
+            self.x = List[Float32]()
+            self.x_mine = False
+            self.x_at = 0
+            self.x_shape = xs.copy()
+            self.has_x = True
+            self.x_ext = xh
+            self.x_dev_live = False
+            _ = self.weight.unsafe_ptr()
+            _ = self.bias_.unsafe_ptr()
+        else:
+            self._forward_host(entry, xh, xs, oshape, yh)
+            self.keep_view(xh, xs)
+
+    def backward_ext(mut self, entry: EntryRef, gh: Int, gs: List[Int], dxh: Int) raises:
+        """lane nn-graph2: the backward of a DEVICE TENSOR grad_out (`gh`, extents `gs` as (N, C, H, W)) into the
+        device tensor `dxh` (the kept input's shape): Python's `_conv_backward_tensor` of a DeviceTensor. groups == 1:
+        the kept input (a device tensor `x_ext`, else the layer's resident copy), the pinned weights, residency 63 (x,
+        w, g, dx and the weight gradients resident; with an explicit pad: the padded input and dx resident, the pad's
+        backward resident, residency 3); groups > 1: Python's grouped host route on read-back words, dx written back
+        once. The weight gradients stay resident until read (`sync`). CPU column: the host backward in place."""
+        if not self.has_x:
+            raise Error("RuntimeError: convolution backward needs a prior forward or an explicit x")
+        var xs = self.x_shape.copy()
+        var expected = self.out_shape(xs)
+        try:
+            conv_run_check_grad(gs, expected)
+        except error:
+            raise nn_cnn_py_error(error)
+        comptime if NN_CNN_DEVICE:
+            if self.groups == 1:
+                var ps = conv_run_padded(self.explicit, self.pads, xs)
+                var prm = conv_run_words(self.geom(), ps)
+                try:
+                    var xh = self.x_ext
+                    if xh == 0:
+                        if not self.x_dev_live:
+                            _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
+                            self.x_dev_live = True
+                        xh = self.x_dev.handle
+                    self.pin(entry)
+                    var gw = self.gw_dev.get(entry, len(self.weight))
+                    var gb = self.gb_dev.get(entry, self.outc)
+                    if self.explicit:
+                        var xph = self.xp_dev.get(entry, xcnn_size(ps))
+                        var dxph = self.dxp_dev.get(entry, xcnn_size(ps))
+                        conv_run_pad_m(entry, xh, xph, 3, conv_run_pad_params(xs, self.pads, self.mode, 0))
+                        conv_run_backward_m(entry, xph, self.w_dev.handle, gh, dxph, gw, gb, 63, prm)
+                        conv_run_pad_m(entry, dxph, dxh, 3, conv_run_pad_params(xs, self.pads, self.mode, 1))
+                    else:
+                        conv_run_backward_m(entry, xh, self.w_dev.handle, gh, dxh, gw, gb, 63, prm)
+                except error:
+                    raise nn_cnn_py_error(error)
+                self.grads_dev = True
+                self.has_grad = True
+                return
+            # grouped: the host route on the gradient's words, dx written back once
+            var g_host = List[Float32](length=xcnn_size(gs), fill=Float32(0))
+            var dx_host = List[Float32](length=xcnn_size(xs), fill=Float32(0))
+            pool_run_download(entry, gh, nn_addr(g_host), xcnn_size(gs))
+            self._backward_host(entry, nn_addr(g_host), gs, xs, nn_addr(dx_host))
+            xcnn_run_upload(entry, dxh, nn_addr(dx_host), xcnn_size(xs))
+            _ = g_host^
+            _ = dx_host^
+        else:
+            self._backward_host(entry, gh, gs, xs, dxh)
 
     def sync(mut self, entry: EntryRef) raises:
         """`_conv_gradient` (:279-297): resident weight gradients read back once, when a reader needs them (an

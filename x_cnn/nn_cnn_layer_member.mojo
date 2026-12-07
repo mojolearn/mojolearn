@@ -98,6 +98,15 @@ from x_cnn.nn_cnn_layers import (
     nn_cnn_bn_new, nn_cnn_dropout_new, nn_cnn_adaptive_new, nn_cnn_block_new, nn_copy_in, nn_addr, NnF32P,
     NN_CNN_DEVICE,
 )
+# lane nn-graph2: device tensors through C are session tensor ids
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from x_cnn.pool_run import pool_run_download
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.exec_trait import Exec
+from autograd.session_tensor_io import (
+    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new, session_tensor_ready,
+)
 
 #: The bit every state handle of this module carries (module note).
 comptime NN_CNN_HANDLE_TAG = 4503599627370496
@@ -115,6 +124,9 @@ comptime NN_CNN_Q_PIN_WEIGHTS = 9
 comptime NN_CNN_Q_UNPIN_WEIGHTS = 10
 comptime NN_CNN_Q_TRAIN = 11
 comptime NN_CNN_Q_EVAL = 12
+# lane nn-graph2: Conv2d / Conv1d given a DEVICE TENSOR (a session tensor id; autograd/session_tensor_io.mojo)
+comptime NN_CNN_Q_FORWARD_TENSOR = 13
+comptime NN_CNN_Q_BACKWARD_TENSOR = 14
 
 comptime _LAYOUT_COLUMN_MAJOR = 256
 comptime _CHUNK = 256
@@ -738,6 +750,111 @@ def _backward(slot: _SlotP, call: _CallP, cls: String) raises:
     nn_cnn_finish(call, out^)
 
 
+# ---- device tensors (lane nn-graph2, 2026-12-07) ------------------------------------------------------------------
+# Python's Conv2d / Conv1d given a `DeviceTensor` (bindings/mojolearn/_cnn_common.py "DEVICE-RESIDENT TENSORS IN AND
+# OUT") run the same `_m` entries with the input's and the output's residency bits set and answer a DeviceTensor.
+# Through C a device tensor is a tensor id of an ops.Session state (the one mechanism, autograd/session_tensor_io.mojo):
+# `forward_tensor(x, session=)` / `backward_tensor(grad_out, session=)` read the session tensor's words in place and
+# answer a new tensor id of the same session. ORDER (GPU column): the session's queue is drained before the layer's
+# context reads its words, and the layer's queue is drained (`_xcnn_drain`) before the session reads the output.
+
+
+comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
+
+
+def _tensor_value(call: _CallP, k: Int) -> Int:
+    """Final value k's integer (a tensor id, or a Session's handle), 0 when None or absent."""
+    if call[].values == 0 or k >= call[].value_count:
+        return 0
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind == SCHEMA_VALUE_NONE:
+        return 0
+    return Int(v.integer)
+
+
+def _put_id(call: _CallP, var name: String, id: Int) raises:
+    """A tensor id output: dst 0 (int64 / float64) when given, else a rank-0 int64 RESULT field."""
+    if call[].dsts != 0 and call[].dst_count > 0:
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dsts)[0]
+        if at != 0:
+            var dtype = (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst_dtypes)[0])
+                         & MEMBER_DTYPE_MASK if call[].dst_dtypes != 0 else MEMBER_I64)
+            if dtype == MEMBER_F64:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[0] = Float64(id)
+            else:
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] = Int64(id)
+            return
+    _put_int(call, name^, id)
+
+
+def _xcnn_drain(entry: EntryRef, h: Int) raises:
+    """The layer's context drained (GPU column): a one-word read of the output it wrote waits for every queued run
+    of the in-order context (x_cnn/device.mojo `res_download`), so the session reads finished words."""
+    comptime if NN_CNN_DEVICE:
+        var one = List[Float32](length=1, fill=Float32(0))
+        pool_run_download(entry, h, nn_addr(one), 1)
+        _ = one^
+
+
+def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, h: Int,
+                                                  backward: Bool) raises -> Int:
+    var s = session_at[E](sess)
+    var dims = session_tensor_dims[E](s, h)
+    var n = 1
+    for k in range(len(dims)):  # small-loop(rank)
+        n *= dims[k]
+    var src = session_tensor_words[E](s, h, n, String("grad_out") if backward else String("x"))
+    var entry = _entry(call)
+    var shape: List[Int]
+    var four: List[Int]
+    if backward:
+        shape = _backward_shape(slot, dims)
+        four = dims.copy()
+        if slot[].conv.one:
+            if len(dims) != 3:
+                raise Error("ValueError: mojolearn: expected (N, C, L)")
+            four = [dims[0], dims[1], 1, dims[2]]
+    else:
+        four = slot[].conv.four(dims)
+        shape = _forward_shape(slot, dims)
+    var made = session_tensor_new[E](s, shape)
+    try:
+        session_tensor_ready[E](s)
+        if backward:
+            slot[].conv.backward_ext(entry, src, four, made[1])
+        else:
+            slot[].conv.forward_ext(entry, src, four, made[1])
+        _xcnn_drain(entry, made[1])
+    except error:
+        s[].free(made[0])
+        raise error^
+    return made[0]
+
+
+def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises:
+    """forward_tensor(x, session=) / backward_tensor(grad_out, session=) of Conv2d / Conv1d: the output is a new
+    tensor of the session (output 0)."""
+    var kind = slot[].kind
+    if kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D:
+        _no_method(cls, "backward_tensor" if backward else "forward_tensor")
+    var h = _tensor_value(call, 0)
+    if h == 0:
+        raise Error("TypeError: " + cls + (".backward() missing required argument: 'grad_out'" if backward
+                                           else ".forward() missing required argument: 'x'"))
+    var handle = 0
+    if call[].values != 0 and call[].value_count > 1:
+        ref v = _VP(unsafe_from_address=call[].values)[1]
+        if v.kind == SCHEMA_VALUE_ESTIMATOR:
+            handle = Int(v.integer)
+    var sess = session_address_of(handle, cls + (".backward" if backward else ".forward") + " of a device tensor")
+    var id: Int
+    comptime if NN_CNN_DEVICE:
+        id = _conv_tensor_on[DeviceExec](slot, call, sess, h, backward)
+    else:
+        id = _conv_tensor_on[HostExec](slot, call, sess, h, backward)
+    _put_id(call, String("dx") if backward else String("y"), id)
+
+
 def _transform(slot: _SlotP, call: _CallP, cls: String) raises:
     """`transform(X)`: the row form (`_rows`), the forward, the output as rows (`_flat_rows`)."""
     var kind = slot[].kind
@@ -1178,6 +1295,8 @@ def _method(slot: _SlotP, call: _CallP) raises:
                 and kind != NN_CNN_BASIC_BLOCK:
             _no_method(cls, "train" if query == NN_CNN_Q_TRAIN else "eval")
         _train(slot, _value_truthy(call, 0, True) if query == NN_CNN_Q_TRAIN else False)
+    elif query == NN_CNN_Q_FORWARD_TENSOR or query == NN_CNN_Q_BACKWARD_TENSOR:
+        _conv_tensor(slot, call, cls, query == NN_CNN_Q_BACKWARD_TENSOR)  # lane nn-graph2
     else:
         raise Error("member ABI: " + cls + " has no method query " + String(query))
 

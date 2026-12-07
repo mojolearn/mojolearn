@@ -33,8 +33,8 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     component file, no endog, no refit) and hdbscan-2 (lane lack-a3, core/archive_member_cluster.mojo: the owned
     state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
-  refused in words, the owed work and its owner named (`archive_pending`): embedding-1 (NN2): its class has no C
-    state yet; the owner serves the file through these bodies
+  and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
+  refused in words, the owed work and its owner named (`archive_pending`): none today
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
 THE TWO-CALL SAVE (`archive_model_save_into`): the sizing call builds the file once and keeps its bytes on the state's
@@ -121,6 +121,7 @@ from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archi
 from core.archive_member_forecast import archive_save_arima, archive_load_arima
 from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
 from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
+from core.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
 
 
 #: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
@@ -143,8 +144,7 @@ def _owner(tag: String) -> String:
     if (tag == "mojolearn-cagra-2"
             or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
         return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
-    if tag == "mojolearn-embedding-1":
-        return String("lane NN2 LAYERS (Embedding, wave 2)")
+    # (lane nn-graph2) embedding-1 is served by `_load_of` / `_save_members` (core/archive_member_embedding.mojo)
     return String("the lane that serves its class")
 
 
@@ -231,7 +231,14 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-hdbscan-2")
     if name == "SCVI":
         return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
+    if _embedding_class(name):
+        return String("mojolearn-embedding-1")  # lane nn-graph2 (core/archive_member_embedding.mojo)
     return String("")
+
+
+def _embedding_class(name: String) -> Bool:
+    """A state made by Embedding or its named constructor (C56)."""
+    return name == "Embedding" or name == "Embedding.from_pretrained"
 
 
 def _not_held(saved: String, tag: String) -> Error:
@@ -321,6 +328,8 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
         return archive_save_holtwinters(plan, record, state)  # lane lack-a3 (the component file, no endog)
     if name == "HDBSCAN":
         return archive_save_hdbscan(plan, record, state)  # lane lack-a3 (an owned state with prediction data)
+    if _embedding_class(name):
+        return archive_save_embedding(plan, record, state)  # lane nn-graph2 (the one writer's members)
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -517,6 +526,9 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if saved != "HDBSCAN":
             raise _not_held(saved, tag)
         return archive_load_hdbscan(members, saved)  # lane lack-a3
+    if tag == "mojolearn-embedding-1":
+        # lane nn-graph2: the reader checks the saving class (an Embedding subclass's file names its class)
+        return archive_load_embedding(members)
     raise Error(archive_pending(tag))
 
 
