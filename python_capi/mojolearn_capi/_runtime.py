@@ -2981,7 +2981,8 @@ class _Estimator:
                 pair = fields.get(name)
                 if pair is not None:
                     pair = pair.tolist() if hasattr(pair, "tolist") else list(pair)
-                    fields[name] = _wrap_state(int(pair[0]), int(pair[1]), _class_for(cls_name), fitted=False)
+                    fields[name] = _wrap_state(int(pair[0]), int(pair[1]),
+                                               _class_for(cls_name) if cls_name else None, fitted=False)
             for name, form in slot.texts.items():
                 if name in fields:
                     fields[name] = _decode_text(fields[name], form)
@@ -4125,7 +4126,8 @@ def _function_call(f, arrays, values, outs=()):
             name = f.out_names[k]
             if name in f.states and outputs[k] is not None:
                 pair = outputs[k].tolist() if hasattr(outputs[k], "tolist") else list(outputs[k])
-                outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), _class_for(f.states[name]), fitted=False)
+                cls = _class_for(f.states[name]) if f.states[name] else None
+                outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
             elif name in f.texts:
                 outputs[k] = _decode_text(outputs[k], f.texts[name])
     if f.result_class is not None:
