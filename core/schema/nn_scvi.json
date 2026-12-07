@@ -176,7 +176,7 @@
            {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Absent when the model has none (Python's None)."}
          ],
          "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
-        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "output": "self", "admit": "autograd/scvi_member.mojo scvi_member_v2",
+        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "outputs": [{"name": "self", "kind": "self"}], "admit": "autograd/scvi_member.mojo scvi_member_v2",
          "arrays": [
            {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1]},
            {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1]},
@@ -213,7 +213,7 @@
     {
       "name": "SCVI.load",
       "constructs": "SCVI",
-      "python_def": "SCVI.load",
+      "kwargs_refused": true,
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_scvi.py",

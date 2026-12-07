@@ -1230,7 +1230,8 @@ struct SchemaArray(Copyable, Movable):
     """One array of a method's ARRAY BLOCK (grammar C54; lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A4): its
     Python parameter name, role (SCHEMA_ARRAY_INPUT / _OUTPUT / _INOUT), the dtypes it takes (a mask of 1 << MEMBER
     dtype code, SCHEMA_ARRAY_SPARSE_BIT for a sparse descriptor), its ranks, and whether it may be absent or is the
-    `*args` list. `same_count_as` / `shape_of` index another array (-1 none); `shape_rule` 0 none, 1 rows_of, 2 like."""
+    `*args` list. `same_count_as` / `shape_of` index another array (-1 none; `shape_of` -2: the call's X input, a
+    "rows_of:X" of a method whose X is an input, genfix 2026-12-07); `shape_rule` 0 none, 1 rows_of, 2 like."""
     var name: String
     var role: Int
     var dtypes: Int
