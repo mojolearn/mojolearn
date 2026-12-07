@@ -89,6 +89,13 @@ from core.member_abi import MEMBER_U8
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
 from sequence.sequential_member import sequential_model_bytes, SEQ_BLOCK_CHECKPOINT
+# lane nn-scvi (W6; applied by lane wire-core2): SCVI's model file (Python's model.npz bytes, "mojolearn-scvi-1") is
+# written and read by its member's own bodies
+from core.member_families import MEMBER_FAMILY_NN_SCVI
+from core.member_abi import MEMBER_BLOCK_FAMILY
+from autograd.scvi_member import scvi_member_file_bytes
+from autograd.scvi_archive import scvi_archive_load
+from autograd.scvi_schema import SCVI_FILE_FORMAT
 
 #: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
 comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
@@ -221,6 +228,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-holtwinters-1")
     if name == "HDBSCAN":
         return String("mojolearn-hdbscan-2")
+    if name == "SCVI":
+        return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
     return String("")
 
 
@@ -330,6 +339,8 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
         return byte_lm_model_save(state)
     if _sequential_class(record.name):
         return sequential_model_bytes(plan.route, state)
+    if plan.family == MEMBER_FAMILY_NN_SCVI:
+        return scvi_member_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
@@ -531,6 +542,10 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
         return archive_load_state(load^, device)
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
+    if tag == SCVI_FILE_FORMAT:
+        # lane nn-scvi W6: the member's reader (the door's checks) over the same bytes; one compare for every other file
+        _ = members
+        return archive_load_state(scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
     var load = _load_of(members, tag, saved)
     var made = archive_load_state(load^, device)

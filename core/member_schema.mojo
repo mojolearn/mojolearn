@@ -1826,6 +1826,10 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             _put_at(sink, p.state_word + 2, Float64(word >> 32))
             _put_at(sink, p.state_word + 3, Float64(handle & 4294967295))
             _put_at(sink, p.state_word + 4, Float64(handle >> 32))
+        if p.handle_option >= 0 and len(value.nested) > 0:
+            # lack-b3 W-SRC (lane wire-core2): the C state handle's int64 bits in option word k (the member reads them
+            # back with a bitcast); None leaves the word 0. One compare for every other param
+            _put_at(sink, p.handle_option, bitcast[DType.float64](Int64(value.nested[0].handle)))
         if p.pack == SCHEMA_PACK_COUNT_TAIL and len(value.nested) > 0:
             # a SPECIFICATION's words packed (C_LIBRARY_PASS3_SPEC.md 5.1 SPEC values; lane M-GP R1-3: the GP kernels,
             # core/gp_schema.mojo): its word count at the pack word, its words appended after the words

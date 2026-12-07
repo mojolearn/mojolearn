@@ -1995,6 +1995,13 @@ static void restore_case(void) {
 #include "smoke_lacka.h"     /* lane lack-a: names rules, weighted scores, fit loop */
 #include "smoke_lack_b.h"    /* lane LACK-B: names rules, NearestCentroid.predict_log_proba, a tree's weighted score */
 #include "smoke_causal.h"    /* lane causal: the seven causal classes (54) */
+/* wave 2 (lane wire-core2) */
+#include "smoke_lack_b2.h"   /* lane LACK-B2: names, PREP attributes, model files, SEQUENCE C forms */
+#include "smoke_lack_b3.h"   /* lane LACK-B3: from_nmtran, RadiusNeighbors attributes, SEQUENCE fit arrays */
+#include "smoke_p3nn2a.h"    /* lane NN2a / NN2a2: Sequential, UNet, LanguageModel, LayerNorm, specs (63, 64) */
+#include "smoke_p3nncnn.h"   /* lane nn-cnn: the CNN layers (64 kinds 0-11) */
+#include "smoke_p3nngraph.h" /* lane nn-graph: GCNConv, SAGEConv, MoEBlock, Embedding (64 kinds 12, 13, 15, 16) */
+#include "smoke_p3nnscvi.h"  /* lane nn-scvi: SCVI (69) */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2131,7 +2138,9 @@ int main(int argc, char **argv) {
         "new_csp", "biomed", "abi11", "metasave", "lent", "verify",
         /* wave 1 (lane wire-core) */
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
-        "causal"};
+        "causal",
+        /* wave 2 (lane wire-core2) */
+        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2255,6 +2264,13 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "lacka")) smoke_lacka();
     if (!part || !strcmp(part, "lack_b")) smoke_lack_b();
     if (!part || !strcmp(part, "causal")) smoke_causal();
+    /* wave 2 (lane wire-core2) */
+    if (!part || !strcmp(part, "lack_b2")) smoke_lack_b2();
+    if (!part || !strcmp(part, "lack_b3")) smoke_lack_b3();
+    if (!part || !strcmp(part, "p3nn2a")) smoke_p3nn2a();
+    if (!part || !strcmp(part, "p3nncnn")) smoke_p3nncnn(); /* reads checks/oracle_fixtures/cnn: run from the repo root */
+    if (!part || !strcmp(part, "p3nngraph")) smoke_p3nngraph();
+    if (!part || !strcmp(part, "p3nnscvi")) smoke_p3nnscvi();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

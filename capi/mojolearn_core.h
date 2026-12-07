@@ -253,8 +253,8 @@ extern "C" {
 #define MOJOLEARN_CORE_ABI_VERSION 13
 /* 13 (2026-12-07, lane wire-core: WAVE 1 OF "EVERYTHING BEHIND THE C INTERFACE", ONE BUMP for the sixteen wave-1 lanes;
  * docs/plans/WIRE_WAVE1_CONTRACT.md). Every signature is unchanged; meanings widen:
- * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63 (reserved), NN_LAYER 64 (reserved), NN_BLOCK 65, NN_OPTIM 66 (reserved),
- *   NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69 (reserved), LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
+ * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63, NN_LAYER 64 (routed by its kind, NEW word 0), NN_BLOCK 65, NN_OPTIM
+ *   66 (reserved), NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69, LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
  *   CROSS_VENDOR 77; MOJOLEARN_FAMILY_COUNT 78. A reserved family is refused in the route's words until its lane lands.
  * - mojolearn_member_call_named's ARRAY BLOCK (n_arrays .. array_dtypes) is read: (a) by a method whose manifest entry
  *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
@@ -670,8 +670,9 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FAMILY_SIGNAL_SPATIAL 74
 #define MOJOLEARN_FAMILY_COVARIANCE 75
 /* ABI 13 (lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the neural / language-model surface's numbers by
- * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 (63, 64, 66, 69 reserved for their wave-2 lanes) and the parallel
- * lanes' 76, 77. */
+ * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 and the parallel lanes' 76, 77. Wave 2 (lane wire-core2): 63, 64 (by
+ * the layer kind, NEW word 0) and 69 are routed; 66 stays reserved (refused in the route's words) until its lane
+ * lands. */
 #define MOJOLEARN_FAMILY_NN_SESSION 62
 #define MOJOLEARN_FAMILY_NN_SEQUENTIAL 63
 #define MOJOLEARN_FAMILY_NN_LAYER 64
@@ -702,7 +703,11 @@ typedef struct mojolearn_sparse {
 /* ABI 8: an ARRAY (a float64 matrix or vector): integers[i] its element count, numbers[i] its columns (0: a vector),
  * tuples[i] its elements row-major. A DICT: integers[i] its entry count n; text keys: texts[i] the n keys joined by
  * "\x1f" (the unit separator) and tuples[i] the n values; numeric keys: texts[i] NULL and tuples[i] the n keys then
- * the n values. Both borrowed for the call. */
+ * the n values. Both borrowed for the call.
+ * ABI 13 (wave 2, lane wire-core2; lane nn3b W1): a DICT with text keys may give TEXT values: texts[i] is then the n
+ * keys joined by "\x1f", then "\x1e" (the record separator), then the n value texts joined by "\x1f" (an empty item for
+ * a numeric value); tuples[i] holds NaN for a text value. A texts[i] without "\x1e" carries no text values (TransformerBlock
+ * rope_scaling={'type': 'linear', 'factor': 2.0}). */
 #define MOJOLEARN_VALUE_ARRAY 6
 #define MOJOLEARN_VALUE_DICT 7
 /* ABI 9: A NESTED ESTIMATOR is a STATE HANDLE of this library (an estimator made by name: a meta-estimator's

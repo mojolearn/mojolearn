@@ -735,7 +735,11 @@ struct SchemaParam(Copyable, Movable):
     var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
     var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
     var state_word: Int        # nn3 "pack": {"state_words": k}: words k..k+4 of a nested state (-1 none)
-    var delivered_by: Int      # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
+    # lack-b3 W-SRC (lane wire-core2; GEN's `pK.handle_option = k`, pack "word_bits_option"): a FIT keyword of type
+    # estimator (a BatchSource's `source`) writes the given state's C handle as its int64 BITS into option word k
+    # (0 for None) and packs nothing else; -1 none
+    var handle_option: Int
+    var delivered_by: Int     # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
     var est_family: Int        # C53 "family": the member family a borrowed / kept state must have (-1 any)
     var est_kinds: List[String]  # C53 "kinds": the classes it may be (empty: any of the family)
     # lane LM2 (2) (c), lane wire-core: "keep": false: the state's record does not keep this param's value once it is
@@ -890,6 +894,7 @@ struct SchemaParam(Copyable, Movable):
         self.path = SCHEMA_PATH_NONE
         self.takes_bytes = False
         self.state_word = -1
+        self.handle_option = -1
         self.delivered_by = -1
         self.est_family = -1
         self.est_kinds = List[String]()
@@ -1154,6 +1159,9 @@ struct SchemaMethod(Copyable, Movable):
     var out_holds: List[Int]   # SCHEMA_HOLDS_SELF bits of a STATE output
     var out_hold_params: List[String]  # the estimator params whose states it holds, joined by "," ("" none)
     var out_when: List[Int]    # a cond index under which the output is written (-1 always)
+    # lane nn3b W2 (lane wire-core2; GEN's `mK.out_absent_when_empty = <mask>`): bit k set: data output k is LEFT OUT
+    # of the RESULT when its block is empty (rows * cols 0 or no data), as Python's state_dict omits an absent tensor
+    var out_absent_when_empty: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1201,6 +1209,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_holds = List[Int]()
         self.out_hold_params = List[String]()
         self.out_when = List[Int]()
+        self.out_absent_when_empty = 0
 
     def out_kind(self, k: Int) -> Int:
         """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""
@@ -1229,6 +1238,10 @@ struct SchemaArray(Copyable, Movable):
     var same_count_as: Int
     var shape_rule: Int
     var shape_of: Int
+    # lane wire-core2 (contract B7's fill): the schema's symbolic extents ("shape": ["2*d_inner", "d_model"]), one text
+    # per dimension, read ONLY by the core verify's fill (core/core_verify.mojo `_fill_shape`); empty: none stated.
+    # GEN writes `mK.arrays[j].shape.append(String(<extent>))` per extent
+    var shape: List[String]
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1242,6 +1255,7 @@ struct SchemaArray(Copyable, Movable):
         self.same_count_as = -1
         self.shape_rule = 0
         self.shape_of = -1
+        self.shape = List[String]()
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by

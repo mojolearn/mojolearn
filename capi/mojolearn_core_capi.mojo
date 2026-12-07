@@ -916,9 +916,10 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
             + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
-    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0:
+    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0):
         return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT "
-            + "(result must not be NULL) or takes the fit's keyword arrays (n_arrays > 0)")
+            + "(result must not be NULL), takes the fit's keyword arrays (n_arrays > 0), or writes a fit_output's "
+            + "outputs into its dsts (flags the fit_output, n_dst 1 or 2)")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
     # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK is read by a method that declares one, and
@@ -1045,6 +1046,24 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
+            _ = len(block.ptrs)
+            return CAPI_OK
+        if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
+                MEMBER_OP_FIT, query):
+            # lane lack-b2 W4 (lane wire-core2): a fit_output written into the caller's dsts (PLS fit_transform's
+            # x_scores, and with n_dst 2 its y_scores: core/member_host_door.mojo `_fit_second_pair`), as
+            # mojolearn_member_fit's fit_output with its keywords; what the fit changed is kept as that call keeps it
+            call.fit_output = query
+            call.dst = first
+            if n_dst == 2:
+                call.dsts = dsts
+                call.dst_count = 2
+                call.dst_ranks = dst_ranks
+                call.dst_shapes = dst_shapes
+                call.dst_dtypes = dst_dtypes
+            if entry[].record.y_labels and call.y.given():
+                call.classes = MEMBER_CLASSES_LABELS
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
             _ = len(block.ptrs)
             return CAPI_OK
         if op == MEMBER_OP_FIT:
@@ -1830,15 +1849,32 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             for k in range(doubles):  # small-loop(the elements of one array / dict value, once per call)
                 elements.append(src[k])
             var dict_keys = List[String]()
+            var dict_texts = List[String]()
             if key_text != 0 and count > 0:
                 var joined = _c_text(key_text)
-                var parts = joined.split(chr(31))  # the unit separator joins the keys
+                # lane nn3b W1 (applied by lane wire-core2): a DICT with text keys may give TEXT values: the keys,
+                # then "\x1e", then the n value texts joined by "\x1f" (an empty item for a numeric value). One
+                # find of the record separator per dict value; a dict without it reads as before
+                var sep = joined.find(chr(30))
+                var key_part = String(joined[byte=0:sep]) if sep >= 0 else joined.copy()
+                var parts = key_part.split(chr(31))  # the unit separator joins the keys
                 for k in range(len(parts)):  # small-loop(the keys of one dict value)
                     dict_keys.append(String(parts[k]))
                 if len(dict_keys) != count:
                     return _Named.refused(what + ": " + named[i] + " is a DICT of " + String(count)
                         + " entries with " + String(len(dict_keys)) + " keys")
-            values.append(SchemaValue(kind, elements^, columns, dict_keys^))
+                if sep >= 0:
+                    var text_part = String(joined[byte=sep + 1:])
+                    var items = text_part.split(chr(31))
+                    for k in range(len(items)):  # small-loop(the values of one dict value)
+                        dict_texts.append(String(items[k]))
+                    if len(dict_texts) != count:
+                        return _Named.refused(what + ": " + named[i] + " is a DICT of " + String(count)
+                            + " entries with " + String(len(dict_texts)) + " value texts")
+            var dict_value = SchemaValue(kind, elements^, columns, dict_keys^)
+            if len(dict_texts) > 0:
+                dict_value.texts = dict_texts^
+            values.append(dict_value^)
         elif kind == SCHEMA_VALUE_INT and integers != 0:
             # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))

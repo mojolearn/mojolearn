@@ -94,7 +94,8 @@ from core.result_store import ResultArray, result_at, result_release, result_min
 from core.host_parallel import host_parallelize
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
 # TEXT and SEQUENCE fixtures, state outputs
-from core.verify_types import VerifyCall, VERIFY_FILL_RAMP
+from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
+from core.member_schema_types import SchemaArray
 from core.member_abi import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT
 from core.member_host_door import member_host_call
@@ -436,9 +437,13 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
     outputs (`_call_digest`), or (interface version 13) of its MULTI-CALL run (`_calls_digest`). Under
     VERIFY_FLAG_TAMPER one input word is changed: the fit's first, else the call's X, else the calls' first array."""
     var calls = lane.call_method.byte_length() > 0
-    var multi = len(lane.calls) > 0
+    var multi = len(lane.calls) > 0 and not lane.calls_first
     var call_reads = (calls and lane.call_input != VERIFY_INPUT_NONE) or multi
     var tampered = False
+    if lane.calls_first:
+        # contract B7 (lane wire-gen2, nn2a W8): the calls BUILD the state (Sequential's layers, compile) before its
+        # fit; the digest is then the fitted state's (or the lane's one call's)
+        _run_calls(lane, handle, held)
     if lane.fit_method.byte_length() > 0:
         tampered = _fixture_fit(entry, index, lane, fx, tamper, call_reads)
     elif tamper and not call_reads:
@@ -528,9 +533,31 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
     numeric word to change."""
     var bump = tamper
     for k in range(len(lane.makes)):  # driver-loop: over the lane's earlier states (a few), in make order
-        var made = _made_with(lane.makes[k].estimator, lane.makes[k].keys, lane.makes[k].values, lane.makes[k].refs,
-                              held)
+        ref mk = lane.makes[k]
+        var made = 0
+        if mk.on_make >= 0:
+            # contract B7 (nn3 "call_make"): the STATE OUTPUT of a call on an earlier make (a block's allocate_state)
+            if mk.on_make >= len(held):
+                raise Error("RuntimeError: " + _WORDS + lane.name + " make " + String(k) + " calls on make "
+                    + String(mk.on_make) + " of " + String(len(held)))
+            var keys = mk.keys.copy()
+            var values = mk.values.copy()
+            for r in range(len(mk.refs)):  # small-loop(the call's made-state values: a few)
+                keys.append(mk.refs[r].param.copy())
+                values.append(_ref_value(mk.refs[r], held))
+            var no_tamper = True
+            var done = _run_method(held[mk.on_make], mk.on_method, keys, values, List[VerifyArray](), no_tamper)
+            if len(done.made) == 0:
+                raise Error("RuntimeError: " + _WORDS + lane.name + " make " + String(k) + ": " + done.name
+                    + " made no state")
+            made = done.made[0]
+            for s in range(1, len(done.made)):  # small-loop(a second state one call made: none)
+                _free_handle(done.made[s])
+        else:
+            made = _made_with(mk.estimator, mk.keys, mk.values, mk.refs, held)
         held.append(made)
+        if mk.fill_method.byte_length() > 0:
+            _fill(made, mk.fill_method, mk.fill_rule, mk.fill_keys, mk.fill_values)  # contract B7: right after NEW
         if not lane.makes[k].fit:
             continue
         if len(lane.makes[k].fit_arrays) > 0:
@@ -606,92 +633,26 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     method its finals, a C54 method its array block), each call's product (a state it made, else the first int64 word
     of its RESULT: a tensor id) kept for later calls' `slot_keys`; the digest of the call marked `digest` (a state it
     made: that state's member digest; else its RESULT's under "<class>.<method>"). Every state a call made is freed.
-    VERIFY_FLAG_TAMPER changes the first float32 word of the first array a call gives."""
-    var outs = List[Int]()
+    VERIFY_FLAG_TAMPER changes the first float32 word of the first array a call gives.
+    Contract B7 (lane wire-core2 takes lane wire-gen's spelling): `on` -1 the lane's state, k make k; `refs` values that
+    are made states; `ref_keys` / `ref_calls` values that are an earlier call's product; the digested call is the one
+    `lane.digest_call` names (or marked `digest`). `calls_first` lanes run their calls in `_run_calls` before the fit
+    and digest the fitted state instead (`_fixture_fit_digest`)."""
     var minted = List[Int]()
     var digest = String("")
     var tampered = not tamper
     try:
+        var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-            ref vc = lane.calls[c]
-            var target = handle
-            if vc.on >= 0:
-                if vc.on >= len(outs) or outs[vc.on] == 0:
-                    raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no state of call "
-                        + String(vc.on))
-                target = outs[vc.on]
-            elif vc.on <= -2:
-                var at = -2 - vc.on
-                if at >= len(held):
-                    raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names make "
-                        + String(at))
-                target = held[at]
-            var t_entry = member_state_find(target)
-            ref e = schema_estimator_ref(t_entry[].record.index)[]
-            var m = schema_method_find(e, vc.method)
-            if m < 0:
-                raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + vc.method)
-            ref method = e.methods[m]
-            var values = vc.values.copy()
-            for s in range(len(vc.slot_keys)):  # small-loop(the call's values naming earlier products)
-                var r = vc.slot_refs[s]
-                var word = outs[r] if r >= 0 and r < len(outs) else 0
-                for k in range(len(vc.keys)):  # small-loop(the call's values)
-                    if vc.keys[k] == vc.slot_keys[s]:
-                        values[k] = SchemaValue(SCHEMA_VALUE_INT, Float64(word), Int64(word), String(""))
-            var bufs = List[List[UInt8]]()
-            var ptrs = List[Int]()
-            var ranks = List[Int64]()
-            var shapes = List[Int]()
-            var dtypes = List[Int64]()
-            var extents = List[List[Int64]]()
-            for j in range(len(vc.arrays)):  # small-loop(the call's arrays: a few)
-                var bytes = vc.arrays[j].bytes.copy()
-                var dtype = vc.arrays[j].dtype
-                if dtype == VERIFY_FILL_RAMP:
-                    bytes = _ramp_bytes(vc.arrays[j].shape, j)
-                    dtype = MEMBER_F32
-                if not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
-                    _bump_bytes(bytes, 4)
-                    tampered = True
-                extents.append(vc.arrays[j].shape.copy())
-                ranks.append(Int64(len(vc.arrays[j].shape)))
-                dtypes.append(Int64(dtype))
-                bufs.append(bytes^)
-            for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
-                ptrs.append(Int(bufs[j].unsafe_ptr()))
-                shapes.append(Int(extents[j].unsafe_ptr()))
-            var call = MemberCall(t_entry[].plan.route, t_entry[].state)
-            if len(ptrs) > 0:
-                call.arrays = Int(ptrs.unsafe_ptr())
-                call.array_count = len(ptrs)
-                call.array_ranks = Int(ranks.unsafe_ptr())
-                call.array_shapes = Int(shapes.unsafe_ptr())
-                call.array_dtypes = Int(dtypes.unsafe_ptr())
-            call.flags = 0
-            if method.query >= 0:
-                call.flags = MEMBER_FAMILY_QUERY
-                call.block = method.query
-            var kept = List[ResultArray]()
-            member_host_call(t_entry[].plan, t_entry[].record, method.op, call, vc.keys, values, MemberMatrix(), kept)
-            var made = List[Int]()
-            if method.has_state_output():
-                made = member_state_outputs(t_entry, target, method, call, vc.keys, values, 0, 0, kept)
-            _ = len(bufs)  # the call read the arrays through its words: alive past it (AGENTS.md part 6)
-            _ = len(extents)
-            _ = len(ptrs)
-            _ = len(ranks)
-            _ = len(shapes)
-            _ = len(dtypes)
-            for k in range(len(made)):  # small-loop(the states one call made: one)
-                minted.append(made[k])
-            outs.append(made[0] if len(made) > 0 else _first_word(kept))
-            if vc.digest:
-                if len(made) > 0:
-                    var out = member_state_find(made[0])
+            var done = _run_lane_call(lane, c, handle, held, outs, tampered)
+            for k in range(len(done.made)):  # small-loop(the states one call made: one)
+                minted.append(done.made[k])
+            if c == lane.digest_call or lane.calls[c].digest:
+                if len(done.made) > 0:
+                    var out = member_state_find(done.made[0])
                     digest = member_digest_hex(out[].plan, out[].record, out[].state)
                 else:
-                    digest = result_digest_hex(e.name + "." + vc.method, kept)
+                    digest = result_digest_hex(done.name, done.kept)
     except error:
         _free_held(minted)
         raise error^
@@ -703,16 +664,202 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     return digest^
 
 
+def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
+    """A `calls_first` lane's calls (contract B7, lane wire-gen2 nn2a W8: Sequential's layer methods and compile build
+    the state before its fit): each run as `_calls_digest` runs it, none digested, the states they made freed (a
+    building call answers its state itself: `self`). Never tampered (the fit's input is)."""
+    var minted = List[Int]()
+    var tampered = True
+    try:
+        var outs = List[Int]()
+        for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
+            var done = _run_lane_call(lane, c, handle, held, outs, tampered)
+            for k in range(len(done.made)):  # small-loop(the states one call made: one)
+                minted.append(done.made[k])
+    except error:
+        _free_held(minted)
+        raise error^
+    _free_held(minted)
+
+
+struct _CallDone(Movable):
+    """What one verify call answered: the states it made (minted; the caller frees them), its RESULT fields and the
+    "<class>.<method>" its RESULT digest is named by."""
+    var made: List[Int]
+    var kept: List[ResultArray]
+    var name: String
+
+    def __init__(out self, var made: List[Int], var kept: List[ResultArray], var name: String):
+        self.made = made^
+        self.kept = kept^
+        self.name = name^
+
+
+def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
+                   mut tampered: Bool) raises -> _CallDone:
+    """Call `c` of the lane (contract B7): its target (-1 the lane's state, k make k), its values with its references
+    (made states, earlier calls' products), its array block; its product appended to `outs`."""
+    ref vc = lane.calls[c]
+    var target = handle
+    if vc.on != VERIFY_ON_LANE:
+        if vc.on < 0 or vc.on >= len(held):
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names make " + String(vc.on)
+                + " of " + String(len(held)))
+        target = held[vc.on]
+    var keys = vc.keys.copy()
+    var values = vc.values.copy()
+    for r in range(len(vc.refs)):  # small-loop(the call's made-state values: a few)
+        keys.append(vc.refs[r].param.copy())
+        values.append(_ref_value(vc.refs[r], held))
+    for s in range(len(vc.ref_keys)):  # small-loop(the call's values naming earlier products)
+        var r = vc.ref_calls[s]
+        if r < 0 or r >= len(outs) or outs[r] == 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no product of call "
+                + String(r))
+        keys.append(vc.ref_keys[s].copy())
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(outs[r]), Int64(outs[r]), String("")))
+    var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered)
+    outs.append(done.made[0] if len(done.made) > 0 else _first_word(done.kept))
+    return done^
+
+
+def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
+                arrays: List[VerifyArray], mut tampered: Bool) raises -> _CallDone:
+    """ONE METHOD CALL of the core verify, as the C library runs mojolearn_member_call_named with no dsts and a RESULT
+    (core/member_host_door.mojo `member_host_call`: an admit method its finals, a C54 method its array block in the
+    declared order; an array of dtype -1 is an absent optional one, address 0; VERIFY_FILL_RAMP filled by the ramp
+    over its shape), then its state outputs minted (`member_state_outputs`). `tampered` False: the first float32 word
+    of the first array given is changed, and it turns True. Once per verify call."""
+    var t_entry = member_state_find(target)
+    ref e = schema_estimator_ref(t_entry[].record.index)[]
+    var m = schema_method_find(e, method_name)
+    if m < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + method_name)
+    ref method = e.methods[m]
+    var bufs = List[List[UInt8]]()
+    var ptrs = List[Int]()
+    var ranks = List[Int64]()
+    var shapes = List[Int]()
+    var dtypes = List[Int64]()
+    var extents = List[List[Int64]]()
+    for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+        var bytes = arrays[j].bytes.copy()
+        var dtype = arrays[j].dtype
+        if dtype == VERIFY_FILL_RAMP:
+            bytes = _ramp_bytes(arrays[j].shape, j)
+            dtype = MEMBER_F32
+        if dtype >= 0 and not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
+            _bump_bytes(bytes, 4)
+            tampered = True
+        extents.append(arrays[j].shape.copy() if dtype >= 0 else List[Int64]())
+        ranks.append(Int64(len(arrays[j].shape)) if dtype >= 0 else Int64(0))
+        dtypes.append(Int64(dtype) if dtype >= 0 else Int64(MEMBER_F32))
+        bufs.append(bytes^)
+    for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
+        var absent = arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP
+        ptrs.append(0 if absent else Int(bufs[j].unsafe_ptr()))
+        shapes.append(0 if absent else Int(extents[j].unsafe_ptr()))
+    var call = MemberCall(t_entry[].plan.route, t_entry[].state)
+    if len(ptrs) > 0:
+        call.arrays = Int(ptrs.unsafe_ptr())
+        call.array_count = len(ptrs)
+        call.array_ranks = Int(ranks.unsafe_ptr())
+        call.array_shapes = Int(shapes.unsafe_ptr())
+        call.array_dtypes = Int(dtypes.unsafe_ptr())
+    call.flags = 0
+    if method.query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = method.query
+    var kept = List[ResultArray]()
+    member_host_call(t_entry[].plan, t_entry[].record, method.op, call, keys, values, MemberMatrix(), kept)
+    var made = List[Int]()
+    if method.has_state_output():
+        made = member_state_outputs(t_entry, target, method, call, keys, values, 0, 0, kept)
+    _ = len(bufs)  # the call read the arrays through its words: alive past it (AGENTS.md part 6)
+    _ = len(extents)
+    _ = len(ptrs)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+    return _CallDone(made^, kept^, e.name + "." + method_name)
+
+
+def _fill_extent(text: String, keys: List[String], values: List[Int], what: String) raises -> Int64:
+    """One symbolic extent of a schema array ("2*d_inner+256+nheads"): a sum of products of integers and the fill's
+    named words. A name the fill does not give is refused in words naming it (the lane's REFUSED outcome, never a
+    guess). Once per filled extent."""
+    var total = 0
+    var terms = text.split("+")
+    for t in range(len(terms)):  # small-loop(the terms of one extent: a few)
+        var product = 1
+        var factors = String(terms[t]).split("*")
+        for f in range(len(factors)):  # small-loop(the factors of one term: one or two)
+            var word = String(String(factors[f]).strip())
+            var known = -1
+            for k in range(len(keys)):  # small-loop(the fill's words: a few)
+                if keys[k] == word:
+                    known = values[k]
+                    break
+            if known < 0:
+                try:
+                    known = Int(atol(word))
+                except:
+                    raise Error("RuntimeError: " + _WORDS + what + ": the fill gives no word '" + word
+                        + "' (conformance_verify arrays.words must name every symbol of the method's shapes)")
+            product *= known
+        total += product
+    return Int64(total)
+
+
+def _fill(handle: Int, method_name: String, rule: Int, keys: List[String], values: List[Int]) raises:
+    """THE FILL (contract B7; lane NN3's form): method `method_name` of the state `handle` called right after NEW with
+    every declared array of its block filled by rule `rule` (VERIFY_FILL_NN3_RAMP: the ramp over the array's schema
+    shape, SchemaArray.shape, evaluated over the fill's words `keys` / `values`); an optional array with no stated shape
+    is given absent. Never tampered (the lane's later call reads the tampered word). Once per filled state."""
+    if rule != VERIFY_FILL_NN3_RAMP:
+        raise Error("RuntimeError: " + _WORDS + "fill rule " + String(rule) + " is not known")
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var m = schema_method_find(e, method_name)
+    if m < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + method_name)
+    ref declared = e.methods[m].arrays
+    var arrays = List[VerifyArray](capacity=len(declared))
+    for j in range(len(declared)):  # small-loop(the method's declared arrays: a handful)
+        ref spec = declared[j]
+        if len(spec.shape) == 0:
+            if spec.optional:
+                arrays.append(VerifyArray(spec.name.copy(), -1, List[Int64](), List[UInt8]()))
+                continue
+            raise Error("RuntimeError: " + _WORDS + e.name + "." + method_name + " array '" + spec.name
+                + "' states no shape for the fill (GEN writes SchemaArray.shape)")
+        var shape = List[Int64](capacity=len(spec.shape))
+        for d in range(len(spec.shape)):  # small-loop(the array's extents)
+            shape.append(_fill_extent(spec.shape[d], keys, values, e.name + "." + method_name))
+        arrays.append(VerifyArray(spec.name.copy(), VERIFY_FILL_RAMP, shape^, List[UInt8]()))
+    var tampered = True
+    var done = _run_method(handle, method_name, List[String](), List[SchemaValue](), arrays, tampered)
+    _free_held(done.made)  # a fill answers `self`: any state it made is not the lane's
+
+
 def _estimator_state(lane: VerifyLane, mut held: List[Int]) raises -> Int:
     """The lane's estimator made by name with its construct values and minted into the state table (`_made`): its
     handle. Lane VERIFY-COVER: the lane's earlier states first (`lane.makes`, in order, each with its references to
     the ones before it; their handles appended to `held`, which the caller frees, also when this raises), then its own
     construction with its references, then its grid entries (mojolearn_estimator_grid's body, `member_host_grid`)."""
-    _makes(lane, held, False, List[VerifyArray]())    var handle = 0
+    _makes(lane, held, False, List[VerifyArray]())
+    var handle = 0
     if lane.estimator.byte_length() > 0:
         handle = _made_with(lane.estimator, lane.keys, lane.values, lane.refs, held)
     else:
         handle = _made_with(lane.name, lane.keys, lane.values, lane.refs, held)
+    if lane.fill_method.byte_length() > 0:
+        # contract B7: the lane's own state's FILL (lane NN3: its weights by load_state_dict), right after NEW
+        try:
+            _fill(handle, lane.fill_method, lane.fill_rule, lane.fill_keys, lane.fill_values)
+        except error:
+            _free_handle(handle)
+            raise error^
     if len(lane.grid) > 0:
         try:
             var entry = member_state_find(handle)
@@ -858,11 +1005,12 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
                 _bump_bytes(arrays[k].bytes, width)
                 tampered = True
-    if not tampered and not _makes_fit(lane):
+    if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
-    if len(lane.makes) == 0 and len(lane.refs) == 0:
+    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0:
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int]())
     var held = List[Int]()
+    var minted = List[Int]()
     var digest = String("")
     try:
         _makes(lane, held, not tampered, arrays)
@@ -871,10 +1019,29 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
         for r in range(len(lane.refs)):  # small-loop(the references of one call: a few)
             keys.append(lane.refs[r].param.copy())
             values.append(_ref_value(lane.refs[r], held))
+        if len(lane.calls) > 0:
+            # contract B7 (nn1 W9, misc-a W-VERIFY-1): the lane's calls on its makes before the function; a value that
+            # is call k's product (a tensor id, a state handle) given as an INT
+            var outs = List[Int]()
+            var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
+            for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
+                var done = _run_lane_call(lane, c, 0, held, outs, call_tampered)
+                for k in range(len(done.made)):  # small-loop(the states one call made: one)
+                    minted.append(done.made[k])
+            if not call_tampered:
+                raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
+            for s in range(len(lane.ref_keys)):  # small-loop(the function's values naming call products)
+                var r = lane.ref_calls[s]
+                if r < 0 or r >= len(outs) or outs[r] == 0:
+                    raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
+                keys.append(lane.ref_keys[s].copy())
+                values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(outs[r]), Int64(outs[r]), String("")))
         digest = _function_digest_with(lane, keys, values, arrays, held)
     except error:
+        _free_held(minted)
         _free_held(held)
         raise error^
+    _free_held(minted)
     _free_held(held)
     _ = len(arrays)  # the fitted makes' views read these bytes
     return digest^

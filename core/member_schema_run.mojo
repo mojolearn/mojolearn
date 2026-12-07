@@ -366,6 +366,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         return _converted(a, SchemaAttributeRead(1, size, view.dtype, first + a.arg0 * size * element, size))
     if a.source == SCHEMA_ATTR_CODES_AS_LABELS:
         # the block's class codes printed as the fit's labels (core/member_labels.mojo)
+        if view.rows * view.cols <= 0:
+            # lack-b3 W-NONE (lane wire-core2): an empty codes block is Python's None (RadiusNeighborsClassifier's
+            # outlier_label_ with no outlier label), as SCHEMA_ATTR_NONE answers it. One compare per read
+            var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            none_read.none = True
+            return none_read^
         if len(record.labels) == 0:
             return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
         ref found = record.labels

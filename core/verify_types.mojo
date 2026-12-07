@@ -69,6 +69,17 @@ struct VerifyMake(Copyable, Movable):
     var fit: Bool
     # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: as `fit` says
     var fit_arrays: List[VerifyArray]
+    # contract B7 (lane wire-gen's spelling, taken by lane wire-core2): THE FILL (lane NN3): right after NEW, method
+    # `fill_method` is called with its declared array block filled by rule `fill_rule` (VERIFY_FILL_NN3_RAMP) over the
+    # shapes its schema states (SchemaArray.shape), their symbols' values `fill_keys` / `fill_values`; "" none
+    var fill_method: String
+    var fill_rule: Int
+    var fill_keys: List[String]
+    var fill_values: List[Int]
+    # contract B7: the make is NOT a construction by name but the STATE OUTPUT of calling `on_method` (with this make's
+    # `keys` / `values`) on make `on_make` (-1: a construction by name)
+    var on_make: Int
+    var on_method: String
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -77,6 +88,12 @@ struct VerifyMake(Copyable, Movable):
         self.refs = List[VerifyRef]()
         self.fit = False
         self.fit_arrays = List[VerifyArray]()
+        self.fill_method = String("")
+        self.fill_rule = 0
+        self.fill_keys = List[String]()
+        self.fill_values = List[Int]()
+        self.on_make = -1
+        self.on_method = String("")
 
 
 struct VerifyGrid(Copyable, Movable):
@@ -112,23 +129,29 @@ struct VerifyArray(Copyable, Movable):
 #: A VerifyArray of a call filled by lane NN3's ramp over its shape (contract A6): element k of array j is
 #: ((k * 37 + j * 11) % 17 - 8) / 256, + 1 for array 0; float32.
 comptime VERIFY_FILL_RAMP = -7
-#: VerifyCall.on: the lane's own state; -2 - j make j; k >= 0 the state call k made.
+#: contract B7 (lane wire-gen's tools/ops/gen_verify_table.py FILL_RULES): VerifyMake / VerifyLane `fill_rule` 1, the
+#: same ramp over each declared array of `fill_method`, shaped by its schema shape over the fill words
+comptime VERIFY_FILL_NN3_RAMP = 1
+#: VerifyCall.on: the lane's own state; k >= 0 make k (contract B7, the generator's spelling; lane wire-core2: was
+#: -2 - k, with k >= 0 a state an earlier call made, which B7 writes as a make's `on_make` instead).
 comptime VERIFY_ON_LANE = -1
 
 
 struct VerifyCall(Copyable, Movable):
-    """ONE CALL of THE MULTI-CALL FORM (interface version 13, lane wire-core; contract A6: lane NN1's W9, lane NN3's
-    conformance_verify keys written in it by the generator): `method` (a method name of the state `on` names), its
-    values (`keys` / `values`; a key listed in `slot_keys` takes, as an INT value, the tensor id or state handle call
-    `slot_refs[i]` produced), its array block (`arrays`, in the method's declared order; dtype VERIFY_FILL_RAMP: filled
-    by the ramp rule over its shape), and `digest`: this call's outputs (or the state it made) are the lane's digest
-    (the last such call wins)."""
+    """ONE CALL of THE MULTI-CALL FORM (interface version 13; contract B7, lane wire-gen's spelling taken by lane
+    wire-core2; lane NN1's W9, lane NN3's conformance_verify keys written in it by the generator): `method` (a method
+    name of the state `on` names: -1 the lane's, k make k), its values (`keys` / `values`; `refs` a value that is a
+    made state, as a construction's; `ref_keys[i]` a value that is call `ref_calls[i]`'s output: the tensor id or
+    state handle it produced, as an INT value), its array block (`arrays`, in the method's declared order; dtype
+    VERIFY_FILL_RAMP: filled by the ramp rule over its shape), and `digest`: this call's outputs (or the state it made)
+    are the lane's digest (VerifyLane.digest_call names the same call)."""
     var method: String
     var on: Int
     var keys: List[String]
     var values: List[SchemaValue]
-    var slot_keys: List[String]
-    var slot_refs: List[Int]
+    var refs: List[VerifyRef]
+    var ref_keys: List[String]
+    var ref_calls: List[Int]
     var arrays: List[VerifyArray]
     var digest: Bool
 
@@ -137,8 +160,9 @@ struct VerifyCall(Copyable, Movable):
         self.on = VERIFY_ON_LANE
         self.keys = List[String]()
         self.values = List[SchemaValue]()
-        self.slot_keys = List[String]()
-        self.slot_refs = List[Int]()
+        self.refs = List[VerifyRef]()
+        self.ref_keys = List[String]()
+        self.ref_calls = List[Int]()
         self.arrays = List[VerifyArray]()
         self.digest = False
 
@@ -179,6 +203,18 @@ struct VerifyLane(Movable):
     # state in place) instead of the call's outputs; `calls` THE MULTI-CALL FORM (NN1 W9, NN3), run after the fit
     var digest_make: Int
     var calls: List[VerifyCall]
+    # contract B7 (lane wire-gen's spelling, taken by lane wire-core2): `digest_call` >= 0 the lane's digest is call
+    # k's output; `calls_first` (lane wire-gen2, nn2a W8) the calls BUILD the lane's state (Sequential's layer methods,
+    # compile) BEFORE its fit and the digest is the fitted state's; a function lane's value that is call k's output
+    # (`ref_keys` / `ref_calls`); the lane's own state's FILL (as VerifyMake's)
+    var digest_call: Int
+    var calls_first: Bool
+    var ref_keys: List[String]
+    var ref_calls: List[Int]
+    var fill_method: String
+    var fill_rule: Int
+    var fill_keys: List[String]
+    var fill_values: List[Int]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -204,11 +240,20 @@ struct VerifyLane(Movable):
         self.call_values = List[SchemaValue]()
         self.digest_make = -1
         self.calls = List[VerifyCall]()
+        self.digest_call = -1
+        self.calls_first = False
+        self.ref_keys = List[String]()
+        self.ref_calls = List[Int]()
+        self.fill_method = String("")
+        self.fill_rule = 0
+        self.fill_keys = List[String]()
+        self.fill_values = List[Int]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls (run serially: module
         note of core/core_verify.mojo, PARALLEL PLAN)."""
-        return len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
+        return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
+                or self.fill_method.byte_length() > 0)
 
 
 struct VerifyFixture(Movable):
