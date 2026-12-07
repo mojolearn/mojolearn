@@ -221,20 +221,61 @@ def _checkpoint_files(path: String, mut expected: List[String]) raises -> List[S
     return files^
 
 
-def weights_checkpoint_load[E: Exec & Movable & Deinitable, KIND: Int](
-    sid: Int, path: String, handles: List[Int], names: List[String], layouts: List[Int],
-) raises -> List[Int]:
-    """The checkpoint at `path` into the session's tensors `handles` (module note): the files opened and mapped once,
-    each requested name found once, one record each, then `session_load_weights`. Answers the handles in the order
-    given. The Python door calls this for a path (its own (handle, name) parsing first: Python objects)."""
+struct WeightsCheckpoint(Movable):
+    """An opened checkpoint (the door's `_checkpoint` :44-97 result, typed): its files' headers, the files mapped
+    read-only (released with this value: keep it alive until the cast that reads the records is done), and every
+    tensor's (file, record) by name, `names` in the door's dict order (shard order, then each header's order).
+    Session.load_weights and Sequential.load_state_dict open one per call."""
+    var mapped: _Mapped
+    var files: List[StFile]
+    var names: List[String]
+    var where_file: Dict[String, Int]
+    var where_info: Dict[String, Int]
+
+    def __init__(out self):
+        self.mapped = _Mapped()
+        self.files = List[StFile]()
+        self.names = List[String]()
+        self.where_file = Dict[String, Int]()
+        self.where_info = Dict[String, Int]()
+
+    def has(self, name: String) -> Bool:
+        return name in self.where_file
+
+    def record(self, name: String, target: Int, slot: Int, layout: Int) raises -> List[Int]:
+        """The import record of tensor `name` (the door's `_record` checkpoint branch :111-127): its dtype, its
+        extent checked against the shape and the file, its address in the mapping; `slot` word 1 (a model's weight
+        or bias slot; 0 for a session)."""
+        var at = self.where_file.get(name)
+        if not at:
+            raise Error("ValueError: load_weights source has no tensor '" + name + "'")
+        var f = at.value()
+        ref info = self.files[f].infos[self.where_info[name]]
+        var dt = _dtype(info.dtype)
+        var n = 1
+        for d in range(len(info.shape)):  # small-loop(the weight's rank): byte extent validation
+            if info.shape[d] < 1:
+                raise Error("ValueError: dimension must be >= 1")
+            n *= info.shape[d]
+        var first = self.files[f].data_start + info.begin
+        if info.end - info.begin != n * dt[1] or self.files[f].data_start + info.end > self.mapped.sizes[f]:
+            raise Error("ValueError: safetensors tensor extent disagrees with shape or file length: " + name)
+        var recs = List[Int]()
+        _weights_record(recs, target, layout, self.mapped.addresses[f], first, dt[0], dt[1], info.shape,
+                        WI_STRIDE_C, List[Int]())
+        recs[1] = slot
+        return recs^
+
+
+def weights_checkpoint_open(path: String) raises -> WeightsCheckpoint:
+    """The checkpoint at `path` opened once (module note): the files found, each header admitted by the one reader,
+    each file mapped, the names merged (a name in two shards and an index naming an absent tensor refused in the
+    door's words)."""
     if path.byte_length() == 0:
         raise Error("ValueError: path must be a non-empty path")
     var expected = List[String]()
     var files = _checkpoint_files(path, expected)
-    var mapped = _Mapped()
-    var opened = List[StFile]()
-    var where_file = Dict[String, Int]()
-    var where_info = Dict[String, Int]()
+    var ck = WeightsCheckpoint()
     for f in range(len(files)):  # driver-loop: over the checkpoint's files (one header read and one mapping each)
         if not isfile(files[f]):
             raise Error("FileNotFoundError: safetensors file does not exist: " + files[f])
@@ -242,39 +283,37 @@ def weights_checkpoint_load[E: Exec & Movable & Deinitable, KIND: Int](
         if size < 8:
             raise Error("ValueError: safetensors file has no header")
         var header = st_file_open(files[f])
-        mapped.addresses.append(_map_file(files[f], size))
-        mapped.sizes.append(size)
+        ck.mapped.addresses.append(_map_file(files[f], size))
+        ck.mapped.sizes.append(size)
         for i in range(len(header.infos)):  # driver-loop: over one shard's tensor metadata
             var name = header.infos[i].name.copy()
-            if name in where_file:
+            if name in ck.where_file:
                 raise Error("ValueError: tensor appears in two checkpoint shards: " + name)
-            where_file[name] = f
-            where_info[name] = i
-        opened.append(header^)
+            ck.where_file[name] = f
+            ck.where_info[name] = i
+            ck.names.append(name^)
+        ck.files.append(header^)
     for k in range(len(expected)):  # driver-loop: over the index's declarations
-        if expected[k] not in where_file:
+        if expected[k] not in ck.where_file:
             raise Error("ValueError: safetensors index names a tensor absent from its shards: " + expected[k])
+    return ck^
+
+
+def weights_checkpoint_load[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, path: String, handles: List[Int], names: List[String], layouts: List[Int],
+) raises -> List[Int]:
+    """The checkpoint at `path` into the session's tensors `handles` (module note): opened once, one record per
+    requested name, then `session_load_weights`. Answers the handles in the order given. The Python door calls this
+    for a path (its own (handle, name) parsing first: Python objects)."""
+    var ck = weights_checkpoint_open(path)
     var recs = List[Int]()
     for k in range(len(names)):  # driver-loop: over the requested named tensors (one record each, metadata)
-        var at = where_file.get(names[k])
-        if not at:
-            raise Error("ValueError: load_weights source has no tensor '" + names[k] + "'")
-        var f = at.value()
-        ref info = opened[f].infos[where_info[names[k]]]
-        var dt = _dtype(info.dtype)
-        var n = 1
-        for d in range(len(info.shape)):  # small-loop(the weight's rank): byte extent validation
-            if info.shape[d] < 1:
-                raise Error("ValueError: dimension must be >= 1")
-            n *= info.shape[d]
-        var first = opened[f].data_start + info.begin
-        if info.end - info.begin != n * dt[1] or opened[f].data_start + info.end > mapped.sizes[f]:
-            raise Error("ValueError: safetensors tensor extent disagrees with shape or file length: " + names[k])
-        _weights_record(recs, handles[k], layouts[k], mapped.addresses[f], first, dt[0], dt[1], info.shape,
-                        WI_STRIDE_C, List[Int]())
+        var one = ck.record(names[k], handles[k], 0, layouts[k])
+        for w in range(len(one)):  # small-loop(one record's words: 9 + 2 * rank)
+            recs.append(one[w])
     _ = session_load_weights[E, KIND](sid, recs, names)
-    _ = len(mapped.addresses)  # the cast read the mappings: they are released only after it (the door's owners)
-    _ = mapped^
+    _ = len(ck.names)  # the cast read the mappings: they are released only after it (the door's owners)
+    _ = ck^
     return handles.copy()
 
 

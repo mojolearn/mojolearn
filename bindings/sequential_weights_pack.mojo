@@ -11,7 +11,9 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from bindings.autograd_weight_frontend_pyapi_pack import _checkpoint, _record
+from bindings.autograd_weight_frontend_pyapi_pack import _record
+from bindings.native_json_door import native_path
+from autograd.session_weights_load import WeightsCheckpoint, weights_checkpoint_open
 from autograd.program_io import ProgramInput
 from bindings.sequential_description_unpack import sequential_fields, SequentialDescription
 from bindings.sequential_description_pack import sequential_native_description
@@ -113,10 +115,18 @@ def sequential_load_weights(mut mods: NativeModules, model: PythonObject, args: 
         raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
     if not path and not _exact_mapping(source, mapping_types):
         raise Error("TypeError: source='torch' takes a mapping of names to tensors (a dict or OrderedDict)")
-    var owners = Python.list()
-    var values = _checkpoint(source, owners) if path else source
+    # lane nn1b: a PATH is opened by core (autograd/session_weights_load.mojo `weights_checkpoint_open`: the files, the
+    # headers by the one safetensors reader, the mappings, the names in the door's former dict order); the mapping
+    # lives in `ck` until the transfer below is done. A mapping source is read from its Python values as before.
+    var ck = WeightsCheckpoint()
+    var held = Python.list()
+    if path:
+        ck = weights_checkpoint_open(String(py=native_path(source)))
+        for k in range(len(ck.names)):  # driver-loop: over the checkpoint's tensor names (metadata)
+            _ = py_call(held.append, PythonObject(ck.names[k]))
+    else:
+        held = py_call(b.list, source.keys())
     mods.released()
-    var held = py_call(b.list, values.keys())
     var known = py_call(b.set, held)
     var missing = Python.list()
     for k in range(len(keys)):  # driver-loop: over required tensor names
@@ -143,11 +153,16 @@ def sequential_load_weights(mut mods: NativeModules, model: PythonObject, args: 
     var tensor_owners = Python.list()
     var scalar_owners = List[ProgramInput]()
     for k in range(len(requests)):  # driver-loop: over typed source tensor descriptors
-        var value = values[keys[k]]
-        if not path and not String(py_type(value).__module__).startswith("torch"):
+        if path:
+            var words = ck.record(String(py=keys[k]), Int(py=requests[k][0]), Int(py=requests[k][1]), 0)
+            for w in range(len(words)):  # small-loop(one record's words: 9 + 2 * rank)
+                _ = py_call(records.append, PythonObject(words[w]))
+            continue
+        var value = source[keys[k]]
+        if not String(py_type(value).__module__).startswith("torch"):
             value = sequential_input(value, context)
         _ = py_call(tensor_owners.append, value)
-        var record = _record(keys[k], Int(py=requests[k][0]), 0, value, path, scalar_owners)
+        var record = _record(keys[k], Int(py=requests[k][0]), 0, value, scalar_owners)
         mods.released()
         py_setitem(record, 1, requests[k][1])
         _ = py_call(records.extend, record)
@@ -193,10 +208,10 @@ def sequential_load_weights(mut mods: NativeModules, model: PythonObject, args: 
     var counts = sequential_file_import(entries, program, table, record_words, names_native, Int(py=sequential_address(params)))
     mods.released()
     # Raw addresses remain borrowed until the native transfer has completed.
-    _ = owners^
     _ = tensor_owners^
     _ = scalar_owners^
-    _ = values^
+    _ = len(ck.names)  # the transfer read the mappings: released only after it
+    _ = ck^
     py_setitem(fields, nk[].k_params_, params)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(counts[2]))
     py_setitem(fields, nk[].k_n_outputs_, PythonObject(counts[1]))
