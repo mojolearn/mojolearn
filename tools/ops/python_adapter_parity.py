@@ -259,13 +259,18 @@ def lane_table(spec_text):
 
 
 def lane_of(name, group, lanes):
-    """The lane whose scope names this public name (its dotted name, its bare name, then its module), else None."""
+    """The lane whose scope names this public name (its dotted name, its bare name, then its module), else None.
+
+    A probe never matches inside a repository PATH (lane wire-gen, 2026-12-07, FOLLOWUPS "17 training.* names"): the
+    module probe `training` matched M-MLPSEQ's file column `training/mlp_member.mojo`, so the 17 training.* names of
+    lane NN2 were assigned to M-MLPSEQ. A word followed or preceded by "/" is a directory of a path, never a public
+    name, so it is not a lane's scope."""
     bare = name.rsplit(".", 1)[-1]
     module = name.split(".", 1)[0] if "." in name else None
     for probe in (name, bare if len(bare) >= 4 else None, module, group):
         if not probe:
             continue
-        pattern = re.compile(r"(?<![\w.])%s(?![\w])" % re.escape(probe))
+        pattern = re.compile(r"(?<![\w./])%s(?![\w/])" % re.escape(probe))
         for lane, text in lanes:
             if pattern.search(text):
                 return lane
@@ -315,6 +320,19 @@ class Source:
         for node in tree.body:
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == name:
                 return rel, node
+        # lane wire-gen (lack-b W7c): a name bound by assignment (`numeric_profile = _numeric_profile.default_profile`,
+        # `alias = other`) is compared through what it is bound to: the module attribute's def, or the other name
+        for node in tree.body:
+            if not (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name
+                                                         for t in node.targets)):
+                continue
+            value = node.value
+            if isinstance(value, ast.Name) and value.id != name:
+                return self.resolve(rel, value.id, depth + 1)
+            if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name):
+                module = self.module_of(rel, value.value.id)
+                if module is not None:
+                    return self.resolve(module, value.attr, depth + 1)
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level >= 1 and node.module:
                 for alias in node.names:
@@ -331,6 +349,49 @@ class Source:
                                 found = self.resolve((base_dir / node.module.replace(".", "/") /
                                                       "__init__.py").as_posix(), alias.name, depth + 1)
                             return found
+        return None
+
+    def module_of(self, rel, local):
+        """The rel path of the package module bound to the local name `local` in module `rel` (`from . import x [as
+        local]`, `from .pkg import x`), or None."""
+        tree = self.tree(rel)
+        if tree is None:
+            return None
+        base_dir = Path(rel).parent
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom) or node.level < 1:
+                continue
+            here = base_dir
+            for _ in range(node.level - 1):
+                here = here.parent
+            for alias in node.names:
+                if (alias.asname or alias.name) != local:
+                    continue
+                parts = ([node.module.replace(".", "/")] if node.module else []) + [alias.name]
+                stem = here.joinpath(*parts)
+                for candidate in (stem.with_suffix(".py"), stem / "__init__.py"):
+                    if (PKG / candidate).is_file():
+                        return candidate.as_posix()
+        return None
+
+    def lazy(self, name):
+        """(rel path, node) of a public name bindings/mojolearn/__init__.py lists in `_LAZY_NAMES` as living in
+        '.<module>' (an `._expansion_*` door module or a public submodule): lane wire-gen (lack-b W7e), so a "?" row
+        whose definition the spec does not give is compared against the def the package actually imports."""
+        tree = self.tree("__init__.py")
+        if tree is None:
+            return None
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_LAZY_NAMES"
+                                                    for t in node.targets):
+                found = _literal_or_none(node.value)
+                where = found.get(name) if isinstance(found, dict) else None
+                if not isinstance(where, str) or not where.startswith("."):
+                    return None
+                stem = Path(where[1:].replace(".", "/"))
+                for candidate in (stem.with_suffix(".py"), stem / "__init__.py"):
+                    if (PKG / candidate).is_file():
+                        return self.resolve(candidate.as_posix(), name)
         return None
 
 
@@ -443,7 +504,10 @@ def only_refuses(fn):
         return False
     exc = body[0].exc
     callee = exc.func if isinstance(exc, ast.Call) else exc
-    return isinstance(callee, ast.Name) and callee.id == "AttributeError"
+    # lane wire-gen (lack-b NOT SERVED: KernelPCA.inverse_transform, _decomp_kernel_pca.py:193-196, only raises
+    # NotImplementedError on every call): a def that always refuses offers nothing to serve, whichever of the two
+    # "this method does not exist" exceptions it raises. Any other body (even one that raises on some inputs) counts.
+    return isinstance(callee, ast.Name) and callee.id in ("AttributeError", "NotImplementedError")
 
 
 def class_surface(source, rel, node, depth=0, seen=None):
@@ -561,14 +625,61 @@ def describe(rows, manifest, source, lanes):
     defs = {e["py_def"]: e["name"] for e in offered if e.get("py_def")}
     # lane misc-b (spec Q13: "Results are the fitted state's attributes; function results are RESULT handles read by
     # name"): a Python result class is served by what stands for it in the manifest, and compared against THAT:
-    #   - an estimator's "results_class" (GEEResults, UnobservedComponentsResults): the offered estimator itself (its
+    #   - an estimator's "result_class" (GEEResults, UnobservedComponentsResults): the offered estimator itself (its
     #     fit returns it), its methods and attributes;
     #   - a function's "result_class" (BootstrapResult, PortfolioResult): the function's visible outputs;
     #   - an attribute's "compose" class (hmmlearn's ConvergenceMonitor): the composed object's fields and parameters.
     # A result class is made by its estimator's fit or its function, never by the caller: its constructor is not
     # compared (stated in the generated file's limits).
-    results_of = {e["results_class"]: e["name"] for e in offered if e.get("results_class")}
-    fn_result_of = {f["result_class"]: f for f in functions if f.get("result_class") and f.get("result_object")}
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md G0): "result_class" is ONE key, an object {"name", "fields"?, "parts"?}, on
+    # an estimator (its fitted state is the Python results class; misc-b's "results_class" is gone) and on a function
+    # (the class of its RESULT). A function's result class is compared against its "fields" when the schema lists them
+    # (misc-a W-OPT-1: OptimizeResult, QPResult), else its visible outputs; each of its "parts" (QPResult.info: QPInfo)
+    # is a class of its own compared against the part's fields; causal W8: OverlapResult is overlap_diagnostics'.
+    # Only a SERVED estimator / function stands for a class (an unserved one stands for nothing).
+    def class_name(rc):
+        return rc.get("name") if isinstance(rc, dict) else None
+
+    def field_names(fields):
+        return set(fields) if isinstance(fields, (list, dict)) else set()
+    results_of = {class_name(by_manifest[e["name"]].get("result_class")): e["name"] for e in offered
+                  if class_name(by_manifest[e["name"]].get("result_class"))}
+    fn_result_of = {}
+    for path, f in fn_manifest.items():
+        rc = f.get("result_class")
+        if path not in fn_paths or not class_name(rc):
+            continue
+        have = field_names(rc.get("fields")) | {p.get("attribute") for p in rc.get("parts") or () if p.get("attribute")}
+        if not rc.get("fields"):
+            have |= {o["name"] for o in f["outputs"] if not o.get("hidden")}
+        fn_result_of.setdefault(rc["name"], {"path": path, "have": set()})["have"] |= have
+        for part in rc.get("parts") or ():
+            if part.get("class"):
+                fn_result_of.setdefault(part["class"], {"path": path, "have": set()})["have"] |= field_names(
+                    part.get("fields"))
+    # lane wire-gen (C56, G2 "constructs" / "constructor"): a named constructor ("BpeTokenizer.from_ranks_file") is the
+    # class's classmethod of that name, served when the constructor's own entry is offered
+    constructors_of = {}
+    for e in offered:
+        m = by_manifest[e["name"]]
+        if m.get("constructs") and m.get("constructor"):
+            constructors_of.setdefault(m["constructs"], set()).add(m["constructor"])
+    # lane wire-gen (lack-b W7f): the module-level forms of offered methods ("python_function": hdbscan's
+    # approximate_predict) the template lays out in the estimator's modules, unless it refuses one (its LEFT line)
+    module_defs = {}
+    for e in offered:
+        for m in e["offered_methods"]:
+            if not m.get("python_function"):
+                continue
+            try:
+                python_template.module_function_lines(e, m)
+            except python_template.Refused:
+                continue
+            for module in e.get("modules") or ():
+                module_defs.setdefault(module, set()).add(m["python_function"])
+    # lane wire-gen (lack-b W7d): a class row whose definition is a module-level DEF (make_scorer) is compared as a
+    # function against the offered estimator whose manifest "python_def" it is
+    def_estimator = {e["py_def"]: by_manifest[e["name"]] for e in offered if e.get("py_def")}
     compose_of = {}
     for e in offered:
         for a in e["offered_attributes"]:
@@ -611,7 +722,7 @@ def describe(rows, manifest, source, lanes):
         elif kind in CLASS_KINDS and est in results_of:
             served = "yes (the fitted %s: spec Q13)" % results_of[est]
         elif kind in CLASS_KINDS and est in fn_result_of:
-            served = "yes (the result of %s: spec Q13)" % fn_result_of[est]["path"]
+            served = "yes (the result of %s: spec Q13)" % fn_result_of[est]["path"]  # its fields compared below
         elif kind in CLASS_KINDS and est in compose_of:
             served = "yes (a composed attribute's object)"
         elif kind in CLASS_KINDS and name in nested:
@@ -627,7 +738,7 @@ def describe(rows, manifest, source, lanes):
                 held = set(layout.get(name, ())) & set(by_offered)
                 laid = {f["name"] for f in functions if f["module"] == name} | {
                     c["name"] for c in constants if c["module"] == name} | held | {
-                    d for d, cls in defs.items() if cls in held}
+                    d for d, cls in defs.items() if cls in held} | module_defs.get(name, set())
                 missing = sorted(set(old_layout().get(name, ())) - laid)
                 if missing:
                     lacks.append("names not laid out in it: %s" % ", ".join(missing))
@@ -643,6 +754,9 @@ def describe(rows, manifest, source, lanes):
             # a row with no definition line (a name of the static __all__ only), or whose line is not a class or def:
             # found through the package's own imports (bindings/mojolearn/__init__.py), never left uncompared
             located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
+            if located is None:
+                # lane wire-gen (lack-b W7e): a name the package imports lazily (`_LAZY_NAMES`, '.<module>')
+                located = source.lazy(name.rsplit(".", 1)[-1])
             if located is not None:
                 path, node = located
         is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
@@ -658,7 +772,7 @@ def describe(rows, manifest, source, lanes):
                 # a function's result object, a composed attribute's object, a nested module: their old attributes (and
                 # a namespace's members, which class_surface reads as its methods) against what the manifest gives
                 if est in fn_result_of:
-                    have = {o["name"] for o in fn_result_of[est]["outputs"] if not o.get("hidden")}
+                    have = fn_result_of[est]["have"]
                 elif est in compose_of:
                     have = compose_of[est]
                 else:
@@ -672,6 +786,10 @@ def describe(rows, manifest, source, lanes):
             elif e is not None:
                 offered_e = by_offered.get(est) or (by_offered.get(stand_in) if stand_in else None)
                 new_params = {p["name"] for p in e["params"]}
+                # lane wire-gen (lack-b W7b): the constructor's data argument ("construct_input": WaveletPacket's data,
+                # BatchFeed's batches) is a parameter of the generated constructor too
+                if e.get("construct_input"):
+                    new_params.add(e["construct_input"])
                 # lane W2-GEN: each offered method by its PUBLIC name (python_name: MCMC's run; a protocol's dunder);
                 # RESULT and NAMES methods are offered (ABI 11) and so counted; a class whose constructor fits
                 # (construct_input) offers no fit
@@ -682,6 +800,9 @@ def describe(rows, manifest, source, lanes):
                 # zero-argument method in Python, served by the attribute read
                 new_methods |= {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])
                                 if a.get("python_method")}
+                # lane wire-gen (C56): the class's named constructors whose own entries are offered (classmethods)
+                if offered_e:
+                    new_methods |= constructors_of.get(e["name"], set())
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
                 why_of = {m: w for m, w in reasons.get(stand_in or est, []) if m is not None}
 
@@ -737,6 +858,10 @@ def describe(rows, manifest, source, lanes):
                     # lane lack-a (WIRING W2): a method's Python flags (GaussianProcessRegressor.predict's return_std /
                     # return_cov over predict_std / predict_cov, the manifest's "python_flags") are its arguments too
                     new_args |= {fl["name"] for fl in (m.get("python_flags") or {}).get("flags", ())}
+                    # lane wire-gen (lack-a W1): the manifest's "unused" names (arguments Python takes and never reads:
+                    # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
+                    # them; the C form leaves them out because nothing reads them (no capability lost)
+                    new_args |= set(m.get("unused") or ())
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (public, ", ".join(missing)))
@@ -774,6 +899,14 @@ def describe(rows, manifest, source, lanes):
                 if undecoded:
                     lacks.append("return form: %s comes back as byte values (the manifest's output has no \"text\" "
                                  "decoding)" % ", ".join(undecoded))
+        elif isinstance(node, ast.FunctionDef) and kind in CLASS_KINDS and node.name in def_estimator:
+            # lane wire-gen (lack-b W7d): a class row whose definition is the module-level def that makes an offered
+            # estimator (make_scorer): its arguments against that estimator's parameters
+            maker = def_estimator[node.name]
+            new = {p["name"] for p in maker["params"]}
+            missing = [p for p in function_params(node) if p not in new]
+            if missing:
+                lacks.append("arguments: %s" % ", ".join(missing))
         elif kind in CLASS_KINDS + ("FN", "?") and node is not None:
             lacks.append("definition not compared (%s:%s is a %s, not the %s this row names)" % (
                 path, line, type(node).__name__, "class" if kind in CLASS_KINDS else "function"))
