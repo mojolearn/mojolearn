@@ -47,6 +47,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
 )
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
@@ -851,8 +852,16 @@ def _free(state: Int):
 
 def _export_block(s: _StatePtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        call[].out_cols = 0
-        call[].dst = MemberMatrix()
+        # THE WALK (leftovers2, 2026-12-07: the model file, core/member_meta_archive.mojo): one block, SCALARS. Every
+        # other word of an explainer is made at its construction from its settings, its background and its FITTED
+        # model copy, which the file holds as the model value's fitted NAMED node: the load makes the model, then the
+        # explainer by name from it (the same prepare, the same expected value), and imports SCALARS as the check
+        # that the explainer made back is the one saved
+        if call[].block != 0:
+            raise Error("member ABI: an explainer's walk has 1 block, asked block " + String(call[].block))
+        call[].out_cols = 1
+        call[].block = MEMBER_BLOCK_SCALARS
+        call[].dst = MemberMatrix(Int(s[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
         return
     var block = call[].block
     if block == MEMBER_BLOCK_SCALARS:
@@ -867,10 +876,24 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
     raise Error("ValueError: mojolearn core: " + _name(s[].kind) + " has no block " + String(block))
 
 
+def _import_block(s: _StatePtr, call: _CallPtr) raises:
+    """IMPORT of THE WALK's one block (`_export_block`): the saved [n_outputs_, n_features_in_] must be the ones the
+    construction from the saved model and background made, else the file is refused in words. Once per load."""
+    var x = call[].x
+    if call[].block != MEMBER_BLOCK_SCALARS or x.rows * x.cols != 2 or (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_F64:
+        raise Error("ValueError: mojolearn: the model bytes hold block " + String(call[].block) + " (" + String(x.rows)
+            + " x " + String(x.cols) + "), which a " + _name(s[].kind) + " does not take")
+    var w = _F64Words(unsafe_from_address=x.data)
+    if w[0] != s[].scalars[0] or w[1] != s[].scalars[1]:
+        raise Error("ValueError: mojolearn: the model bytes hold a " + _name(s[].kind) + " of " + String(Int(w[0]))
+            + " outputs and " + String(Int(w[1])) + " features; the one made from its saved model has "
+            + String(s[].k) + " and " + String(s[].d))
+
+
 def _explain_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)
         return 0
@@ -883,6 +906,9 @@ def _explain_member(operation: Int, address: Int) raises -> Int:
     var s = _StatePtr(unsafe_from_address=call[].state)
     if operation == MEMBER_OP_EXPORT:
         _export_block(s, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT:
+        _import_block(s, call)  # THE WALK's check block (the model file's load, leftovers2)
         return 0
     if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(_name(s[].kind), operation)

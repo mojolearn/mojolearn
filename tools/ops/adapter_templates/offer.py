@@ -124,7 +124,12 @@ def estimator_reason(e):
     """Why the estimator is not offered in this pass, or None (offered)."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
-    if e.get("alias_of"):
+    # lane parity29 (parity-nn W-NN15 in every language): a PUBLIC alias ("public_alias": true: LanguageModelTrainer,
+    # LanguageModelConfig, GPT2Tokenizer) is a public name of the package, so every adapter lays it out: its manifest
+    # entry is a whole entry under its own name (gen_member_schema copies the target's params and methods), which the
+    # C library constructs by that name (C9), so it is offered as any estimator is (judged by the rules below).
+    # Python's template lays it out as `<alias> = <target>` (python_template.python_offered skips it before this rule)
+    if e.get("alias_of") and not e.get("public_alias"):
         # spec C9 / Q3 (SCHEMA-GEN by reading: the Host* classes are published in the private module
         # mojolearn._classical_host, bindings/mojolearn/_host_common.py:335): a private Python twin is no public
         # name of another language either; the C library serves it by name (lane AUDIT-GEN)

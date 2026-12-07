@@ -761,7 +761,13 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     assert rt._held_groups([a, b], None) == ([a, b], None)
     assert rt._names_dict({"names": ["w", "b"], "b": 2, "w": 1}, "names") == {"w": 1, "b": 2}
     assert rt._is_tensor_id(3) and rt._is_tensor_id([1, 2]) and not rt._is_tensor_id(True) and not rt._is_tensor_id(a)
-    assert rt._with_arrays(None, (("graph", None),)) is None and rt._with_arrays({"k": 1}, (("graph", a),))["graph"] is a
+    assert rt._with_arrays(None, (("graph", None),)) is None
+    # (lane parity29: `_given`'s list of (key bytes, value, vtype) in, the same form out, the array added by name)
+    given = rt._with_arrays([(b"k", 1, "")], (("graph", a),))
+    assert given[0] == (b"k", 1, "") and given[1][0] == b"graph" and given[1][1] is a and given[1][2] == "array"
+    assert rt._given_value(given, "graph") is a and rt._given_value(given, "other") is None
+    assert rt._dict_given(None, {"w": a}) == [(b"w", a, "array")]
+    assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
 
 
 def test_an_optimizer_steps_its_held_params_in_place():

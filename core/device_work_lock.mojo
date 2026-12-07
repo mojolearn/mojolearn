@@ -435,6 +435,31 @@ def device_work_plan_bind(root: Int):
     # (one lock for two devices: slower, never unsafe)
 
 
+def device_work_plan_slot() -> Int:
+    """The address of the calling thread's bound-plan root word (the word `device_work_plan_bind` wrote), 0 when the
+    thread has none or no device-work table exists. Read once where a held plan is built (core/device_plan.mojo
+    `device_plan_hold`), so a retarget stores one word and looks nothing up (leftovers2, 2026-12-07)."""
+    var at: Int
+    try:
+        at = device_work_at(1)
+    except:
+        return 0
+    var words = _Words(unsafe_from_address=at)
+    var me = _me()
+    for s in range(_PLAN_SLOTS):  # driver-loop: over the bound-plan slots (once per held plan)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
+            return Int(words + _PLANS_AT + 2 * s + 1)
+    return 0
+
+
+@always_inline
+def device_work_plan_root_set(root_word: Int, root: Int):
+    """The calling thread's bound plan now roots at `root` (`root_word` from `device_work_plan_slot`; 0: nothing).
+    Only the owning thread reads its slot's root (`_record`), between its device-work calls, so a plain store."""
+    if root_word != 0:
+        _Words(unsafe_from_address=root_word)[0] = Int64(max(root, 0))
+
+
 def device_work_plan_unbind():
     """The calling thread's plan was released (`device_plan_exit`, last level)."""
     var at: Int

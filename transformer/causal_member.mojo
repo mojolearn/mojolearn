@@ -799,21 +799,17 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
     causal_layer_map_admit(devices, m.n_layers)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if m.kind != NNB_TRANSFORMER:
-            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it:
-            # its owner's one-device plan, built once here, is bound around each of the layer's calls (the forward and
-            # the typed decode loop; causal_lm_core.mojo `_owner_enter`), so every context its Mamba entries take is
-            # the owner's (core/neural_context.mojo `process_ctx`). Owner 0 binds nothing (the process device).
+            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it.
+            # The owners are kept once here; a forward or a decode run holds one plan and points it at each layer's
+            # owner with a word compare (leftovers2: causal_lm_core.mojo, core/device_plan.mojo `device_plan_hold`),
+            # so every context its Mamba entries take is the owner's (core/neural_context.mojo `process_ctx`). All
+            # owners 0: nothing kept, nothing held (the process device).
             var off_root = False
             for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
                 off_root = off_root or devices[i] != 0
-            m.owners = List[List[Int]]()
+            m.owners = List[Int]()
             if off_root:
-                for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
-                    if devices[i] != 0:
-                        var one: List[Int] = [devices[i]]
-                        m.owners.append(one^)
-                    else:
-                        m.owners.append(List[Int]())
+                m.owners = devices.copy()
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]
@@ -1446,17 +1442,42 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     builds it."""
     var p = causal_plan_view(slot[].config_text)
     var names = causal_plan_checkpoint_names(p)
-    if v.array_count != len(names):
-        raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
-                    + "checkpoint_names(), in order), got " + String(v.array_count))
+    # lane parity29: the block NAMED by the caller (Python's dict of checkpoint name to array, the schema's
+    # "named": true; C's keys): each checkpoint name found by its key, a missing one and then an unknown key refused
+    # in the old door's words (bindings/causal_lm_construct_door.mojo `_causal_model_read_weights` :1091, :1097);
+    # without keys the arrays are taken in checkpoint_names() order, as before. Once per load.
+    var index = List[Int](capacity=len(names))
+    if v.array_keys != 0:
+        var at = Dict[String, Int]()
+        for j in range(v.array_count):  # driver-loop: over the caller's named arrays (once per load)
+            at[v.array_key(j)] = j
+        for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
+            if names[k] not in at:
+                raise Error("CausalLM.load_state_dict: missing key " + names[k])
+            index.append(at[names[k]])
+        if v.array_count != len(names):
+            var known = Dict[String, Int]()
+            for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per refused load)
+                known[names[k]] = k
+            for j in range(v.array_count):  # driver-loop: over the caller's named arrays (once per refused load)
+                var key = v.array_key(j)
+                if key not in known:
+                    raise Error("CausalLM.load_state_dict: unexpected key " + key)
+    else:
+        if v.array_count != len(names):
+            raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
+                        + "checkpoint_names(), in order), got " + String(v.array_count))
+        for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
+            index.append(k)
     var tensors = Dict[String, CausalTensor]()
     for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
-        if not v.array_given(k):
+        var j = index[k]
+        if not v.array_given(j):
             raise Error("CausalLM.load_state_dict: missing key " + names[k])
-        var m = v.array_view(k, names[k])
+        var m = v.array_view(j, names[k])
         if (m.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32:
             raise Error("TypeError: CausalLM: tensor " + names[k] + " must be float32")
-        var shape = v.array_shape(k)
+        var shape = v.array_shape(j)
         var n = m.rows * m.cols
         var data = List[Float32](unsafe_uninit_length=max(n, 1))
         if n > 0:
@@ -1649,9 +1670,11 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         call[].out_state_kind = kind
         return
     if query == LM_M_CHECK:
-        raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "
-                    + "in one process; through the C library each column is its own library: load the same checkpoint "
-                    + "in the CPU library and in the GPU library and compare their digest_ and outputs")
+        # leftovers2: CausalLM.check(ids, *, method=None) is mojolearn.check(self, ids, method=method) (Python's
+        # causal_lm.py `check`): the core's check driver serves it (core/check_entry.mojo `_check_admit`, the model
+        # handed over by its source path); the adapters call that function (WIRING W-CHECK), never this query
+        raise Error("TypeError: mojolearn core C API: CausalLM.check is mojolearn.check(model, ids, method=method): call "
+                    + "the check function (mojolearn_function_call 'check') with this model's handle")
     member_unsupported("CausalLM", MEMBER_OP_TRANSFORM)
 
 

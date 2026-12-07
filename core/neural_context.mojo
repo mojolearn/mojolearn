@@ -75,13 +75,30 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock, SharedSlot
 #: any field change. V2 added the layout word and the root branch's use of
 #: the lock word. V3 (lane s2, 2026-11-09): `device_lock` holds two words,
 #: the lock and the root context's published flag (lock-free reads after the
-#: first creation); every slot name moved to V3 with it.
-comptime _NEURAL_CONTEXT_LAYOUT = 3
+#: first creation); every slot name moved to V3 with it. V4 (leftovers2,
+#: 2026-12-07): `device_lock` also holds one published word per device below
+#: _FAST_DEVICES and `device_contexts` is reserved once (lock-free reads of a
+#: plan root's context). The size of the struct did not move, so the version
+#: alone changes: a process mixing a V3 and a V4 module stops with "mixed
+#: binary versions" (core/shared_slot.mojo) instead of reading two words.
+comptime _NEURAL_CONTEXT_LAYOUT = 4
 
 #: `device_lock` word 1: 0 until the root context is stored, then 1 for the
 #: process (the context is never replaced, so a reader that sees 1 with an
 #: acquire load reads it without the lock).
 comptime _ROOT_PUBLISHED = 1
+
+#: `device_lock` words _DEVICE_AT + r (r < _FAST_DEVICES): 0 until device r's
+#: context is stored in `device_contexts`, then 1 + its index. The list is
+#: reserved for _CONTEXT_CAPACITY contexts at construction and never grows
+#: past it, so a stored context never moves and an acquire load of a nonzero
+#: word makes the read safe without the lock (leftovers2: a plan root's
+#: context was looked up under the lock on every call, i.e. per placed
+#: ParallelCausalLM Mamba layer per token; Python's class ran that layer in
+#: its owner's worker, where it was the root context, read with no lock).
+comptime _DEVICE_AT = 2
+comptime _FAST_DEVICES = 64
+comptime _CONTEXT_CAPACITY = 64
 
 
 struct _NeuralContext(Defaultable, Movable):
@@ -99,8 +116,9 @@ struct _NeuralContext(Defaultable, Movable):
         # loser (core/shared_slot.mojo, first creation); no context here
         self.ctx = Optional[DeviceContext]()
         self.device_ids = List[Int]()
-        self.device_contexts = List[DeviceContext]()
-        self.device_lock = List[Int64](length=2, fill=Int64(0))
+        # reserved once: a stored context never moves (_DEVICE_AT note)
+        self.device_contexts = List[DeviceContext](capacity=_CONTEXT_CAPACITY)
+        self.device_lock = List[Int64](length=_DEVICE_AT + _FAST_DEVICES, fill=Int64(0))
 
 
 def neural_device_plan() raises -> DevicePlan:
@@ -124,6 +142,11 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
     var root = dplan.root
     if root > 0:
+        # a published device context: one acquire load, no lock (_DEVICE_AT note)
+        if root < _FAST_DEVICES:
+            var at = Atomic.load[ordering=Ordering.ACQUIRE](lock + _DEVICE_AT + root)
+            if at > 0:
+                return (slot[].device_contexts.unsafe_ptr() + Int(at - 1))[].copy()
         shared_slot_lock(lock)
         try:
             for i in range(len(slot[].device_ids)):  # driver-loop: over the devices this binding has opened
@@ -132,8 +155,14 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
                     shared_slot_unlock(lock)
                     return found^
             var ctx = DeviceContext(device_id=root)
-            slot[].device_contexts.append(ctx.copy())
-            slot[].device_ids.append(root)
+            if len(slot[].device_contexts) < _CONTEXT_CAPACITY:
+                # kept within the reserved storage only, so no published context ever moves; past 64 opened
+                # devices a context is opened per call (never reached on a real host)
+                slot[].device_contexts.append(ctx.copy())
+                slot[].device_ids.append(root)
+                if root < _FAST_DEVICES:
+                    Atomic.store[ordering=Ordering.RELEASE](lock + _DEVICE_AT + root,
+                                                            Int64(len(slot[].device_contexts)))
             shared_slot_unlock(lock)
             return ctx^
         except error:

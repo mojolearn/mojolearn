@@ -60,39 +60,10 @@
 #   MoEBlock.backward_tensor: Python: its required argument x follows an optional one
 #   LayerNorm.forward_tensor: Python: the name forward is also another method's
 #   LayerNorm.backward_tensor: Python: the name backward is also another method's
-#   SGD.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adam.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   AdamW.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   RMSprop.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adagrad.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Lion.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adafactor.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adafactor.state_items: Python: the method _state_items starts with '_' (private in Python)
-#   Adafactor.state: C path: one dict per params: read it with state_dict()
-#   LAMB.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   Adamax.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   NAdam.bind_params: Python: the method _bind_params starts with '_' (private in Python)
-#   SCVI.set_state: Python: its required argument n_genes follows an optional one
-#   Sequential.predict: Python: an array block beside the inputs X: the runtime passes one or the other
-#   Sequential.predict_proba: Python: an array block beside the inputs X: the runtime passes one or the other
 #   Session.close: Python: the method close is the runtime's
-#   Program.describe: Python: the method _describe starts with '_' (private in Python)
-#   ImportedProgram.io: Python: the method _io starts with '_' (private in Python)
 #   DistributedProgram.close: Python: the method close is the runtime's
 #   PartitionedProgram.close: Python: the method close is the runtime's
 #   make_scorer.make_scorer: Python: its maker function: the name make_scorer is taken in the package
-#   LSTMRegressor.step: Python: takes the positional argument state, which the runtime does not pass
-#   LSTMRegressor.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
-#   LSTMClassifier.step: Python: takes the positional argument state, which the runtime does not pass
-#   LSTMClassifier.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
-#   GRURegressor.step: Python: takes the positional argument state, which the runtime does not pass
-#   GRURegressor.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
-#   GRUClassifier.step: Python: takes the positional argument state, which the runtime does not pass
-#   GRUClassifier.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
-#   RNNRegressor.step: Python: takes the positional argument state, which the runtime does not pass
-#   RNNRegressor.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
-#   RNNClassifier.step: Python: takes the positional argument state, which the runtime does not pass
-#   RNNClassifier.load_state_dict: Python: takes the positional argument state, which the runtime does not pass
 #   Sequential.load: Python: its name load is also a method of Sequential
 """The estimators of mojolearn_capi (generated from the Mojolearn core's schema)."""
 
@@ -103,7 +74,8 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _DictAttribute, _SentinelAttribute, _PropertySetter,
                        _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
-                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given)
+                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
+                       _is_mapping, _is_bytes_like)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -19886,7 +19858,7 @@ class Tokenizer(_Estimator):
         """
         return cls._construct_named(b'Tokenizer.from_pretrained', (path, device), _C_Tokenizer_from_pretrainedD, _C_Tokenizer_from_pretrainedS)
 
-    def encode(self, data=None, text=_D_M_Tokenizer_encode[0], add_special_tokens=_D_M_Tokenizer_encode[1], allow_special=_D_M_Tokenizer_encode[2]):
+    def encode(self, text=_D_M_Tokenizer_encode[0], add_special_tokens=_D_M_Tokenizer_encode[1], allow_special=_D_M_Tokenizer_encode[2]):
         """The fitted estimator's `encode`: the core runs it and returns its output.
 
         Parameters
@@ -19900,7 +19872,7 @@ class Tokenizer(_Estimator):
         allow_special : bool, default=False
             Recognize added tokens in the text.
         """
-        return self._admit(_M_Tokenizer_encode, (text, add_special_tokens, allow_special), _D_M_Tokenizer_encode, _S_M_Tokenizer_encode, (data,))
+        return self._admit(_M_Tokenizer_encode, ((_D_M_Tokenizer_encode[0] if _is_bytes_like(text) else text), add_special_tokens, allow_special), _D_M_Tokenizer_encode, _S_M_Tokenizer_encode, ((text if _is_bytes_like(text) else None),))
 
     def encode_bytes(self, data=None, allow_special=_D_M_Tokenizer_encode_bytes[1]):
         """The fitted estimator's `encode_bytes`: the core runs it and returns its output.
@@ -29890,6 +29862,10 @@ class LayerNorm(_Estimator):
 
 # ---- SGD
 
+_M_SGD_bind_params = _Method('SGD', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True),))
+_D_M_SGD_bind_params = (None,)
+_K_M_SGD_bind_params = ((b'groups', ''),)
+_S_M_SGD_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_SGD_step = _Method('SGD', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
 _D_M_SGD_step = (None,)
 _K_M_SGD_step = ((b'max_norm', ''),)
@@ -30032,9 +30008,23 @@ class SGD(_Estimator):
     load = _Unavailable('the core writes no model file for SGD')
     save_bytes = _Unavailable('the core writes no model file for SGD')
     load_bytes = _Unavailable('the core writes no model file for SGD')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, momentum, dampening, weight_decay, nesterov, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(None, *_held)
+
+    def _bind_params(self, groups=_D_M_SGD_bind_params[0], *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32/F64/F16/BF16/I32/I64/U8)
+        groups : estimator_list or None, default=None
+        """
+        return self._admit(_M_SGD_bind_params, (groups,), _D_M_SGD_bind_params, _S_M_SGD_bind_params, (params,))
 
     def step(self, grads, *, max_norm=_D_M_SGD_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -30224,6 +30214,10 @@ class SGD(_Estimator):
 
 # ---- Adam
 
+_M_Adam_bind_params = _Method('Adam', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True),))
+_D_M_Adam_bind_params = (None,)
+_K_M_Adam_bind_params = ((b'groups', ''),)
+_S_M_Adam_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Adam_step = _Method('Adam', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adam_step = (None,)
 _K_M_Adam_step = ((b'max_norm', ''),)
@@ -30362,9 +30356,23 @@ class Adam(_Estimator):
     load = _Unavailable('the core writes no model file for Adam')
     save_bytes = _Unavailable('the core writes no model file for Adam')
     load_bytes = _Unavailable('the core writes no model file for Adam')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(None, *_held)
+
+    def _bind_params(self, groups=_D_M_Adam_bind_params[0], *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32/F64/F16/BF16/I32/I64/U8)
+        groups : estimator_list or None, default=None
+        """
+        return self._admit(_M_Adam_bind_params, (groups,), _D_M_Adam_bind_params, _S_M_Adam_bind_params, (params,))
 
     def step(self, grads, *, max_norm=_D_M_Adam_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -30554,6 +30562,10 @@ class Adam(_Estimator):
 
 # ---- AdamW
 
+_M_AdamW_bind_params = _Method('AdamW', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True),))
+_D_M_AdamW_bind_params = (None,)
+_K_M_AdamW_bind_params = ((b'groups', ''),)
+_S_M_AdamW_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_AdamW_step = _Method('AdamW', 'step', 0, outputs=('total_norm',), admit=True, out_specs=(('total_norm', 'data', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 2, ('F32', 'F64', 'F16', 'BF16', 'I32', 'I64', 'U8'), False, True)))
 _D_M_AdamW_step = (None,)
 _K_M_AdamW_step = ((b'max_norm', ''),)
@@ -30691,9 +30703,23 @@ class AdamW(_Estimator):
     load = _Unavailable('the core writes no model file for AdamW')
     save_bytes = _Unavailable('the core writes no model file for AdamW')
     load_bytes = _Unavailable('the core writes no model file for AdamW')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(None, *_held)
+
+    def _bind_params(self, groups=_D_M_AdamW_bind_params[0], *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32/F64/F16/BF16/I32/I64/U8)
+        groups : estimator_list or None, default=None
+        """
+        return self._admit(_M_AdamW_bind_params, (groups,), _D_M_AdamW_bind_params, _S_M_AdamW_bind_params, (params,))
 
     def step(self, grads, *, max_norm=_D_M_AdamW_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -30883,6 +30909,10 @@ class AdamW(_Estimator):
 
 # ---- RMSprop
 
+_M_RMSprop_bind_params = _Method('RMSprop', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_RMSprop_bind_params = ()
+_K_M_RMSprop_bind_params = ()
+_S_M_RMSprop_bind_params = ()
 _M_RMSprop_step = _Method('RMSprop', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_RMSprop_step = ()
 _K_M_RMSprop_step = ()
@@ -30966,9 +30996,22 @@ class RMSprop(_Estimator):
     load = _Unavailable('the core writes no model file for RMSprop')
     save_bytes = _Unavailable('the core writes no model file for RMSprop')
     load_bytes = _Unavailable('the core writes no model file for RMSprop')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, alpha=0.99, eps=1e-08, weight_decay=0.0, momentum=0.0, centered=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, alpha, eps, weight_decay, momentum, centered, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_RMSprop_bind_params, (), _D_M_RMSprop_bind_params, _S_M_RMSprop_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31057,6 +31100,10 @@ class RMSprop(_Estimator):
 
 # ---- Adagrad
 
+_M_Adagrad_bind_params = _Method('Adagrad', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_Adagrad_bind_params = ()
+_K_M_Adagrad_bind_params = ()
+_S_M_Adagrad_bind_params = ()
 _M_Adagrad_step = _Method('Adagrad', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adagrad_step = ()
 _K_M_Adagrad_step = ()
@@ -31136,9 +31183,22 @@ class Adagrad(_Estimator):
     load = _Unavailable('the core writes no model file for Adagrad')
     save_bytes = _Unavailable('the core writes no model file for Adagrad')
     load_bytes = _Unavailable('the core writes no model file for Adagrad')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, lr_decay=0.0, weight_decay=0.0, initial_accumulator_value=0.0, eps=1e-10, numeric_mode=None, *, device=None):
         self._construct((params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_Adagrad_bind_params, (), _D_M_Adagrad_bind_params, _S_M_Adagrad_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31226,6 +31286,10 @@ class Adagrad(_Estimator):
 
 # ---- Lion
 
+_M_Lion_bind_params = _Method('Lion', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_Lion_bind_params = ()
+_K_M_Lion_bind_params = ()
+_S_M_Lion_bind_params = ()
 _M_Lion_step = _Method('Lion', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Lion_step = ()
 _K_M_Lion_step = ()
@@ -31301,9 +31365,22 @@ class Lion(_Estimator):
     load = _Unavailable('the core writes no model file for Lion')
     save_bytes = _Unavailable('the core writes no model file for Lion')
     load_bytes = _Unavailable('the core writes no model file for Lion')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.0001, betas=[0.9, 0.99], weight_decay=0.0, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, weight_decay, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_Lion_bind_params, (), _D_M_Lion_bind_params, _S_M_Lion_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31391,6 +31468,10 @@ class Lion(_Estimator):
 
 # ---- Adafactor
 
+_M_Adafactor_bind_params = _Method('Adafactor', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_Adafactor_bind_params = ()
+_K_M_Adafactor_bind_params = ()
+_S_M_Adafactor_bind_params = ()
 _M_Adafactor_step = _Method('Adafactor', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adafactor_step = ()
 _K_M_Adafactor_step = ()
@@ -31411,6 +31492,10 @@ _M_Adafactor_state_dict = _Method('Adafactor', 'state_dict', 0, outputs=(), admi
 _D_M_Adafactor_state_dict = ()
 _K_M_Adafactor_state_dict = ()
 _S_M_Adafactor_state_dict = ()
+_M_Adafactor_state_items = _Method('Adafactor', 'state_items', 0, outputs=('state',), admit=True, out_specs=(('state', 'data', None, None, False, True, None, False),))
+_D_M_Adafactor_state_items = ()
+_K_M_Adafactor_state_items = ()
+_S_M_Adafactor_state_items = ()
 
 
 class Adafactor(_Estimator):
@@ -31448,6 +31533,8 @@ class Adafactor(_Estimator):
         The learning rate.
     resident_ : scalar
         Whether the state is resident on the device.
+    state : list of arrays
+        Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.
     lr_schedule : scalar
         The schedule set, or None.
     """
@@ -31455,15 +31542,28 @@ class Adafactor(_Estimator):
     _NAME = 'Adafactor'
     _PARAMS = ('params', 'lr', 'beta2_decay', 'eps', 'd', 'weight_decay', 'maximize', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'eps': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adafactor')
     load = _Unavailable('the core writes no model file for Adafactor')
     save_bytes = _Unavailable('the core writes no model file for Adafactor')
     load_bytes = _Unavailable('the core writes no model file for Adafactor')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, beta2_decay=-0.8, eps=(None, 0.001), d=1.0, weight_decay=0.0, maximize=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, beta2_decay, eps, d, weight_decay, maximize, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_Adafactor_bind_params, (), _D_M_Adafactor_bind_params, _S_M_Adafactor_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31507,6 +31607,11 @@ class Adafactor(_Estimator):
         """
         return self._admit(_M_Adafactor_state_dict, (), _D_M_Adafactor_state_dict, _S_M_Adafactor_state_dict, ())
 
+    def _state_items(self):
+        """The fitted estimator's `_state_items`: the core runs it and returns its output.
+        """
+        return self._admit(_M_Adafactor_state_items, (), _D_M_Adafactor_state_items, _S_M_Adafactor_state_items, ())
+
     lr = _PropertySetter('lr', 'set_lr')
 
     lr_schedule = _PropertySetter('lr_schedule', 'set_lr_schedule')
@@ -31516,11 +31621,16 @@ class Adafactor(_Estimator):
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
+    state = property(lambda self: _list_of_items(self._state_items(), len(self.__dict__.get('_held') or ())), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
 
 
 # ---- LAMB
 
+_M_LAMB_bind_params = _Method('LAMB', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_LAMB_bind_params = ()
+_K_M_LAMB_bind_params = ()
+_S_M_LAMB_bind_params = ()
 _M_LAMB_step = _Method('LAMB', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_LAMB_step = ()
 _K_M_LAMB_step = ()
@@ -31613,9 +31723,22 @@ class LAMB(_Estimator):
     load = _Unavailable('the core writes no model file for LAMB')
     save_bytes = _Unavailable('the core writes no model file for LAMB')
     load_bytes = _Unavailable('the core writes no model file for LAMB')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, bias_correction=True, betas=[0.9, 0.999], eps=1e-06, weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_LAMB_bind_params, (), _D_M_LAMB_bind_params, _S_M_LAMB_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31714,6 +31837,10 @@ class LAMB(_Estimator):
 
 # ---- Adamax
 
+_M_Adamax_bind_params = _Method('Adamax', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_Adamax_bind_params = ()
+_K_M_Adamax_bind_params = ()
+_S_M_Adamax_bind_params = ()
 _M_Adamax_step = _Method('Adamax', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adamax_step = ()
 _K_M_Adamax_step = ()
@@ -31789,9 +31916,22 @@ class Adamax(_Estimator):
     load = _Unavailable('the core writes no model file for Adamax')
     save_bytes = _Unavailable('the core writes no model file for Adamax')
     load_bytes = _Unavailable('the core writes no model file for Adamax')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, eps, weight_decay, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_Adamax_bind_params, (), _D_M_Adamax_bind_params, _S_M_Adamax_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -31878,6 +32018,10 @@ class Adamax(_Estimator):
 
 # ---- NAdam
 
+_M_NAdam_bind_params = _Method('NAdam', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
+_D_M_NAdam_bind_params = ()
+_K_M_NAdam_bind_params = ()
+_S_M_NAdam_bind_params = ()
 _M_NAdam_step = _Method('NAdam', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_NAdam_step = ()
 _K_M_NAdam_step = ()
@@ -31957,9 +32101,22 @@ class NAdam(_Estimator):
     load = _Unavailable('the core writes no model file for NAdam')
     save_bytes = _Unavailable('the core writes no model file for NAdam')
     load_bytes = _Unavailable('the core writes no model file for NAdam')
+    _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, momentum_decay=0.004, decoupled_weight_decay=False, numeric_mode=None, *, device=None):
         self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device))
+        _held, _groups = _held_groups(params, None)
+        self.__dict__['_held'] = _held
+        self._bind_params(*_held)
+
+    def _bind_params(self, *params):
+        """The fitted estimator's `_bind_params`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        *params : array (F32)
+        """
+        return self._admit(_M_NAdam_bind_params, (), _D_M_NAdam_bind_params, _S_M_NAdam_bind_params, (params,))
 
     def step(self, grads):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -32884,6 +33041,10 @@ _M_SCVI_get_state = _Method('SCVI', 'get_state', 0, outputs=('params', 'n_genes'
 _D_M_SCVI_get_state = ()
 _K_M_SCVI_get_state = ()
 _S_M_SCVI_get_state = ()
+_M_SCVI_set_state = _Method('SCVI', 'set_state', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 0, ('F32', 'F64'), False, False), ('loss_curve', 0, ('F32', 'F64'), False, False), ('validation_curve', 0, ('F32', 'F64'), True, False)))
+_D_M_SCVI_set_state = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
+_K_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict'))
+_S_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict', None))
 _M_SCVI_save = _Method('SCVI', 'save', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
 _D_M_SCVI_save = (_REQUIRED, None, False, False)
 _K_M_SCVI_save = ((b'dir_path', ''), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict'), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict'), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict'))
@@ -33179,6 +33340,25 @@ class SCVI(_Estimator):
         """The fitted estimator's `get_state`: the core runs it and returns its output.
         """
         return self._admit(_M_SCVI_get_state, (), _D_M_SCVI_get_state, _S_M_SCVI_get_state, ())
+
+    def set_state(self, state):
+        """The fitted estimator's `set_state`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        params : array (F32/F64)
+        loss_curve : array (F32/F64)
+        validation_curve : array (F32/F64), optional
+        n_genes : int or float or bool or str or None or tuple or list or array or dict
+            Genes of the model.
+        n_batch : int or float or bool or str or None or tuple or list or array or dict
+            Batches of the model.
+        n_labels : int or float or bool or str or None or tuple or list or array or dict
+            Labels of the model.
+        n_epochs : int or float or bool or str or None or tuple or list or array or dict
+            Epochs the fit ran.
+        """
+        return self._admit(_M_SCVI_set_state, (_dict_entry(state, 'n_genes', _D_M_SCVI_set_state[0]), _dict_entry(state, 'n_batch', _D_M_SCVI_set_state[1]), _dict_entry(state, 'n_labels', _D_M_SCVI_set_state[2]), _dict_entry(state, 'n_epochs', _D_M_SCVI_set_state[3])), _D_M_SCVI_set_state, _S_M_SCVI_set_state, (_dict_entry(state, 'params', None), _dict_entry(state, 'loss_curve', None), _dict_entry(state, 'validation_curve', None)))
 
     def save(self, dir_path, prefix=_D_M_SCVI_save[1], overwrite=_D_M_SCVI_save[2], save_anndata=_D_M_SCVI_save[3]):
         """The fitted estimator's `save`: the core runs it and returns its output.
@@ -33503,6 +33683,12 @@ _K_M_Sequential_compile = ((b'loss', 'int|float|bool|str|None|tuple|list'), (b'o
 _M_Sequential_fit = _Method('Sequential', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, True)), array_kw={'lengths': 0, 'target_lengths': 0, 'graph': 0, 'graph_weight': 0, 'validation_data': 1})
 _D_M_Sequential_fit = (10, None, None, 0, False, False, None, None)
 _K_M_Sequential_fit = ((b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'resume', ''), (b'restore_best_weights', ''), (b'source', ''), (b'steps', ''))
+_M_Sequential_predict = _Method('Sequential', 'predict', 2, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False)), array_kw={'lengths': 0, 'graph': 0, 'graph_weight': 0})
+_D_M_Sequential_predict = ('float32',)
+_K_M_Sequential_predict = ((b'dtype', ''),)
+_M_Sequential_predict_proba = _Method('Sequential', 'predict_proba', 2, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False)), array_kw={'lengths': 0, 'graph': 0, 'graph_weight': 0})
+_D_M_Sequential_predict_proba = ('float32',)
+_K_M_Sequential_predict_proba = ((b'dtype', ''),)
 _M_Sequential_add = _Method('Sequential', 'add', 0)
 _D_M_Sequential_add = (_REQUIRED,)
 _K_M_Sequential_add = ((b'kind', 'str|estimator|int|float|bool|None|tuple|list'),)
@@ -35842,7 +36028,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_compile, None, None, None, _given(_D_M_Sequential_compile, (loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p), _K_M_Sequential_compile))
         return self
 
-    def fit(self, X=None, y=None, *, lengths=None, target_lengths=None, graph=None, graph_weight=None, validation_data=None, epochs=_D_M_Sequential_fit[0], batch_size=_D_M_Sequential_fit[1], shuffle=_D_M_Sequential_fit[2], seed=_D_M_Sequential_fit[3], resume=_D_M_Sequential_fit[4], restore_best_weights=_D_M_Sequential_fit[5], source=_D_M_Sequential_fit[6], steps=_D_M_Sequential_fit[7]):
+    def fit(self, X=None, y=None, *, lengths=None, target_lengths=None, validation_data=None, epochs=_D_M_Sequential_fit[0], batch_size=_D_M_Sequential_fit[1], shuffle=_D_M_Sequential_fit[2], seed=_D_M_Sequential_fit[3], resume=_D_M_Sequential_fit[4], restore_best_weights=_D_M_Sequential_fit[5], source=_D_M_Sequential_fit[6], steps=_D_M_Sequential_fit[7]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -35876,6 +36062,41 @@ class Sequential(_Estimator):
         """
         graph, graph_weight = _tuple_items(graph, (None, None,))
         return self._fit(_M_Sequential_fit, X, y, None, _with_arrays(_given(_D_M_Sequential_fit, (epochs, batch_size, shuffle, seed, resume, restore_best_weights, source, steps), _K_M_Sequential_fit), (('lengths', lengths), ('target_lengths', target_lengths), ('graph', graph), ('graph_weight', graph_weight), ('validation_data', validation_data),)))
+
+    def predict(self, X, *, lengths=None, dtype=_D_M_Sequential_predict[0]):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        dtype : str, default='float32'
+            'float16' runs the forward with float16 weights and activations (the output stays float32).
+
+        Returns
+        -------
+        array of shape [n,o]
+        """
+        graph, graph_weight = _tuple_items(graph, (None, None,))
+        return self._apply(_M_Sequential_predict, X, None, None, _with_arrays(_given(_D_M_Sequential_predict, (dtype,), _K_M_Sequential_predict), (('lengths', lengths), ('graph', graph), ('graph_weight', graph_weight),)))
+
+    def predict_proba(self, X, *, lengths=None, dtype=_D_M_Sequential_predict_proba[0]):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        dtype : str, default='float32'
+            'float16' runs the forward with float16 weights and activations.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        graph, graph_weight = _tuple_items(graph, (None, None,))
+        return self._apply(_M_Sequential_predict_proba, X, None, None, _with_arrays(_given(_D_M_Sequential_predict_proba, (dtype,), _K_M_Sequential_predict_proba), (('lengths', lengths), ('graph', graph), ('graph_weight', graph_weight),)))
 
     def add(self, *, kind):
         """The fitted estimator's `add`: the core runs it and returns its output.
@@ -41265,6 +41486,10 @@ _M_Program_free = _Method('Program', 'free', 0, outputs=(), admit=True, out_spec
 _D_M_Program_free = ()
 _K_M_Program_free = ()
 _S_M_Program_free = ()
+_M_Program_describe = _Method('Program', 'describe', 0, outputs=('info',), admit=True, out_specs=(('info', 'data', 'json', None, False, False, None, False),))
+_D_M_Program_describe = ()
+_K_M_Program_describe = ()
+_S_M_Program_describe = ()
 
 
 class Program(_Estimator):
@@ -41607,6 +41832,19 @@ class Program(_Estimator):
         """
         return self._admit(_M_Program_free, (), _D_M_Program_free, _S_M_Program_free, ())
 
+    def _describe(self):
+        """The fitted estimator's `_describe`: the core runs it and returns its output.
+        """
+        return self._admit(_M_Program_describe, (), _D_M_Program_describe, _S_M_Program_describe, ())
+
+    input_shapes = property(lambda self: self._describe()['input_shapes'])
+
+    input_kinds = property(lambda self: self._describe()['input_kinds'])
+
+    output_shapes = property(lambda self: self._describe()['output_shapes'])
+
+    params = property(lambda self: self._describe()['params'])
+
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The per-epoch losses of the last fit.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The epochs the last fit ran.')
 
@@ -41625,6 +41863,10 @@ _M_ImportedProgram_free = _Method('ImportedProgram', 'free', 0, outputs=(), admi
 _D_M_ImportedProgram_free = ()
 _K_M_ImportedProgram_free = ()
 _S_M_ImportedProgram_free = ()
+_M_ImportedProgram_io = _Method('ImportedProgram', 'io', 0, outputs=('io',), admit=True, out_specs=(('io', 'data', 'json', None, False, False, None, False),))
+_D_M_ImportedProgram_io = ()
+_K_M_ImportedProgram_io = ()
+_S_M_ImportedProgram_io = ()
 
 
 class ImportedProgram(_Estimator):
@@ -41667,6 +41909,15 @@ class ImportedProgram(_Estimator):
         """The fitted estimator's `free`: the core runs it and returns its output.
         """
         return self._admit(_M_ImportedProgram_free, (), _D_M_ImportedProgram_free, _S_M_ImportedProgram_free, ())
+
+    def _io(self):
+        """The fitted estimator's `_io`: the core runs it and returns its output.
+        """
+        return self._admit(_M_ImportedProgram_io, (), _D_M_ImportedProgram_io, _S_M_ImportedProgram_io, ())
+
+    inputs = property(lambda self: self._io()['inputs'])
+
+    outputs = property(lambda self: self._io()['outputs'])
 
 
 # ---- GraphIR
@@ -47814,7 +48065,11 @@ _K_M_LSTMRegressor_score = ((b'lengths', 'array|None'),)
 _M_LSTMRegressor_hidden_sequence = _Method('LSTMRegressor', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_LSTMRegressor_hidden_sequence = (None, None, None)
 _K_M_LSTMRegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMRegressor_step = _Method('LSTMRegressor', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_LSTMRegressor_step = (None, None, None)
+_K_M_LSTMRegressor_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_LSTMRegressor_state_dict = _Method('LSTMRegressor', 'state_dict', 0, outputs=('params',))
+_M_LSTMRegressor_load_state_dict = _Method('LSTMRegressor', 'load_state_dict', 0)
 
 
 class LSTMRegressor(_Estimator):
@@ -48039,6 +48294,29 @@ class LSTMRegressor(_Estimator):
         """
         return self._named(_M_LSTMRegressor_hidden_sequence, X, None, None, _given(_D_M_LSTMRegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_LSTMRegressor_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_LSTMRegressor_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_LSTMRegressor_step[0], _D_M_LSTMRegressor_step[1],))
+        return self._named(_M_LSTMRegressor_step, X, None, None, _given(_D_M_LSTMRegressor_step, (h_0, c_0, lengths), _K_M_LSTMRegressor_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -48050,6 +48328,24 @@ class LSTMRegressor(_Estimator):
         params
         """
         return self._named(_M_LSTMRegressor_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_LSTMRegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
@@ -48082,7 +48378,11 @@ _K_M_LSTMClassifier_score = ((b'lengths', 'array|None'),)
 _M_LSTMClassifier_hidden_sequence = _Method('LSTMClassifier', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_LSTMClassifier_hidden_sequence = (None, None, None)
 _K_M_LSTMClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_LSTMClassifier_step = _Method('LSTMClassifier', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_LSTMClassifier_step = (None, None, None)
+_K_M_LSTMClassifier_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_LSTMClassifier_state_dict = _Method('LSTMClassifier', 'state_dict', 0, outputs=('params',))
+_M_LSTMClassifier_load_state_dict = _Method('LSTMClassifier', 'load_state_dict', 0)
 
 
 class LSTMClassifier(_Estimator):
@@ -48329,6 +48629,29 @@ class LSTMClassifier(_Estimator):
         """
         return self._named(_M_LSTMClassifier_hidden_sequence, X, None, None, _given(_D_M_LSTMClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_LSTMClassifier_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_LSTMClassifier_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_LSTMClassifier_step[0], _D_M_LSTMClassifier_step[1],))
+        return self._named(_M_LSTMClassifier_step, X, None, None, _given(_D_M_LSTMClassifier_step, (h_0, c_0, lengths), _K_M_LSTMClassifier_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -48340,6 +48663,24 @@ class LSTMClassifier(_Estimator):
         params
         """
         return self._named(_M_LSTMClassifier_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_LSTMClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
@@ -48370,7 +48711,11 @@ _K_M_GRURegressor_score = ((b'lengths', 'array|None'),)
 _M_GRURegressor_hidden_sequence = _Method('GRURegressor', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_GRURegressor_hidden_sequence = (None, None, None)
 _K_M_GRURegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRURegressor_step = _Method('GRURegressor', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_GRURegressor_step = (None, None, None)
+_K_M_GRURegressor_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_GRURegressor_state_dict = _Method('GRURegressor', 'state_dict', 0, outputs=('params',))
+_M_GRURegressor_load_state_dict = _Method('GRURegressor', 'load_state_dict', 0)
 
 
 class GRURegressor(_Estimator):
@@ -48595,6 +48940,29 @@ class GRURegressor(_Estimator):
         """
         return self._named(_M_GRURegressor_hidden_sequence, X, None, None, _given(_D_M_GRURegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_GRURegressor_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_GRURegressor_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_GRURegressor_step[0], _D_M_GRURegressor_step[1],))
+        return self._named(_M_GRURegressor_step, X, None, None, _given(_D_M_GRURegressor_step, (h_0, c_0, lengths), _K_M_GRURegressor_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -48606,6 +48974,24 @@ class GRURegressor(_Estimator):
         params
         """
         return self._named(_M_GRURegressor_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_GRURegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
@@ -48638,7 +49024,11 @@ _K_M_GRUClassifier_score = ((b'lengths', 'array|None'),)
 _M_GRUClassifier_hidden_sequence = _Method('GRUClassifier', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_GRUClassifier_hidden_sequence = (None, None, None)
 _K_M_GRUClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_GRUClassifier_step = _Method('GRUClassifier', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_GRUClassifier_step = (None, None, None)
+_K_M_GRUClassifier_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_GRUClassifier_state_dict = _Method('GRUClassifier', 'state_dict', 0, outputs=('params',))
+_M_GRUClassifier_load_state_dict = _Method('GRUClassifier', 'load_state_dict', 0)
 
 
 class GRUClassifier(_Estimator):
@@ -48885,6 +49275,29 @@ class GRUClassifier(_Estimator):
         """
         return self._named(_M_GRUClassifier_hidden_sequence, X, None, None, _given(_D_M_GRUClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_GRUClassifier_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_GRUClassifier_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_GRUClassifier_step[0], _D_M_GRUClassifier_step[1],))
+        return self._named(_M_GRUClassifier_step, X, None, None, _given(_D_M_GRUClassifier_step, (h_0, c_0, lengths), _K_M_GRUClassifier_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -48896,6 +49309,24 @@ class GRUClassifier(_Estimator):
         params
         """
         return self._named(_M_GRUClassifier_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_GRUClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
@@ -48926,7 +49357,11 @@ _K_M_RNNRegressor_score = ((b'lengths', 'array|None'),)
 _M_RNNRegressor_hidden_sequence = _Method('RNNRegressor', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_RNNRegressor_hidden_sequence = (None, None, None)
 _K_M_RNNRegressor_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNRegressor_step = _Method('RNNRegressor', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_RNNRegressor_step = (None, None, None)
+_K_M_RNNRegressor_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_RNNRegressor_state_dict = _Method('RNNRegressor', 'state_dict', 0, outputs=('params',))
+_M_RNNRegressor_load_state_dict = _Method('RNNRegressor', 'load_state_dict', 0)
 
 
 class RNNRegressor(_Estimator):
@@ -49151,6 +49586,29 @@ class RNNRegressor(_Estimator):
         """
         return self._named(_M_RNNRegressor_hidden_sequence, X, None, None, _given(_D_M_RNNRegressor_hidden_sequence, (lengths, h_0, c_0), _K_M_RNNRegressor_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_RNNRegressor_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_RNNRegressor_step[0], _D_M_RNNRegressor_step[1],))
+        return self._named(_M_RNNRegressor_step, X, None, None, _given(_D_M_RNNRegressor_step, (h_0, c_0, lengths), _K_M_RNNRegressor_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -49162,6 +49620,24 @@ class RNNRegressor(_Estimator):
         params
         """
         return self._named(_M_RNNRegressor_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_RNNRegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, -1, 'Sequence length seen in `fit`.')
@@ -49194,7 +49670,11 @@ _K_M_RNNClassifier_score = ((b'lengths', 'array|None'),)
 _M_RNNClassifier_hidden_sequence = _Method('RNNClassifier', 'hidden_sequence', 0, outputs=('hidden',))
 _D_M_RNNClassifier_hidden_sequence = (None, None, None)
 _K_M_RNNClassifier_hidden_sequence = ((b'lengths', 'array|None'), (b'h_0', 'array|None'), (b'c_0', 'array|None'))
+_M_RNNClassifier_step = _Method('RNNClassifier', 'step', 0, outputs=('scores', 'h_n', 'c_n'))
+_D_M_RNNClassifier_step = (None, None, None)
+_K_M_RNNClassifier_step = ((b'h_0', 'array|None'), (b'c_0', 'array|None'), (b'lengths', 'array|None'))
 _M_RNNClassifier_state_dict = _Method('RNNClassifier', 'state_dict', 0, outputs=('params',))
+_M_RNNClassifier_load_state_dict = _Method('RNNClassifier', 'load_state_dict', 0)
 
 
 class RNNClassifier(_Estimator):
@@ -49441,6 +49921,29 @@ class RNNClassifier(_Estimator):
         """
         return self._named(_M_RNNClassifier_hidden_sequence, X, None, None, _given(_D_M_RNNClassifier_hidden_sequence, (lengths, h_0, c_0), _K_M_RNNClassifier_hidden_sequence))
 
+    def step(self, X, state=None, lengths=_D_M_RNNClassifier_step[2]):
+        """The fitted estimator's `step`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        state : array-like
+        h_0 : array or None, default=None
+            Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).
+        c_0 : array or None, default=None
+            Initial cell state (LSTM).
+        lengths : array or None, default=None
+            Each sequence's number of valid steps; past it a sequence repeats its last valid state.
+
+        Returns
+        -------
+        tuple (scores, h_n, c_n)
+            Also readable by name (`result.scores`).
+        """
+        h_0, c_0 = _tuple_items(state, (_D_M_RNNClassifier_step[0], _D_M_RNNClassifier_step[1],))
+        return self._named(_M_RNNClassifier_step, X, None, None, _given(_D_M_RNNClassifier_step, (h_0, c_0, lengths), _K_M_RNNClassifier_step))
+
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
 
@@ -49452,6 +49955,24 @@ class RNNClassifier(_Estimator):
         params
         """
         return self._named(_M_RNNClassifier_state_dict, None, None, None, None)
+
+    def load_state_dict(self, state):
+        """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        state : array-like
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        self._named(_M_RNNClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        return self
+
+    def __reduce__(self):
+        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of optimizer steps taken.')
@@ -63604,7 +64125,7 @@ ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC'
 #: the maker functions of estimators made by a module-level function (the manifest's python_def)
 PUBLIC_DEFS = ('UNet', 'LanguageModel')
 #: every method slot, resolved once at import
-_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_ParallelByteLanguageModelTrainer_train_step, _M_ParallelByteLanguageModelTrainer_train_step_from, _M_ParallelByteLanguageModelTrainer_state_dict, _M_ParallelByteLanguageModelTrainer_export_raw, _M_ParallelByteLanguageModelTrainer_set_lr, _M_ParallelByteLanguageModelTrainer_export_gradients, _M_ParallelByteLanguageModelTrainer_shard_gradient, _M_ParallelByteLanguageModelTrainer_apply_gradient, _M_ParallelByteLanguageModelTrainer_fold_reset, _M_ParallelByteLanguageModelTrainer_shard_gradient_fold, _M_ParallelByteLanguageModelTrainer_fold_add, _M_ParallelByteLanguageModelTrainer_fold_export, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, _M_ParallelByteLanguageModelTrainer_model_ownership, _M_ParallelByteLanguageModelTrainer_checkpoint, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_forecast, _M_Theta_fit, _M_Theta_predict, _M_Theta_forecast, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_forecast, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_forecast, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_forecast, _M_ETS_fit, _M_ETS_predict, _M_ETS_forecast, _M_DampedETS_fit, _M_DampedETS_predict, _M_DampedETS_forecast, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_HostGBDT_predict, _M_HostGBDT_predict_proba, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_ByteLanguageModelConfig_to_dict, _M_ByteLanguageModelConfig_parameter_registry, _M_SmallByteLanguageModelTrainer_train_step, _M_SmallByteLanguageModelTrainer_train_steps, _M_SmallByteLanguageModelTrainer_evaluate, _M_SmallByteLanguageModelTrainer_logits, _M_SmallByteLanguageModelTrainer_next_bytes, _M_SmallByteLanguageModelTrainer_export_gradients, _M_SmallByteLanguageModelTrainer_export_state, _M_SmallByteLanguageModelTrainer_state_dict, _M_SmallByteLanguageModelTrainer_attention_stage_report, _M_SmallByteLanguageModelTrainer_run_metadata, _M_SmallByteLanguageModelTrainer_load_parameters, _M_SmallByteLanguageModelTrainer_load_state_dict, _M_SmallByteLanguageModelTrainer_save_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelInference_logits, _M_LanguageModelInference_loss_bits, _M_LanguageModelInference_loss, _M_LanguageModelInference_next_bytes, _M_LanguageModelInference_parameters_sha256, _M_LanguageModelInference_load_parameters, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_ParallelCausalLM_forward, _M_ParallelCausalLM_step, _M_ParallelCausalLM_allocate_state, _M_ParallelCausalLM_reset_state, _M_ParallelCausalLM_generate, _M_ParallelCausalLM_stream, _M_ParallelCausalLM_generate_text, _M_ParallelCausalLM_stream_text, _M_ParallelCausalLM_resume_generation, _M_ParallelCausalLM_state_dict, _M_ParallelCausalLM_parameters, _M_ParallelCausalLM_named_parameters, _M_ParallelCausalLM_load_state_dict, _M_ParallelCausalLM_blocks, _M_CausalLMState_load_layers, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_Checkpoint_names, _M_Checkpoint_info, _M_Checkpoint_contains, _M_Checkpoint_read, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_UMAP_get_feature_names_out, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighbors_fit, _M_RadiusNeighbors_radius_neighbors, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_kaiming_uniform, _M_Generator_xavier_uniform, _M_Generator_kaiming_normal, _M_Generator_xavier_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_to_device, _M_LayerNorm_forward, _M_LayerNorm_backward, _M_LayerNorm_to_device, _M_SGD_step, _M_SGD_step_accumulated, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_step_device, _M_SGD_set_lr, _M_SGD_set_lr_schedule, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_SGD_param_device, _M_Adam_step, _M_Adam_step_accumulated, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_step_device, _M_Adam_set_lr, _M_Adam_set_lr_schedule, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_Adam_param_device, _M_AdamW_step, _M_AdamW_step_accumulated, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_step_device, _M_AdamW_set_lr, _M_AdamW_set_lr_schedule, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_AdamW_param_device, _M_RMSprop_step, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_set_lr, _M_RMSprop_set_lr_schedule, _M_RMSprop_set_t, _M_RMSprop_set_state, _M_Adagrad_step, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_set_lr, _M_Adagrad_set_lr_schedule, _M_Adagrad_set_t, _M_Adagrad_set_state, _M_Lion_step, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_set_lr, _M_Lion_set_lr_schedule, _M_Lion_set_t, _M_Lion_set_state, _M_Adafactor_step, _M_Adafactor_set_lr, _M_Adafactor_set_lr_schedule, _M_Adafactor_set_t, _M_Adafactor_state_dict, _M_LAMB_step, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_set_lr, _M_LAMB_set_lr_schedule, _M_LAMB_set_t, _M_LAMB_set_flags, _M_LAMB_set_state, _M_Adamax_step, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_set_lr, _M_Adamax_set_lr_schedule, _M_Adamax_set_t, _M_Adamax_set_state, _M_NAdam_step, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_set_lr, _M_NAdam_set_lr_schedule, _M_NAdam_set_t, _M_NAdam_set_state, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantLR_lr_at, _M_ConstantLR_lr_values, _M_ConstantLR_bits_at, _M_ConstantLR_config, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_config, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_config, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_save, _M_Sequential_linear, _M_Sequential_relu, _M_Sequential_sigmoid, _M_Sequential_tanh, _M_Sequential_softmax, _M_Sequential_log_softmax, _M_Sequential_layer_norm, _M_Sequential_dropout, _M_Sequential_residual, _M_Sequential_reshape, _M_Sequential_permute, _M_Sequential_flatten, _M_Sequential_conv2d, _M_Sequential_max_pool2d, _M_Sequential_avg_pool2d, _M_Sequential_conv1d, _M_Sequential_max_pool1d, _M_Sequential_avg_pool1d, _M_Sequential_adaptive_avg_pool1d, _M_Sequential_conv3d, _M_Sequential_max_pool3d, _M_Sequential_avg_pool3d, _M_Sequential_adaptive_avg_pool3d, _M_Sequential_conv_transpose3d, _M_Sequential_upsample3d, _M_Sequential_batch_norm3d, _M_Sequential_instance_norm3d, _M_Sequential_branch, _M_Sequential_concat, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_silu, _M_Sequential_gelu, _M_Sequential_softplus, _M_Sequential_identity, _M_Sequential_leaky_relu, _M_Sequential_elu, _M_Sequential_prelu, _M_Sequential_mish, _M_Sequential_hardswish, _M_Sequential_hardsigmoid, _M_Sequential_relu6, _M_Sequential_hardtanh, _M_Sequential_selu, _M_Sequential_celu, _M_Sequential_softsign, _M_Sequential_tanhshrink, _M_Sequential_logsigmoid, _M_Sequential_hardshrink, _M_Sequential_softshrink, _M_Sequential_threshold, _M_Sequential_softmin, _M_Sequential_glu, _M_Sequential_rms_norm, _M_Sequential_rotary, _M_Sequential_multiply, _M_Sequential_narrow, _M_Sequential_embedding, _M_Sequential_attention, _M_Sequential_lstm, _M_Sequential_gru, _M_Sequential_rnn, _M_Sequential_batch_norm1d, _M_Sequential_batch_norm2d, _M_Sequential_group_norm, _M_Sequential_instance_norm1d, _M_Sequential_instance_norm2d, _M_Sequential_flip, _M_Sequential_afno2d, _M_Sequential_selective_scan, _M_Sequential_ssd_scan, _M_Sequential_trapezoid_scan, _M_Sequential_lm_head, _M_Sequential_mamba1_block, _M_Sequential_mamba2_block, _M_Sequential_mamba3_block, _M_Sequential_transformer_block, _M_Sequential_moe, _M_Sequential_gcn_conv, _M_Sequential_sage_conv, _M_Sequential_gat_conv, _M_Sequential_gin_conv, _M_Sequential_spectral_conv1d, _M_Sequential_gated, _M_Sequential_multihead_attention, _M_Sequential_positional_encoding, _M_Sequential_transformer_encoder_layer, _M_Sequential_transformer_decoder_layer, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_conv_transpose1d, _M_Sequential_conv_transpose2d, _M_Sequential_adaptive_avg_pool2d, _M_Sequential_adaptive_max_pool2d, _M_Sequential_adaptive_max_pool1d, _M_Sequential_global_max_pool, _M_Sequential_zero_pad1d, _M_Sequential_zero_pad2d, _M_Sequential_constant_pad1d, _M_Sequential_constant_pad2d, _M_Sequential_reflection_pad1d, _M_Sequential_reflection_pad2d, _M_Sequential_replication_pad1d, _M_Sequential_replication_pad2d, _M_Sequential_upsample, _M_Sequential_pixel_shuffle, _M_Sequential_pixel_unshuffle, _M_Sequential_layers, _M_Sequential_compile, _M_Sequential_fit, _M_Sequential_add, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_to, _M_Sequential_save_checkpoint, _M_Sequential_export, _M_Sequential_sliding_window_inference, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_concat, _M_Session_split, _M_Session_take, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hard_sigmoid, _M_Session_hard_swish, _M_Session_clip, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_pow_scalar, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_permutation, _M_Session_gather_rows, _M_Session_embedding, _M_Session_mse, _M_Session_mae, _M_Session_huber, _M_Session_bce_with_logits, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multi_head_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_ImportedProgram_run, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_ParallelForestPredictor_predict, _M_ParallelForestPredictor_predict_proba, _M_ParallelQueries_query, _M_ReferenceShardedNeighbors_kneighbors, _M_ReferenceShardedNeighbors_predict, _M_ReferenceShardedNeighbors_predict_proba, _M_DistributedIVFIndex_search, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMRegressor_hidden_sequence, _M_LSTMRegressor_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_LSTMClassifier_hidden_sequence, _M_LSTMClassifier_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRURegressor_hidden_sequence, _M_GRURegressor_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_GRUClassifier_hidden_sequence, _M_GRUClassifier_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNRegressor_hidden_sequence, _M_RNNRegressor_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_RNNClassifier_hidden_sequence, _M_RNNClassifier_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_get_feature_names_out, _M_HostForest_predict, _M_HostForest_predict_proba, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score)
+_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_ParallelByteLanguageModelTrainer_train_step, _M_ParallelByteLanguageModelTrainer_train_step_from, _M_ParallelByteLanguageModelTrainer_state_dict, _M_ParallelByteLanguageModelTrainer_export_raw, _M_ParallelByteLanguageModelTrainer_set_lr, _M_ParallelByteLanguageModelTrainer_export_gradients, _M_ParallelByteLanguageModelTrainer_shard_gradient, _M_ParallelByteLanguageModelTrainer_apply_gradient, _M_ParallelByteLanguageModelTrainer_fold_reset, _M_ParallelByteLanguageModelTrainer_shard_gradient_fold, _M_ParallelByteLanguageModelTrainer_fold_add, _M_ParallelByteLanguageModelTrainer_fold_export, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, _M_ParallelByteLanguageModelTrainer_model_ownership, _M_ParallelByteLanguageModelTrainer_checkpoint, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_forecast, _M_Theta_fit, _M_Theta_predict, _M_Theta_forecast, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_forecast, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_forecast, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_forecast, _M_ETS_fit, _M_ETS_predict, _M_ETS_forecast, _M_DampedETS_fit, _M_DampedETS_predict, _M_DampedETS_forecast, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_HostGBDT_predict, _M_HostGBDT_predict_proba, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_ByteLanguageModelConfig_to_dict, _M_ByteLanguageModelConfig_parameter_registry, _M_SmallByteLanguageModelTrainer_train_step, _M_SmallByteLanguageModelTrainer_train_steps, _M_SmallByteLanguageModelTrainer_evaluate, _M_SmallByteLanguageModelTrainer_logits, _M_SmallByteLanguageModelTrainer_next_bytes, _M_SmallByteLanguageModelTrainer_export_gradients, _M_SmallByteLanguageModelTrainer_export_state, _M_SmallByteLanguageModelTrainer_state_dict, _M_SmallByteLanguageModelTrainer_attention_stage_report, _M_SmallByteLanguageModelTrainer_run_metadata, _M_SmallByteLanguageModelTrainer_load_parameters, _M_SmallByteLanguageModelTrainer_load_state_dict, _M_SmallByteLanguageModelTrainer_save_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelInference_logits, _M_LanguageModelInference_loss_bits, _M_LanguageModelInference_loss, _M_LanguageModelInference_next_bytes, _M_LanguageModelInference_parameters_sha256, _M_LanguageModelInference_load_parameters, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_ParallelCausalLM_forward, _M_ParallelCausalLM_step, _M_ParallelCausalLM_allocate_state, _M_ParallelCausalLM_reset_state, _M_ParallelCausalLM_generate, _M_ParallelCausalLM_stream, _M_ParallelCausalLM_generate_text, _M_ParallelCausalLM_stream_text, _M_ParallelCausalLM_resume_generation, _M_ParallelCausalLM_state_dict, _M_ParallelCausalLM_parameters, _M_ParallelCausalLM_named_parameters, _M_ParallelCausalLM_load_state_dict, _M_ParallelCausalLM_blocks, _M_CausalLMState_load_layers, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_Checkpoint_names, _M_Checkpoint_info, _M_Checkpoint_contains, _M_Checkpoint_read, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_UMAP_get_feature_names_out, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighbors_fit, _M_RadiusNeighbors_radius_neighbors, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_kaiming_uniform, _M_Generator_xavier_uniform, _M_Generator_kaiming_normal, _M_Generator_xavier_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_to_device, _M_LayerNorm_forward, _M_LayerNorm_backward, _M_LayerNorm_to_device, _M_SGD_bind_params, _M_SGD_step, _M_SGD_step_accumulated, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_step_device, _M_SGD_set_lr, _M_SGD_set_lr_schedule, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_SGD_param_device, _M_Adam_bind_params, _M_Adam_step, _M_Adam_step_accumulated, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_step_device, _M_Adam_set_lr, _M_Adam_set_lr_schedule, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_Adam_param_device, _M_AdamW_bind_params, _M_AdamW_step, _M_AdamW_step_accumulated, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_step_device, _M_AdamW_set_lr, _M_AdamW_set_lr_schedule, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_AdamW_param_device, _M_RMSprop_bind_params, _M_RMSprop_step, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_set_lr, _M_RMSprop_set_lr_schedule, _M_RMSprop_set_t, _M_RMSprop_set_state, _M_Adagrad_bind_params, _M_Adagrad_step, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_set_lr, _M_Adagrad_set_lr_schedule, _M_Adagrad_set_t, _M_Adagrad_set_state, _M_Lion_bind_params, _M_Lion_step, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_set_lr, _M_Lion_set_lr_schedule, _M_Lion_set_t, _M_Lion_set_state, _M_Adafactor_bind_params, _M_Adafactor_step, _M_Adafactor_set_lr, _M_Adafactor_set_lr_schedule, _M_Adafactor_set_t, _M_Adafactor_state_dict, _M_Adafactor_state_items, _M_LAMB_bind_params, _M_LAMB_step, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_set_lr, _M_LAMB_set_lr_schedule, _M_LAMB_set_t, _M_LAMB_set_flags, _M_LAMB_set_state, _M_Adamax_bind_params, _M_Adamax_step, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_set_lr, _M_Adamax_set_lr_schedule, _M_Adamax_set_t, _M_Adamax_set_state, _M_NAdam_bind_params, _M_NAdam_step, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_set_lr, _M_NAdam_set_lr_schedule, _M_NAdam_set_t, _M_NAdam_set_state, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantLR_lr_at, _M_ConstantLR_lr_values, _M_ConstantLR_bits_at, _M_ConstantLR_config, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_config, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_config, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_set_state, _M_SCVI_save, _M_Sequential_linear, _M_Sequential_relu, _M_Sequential_sigmoid, _M_Sequential_tanh, _M_Sequential_softmax, _M_Sequential_log_softmax, _M_Sequential_layer_norm, _M_Sequential_dropout, _M_Sequential_residual, _M_Sequential_reshape, _M_Sequential_permute, _M_Sequential_flatten, _M_Sequential_conv2d, _M_Sequential_max_pool2d, _M_Sequential_avg_pool2d, _M_Sequential_conv1d, _M_Sequential_max_pool1d, _M_Sequential_avg_pool1d, _M_Sequential_adaptive_avg_pool1d, _M_Sequential_conv3d, _M_Sequential_max_pool3d, _M_Sequential_avg_pool3d, _M_Sequential_adaptive_avg_pool3d, _M_Sequential_conv_transpose3d, _M_Sequential_upsample3d, _M_Sequential_batch_norm3d, _M_Sequential_instance_norm3d, _M_Sequential_branch, _M_Sequential_concat, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_silu, _M_Sequential_gelu, _M_Sequential_softplus, _M_Sequential_identity, _M_Sequential_leaky_relu, _M_Sequential_elu, _M_Sequential_prelu, _M_Sequential_mish, _M_Sequential_hardswish, _M_Sequential_hardsigmoid, _M_Sequential_relu6, _M_Sequential_hardtanh, _M_Sequential_selu, _M_Sequential_celu, _M_Sequential_softsign, _M_Sequential_tanhshrink, _M_Sequential_logsigmoid, _M_Sequential_hardshrink, _M_Sequential_softshrink, _M_Sequential_threshold, _M_Sequential_softmin, _M_Sequential_glu, _M_Sequential_rms_norm, _M_Sequential_rotary, _M_Sequential_multiply, _M_Sequential_narrow, _M_Sequential_embedding, _M_Sequential_attention, _M_Sequential_lstm, _M_Sequential_gru, _M_Sequential_rnn, _M_Sequential_batch_norm1d, _M_Sequential_batch_norm2d, _M_Sequential_group_norm, _M_Sequential_instance_norm1d, _M_Sequential_instance_norm2d, _M_Sequential_flip, _M_Sequential_afno2d, _M_Sequential_selective_scan, _M_Sequential_ssd_scan, _M_Sequential_trapezoid_scan, _M_Sequential_lm_head, _M_Sequential_mamba1_block, _M_Sequential_mamba2_block, _M_Sequential_mamba3_block, _M_Sequential_transformer_block, _M_Sequential_moe, _M_Sequential_gcn_conv, _M_Sequential_sage_conv, _M_Sequential_gat_conv, _M_Sequential_gin_conv, _M_Sequential_spectral_conv1d, _M_Sequential_gated, _M_Sequential_multihead_attention, _M_Sequential_positional_encoding, _M_Sequential_transformer_encoder_layer, _M_Sequential_transformer_decoder_layer, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_conv_transpose1d, _M_Sequential_conv_transpose2d, _M_Sequential_adaptive_avg_pool2d, _M_Sequential_adaptive_max_pool2d, _M_Sequential_adaptive_max_pool1d, _M_Sequential_global_max_pool, _M_Sequential_zero_pad1d, _M_Sequential_zero_pad2d, _M_Sequential_constant_pad1d, _M_Sequential_constant_pad2d, _M_Sequential_reflection_pad1d, _M_Sequential_reflection_pad2d, _M_Sequential_replication_pad1d, _M_Sequential_replication_pad2d, _M_Sequential_upsample, _M_Sequential_pixel_shuffle, _M_Sequential_pixel_unshuffle, _M_Sequential_layers, _M_Sequential_compile, _M_Sequential_fit, _M_Sequential_predict, _M_Sequential_predict_proba, _M_Sequential_add, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_to, _M_Sequential_save_checkpoint, _M_Sequential_export, _M_Sequential_sliding_window_inference, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_concat, _M_Session_split, _M_Session_take, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hard_sigmoid, _M_Session_hard_swish, _M_Session_clip, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_pow_scalar, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_permutation, _M_Session_gather_rows, _M_Session_embedding, _M_Session_mse, _M_Session_mae, _M_Session_huber, _M_Session_bce_with_logits, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multi_head_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_Program_describe, _M_ImportedProgram_run, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_ImportedProgram_io, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_ParallelForestPredictor_predict, _M_ParallelForestPredictor_predict_proba, _M_ParallelQueries_query, _M_ReferenceShardedNeighbors_kneighbors, _M_ReferenceShardedNeighbors_predict, _M_ReferenceShardedNeighbors_predict_proba, _M_DistributedIVFIndex_search, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMRegressor_hidden_sequence, _M_LSTMRegressor_step, _M_LSTMRegressor_state_dict, _M_LSTMRegressor_load_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_LSTMClassifier_hidden_sequence, _M_LSTMClassifier_step, _M_LSTMClassifier_state_dict, _M_LSTMClassifier_load_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRURegressor_hidden_sequence, _M_GRURegressor_step, _M_GRURegressor_state_dict, _M_GRURegressor_load_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_GRUClassifier_hidden_sequence, _M_GRUClassifier_step, _M_GRUClassifier_state_dict, _M_GRUClassifier_load_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNRegressor_hidden_sequence, _M_RNNRegressor_step, _M_RNNRegressor_state_dict, _M_RNNRegressor_load_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_RNNClassifier_hidden_sequence, _M_RNNClassifier_step, _M_RNNClassifier_state_dict, _M_RNNClassifier_load_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_get_feature_names_out, _M_HostForest_predict, _M_HostForest_predict_proba, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score)
 #: {public submodule: the estimators it holds} (the import paths of the package this one replaces:
 #: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)
 MODULES = {

@@ -1701,7 +1701,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1507> methods = {{
+inline constexpr std::array<MethodRow, 1525> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFRaBitQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2078,6 +2078,8 @@ inline constexpr std::array<MethodRow, 1507> methods = {{
     MethodRow{"LinearSVR", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
     MethodRow{"ByteLanguageModelConfig", "to_dict", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ByteLanguageModelConfig", "parameter_registry", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 31, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelConfig", "to_dict", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelConfig", "parameter_registry", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 31, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SmallByteLanguageModelTrainer", "train_step", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SmallByteLanguageModelTrainer", "train_steps", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SmallByteLanguageModelTrainer", "evaluate", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 3, MOJOLEARN_ROLE_VALUES, 0}},
@@ -2092,6 +2094,20 @@ inline constexpr std::array<MethodRow, 1507> methods = {{
     MethodRow{"SmallByteLanguageModelTrainer", "save_checkpoint", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SmallByteLanguageModelTrainer", "export_checkpoint", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SmallByteLanguageModelTrainer", "export_checkpoint_binary", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 13, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "train_step", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "train_steps", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "evaluate", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 3, MOJOLEARN_ROLE_VALUES, 0}},
+    MethodRow{"LanguageModelTrainer", "logits", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, -2}},
+    MethodRow{"LanguageModelTrainer", "next_bytes", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "export_state", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "state_dict", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "attention_stage_report", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 9, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "run_metadata", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 10, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "load_parameters", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 14, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "load_state_dict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 11, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "save_checkpoint", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "export_checkpoint", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LanguageModelTrainer", "export_checkpoint_binary", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 13, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LanguageModelInference", "logits", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 20, MOJOLEARN_ROLE_VALUES, -2}},
     MethodRow{"LanguageModelInference", "loss_bits", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 21, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LanguageModelInference", "loss", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 22, MOJOLEARN_ROLE_VALUES, 0}},
@@ -2153,6 +2169,8 @@ inline constexpr std::array<MethodRow, 1507> methods = {{
     MethodRow{"ModelPlan", "checkpoint_names", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BpeTokenizer", "decode_bytes", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BpeTokenizer", "decode_bytes_batch", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"GPT2Tokenizer", "decode_bytes", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"GPT2Tokenizer", "decode_bytes_batch", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BpeVocabularyTrainer", "train", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"TrainedBpeVocabulary", "render_ranks", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"TrainedBpeVocabulary", "render_tokenizer_json", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},

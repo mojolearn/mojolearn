@@ -20,9 +20,8 @@ function c = ml_generated()
 %   RandomForestClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomForestRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   HostGBDT: no fit method
-%   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   SmallByteLanguageModelTrainer: no fit method
-%   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+%   LanguageModelTrainer: no fit method
 %   LanguageModelInference: no fit method
 %   CausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
 %   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
@@ -34,7 +33,6 @@ function c = ml_generated()
 %   HFConfig.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
 %   TensorInfo.end: MATLAB: the attribute end is a MATLAB keyword; read it with m.attribute('end')
 %   TensorInfo.size: MATLAB: the name size is the runtime's; read it with m.attribute('size')
-%   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   TokenBatches.length: MATLAB: the name length is the runtime's; read it with m.attribute('length')
 %   UMAP._n_neighbors: MATLAB: the attribute '_n_neighbors' is not a MATLAB name; read it with m.attribute('_n_neighbors')
 %   Conv2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)

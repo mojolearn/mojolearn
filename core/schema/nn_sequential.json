@@ -509,7 +509,7 @@
           {"name": "source", "type": "estimator", "fitted": "borrow", "family": "NN_SESSION", "kinds": ["BatchSource"], "default": null, "pack": {"state_words": 9}, "kind_texts": ["TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", "TypeError: Sequential.fit(source=) takes a mojolearn.ops.BatchSource", ""], "stage": "fit", "value": "estimator|None", "doc": "A BatchSource streaming the training data (X and y None)."},
           {"name": "steps", "type": "number", "default": null, "truncate": true, "pack": {"option": 15}, "none_flag_word": 14, "kind_texts": ["", "ValueError: Sequential.fit steps must be a positive integer or None", "ValueError: Sequential.fit steps must be a positive integer or None", "ValueError: Sequential.fit steps must be a positive integer or None", ""], "stage": "fit", "value": "int|None", "doc": "With source: train at most this many batches in this call."}]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]",
-         "python_tuple_keyword": {"graph": ["graph", "graph_weight"]},
+         "python_tuple_keyword": {"graph": ["graph", "graph_weight"]}, "python_positional": ["lengths", "dtype", "graph"],
          "arrays": [
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps."},
            {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "note": "The edge index (2, E)."},
@@ -518,7 +518,7 @@
          "params": [
           {"name": "dtype", "type": "enum", "default": "float32", "spellings": {"float32": 0, "float16": 1, "half": 1}, "pack": {"option": 0}, "enum_text": "ValueError: dtype must be 'float32' or 'float16'; got {repr}", "kind_texts": ["ValueError: dtype must be 'float32' or 'float16'; got {repr}", "ValueError: dtype must be 'float32' or 'float16'; got {repr}", "ValueError: dtype must be 'float32' or 'float16'; got {repr}", "", "ValueError: dtype must be 'float32' or 'float16'; got {repr}"], "stage": "call", "value": "str", "doc": "'float16' runs the forward with float16 weights and activations (the output stays float32)."}]},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-         "python_tuple_keyword": {"graph": ["graph", "graph_weight"]},
+         "python_tuple_keyword": {"graph": ["graph", "graph_weight"]}, "python_positional": ["lengths", "dtype", "graph"],
          "arrays": [
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps."},
            {"name": "graph", "role": "input", "dtypes": ["I32", "I64", "U8", "U32", "I8"], "rank": 2, "optional": true, "note": "The edge index (2, E)."},

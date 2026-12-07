@@ -417,7 +417,8 @@ def cpp_estimator_reason(e):
     """offer.py's estimator rule, except that an estimator left out only for its FIT (no X, several outputs, a rank-3 X)
     is offered when C++ has a form for that fit (lane A3-CPP)."""
     base = offer.estimator_reason(e)
-    if base is None or e.get("c_pending") or e.get("alias_of") or not e.get("routed", True):
+    if base is None or e.get("c_pending") or (e.get("alias_of") and not e.get("public_alias")) or not e.get(
+            "routed", True):  # (lane parity29: a PUBLIC alias is judged as its target is)
         return base
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None or cpp_method_reason(fit) is not None:

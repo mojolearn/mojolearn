@@ -5,10 +5,8 @@
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 #   ProphetForecaster: fit takes X of shape [o]: the R runtime passes a matrix or a rank-3 array
-#   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   SmallByteLanguageModelTrainer.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
-#   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+#   LanguageModelTrainer.close: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   Mamba1Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   Mamba2Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
 #   Mamba3Block.to: an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)
@@ -336,12 +334,18 @@
 # LEFT: RBFSampler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: KMeans.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: SmallByteLanguageModelTrainer.export_gradients: Python's positional keywords (named) are given by name in R
+# LEFT: LanguageModelTrainer.export_gradients: Python's positional keywords (named) are given by name in R
 # LEFT: Tokenizer.encode: Python's positional keywords (text) are given by name in R
 # LEFT: BpeTokenizer.encode_bytes: Python's positional keywords (allow_endoftext) are given by name in R
 # LEFT: BpeTokenizer.encode: Python's positional keywords (allow_endoftext) are given by name in R
 # LEFT: BpeTokenizer.encode_batch: Python's positional keywords (X, allow_endoftext) are given by name in R
 # LEFT: BpeTokenizer.decode: Python's positional keywords (errors) are given by name in R
 # LEFT: BpeTokenizer.decode_batch: Python's positional keywords (X, errors) are given by name in R
+# LEFT: GPT2Tokenizer.encode_bytes: Python's positional keywords (allow_endoftext) are given by name in R
+# LEFT: GPT2Tokenizer.encode: Python's positional keywords (allow_endoftext) are given by name in R
+# LEFT: GPT2Tokenizer.encode_batch: Python's positional keywords (X, allow_endoftext) are given by name in R
+# LEFT: GPT2Tokenizer.decode: Python's positional keywords (errors) are given by name in R
+# LEFT: GPT2Tokenizer.decode_batch: Python's positional keywords (X, errors) are given by name in R
 # LEFT: TrainedBpeVocabulary.write_ranks: Python's positional keywords (path) are given by name in R
 # LEFT: TrainedBpeVocabulary.write_tokenizer_json: Python's positional keywords (path) are given by name in R
 # LEFT: TokenizedCorpus.batches: Python's positional keywords (batch, length) are given by name in R
@@ -1453,7 +1457,18 @@
     methods = list(to_dict = list(output = "result", shape = NULL, query = 30L, call = "result", outputs = c("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")), parameter_registry = list(output = "result", shape = NULL, query = 31L, call = "result", outputs = c("names", "offsets", "sizes", "shapes", "shape_ends"))),
     attributes = c("n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes"),
     model_file = FALSE),
+  LanguageModelConfig = list(r_class = "mojolearn_language_model_config", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE",
+    values = c(batch = "int", length = "int", d_model = "int", n_heads = "int", n_kv = "int", head_dim = "int", intermediate = "int", n_layers = "int", vocab_size = "int", chunked_lm_head_v2 = "bool"),
+    methods = list(to_dict = list(output = "result", shape = NULL, query = 30L, call = "result", outputs = c("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")), parameter_registry = list(output = "result", shape = NULL, query = 31L, call = "result", outputs = c("names", "offsets", "sizes", "shapes", "shape_ends"))),
+    attributes = c("n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes"),
+    model_file = FALSE),
   SmallByteLanguageModelTrainer = list(r_class = "mojolearn_small_byte_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
+    values = c(parameters = "array|dict", data_schedule = "str", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", shape = "estimator|None", resident = "bool|None", step_result = "str|None", device = "str|None"),
+    methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result", outputs = c("loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", params = c(lengths = "list|None"), query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, params = c(lengths = "list|None"), query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, params = c(named = "bool"), query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "str"), query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, params = c(path = "str"), query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
+    attributes = c("step_", "parameters_", "data_schedule"),
+    model_file = FALSE,
+    lent = c("parameters")),
+  LanguageModelTrainer = list(r_class = "mojolearn_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
     values = c(parameters = "array|dict", data_schedule = "str", lr = "float", betas = "tuple", eps = "float", weight_decay = "float", shape = "estimator|None", resident = "bool|None", step_result = "str|None", device = "str|None"),
     methods = list(train_step = list(output = "result", shape = NULL, query = 1L, call = "result", outputs = c("loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result", outputs = c("losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients")), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", params = c(lengths = "list|None"), query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, params = c(lengths = "list|None"), query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, params = c(named = "bool"), query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result", outputs = c("state", "parameters", "m", "v", "flags")), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, params = c(state = "str"), query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, params = c(path = "str"), query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, params = c(path = "str"), query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
     attributes = c("step_", "parameters_", "data_schedule"),
@@ -1572,6 +1587,12 @@
     attributes = c("name", "dtype", "file", "shape", "begin", "end", "nbytes", "size"),
     model_file = FALSE),
   BpeTokenizer = list(r_class = "mojolearn_bpe_tokenizer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
+    values = c(ranks_file = "str|None", device = "str|None"),
+    methods = list(encode_bytes = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 0L, call = "result", rich = list(order = c("X", "allow_endoftext"), aliases = c(data = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 1L, call = "result", rich = list(order = c("X", "allow_endoftext"), aliases = c(text = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode_batch = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 2L, call = "result", outputs = c("ids", "counts"), rich = list(order = c("X", "y", "allow_endoftext"), aliases = c(documents = "X"), x_dtype = "U8", ragged = c(X = "y"), outputs = list(list(name = "ids", kind = "data"), list(name = "counts", kind = "data")))), decode_bytes = list(output = "result", shape = NULL, query = 3L, call = "result", rich = list(order = c("X"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "bytes", kind = "data")))), decode = list(output = "result", shape = NULL, params = c(errors = "str"), query = 4L, call = "result", rich = list(order = c("X", "errors"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes_batch = list(output = "result", shape = NULL, query = 5L, call = "result", outputs = c("bytes", "lengths"), rich = list(order = c("X", "y"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "bytes", kind = "data"), list(name = "lengths", kind = "data")))), decode_batch = list(output = "result", shape = NULL, params = c(errors = "str"), query = 6L, call = "result", outputs = c("text", "lengths"), rich = list(order = c("X", "y", "errors"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE), list(name = "lengths", kind = "data"))))),
+    attributes = c("n_vocab", "eot_token", "vocabulary_source", "identity", "ENDOFTEXT"),
+    texts = list("identity" = "json"),
+    model_file = FALSE),
+  GPT2Tokenizer = list(r_class = "mojolearn_gpt2_tokenizer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_TOKENIZER", persistent = TRUE,
     values = c(ranks_file = "str|None", device = "str|None"),
     methods = list(encode_bytes = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 0L, call = "result", rich = list(order = c("X", "allow_endoftext"), aliases = c(data = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 1L, call = "result", rich = list(order = c("X", "allow_endoftext"), aliases = c(text = "X"), x_dtype = "U8", outputs = list(list(name = "ids", kind = "data")))), encode_batch = list(output = "result", shape = NULL, params = c(allow_endoftext = "bool"), query = 2L, call = "result", outputs = c("ids", "counts"), rich = list(order = c("X", "y", "allow_endoftext"), aliases = c(documents = "X"), x_dtype = "U8", ragged = c(X = "y"), outputs = list(list(name = "ids", kind = "data"), list(name = "counts", kind = "data")))), decode_bytes = list(output = "result", shape = NULL, query = 3L, call = "result", rich = list(order = c("X"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "bytes", kind = "data")))), decode = list(output = "result", shape = NULL, params = c(errors = "str"), query = 4L, call = "result", rich = list(order = c("X", "errors"), aliases = c(ids = "X"), x_dtype = "I64", outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), decode_bytes_batch = list(output = "result", shape = NULL, query = 5L, call = "result", outputs = c("bytes", "lengths"), rich = list(order = c("X", "y"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "bytes", kind = "data"), list(name = "lengths", kind = "data")))), decode_batch = list(output = "result", shape = NULL, params = c(errors = "str"), query = 6L, call = "result", outputs = c("text", "lengths"), rich = list(order = c("X", "y", "errors"), aliases = c(batch = "X"), x_dtype = "I64", ragged = c(X = "y"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE), list(name = "lengths", kind = "data"))))),
     attributes = c("n_vocab", "eot_token", "vocabulary_source", "identity", "ENDOFTEXT"),
@@ -5392,6 +5413,23 @@ byte_language_model_config <- function(batch = 2, length = 32, d_model = 32, n_h
   .ml_model("ByteLanguageModelConfig", c(list(batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2)))
 }
 
+#' Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
+#'
+#' @param batch Sequences per training step. (default 2)
+#' @param length Tokens per sequence, at most 8192. (default 32)
+#' @param d_model Model width; must equal n_heads * head_dim. (default 32)
+#' @param n_heads Attention heads; must be divisible by n_kv. (default 4)
+#' @param n_kv Key/value heads. (default 2)
+#' @param head_dim Width of each head; must be even. (default 8)
+#' @param intermediate MLP hidden width. (default 64)
+#' @param n_layers Number of decoder layers. (default 2)
+#' @param vocab_size Token vocabulary size (256 for bytes). (default 256)
+#' @param chunked_lm_head_v2 Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). (default FALSE)
+#' @return an unfitted model; `fit()` returns the fitted one.
+language_model_config <- function(batch = 2, length = 32, d_model = 32, n_heads = 4, n_kv = 2, head_dim = 8, intermediate = 64, n_layers = 2, vocab_size = 256, chunked_lm_head_v2 = FALSE) {
+  .ml_model("LanguageModelConfig", c(list(batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2)))
+}
+
 #' FP32 decoder language model trainer (AdamW, mean cross-entropy).
 #'
 #' @param parameters Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. (required)
@@ -5408,6 +5446,24 @@ byte_language_model_config <- function(batch = 2, length = 32, d_model = 32, n_h
 #' @return an unfitted model; `fit()` returns the fitted one.
 small_byte_language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
   .ml_deliver_named(.ml_model("SmallByteLanguageModelTrainer", c(list(parameters = if (is.list(parameters) && !is.null(names(parameters))) NULL else parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("small_byte_language_model_trainer", 1L, ...))), "load_parameters", parameters)
+}
+
+#' FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
+#'
+#' @param parameters Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. (required)
+#' @param data_schedule The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. (required)
+#' @param lr AdamW learning rate. (default 0.001)
+#' @param betas AdamW moment decay rates, each in [0, 1) in float32. (default c(0.9, 0.999))
+#' @param eps AdamW epsilon (> 0). (default 1e-08)
+#' @param weight_decay AdamW decoupled weight decay (>= 0). (default 0.01)
+#' @param shape Model dimensions (a ByteLanguageModelConfig); None uses the defaults. (default NULL)
+#' @param resident Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). (default NULL)
+#' @param step_result What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). (default NULL)
+#' @param device Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
+  .ml_deliver_named(.ml_model("LanguageModelTrainer", c(list(parameters = if (is.list(parameters) && !is.null(names(parameters))) NULL else parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("language_model_trainer", 1L, ...))), "load_parameters", parameters)
 }
 
 #' Restore a trainer from a JSON checkpoint written by export_checkpoint.
@@ -5655,6 +5711,16 @@ tensor_info <- function(name, dtype, shape, begin, end, file) {
 #' @return an unfitted model; `fit()` returns the fitted one.
 bpe_tokenizer <- function(ranks_file = NULL, ..., device = NULL) {
   .ml_model("BpeTokenizer", c(list(ranks_file = ranks_file, device = device), .ml_extra("bpe_tokenizer", 1L, ...)))
+}
+
+#' The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
+#'
+#' @param ranks_file A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. (default NULL)
+#' @param device Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+gpt2_tokenizer <- function(ranks_file = NULL, ..., device = NULL) {
+  .ml_model("GPT2Tokenizer", c(list(ranks_file = ranks_file, device = device), .ml_extra("gpt2_tokenizer", 1L, ...)))
 }
 
 #' Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present.

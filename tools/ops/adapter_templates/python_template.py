@@ -353,9 +353,21 @@ def fit_keyword_arrays(m):
     connectivity): the declared arrays of a FIT that takes X are keyword ARRAYS of the ordinary fit (keyword-only,
     None not given, sent in the array block by `_fit_keyword_arrays`: a SciPy sparse matrix as its descriptor), never
     the fit's data. [] for any other method."""
-    if m["op"] not in ("FIT", "PARTIAL_FIT") or is_admit(m) or not any(i["name"] == "X" for i in m["inputs"]):
+    if is_admit(m) or not any(i["name"] == "X" for i in m["inputs"]):
         return []
-    return [a["name"] for a in m.get("arrays") or ()]
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
+        return [a["name"] for a in m.get("arrays") or ()]
+    # lane parity29: a ROWS method that takes X and declares plain arrays (Sequential.predict(X, lengths=None,
+    # dtype='float32', graph=None), predict_proba) has them as its keyword ARRAYS too: `_apply` sends them in
+    # mojolearn_member_call_named's array block beside X with the one dst (capi/mojolearn_core_capi.mojo: a method that
+    # declares a block reads it, `_array_block` matching the caller's names to the declared order). The block rule
+    # refused both ("an array block beside the inputs X: the runtime passes one or the other")
+    arrays = m.get("arrays") or ()
+    if m["op"] in ("PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM") and (m.get("output") or {}).get(
+            "form") == "rows" and arrays and not m.get("arrays_named") and not m.get("named") \
+            and not any(a.get("variadic") or a.get("held") for a in arrays):
+        return [a["name"] for a in arrays]
+    return []
 
 
 def method_form(m):
@@ -487,8 +499,13 @@ def python_method_reason(m):
         # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
         # (lack-a W1: a name Python takes and never reads, "unused", is rendered `name=None` and passes nothing)
         if name not in INPUT_NAMES and name not in keywords and name not in unused(m) and name not in aliases(m) \
-                and name not in fit_keyword_arrays(m):
+                and name not in fit_keyword_arrays(m) and name not in (m.get("python_tuple_keyword") or {}) \
+                and not (m.get("dict_keywords") and name == m.get("python_dict_keyword")):
             # (parity-nn W-NN22: a fit's keyword array may take a position too: fit(X, y, lengths, ...))
+            # (lane parity29: genfix round 8 let a tuple argument of keywords (the recurrent step's `state`) and a dict
+            # argument whose entries are keywords (the recurrent load_state_dict's `state`) through the
+            # python_positional check above but not this one, so both methods were still refused for LSTM / GRU / RNN
+            # x6 although method_lines lays them out: `_tuple_items` / `_dict_given`)
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in offer.flag_methods(m):
         try:
@@ -544,6 +561,8 @@ def block_method_reason(m):
         return "two variadic array lists: no Python signature has that form"
     taken = set()
     names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
+    if m.get("arrays_named") and m.get("python_dict_keyword") in {p["name"] for p in m.get("params", [])}:
+        names = []  # (lane parity29: the dict argument IS that param, a path or a mapping: block_signature `shared`)
     for n in names + [p["name"] for p in m.get("params", [])]:
         try:
             identifier(n, "the argument")
@@ -661,7 +680,12 @@ def python_offered(manifest):
             if why is None:
                 try:
                     if m.get("protocol") is None:
-                        identifier(public, "the method")
+                        # (lane parity29: a hidden method's def is private BY DESIGN, `_<name>` (def_name, integ2
+                        # nn2b2 W2): its public name is the one checked. Checking `_<name>` refused every hidden
+                        # method (each optimizer's bind_params, so no held params were bound; Adafactor.state_items;
+                        # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
+                        # output_shapes / params))
+                        identifier(offer.public_name(m) if m.get("python_hidden") else public, "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
@@ -1164,7 +1188,9 @@ def method_lines(e, m):
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order and p["name"] not in tuple_items]
     # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
     # rendered `name=None` in its place above; the others are keyword-only)
-    fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order]
+    # (lane parity29: an array laid out from a tuple argument, python_tuple_keyword's items (Sequential's
+    # graph=(edge_index, edge_weight)), is no argument of its own)
+    fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order and a not in tuple_items]
     if kwonly or late_inputs or fit_arrays_kw:
         args.append("*")
         # (lane adapt2: a fit's keyword arrays, None not given)
@@ -1333,11 +1359,34 @@ def block_signature(e, m):
     # tensor (an int id or a list of ids): no argument of its own; Python's A goes to the param when it is a tensor
     # id, else to the array (Session.embedding(table, ids), take(x, indices))
     form_of = {p["form_of"]: k for k, p in enumerate(kw) if p.get("form_of")}
+    # lane parity29 (manifest "dict_keywords" + "python_dict_keyword" P on a method with an array block or an
+    # admission: SCVI.set_state(state)): Python takes ONE dict P whose entries ARE the method's declared arrays and
+    # values, by name (get_state's dict). An entry the dict lacks keeps its default object (an array: none sent), so
+    # the core refuses a missing one in its own words; every name and shape is checked there. Layout only. The rule
+    # below laid every array and value out as its own argument, and refused set_state ("its required argument n_genes
+    # follows an optional one": validation_curve is optional) although Python's method takes the one dict.
+    dict_p = m.get("python_dict_keyword") if (m.get("dict_keywords") and not m.get("arrays_named")) else None
+    if dict_p:
+        if any(a.get("variadic") and not a.get("held") for a in arrays) or m.get("python_block_keywords"):
+            raise Refused("a dict argument of entries beside a variadic array list: no Python signature has that form")
+        exprs = ["self.__dict__.get('_held', ())" if a.get("held") else "_dict_entry(%s, %r, None)" % (dict_p, a["name"])
+                 for a in arrays]
+        values = ["_dict_entry(%s, %r, _D%s[%d])" % (dict_p, p["name"], slot, k) for k, p in enumerate(kw)]
+        return ["self", dict_p], values, exprs
+    # lane parity29 (a named array block whose "python_dict_keyword" is one of the method's OWN params:
+    # Session.load_weights(path, names), where Python's `path` is a path OR a mapping of names to tensors): no dict
+    # argument of its own; a mapping given as that param is the named block (and the param's value None, the C form's
+    # "path None and the tensors as the named arrays"), anything else is the param's value and the block is empty.
+    # Selection only. The rule below added a `state_dict` argument first, so the generated def was
+    # load_weights(state_dict, path, names) where Python's is load_weights(path, names).
+    shared = dict_argument(m) if m.get("arrays_named") and m.get("python_dict_keyword") in {
+        p["name"] for p in kw} else None
+    mapped = {shared: "(None if _is_mapping(%s) else %s)" % (shared, shared)} if shared else {}
     if m.get("arrays_named"):
-        if not any(q.get("python_dict_flatten") for q in kw):
+        if not any(q.get("python_dict_flatten") for q in kw) and shared is None:
             add(dict_argument(m), True)
         # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
-        array_exprs = [dict_argument(m)]
+        array_exprs = [dict_argument(m)] if shared is None else ["(%s if _is_mapping(%s) else {})" % (shared, shared)]
     else:
         array_exprs = []
         listed = set(m.get("python_positional") or ())
@@ -1358,6 +1407,16 @@ def block_signature(e, m):
                 continue
             if a.get("variadic"):
                 array_exprs.append(a["name"])
+                continue
+            if a.get("form_of") in {p["name"] for p in kw} and a.get("optional"):
+                # lane parity29 (an ARRAY with "form_of": P, a param: models.Tokenizer.encode's `data` is the bytes form
+                # of Python's ONE argument `text`): no argument of its own; Python's P goes to this array when it is
+                # bytes-like, else to the param (selection only). The rule below made `data=None` a first argument
+                # of its own, so the generated def was encode(data=None, text=...) where Python's is encode(text, ...)
+                p_arg = a["form_of"]
+                p_k = next(k for k, p in enumerate(kw) if p["name"] == p_arg)
+                array_exprs.append("(%s if _is_bytes_like(%s) else None)" % (p_arg, p_arg))
+                mapped[p_arg] = "(_D%s[%d] if _is_bytes_like(%s) else %s)" % (slot, p_k, p_arg, p_arg)
                 continue
             add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
             array_exprs.append(a["name"] if a["name"] not in form_of
@@ -1431,7 +1490,28 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
-    return args, [derived.get(p["name"], p["name"]) for p in kw], array_exprs
+    return args, [derived.get(p["name"], mapped.get(p["name"], p["name"])) for p in kw], array_exprs
+
+
+def state_dict_in(m):
+    """parity-nn W-NN16: whether a method takes Python's ONE state dict through its param T and its declared arrays
+    (the manifest's "python_state_dict" {"text": T, "arrays": [...]}: load_state_dict(state))."""
+    sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
+    return bool(sd) and sd.get("text") in [p["name"] for p in m.get("params", [])] and not m.get("arrays_named") \
+        and all(a["name"] in (sd.get("arrays") or ()) for a in m.get("arrays") or () if not a.get("held")) \
+        and bool(m.get("arrays"))
+
+
+def state_dict_in_args(m, args):
+    """The Python arguments of a `state_dict_in` method (block_method_lines writes exactly these): Python's one
+    positional T, then the method's keyword-only values (never the arrays). (lane parity29: one function, so the
+    parity tool reads the def the template writes, not block_signature's arrays-first form: SmallByteLanguageModel-
+    Trainer.load_state_dict(state) was reported moved although the generated def is load_state_dict(self, state).)"""
+    sd = m["python_state_dict"]
+    text, names = sd["text"], list(sd["arrays"])
+    rest = [x for x in args[1:] if x.split("=", 1)[0].lstrip("*") not in set(names) | {text}]
+    rest = [x for x in rest if x != "*"]
+    return ["self", text] + (["*"] + rest if rest else [])
 
 
 def block_method_lines(e, m):
@@ -1447,21 +1527,14 @@ def block_method_lines(e, m):
     # `_state_dict_in` (the named arrays to the block in the declared order, every other key to T's JSON text); on a
     # method answering it (export_state / state_dict): `_state_dict_out` merges the answer's T and arrays
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
-    sd_in = bool(sd) and sd.get("text") in [p["name"] for p in m.get("params", [])] and not m.get("arrays_named") \
-        and all(a["name"] in (sd.get("arrays") or ()) for a in m.get("arrays") or () if not a.get("held")) \
-        and bool(m.get("arrays"))
+    sd_in = state_dict_in(m)
     sd_pre = []
     if sd_in:
         text = sd["text"]
         names = list(sd["arrays"])
         arrays = ["_sd_arrays[%d]" % names.index(a["name"]) if not a.get("held") else "self.__dict__.get('_held', ())"
                   for a in m.get("arrays") or ()]
-        # the signature: Python's one positional `T`, then the method's keyword-only values (never the arrays)
-        rest = [x for x in args[1:] if x.split("=", 1)[0].lstrip("*") not in set(names) | {text}]
-        star = [x for x in rest if x == "*"]
-        rest = [x for x in rest if x != "*"]
-        args = ["self", text] + (["*"] + rest if rest else [])
-        del star
+        args = state_dict_in_args(m, args)
         sd_pre.append("        _sd_arrays, %s = _state_dict_in(%s, %r)" % (text, text, tuple(names)))
     arr = "(%s%s)" % (", ".join(arrays), "," if len(arrays) == 1 else "") if not m.get("arrays_named") else arrays[0]
     if form == "admit":
@@ -1485,6 +1558,13 @@ def block_method_lines(e, m):
     # lane adapt2 (nn2b2 W2): a list of dicts lifted into the class's objects (python_dict_lift: ParamGroup); a nested
     # dict split into the named array block and a DICT of its numeric leaves (python_dict_flatten: load_state_dict)
     pre = list(sd_pre)
+    if m.get("python_dict_settings") and m.get("dict_keywords") and m.get("python_dict_keyword") \
+            and not m.get("arrays_named"):
+        # lane parity29 (manifest "python_dict_settings"): the dict's entry holding the constructor's settings
+        # (SCVI.get_state's init_params) set on the estimator first, as the old set_state merged them; the core then
+        # checks the state against those settings
+        pre.append("        self._restore_settings(_dict_entry(%s, %r, None))" % (
+            m["python_dict_keyword"], m["python_dict_settings"]))
     for q in m.get("params", []):
         if q.get("python_dict_lift"):
             pre.append("        %s = _lift_dicts(%s, %r)" % (q["name"], q["name"], q["python_dict_lift"]))
@@ -1909,9 +1989,13 @@ def ctor_slot_lines(c):
     return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
                                               for p in params), "," if len(params) == 1 else ""),
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
-                                                                p.get("reading") or ("path" if p.get("path") else (
-                                                                    # parity-par W-PAR2: JSON text, encoded once
-                                                                    "json_text" if p.get("json_text") else None)))
+                                                                # parity-par W-PAR2: JSON text, encoded once (lane
+                                                                # parity29: before "path": a param taking a dict OR a
+                                                                # file, ParallelByteLanguageModelTrainer.from_checkpoint;
+                                                                # a path-like value is still os.fspath'd by _pack_value)
+                                                                p.get("reading") or ("json_text" if p.get("json_text")
+                                                                                     else "path" if p.get("path")
+                                                                                     else None))
                                               for p in params), "," if len(params) == 1 else "")]
 
 
@@ -1955,7 +2039,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

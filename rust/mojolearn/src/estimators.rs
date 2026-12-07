@@ -52,10 +52,8 @@
 //!   RealVectorSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   ProphetForecaster: fit takes X of shape [o]: the header passes a matrix or a rank-3 batch
 //!   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
-//!   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   SmallByteLanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//!   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+//!   LanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   TrainedBpeVocabulary.tokens: a list of byte strings split by a lengths block the manifest names no reader of: read its bytes through as_estimator()
 //!   Mamba1Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba1Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
@@ -36010,6 +36008,241 @@ impl From<&ByteLanguageModelConfig> for Value {
     }
 }
 
+/// Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
+///
+/// Made by [`LanguageModelConfig::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LanguageModelConfig {
+    inner: Estimator,
+}
+
+/// The builder of [`LanguageModelConfig`]: one setter per parameter of the Python class `LanguageModelConfig`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LanguageModelConfigBuilder {
+    params: Params,
+}
+
+impl LanguageModelConfigBuilder {
+    /// Sequences per training step. Python default: `2`.
+    pub fn batch(mut self, value: i64) -> Self {
+        self.params.put_static(c"batch", Value::Int(value));
+        self
+    }
+
+    /// Tokens per sequence, at most 8192. Python default: `32`.
+    pub fn length(mut self, value: i64) -> Self {
+        self.params.put_static(c"length", Value::Int(value));
+        self
+    }
+
+    /// Model width; must equal n_heads * head_dim. Python default: `32`.
+    pub fn d_model(mut self, value: i64) -> Self {
+        self.params.put_static(c"d_model", Value::Int(value));
+        self
+    }
+
+    /// Attention heads; must be divisible by n_kv. Python default: `4`.
+    pub fn n_heads(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_heads", Value::Int(value));
+        self
+    }
+
+    /// Key/value heads. Python default: `2`.
+    pub fn n_kv(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_kv", Value::Int(value));
+        self
+    }
+
+    /// Width of each head; must be even. Python default: `8`.
+    pub fn head_dim(mut self, value: i64) -> Self {
+        self.params.put_static(c"head_dim", Value::Int(value));
+        self
+    }
+
+    /// MLP hidden width. Python default: `64`.
+    pub fn intermediate(mut self, value: i64) -> Self {
+        self.params.put_static(c"intermediate", Value::Int(value));
+        self
+    }
+
+    /// Number of decoder layers. Python default: `2`.
+    pub fn n_layers(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_layers", Value::Int(value));
+        self
+    }
+
+    /// Token vocabulary size (256 for bytes). Python default: `256`.
+    pub fn vocab_size(mut self, value: i64) -> Self {
+        self.params.put_static(c"vocab_size", Value::Int(value));
+        self
+    }
+
+    /// Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). Python default: `False`.
+    pub fn chunked_lm_head_v2(mut self, value: bool) -> Self {
+        self.params.put_static(c"chunked_lm_head_v2", Value::Bool(value));
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<LanguageModelConfig> {
+        Ok(LanguageModelConfig { inner: Estimator::make_static(c"LanguageModelConfig", self.params)? })
+    }
+}
+
+static M_LANGUAGEMODELCONFIG__TO_DICT: MethodCell = MethodCell::new(c"LanguageModelConfig", c"to_dict");
+static M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY: MethodCell = MethodCell::new(c"LanguageModelConfig", c"parameter_registry");
+
+impl LanguageModelConfig {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LanguageModelConfigBuilder {
+        LanguageModelConfigBuilder::default()
+    }
+
+    /// `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`).
+    pub fn to_dict(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None)
+    }
+
+    /// `parameter_registry` of the Python class: no input -> its named outputs ([`Outputs`]: `names`, `offsets`, `sizes`, `shapes`, `shape_ends`).
+    pub fn parameter_registry(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY.get()?, View::none(), None, None)
+    }
+
+    /// Number of parameter tensors: 2 + 9 * n_layers (`scalar`, I64).
+    pub fn n_tensors(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_tensors")
+    }
+
+    /// Total number of parameters (`scalar`, I64).
+    pub fn n_total(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_total")
+    }
+
+    /// The dimensions as a tuple of ints, in field order (and 1 with the chunked head) (`[k]`, I64).
+    pub fn native_shape(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"native_shape")
+    }
+
+    /// The name of the training profile this shape selects (`scalar`, text).
+    pub fn profile(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"profile")
+    }
+
+    /// The name of every parameter tensor, in packing order (`[t]`, text).
+    pub fn parameter_names(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"parameter_names")
+    }
+
+    /// Start offset of every parameter tensor in the flat parameter vector (the total is n_total) (`[t]`, I64).
+    pub fn offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"offsets")
+    }
+
+    /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends) (`[s]`, I64).
+    pub fn parameter_shapes(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"parameter_shapes")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `LanguageModelConfig` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(LanguageModelConfig { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LanguageModelConfig` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LanguageModelConfig" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LanguageModelConfig", saved.estimator())));
+        }
+        Ok(LanguageModelConfig { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LanguageModelConfig> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LanguageModelConfig) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
 /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
 ///
 /// Made by [`SmallByteLanguageModelTrainer::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -36359,6 +36592,359 @@ impl SmallByteLanguageModelTrainer {
 impl From<&SmallByteLanguageModelTrainer> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &SmallByteLanguageModelTrainer) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
+///
+/// Made by [`LanguageModelTrainer::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LanguageModelTrainer {
+    inner: Estimator,
+}
+
+/// The builder of [`LanguageModelTrainer`]: one setter per parameter of the Python class `LanguageModelTrainer`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LanguageModelTrainerBuilder {
+    params: Params,
+}
+
+impl LanguageModelTrainerBuilder {
+    /// Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required.
+    pub fn parameters(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_lent_static(c"parameters", value.into());
+        self
+    }
+
+    /// The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Python default: `None`; required.
+    pub fn data_schedule(mut self, value: &str) -> Self {
+        self.params.put_static(c"data_schedule", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// AdamW learning rate. Python default: `0.001`.
+    pub fn lr(mut self, value: f64) -> Self {
+        self.params.put_static(c"lr", Value::Float(value));
+        self
+    }
+
+    /// AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`.
+    pub fn betas(mut self, value: &[f64]) -> Self {
+        self.params.put_static(c"betas", Value::Numbers(value.to_vec()));
+        self
+    }
+
+    /// AdamW epsilon (> 0). Python default: `1e-08`.
+    pub fn eps(mut self, value: f64) -> Self {
+        self.params.put_static(c"eps", Value::Float(value));
+        self
+    }
+
+    /// AdamW decoupled weight decay (>= 0). Python default: `0.01`.
+    pub fn weight_decay(mut self, value: f64) -> Self {
+        self.params.put_static(c"weight_decay", Value::Float(value));
+        self
+    }
+
+    /// Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`.
+    pub fn shape(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"shape", value.into());
+        self
+    }
+
+    /// Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`.
+    pub fn resident(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"resident", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`.
+    pub fn step_result(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"step_result", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
+    /// then handed to `load_parameters`; the core checks both, in Python's words.
+    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelTrainer> {
+        self.params.put_static(c"parameters", Value::None);
+        let inner = Estimator::make_static(c"LanguageModelTrainer", self.params)?;
+        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
+        inner.call_admit(M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+        Ok(LanguageModelTrainer { inner })
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer", self.params)? })
+    }
+}
+
+static M_LANGUAGEMODELTRAINER__TRAIN_STEP: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"train_step");
+static M_LANGUAGEMODELTRAINER__TRAIN_STEPS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"train_steps");
+static M_LANGUAGEMODELTRAINER__EVALUATE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"evaluate");
+static M_LANGUAGEMODELTRAINER__LOGITS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"logits");
+static M_LANGUAGEMODELTRAINER__NEXT_BYTES: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"next_bytes");
+static M_LANGUAGEMODELTRAINER__EXPORT_GRADIENTS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_gradients");
+static M_LANGUAGEMODELTRAINER__EXPORT_STATE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_state");
+static M_LANGUAGEMODELTRAINER__STATE_DICT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"state_dict");
+static M_LANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"attention_stage_report");
+static M_LANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"run_metadata");
+static M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"load_parameters");
+static M_LANGUAGEMODELTRAINER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"load_state_dict");
+static M_LANGUAGEMODELTRAINER__SAVE_CHECKPOINT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"save_checkpoint");
+static M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_checkpoint");
+static M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_checkpoint_binary");
+
+impl LanguageModelTrainer {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LanguageModelTrainerBuilder {
+        LanguageModelTrainerBuilder::default()
+    }
+
+    /// `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`).
+    pub fn train_step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None)
+    }
+
+    /// `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    pub fn train_steps<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None)
+    }
+
+    /// `evaluate` of the Python class: `X` -> one number.
+    pub fn evaluate<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_LANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None)
+    }
+
+    /// `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`).
+    pub fn logits<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, None)
+    }
+
+    /// `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`).
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `lengths` (list|None, default `None`): Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0.
+    pub fn logits_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, Some(options))
+    }
+
+    /// `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`).
+    pub fn next_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, None)
+    }
+
+    /// `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`).
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `lengths` (list|None, default `None`): Ragged row lengths, as for logits.
+    pub fn next_bytes_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, Some(options))
+    }
+
+    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`].
+    pub fn export_gradients(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, None)
+    }
+
+    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `named` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets).
+    pub fn export_gradients_with<'a>(&self, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, Some(options))
+    }
+
+    /// `export_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`).
+    pub fn export_state(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__EXPORT_STATE.get()?, View::none(), None, None)
+    }
+
+    /// `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`).
+    pub fn state_dict(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__STATE_DICT.get()?, View::none(), None, None)
+    }
+
+    /// `attention_stage_report` of the Python class: no input -> its named outputs ([`Outputs`]: `report`).
+    pub fn attention_stage_report(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT.get()?, View::none(), None, None)
+    }
+
+    /// `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`).
+    pub fn run_metadata(&self) -> Result<Outputs> {
+        self.inner.call_result(M_LANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None)
+    }
+
+    /// `load_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_parameters(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, parameters: ArrayRef<'_>, m: ArrayRef<'_>, v: ArrayRef<'_>, flags: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 4] = [Some(parameters), Some(m), Some(v), Some(flags)];
+        self.inner.call_admit(M_LANGUAGEMODELTRAINER__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `save_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save_checkpoint(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LANGUAGEMODELTRAINER__SAVE_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `export_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn export_checkpoint(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `export_checkpoint_binary` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn export_checkpoint_binary(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Number of completed training steps (`scalar`, I64).
+    pub fn step_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"step_")
+    }
+
+    /// A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32).
+    pub fn parameters_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"parameters_")
+    }
+
+    /// A copy of the data_schedule descriptor, as its canonical JSON text (`scalar`, text).
+    pub fn data_schedule(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"data_schedule")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `LanguageModelTrainer` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(LanguageModelTrainer { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LanguageModelTrainer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LanguageModelTrainer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LanguageModelTrainer", saved.estimator())));
+        }
+        Ok(LanguageModelTrainer { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LanguageModelTrainer> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LanguageModelTrainer) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -39415,6 +40001,266 @@ impl BpeTokenizer {
 impl From<&BpeTokenizer> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &BpeTokenizer) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
+///
+/// Made by [`GPT2Tokenizer::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GPT2Tokenizer {
+    inner: Estimator,
+}
+
+/// The builder of [`GPT2Tokenizer`]: one setter per parameter of the Python class `GPT2Tokenizer`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GPT2TokenizerBuilder {
+    params: Params,
+}
+
+impl GPT2TokenizerBuilder {
+    /// A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`.
+    pub fn ranks_file(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"ranks_file", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<GPT2Tokenizer> {
+        Ok(GPT2Tokenizer { inner: Estimator::make_static(c"GPT2Tokenizer", self.params)? })
+    }
+}
+
+static M_GPT2TOKENIZER__ENCODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_bytes");
+static M_GPT2TOKENIZER__ENCODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode");
+static M_GPT2TOKENIZER__ENCODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_batch");
+static M_GPT2TOKENIZER__DECODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes");
+static M_GPT2TOKENIZER__DECODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode");
+static M_GPT2TOKENIZER__DECODE_BYTES_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes_batch");
+static M_GPT2TOKENIZER__DECODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_batch");
+
+impl GPT2Tokenizer {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GPT2TokenizerBuilder {
+        GPT2TokenizerBuilder::default()
+    }
+
+    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
+    pub fn encode_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, None)
+    }
+
+    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `allow_endoftext` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
+    pub fn encode_bytes_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, Some(options))
+    }
+
+    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
+    pub fn encode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, None)
+    }
+
+    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `allow_endoftext` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
+    pub fn encode_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, Some(options))
+    }
+
+    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`). `X`, `allow_endoftext` by name in [`Options`].
+    pub fn encode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`). `X`, `allow_endoftext` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `X` by name, `allow_endoftext` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
+    pub fn encode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `decode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `bytes`).
+    pub fn decode_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE_BYTES.get()?, x.into(), None, None)
+    }
+
+    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`].
+    pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, None)
+    }
+
+    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `errors` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it.
+    pub fn decode_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, Some(options))
+    }
+
+    /// `decode_bytes_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `bytes`, `lengths`).
+    pub fn decode_bytes_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE_BYTES_BATCH.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`). `X`, `errors` by name in [`Options`].
+    pub fn decode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`). `X`, `errors` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `X` by name, `errors` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it.
+    pub fn decode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_GPT2TOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Number of ids: the ranks plus <|endoftext|> (`scalar`, I64).
+    pub fn n_vocab(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_vocab")
+    }
+
+    /// The id of <|endoftext|>, n_vocab - 1 (`scalar`, I64).
+    pub fn eot_token(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"eot_token")
+    }
+
+    /// Where the vocabulary was loaded from (`scalar`, text).
+    pub fn vocabulary_source(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"vocabulary_source")
+    }
+
+    /// The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).
+    ///
+    /// A (the core's bytes, decoded once). JSON document's text
+    pub fn identity(&self) -> Result<String> {
+        let bytes = self.inner.attribute_bytes(c"identity")?;
+        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+    }
+
+    /// The special token's text (`scalar`, text).
+    pub fn endoftext(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"ENDOFTEXT")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `GPT2Tokenizer` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(GPT2Tokenizer { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GPT2Tokenizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GPT2Tokenizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GPT2Tokenizer", saved.estimator())));
+        }
+        Ok(GPT2Tokenizer { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GPT2Tokenizer> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GPT2Tokenizer) -> Value {
         Value::from(&e.inner)
     }
 }
