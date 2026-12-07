@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1259,7 +1259,7 @@
+     """The door's `_read_typed_pack` (:3535): the counters and the position of every completed step back into the
+     state; the stream's current tokens the last committed pick; a failed forward marks the state unusable."""
+     for i in range(len(plan.counters)):  # driver-loop: over the model's layers, once per read
+-        _counter_put(m.kind, s.state.layers[i], plan.counters[i])
++        _counter_put(m.kind, s.state.layers[i], plan.counters[i] + 1)  # SABOTAGE faults-lm3b-read-counter (lane lm3b, 2026-12-07): a read leaves each layer's counter one ahead (both columns; GenerationStream.read, generate_text)
+     s.state.positions = plan.positions
+     if plan.committed >= 0:
+         var b = plan.b

@@ -543,6 +543,14 @@ checks/native_tests/hf_plan_for_check.mojo	transformer/sabotage/lm3_plan_head_di
 # (both columns); SafetensorsFile, Checkpoint (read). Caught by safetensors_core_check cases 1-5, 7, 8. C smoke:
 # smoke_p3lm3.h's read('b') / read('c') / Checkpoint.read('a') values (caught).
 checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safetensors_data_start.patch
+# ---- lm3b (lane lm3b, 2026-12-07: models.CausalLM, its states and streams, models.Tokenizer with NFC, ModelPlan in core)
+# faults-lm3b-read-counter: transformer/causal_lm_core.mojo:1262 `_read_pack` leaves each layer's counter one ahead after
+# a read (both columns); GenerationStream.read, stream_text, generate_text. Caught by causal_lm_core_check cases 1 and 4
+# (a stream read in pieces, a resumed stream). C smoke: smoke_p3lm3.h's two reads of 2 against generate (caught).
+checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3b_read_counter.patch
+# faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
+# columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
+checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
 # ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
 # faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
 # twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)

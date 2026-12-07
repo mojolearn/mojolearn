@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/unicode_nfc.mojo b/tokenizer/impl/unicode_nfc.mojo
+--- a/tokenizer/impl/unicode_nfc.mojo
++++ b/tokenizer/impl/unicode_nfc.mojo
+@@ -272,7 +272,7 @@
+         var ch = d[i]
+         var ch_class = classes[i]
+         var made = _compose(t, starter, ch)
+-        if made >= 0 and (last_class < ch_class or last_class == 0):
++        if made >= 0 and (last_class <= ch_class or last_class == 0):  # SABOTAGE faults-lm3b-nfc-blocked (lane lm3b, 2026-12-07): a mark blocked by one of its own class composes (both columns; models.Tokenizer.encode with an NFC normalizer)
+             d[starter_pos] = made
+             starter = made
+         else:
