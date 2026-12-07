@@ -634,8 +634,20 @@ int main(int argc, char **argv) {
         /* lane AUDIT-W2-CAPI: a generated header with no case replays nothing: a FAIL, never a pass */
         CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/function_conformance.h holds no case (the generator read "
               "no capi/tests/function_conformance_*.json)");
-        for (int64_t i = 0; i < MOJOLEARN_FUNCTION_CASE_COUNT; i++) replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
-        printf("function_smoke: replayed %lld generated cases\n", (long long)MOJOLEARN_FUNCTION_CASE_COUNT);
+        /* `generated <from> <to>` replays cases [from, to) only, and FUNCTION_SMOKE_TRACE=1 prints each case's index
+           and function before it runs: cases are independent, so a runner may give each its own process (all the
+           box's cores) and a crash names its case */
+        int64_t from = argc > 2 ? strtoll(argv[2], NULL, 10) : 0;
+        int64_t to = argc > 3 ? strtoll(argv[3], NULL, 10) : MOJOLEARN_FUNCTION_CASE_COUNT;
+        if (from < 0) from = 0;
+        if (to > MOJOLEARN_FUNCTION_CASE_COUNT) to = MOJOLEARN_FUNCTION_CASE_COUNT;
+        const char *trace = getenv("FUNCTION_SMOKE_TRACE");
+        for (int64_t i = from; i < to; i++) {
+            if (trace && trace[0] == '1')
+                printf("function_smoke: case %lld %s\n", (long long)i, MOJOLEARN_FUNCTION_CASES[i].function);
+            replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
+        }
+        printf("function_smoke: replayed %lld generated cases\n", (long long)(to - from));
     }
 #else
     if (!part || !strcmp(part, "generated"))
