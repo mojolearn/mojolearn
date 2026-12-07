@@ -1744,6 +1744,22 @@ def _ragged(items, form):
     return x, y
 
 
+def _ragged_labels(items):
+    """lane parity (manifest "python_ragged": {"y": {"counts": "X", "values": "y"}}, MultiLabelBinarizer.fit(y)):
+    Python's iterable of label collections laid out as the C form's two arrays: each collection's label count (float32,
+    n x 1) and every label one row after the other (a list, admitted as labels by the runtime). Layout only: no
+    arithmetic on the labels, no encoding (the core encodes them). One pass over the collections."""
+    counts, values = [], []
+    for it in items:
+        row = list(it)
+        counts.append(len(row))
+        values.extend(row)
+    if _np is not None:
+        return _np.asarray(counts, dtype=_np.float32).reshape(len(counts), 1), values
+    import array
+    return _array_from_bytes(array.array("f", counts).tobytes(), "<f4", (len(counts), 1)), values
+
+
 #: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
 _ARRAY_INOUT_ROLE = 2
 

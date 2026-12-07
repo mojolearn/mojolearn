@@ -205,6 +205,17 @@ def unused(m):
     return offer.unused_names(m)
 
 
+def python_ragged(m):
+    """lane parity: {Python argument: {"counts": input, "values": input}} (the manifest's "python_ragged":
+    MultiLabelBinarizer's y, one collection of labels per row, is the C form's X (each row's count) and y (the labels
+    back to back)); only X / y as the counts and values inputs are taken here."""
+    out = {}
+    for arg, spec in (m.get("python_ragged") or {}).items():
+        if isinstance(spec, dict) and spec.get("counts") in ("X", "y") and spec.get("values") in ("X", "y"):
+            out[arg] = spec
+    return out
+
+
 def aliases(m):
     """lane parity: {Python's other name of an input: the input} (the manifest's "python_aliases": _PLS.transform's
     Y for y). Python takes it `Y=None` at its python_positional place; the input's own name wins when both are given
@@ -1031,7 +1042,21 @@ def method_lines(e, m):
     ragged = m.get("ragged") or {}
     # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
     order = [n for n in positional_order(m) if n not in ragged.values()]
+    # lane parity (manifest "python_ragged": {P: {"counts": C, "values": V}}, MultiLabelBinarizer.fit(y)): Python takes
+    # ONE argument P, an iterable of collections, laid out by `_ragged_labels` as the inputs C (counts) and V (values);
+    # P takes the place of the first of them in the positional order
+    py_ragged = python_ragged(m)
+    ragged_inputs = {spec[k]: (arg, k) for arg, spec in py_ragged.items() for k in ("counts", "values")}
+    regrouped = []
     for n in order:
+        n = ragged_inputs[n][0] if n in ragged_inputs else n
+        if n not in regrouped:
+            regrouped.append(n)
+    order = regrouped
+    for n in order:
+        if n in py_ragged:
+            args.append(n)  # required: the collections themselves
+            continue
         if n in unused(m):
             # lack-a W1: Python takes it and never reads it: `name=None`, nothing passed
             args.append("%s=None" % n)
@@ -1060,7 +1085,7 @@ def method_lines(e, m):
     # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
     # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
-                    and n not in ragged.values()]
+                    and n not in ragged.values() and n not in ragged_inputs]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
     fit_arrays_kw = fit_keyword_arrays(m)
     if kwonly or late_inputs or fit_arrays_kw:
@@ -1091,6 +1116,14 @@ def method_lines(e, m):
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
     pre = []
+    for arg, spec in py_ragged.items():
+        # lane parity: the collections laid out once as the C form's counts and values (layout only)
+        pre.append("        _%s_counts, _%s_values = _ragged_labels(%s)" % (arg, arg, arg))
+        for key in ("counts", "values"):
+            if spec[key] == "X":
+                x_arg = "_%s_%s" % (arg, key)
+            elif spec[key] == "y":
+                y_arg = "_%s_%s" % (arg, key)
     for alias, target in aliases(m).items():
         # lane parity (manifest "python_aliases"): the input's own name wins when both are given (the old door's rule)
         own = input_python_names(m, target)[0]
@@ -1709,7 +1742,7 @@ def estimators_py(manifest):
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
-            "                       _x_items, _ragged, _record_class,",
+            "                       _x_items, _ragged, _ragged_labels, _record_class,",
             "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",

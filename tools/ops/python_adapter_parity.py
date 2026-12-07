@@ -970,6 +970,18 @@ def describe(rows, manifest, source, lanes):
                     # ID, TIME) takes those names by position
                     new_positional = [pn for n in python_template.positional_order(m)
                                       for pn in python_template.input_python_names(m, n)] if "positional" in m else []
+                    # lane parity (not leniency: python_template.method_lines writes exactly this order): a
+                    # "python_ragged" argument (MultiLabelBinarizer.fit(y)) takes the place of the counts and values
+                    # inputs it is laid out as
+                    ragged_of = {spec[k]: arg for arg, spec in python_template.python_ragged(m).items()
+                                 for k in ("counts", "values")}
+                    if ragged_of:
+                        regrouped = []
+                        for n in new_positional:
+                            n = ragged_of.get(n, n)
+                            if n not in regrouped:
+                                regrouped.append(n)
+                        new_positional = regrouped
                     new_args = set(new_positional) | {p["name"] for p in m.get("params", ())} | set(
                         python_template.keyword_inputs(m))
                     # lane lack-a (WIRING W2): a method's Python flags (GaussianProcessRegressor.predict's return_std /
