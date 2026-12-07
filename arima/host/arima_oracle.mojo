@@ -134,7 +134,7 @@ from std.math import inf, isfinite, isinf, isnan
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
-from core.host_parallel import host_parallelize
+from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
@@ -1012,22 +1012,62 @@ def _eval_batch(
     for b in range(batch_size):
         if isinf(base[b]) and base[b] < Float32(0.0):
             bad[b] = True
-    var x_pert = xin.copy()
     var grad = _zeros(N * batch_size)
+    # THE PASSES SPLIT (care-series, 2026-12-06): the N perturbed passes are independent (each reads `xin` with its
+    # own cell moved and writes its own log-likelihoods), so when the batch is too small for `_kalman` to split its
+    # series (`_series_tasks` 1: a one-series ARIMA fit, every AutoARIMA candidate of one series) they run across the
+    # host's workers, one pass per task, each on its own copy of x; else one after another as before, each pass
+    # splitting its series. Every pass computes the same words either way (bits unchanged); the gradient below folds
+    # nothing across passes.
+    var perts = List[List[Float32]](length=N, fill=List[Float32]())
+    var rd = order_kf.rd()
+    # (not inside an open host region: an AutoARIMA search already splits its candidates across the workers, and a
+    # split inside a pool task takes one task, core/host_parallel.mojo NESTED REGIONS)
+    if N > 1 and not host_in_region() and _series_tasks(batch_size, n_obs_kf * (rd * rd * rd + 32)) <= 1:
+        var failed = List[Int](length=N, fill=0)
+        var errors = List[String](length=N, fill=String(""))
+        var perts_at = perts.unsafe_ptr()
+        var failed_at = failed.unsafe_ptr()
+        var errors_at = errors.unsafe_ptr()
+        var y_at = UnsafePointer(to=y_kf)
+        var ex_at = UnsafePointer(to=exog_kf)
+        var xin_at = UnsafePointer(to=xin)
+
+        def _pass(i: Int) {imm perts_at, imm failed_at, imm errors_at, imm y_at, imm ex_at, imm xin_at,
+                           imm batch_size, imm n_obs_kf, imm order_kf, imm h, imm N}:
+            try:
+                var x_one = xin_at[].copy()
+                for bid in range(batch_size):
+                    var idx = N * bid + i
+                    x_one[idx] = ftz(ftz(xin_at[][idx]) + h)
+                perts_at[i] = _loglike_packed(y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one)
+            except error:
+                failed_at[i] = 1
+                errors_at[i] = String(error)
+
+        host_parallelize(_pass, N)
+        for i in range(N):  # the earliest pass's refusal, as the serial walk raised it
+            if failed[i] != 0:
+                raise Error(errors[i])
+        _ = len(errors)
+    else:
+        var x_pert = xin.copy()
+        for i in range(N):
+            for bid in range(batch_size):
+                var idx = N * bid + i
+                x_pert[idx] = ftz(ftz(xin[idx]) + h)
+            perts[i] = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert)
+            for bid in range(batch_size):
+                var idx = N * bid + i
+                x_pert[idx] = xin[idx]
     for i in range(N):
-        for bid in range(batch_size):
-            var idx = N * bid + i
-            x_pert[idx] = ftz(ftz(xin[idx]) + h)
-        var pert = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert)
+        ref pert = perts[i]
         for bid in range(batch_size):
             if isinf(pert[bid]) and pert[bid] < Float32(0.0):
                 bad[bid] = True
         for bid in range(batch_size):
             var diff = ftz(ftz(pert[bid]) - ftz(base[bid]))
             grad[N * bid + i] = ftz(diff / h)
-        for bid in range(batch_size):
-            var idx = N * bid + i
-            x_pert[idx] = xin[idx]
     for b in range(batch_size):
         fout[b] = ftz(ftz(-base[b]) / scale)
     for i in range(len(xin)):
