@@ -352,6 +352,11 @@ def method_data(m):
         # lane wire-gen2 (C60): a sparse X (Matrix package) answered sparse, from the RESULT (R/model.R
         # `.ml_sparse_answer`)
         text += ", sparse_out = TRUE"
+    rk = rich_kw_data(m)
+    if rk:
+        # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays through the array block when given
+        text += ", rich_kw = %s, array_kw = c(%s)" % (rk, ", ".join(
+            json.dumps(p["name"]) for p in m.get("params") or [] if p.get("array_block")))
     return text + ")"
 
 
@@ -429,6 +434,22 @@ def rich_data(m):
         outs.append(item + ")")
     parts.append("outputs = list(%s)" % ", ".join(outs))
     return "list(%s)" % ", ".join(parts)
+
+
+def rich_kw_data(m):
+    """Lane wire-gen2 (lack-a2 W10): the rich form of a fit whose keyword ARRAYS (GradientBoosting's eval_set,
+    group_id, ...) travel in the array block, used by R/model.R `.ml_apply` only when one of them is given (every other
+    fit keeps its path); "" when the method has none. A tuple keyword's items go under its repeated key."""
+    kws = [p for p in m.get("params") or [] if p.get("array_block")]
+    if not kws:
+        return ""
+    arrays = ["list(name = %s, dtypes = c(), optional = TRUE, variadic = FALSE%s)" % (
+        json.dumps(p["name"]), ", tuple = TRUE" if p.get("tuple_items") else "") for p in kws]
+    form = (m.get("output") or {}).get("form")
+    out = "list(name = %s, kind = %s)" % (json.dumps(m["name"]), json.dumps("self" if form in (None, "self")
+                                                                             else "array"))
+    return "list(order = c(%s), arrays = list(%s), outputs = list(%s))" % (
+        ", ".join(json.dumps(n) for n in rich_order(m)), ", ".join(arrays), out)
 
 
 def _r_symbol(name):

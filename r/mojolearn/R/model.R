@@ -576,9 +576,10 @@ print.mojolearn_tensor <- function(x, ...) {
 # THE RICH CALL (C54 arrays, C55 outputs, C59 admit): `args` the R call's arguments (unnamed ones fill the method's
 # Python positions in order: its arrays, then its values; more go to a *args array list). Returns one output as itself,
 # several as a named list in Python's order, the model for "self", invisible NULL for "none".
-.ml_call_rich <- function(model, method, args) {
+.ml_call_rich <- function(model, method, args, rich = NULL) {
   meth <- .ml_estimators[[model$estimator]]$methods[[method]]
-  rich <- meth$rich
+  # (lane wire-gen2, lack-a2 W10: `rich` a fit's keyword-array form, `rich_kw`, used when those keywords are given)
+  if (is.null(rich)) rich <- meth$rich
   state <- .ml_live_state(model)
   m <- .ml_method(model, method)
   nm <- names(args)
@@ -636,7 +637,10 @@ print.mojolearn_tensor <- function(x, ...) {
     if (isTRUE(rich$arrays_named) && is.list(v)) {
       keys <- c(keys, names(v))
       arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))
-    } else if (isTRUE(a$variadic)) {
+    } else if (isTRUE(a$variadic) || (isTRUE(a$tuple) && is.list(v))) {
+      # (lane wire-gen2, lack-a2 W10: a fit's tuple keyword, eval_set = list(X_val, y_val) or a list of such lists:
+      # each array under the repeated key)
+      if (isTRUE(a$tuple) && length(v) > 0L && all(vapply(v, is.list, logical(1)))) v <- do.call(c, v)
       keys <- c(keys, rep(a$name, length(v)))
       arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))
     } else {
@@ -1020,6 +1024,13 @@ is_live <- function(model) {
 # X, with several outputs or whose outputs are a RESULT goes through mojolearn_member_call_named (`.ml_call_named`);
 # every other one keeps mojolearn_member_call (one call, no keyword packing).
 .ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL, keywords = list()) {
+  spec <- .ml_estimators[[model$estimator]]$methods[[method]]
+  if (!is.null(spec$rich_kw) && any(names(keywords) %in% spec$array_kw &
+                                    !vapply(keywords, is.null, logical(1)))) {
+    # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays (eval_set, group_id, ...) sends them in the array block
+    given <- list(X = X, y = y, sample_weight = sample_weight)
+    return(.ml_call_rich(model, method, c(given[!vapply(given, is.null, logical(1))], keywords), spec$rich_kw))
+  }
   if (!is.null(.ml_estimators[[model$estimator]]$methods[[method]]$rich)) {
     # lane wire-gen (ABI 13): a method of the rich form (array block, C55 outputs, a typed admission)
     given <- list(X = X, y = y, sample_weight = sample_weight)
