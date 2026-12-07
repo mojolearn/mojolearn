@@ -635,13 +635,34 @@ int main(int argc, char **argv) {
         CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/function_conformance.h holds no case (the generator read "
               "no capi/tests/function_conformance_*.json)");
         /* `generated <from> <to>` replays cases [from, to) only, and FUNCTION_SMOKE_TRACE=1 prints each case's index
-           and function before it runs: cases are independent, so a runner may give each its own process (all the
-           box's cores) and a crash names its case */
+           and function before it runs: cases are independent (but for a process-state function's, below), so a runner
+           may give each its own process (all the box's cores) and a crash names its case */
         int64_t from = argc > 2 ? strtoll(argv[2], NULL, 10) : 0;
         int64_t to = argc > 3 ? strtoll(argv[3], NULL, 10) : MOJOLEARN_FUNCTION_CASE_COUNT;
         if (from < 0) from = 0;
         if (to > MOJOLEARN_FUNCTION_CASE_COUNT) to = MOJOLEARN_FUNCTION_CASE_COUNT;
         const char *trace = getenv("FUNCTION_SMOKE_TRACE");
+        /* lane fnfix2: cases of a PROCESS-STATE function (MOJOLEARN_FUNCTION_PROCESS_STATE) are NOT independent: each
+           answers the state the one before it left (set_numeric_profile's restore case answers 'fp32_v1', the
+           profile its previous case set). A range that starts past such a function's earlier cases replays them
+           first (checked as always), so the range sees the state the whole sequence gives it; in its own process
+           the restore case read the fresh default 'fixed15_v1' and failed. */
+        for (int64_t i = 0; i < from; i++) {
+            const mojolearn_function_case *setup = &MOJOLEARN_FUNCTION_CASES[i];
+            int needed = 0;
+            for (int64_t j = from; j < to && !needed; j++)
+                needed = !strcmp(MOJOLEARN_FUNCTION_CASES[j].function, setup->function);
+            if (!needed) continue;
+            int64_t fid = -1, flags = 0;
+            if (mojolearn_function_find(setup->function, &fid) != 0
+                || mojolearn_function_describe(fid, NULL, NULL, NULL, NULL, NULL, &flags) != 0)
+                continue; /* the case itself reports a function it cannot find */
+            if ((flags & MOJOLEARN_FUNCTION_PROCESS_STATE) == 0) continue;
+            if (trace && trace[0] == '1')
+                printf("function_smoke: case %lld %s (the state an earlier case of a process-state function leaves)\n",
+                       (long long)i, setup->function);
+            replay_case(setup);
+        }
         for (int64_t i = from; i < to; i++) {
             if (trace && trace[0] == '1')
                 printf("function_smoke: case %lld %s\n", (long long)i, MOJOLEARN_FUNCTION_CASES[i].function);

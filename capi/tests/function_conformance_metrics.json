@@ -181,7 +181,7 @@
     {"function": "metrics.precision_score", "fixture": "scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0]",
      "values": [{"key": "average", "kind": "None"}],
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 1, 2, 0, 1, 2]}, {"key": "y_pred", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 2, 1, 0, 0, 1]}],
-     "expect": [{"name": "precision", "values": [0.6666666666666666, 0.0, 0.0], "tolerance": 1e-6}]},
+     "expect": [{"name": "score", "values": [0.6666666666666666, 0.0, 0.0], "tolerance": 1e-6}]},
     {"function": "metrics.recall_score", "fixture": "scikit-learn recall_score docstring, average='macro': 0.33... (class 0 recall 1, the others 0)",
      "values": [{"key": "average", "kind": "str", "text": "macro"}],
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 1, 2, 0, 1, 2]}, {"key": "y_pred", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 2, 1, 0, 0, 1]}],

@@ -899,8 +899,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
-        if kind_text.byte_length() > 0 and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
-                                                and value.kind != SCHEMA_VALUE_NONE):
+        # lane fnfix2: an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS, decision (c): a NUMBERS / ARRAY value whose `exact`
+        # holds the int64 elements) given to an INT_LIST is the list of ints Python takes: the NUMBERS kind text
+        # refuses a list of FLOATS ("'float' object cannot be interpreted as an integer", which a float64 view cannot
+        # tell from ints), never exact integers (chem.json maxmin_pick first_picks: "refused once the INTEGERS value
+        # kind lands"; it landed, and first_picks=[0] given as INTEGERS was refused in the float's words)
+        var exact_ints = p.reads == SCHEMA_INT_LIST and len(value.exact) > 0 and (
+            value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
+        if kind_text.byte_length() > 0 and not exact_ints and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
+                                                                   and value.kind != SCHEMA_VALUE_NONE):
             _ = _refuse(validate, schema_format_at(kind_text, value, e, finals, at))
             return _Read(False, False, value^)
     if ((value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST)
@@ -929,6 +936,13 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     """SCHEMA_ENUM (C12, C13): a spelling (after the fold) -> its code; refused spellings; a non-str is a code
     (`int_code`; `min_code`), its str (`text_of_any`) or its truthiness (`truthy_otherwise`). True when refused."""
     if value.kind == SCHEMA_VALUE_NONE:
+        # lane fnfix2: None packs the param's declared None code (its JSON "none": `none_number`), as SCHEMA_NUMBER's
+        # None does. The enum wrote nothing, so the word kept 0: dpss's norm None (none -2**63, the entry's
+        # DPSS_WORD_NONE) read as norm=0 and was refused "norm must be one of (2, 'approximate', 'subsample'), got 0"
+        # on every call without norm (the one enum of the schemas with a nonzero "none" today). A zero code is the
+        # word's own start value, so an enum declaring none 0 (or no none) writes nothing, as before.
+        if p.none_number != 0.0:
+            _put(e, p, sink, p.none_number, _int64_of(p.none_number))
         return False
     if value.kind == SCHEMA_VALUE_DICT and p.pack == SCHEMA_PACK_FIT_OPTION:
         # A DICT class_weight packed as a FIT OPTION (the trees' class_weight={...}; audit-p3-m-trees SN3, lane

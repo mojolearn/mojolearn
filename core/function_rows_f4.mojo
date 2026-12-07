@@ -39,8 +39,14 @@ from neuralops.native_entry import neuralops_native_v1
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F4_ROUTE_TABLES = "mojolearn.image.functions.v1, mojolearn.medimg.functions.v1, mojolearn.signal.functions.v1, mojolearn.neuralops.functions.v1"
 
-#: The address slot of every request of the four entries that receives the family table of the column.
+#: The address slot of every request of the image, medimg and signal entries that receives the family table of the
+#: column.
 comptime _TABLE_SLOT = 2
+#: lane fnfix2: the neuralops entry reads its table at address 3 (neuralops/fn_entry.mojo _A_TABLE; audit P3-F4's
+#: compacted request, where address 2 is edge_index / deeponet's y). The row lent it at 2, so the call's array
+#: overwrote it (edges given) and address 3 stayed 0: every neuralops function that reached its RUN refused "names no
+#: family table" (function smoke gcn_conv, sage_conv, gin_conv, spectral_conv1d, deeponet and their backwards).
+comptime _NEURALOPS_TABLE_SLOT = 3
 
 
 def fn_f4_route_serves(table: String) -> Bool:
@@ -77,8 +83,8 @@ def fn_f4_route(table: String) raises -> FunctionRoute:
         var route = FunctionRoute(EntryRef(neuralops_fn_entry_v1,
                                            entry_ref_word(m, v, NEURALOPS_FN_OPERATION_COUNT)))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(_TABLE_SLOT, neuralops_host_native_v1)
+            route.companion(_NEURALOPS_TABLE_SLOT, neuralops_host_native_v1)
         else:
-            route.companion(_TABLE_SLOT, neuralops_native_v1)
+            route.companion(_NEURALOPS_TABLE_SLOT, neuralops_native_v1)
         return route^
     raise Error("RuntimeError: mojolearn core: no P3-F4 function row for table '" + table + "'")

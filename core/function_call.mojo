@@ -923,9 +923,15 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     var missing = List[String]()
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
         # a list with min_items 0 may be left out (resample's *arrays); one with items to give is checked by
-        # `function_admit_lists` in its own words (`min_text`) when it is given, and missing here when it is not
-        if not lay.arrays[i].optional and view_of[i] < 0 and not (lay.arrays[i].list and lay.arrays[i].min_items == 0):
-            missing.append(lay.arrays[i].name)
+        # `function_admit_lists` in its own words (`min_text`) when it is given, and missing here when it is not.
+        # lane fnfix2: a list that HAS its own too-few words (`min_text`) is refused in them for no items too: a C
+        # caller's list of no items IS the empty list (no "not given" form exists for it), and Python's varargs list is
+        # never "missing" (train_test_split() raises "At least one array required as input"; the core said "missing 1
+        # required positional argument: 'arrays'")
+        ref spec = lay.arrays[i]
+        var counted = spec.list and (spec.min_items == 0 or spec.min_text.byte_length() > 0)
+        if not spec.optional and view_of[i] < 0 and not counted:
+            missing.append(spec.name)
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "positional"))
     for j in range(len(e.params)):  # small-loop(the function's params)
@@ -998,6 +1004,13 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
         if len(items[i]) == 0:
             continue
         ref spec = lay.arrays[i]
+        # lane fnfix2: a list of ANY-RANK items (`any_rank`, or the "[...]" shape) is a list of independent tensors (a
+        # dict of weights, a network's layers, a graph record's columns, wavelet levels): its items share no row axis,
+        # so `same_rows` (default True) binds nothing for it. The binding refused valid calls in the core's words before
+        # the entry's own checks ran (mpnn "Found input variables with inconsistent numbers of samples: [2, 2, 2, 2,
+        # 2, 1, 1, 1]" on a well-formed graph; waverec on its own levels and instead of "coefficient shape mismatch").
+        # A list whose items share a row axis ("[n] or [n,d]": resample's and model_selection's arrays) keeps it.
+        var bind_rows = spec.same_rows and not spec.any_rank and spec.rank != FUNCTION_RANK_ANY
         var first_rows = -1
         var same = True
         for j in range(len(items[i])):  # small-loop(the list's items)
@@ -1015,7 +1028,7 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
                 first_rows = v.rows
             elif v.rows != first_rows:
                 same = False
-        if spec.same_rows and not same:
+        if bind_rows and not same:
             var listed = String("[")
             for j in range(len(items[i])):  # small-loop(the items' rows, refusal words only)
                 listed += (", " if j > 0 else "") + String(arrays[items[i][j]].rows)
@@ -1023,7 +1036,7 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
             var text = spec.mismatch_text.copy() if spec.mismatch_text.byte_length() > 0 else (
                 "ValueError: Found input variables with inconsistent numbers of samples: {lengths}")
             raise Error(_fill(text, lay.name, spec.name).replace("{lengths}", listed))
-        if spec.same_rows and spec.dim0 >= 0 and first_rows >= 0:
+        if bind_rows and spec.dim0 >= 0 and first_rows >= 0:
             if dims[spec.dim0] < 0:
                 dims[spec.dim0] = first_rows
             elif dims[spec.dim0] != first_rows:
@@ -1975,7 +1988,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             continue
         var outs = List[Int]()
         for q in range(len(lay.outputs)):  # small-loop(the function's outputs: this list's per-item ones)
-            if lay.outputs[q].per_item == i and function_output_active(plan, q, packed.words):
+            # lane fnfix2: an ENTRY-MINTED per-item output ("entry": true, by_entry: the entry appends its fields itself,
+            # and the output loop below skips it) has no buffer or capacity word in the table. They were appended, so
+            # every item after the first sat 2 words later than the entry's fixed item stride (gemm/linalg_fn_entry.mojo
+            # LINALG_FN_LIST_WORDS 6, neuralops/fn_entry.mojo _LIST_WORDS_*): lowbit.pack / unpack of two tensors read
+            # the next item's words as a shape block ("the request layout differs"), and the core allocated buffers no
+            # one wrote or read
+            if (lay.outputs[q].per_item == i and not lay.outputs[q].by_entry
+                    and function_output_active(plan, q, packed.words)):
                 outs.append(q)
         var table = List[Int64](capacity=1 + n * (8 + 2 * len(outs)))
         table.append(Int64(n))
@@ -2066,12 +2086,19 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                                  frame, dims, kept)
             continue
         if o.kind == FUNCTION_OUTPUT_SCALAR:
+            # lane fnfix2: a RESULT OBJECT's scalars go into `values` TOO (capi/mojolearn_core.h: "`values` receives the
+            # visible SCALAR outputs in order"; mojolearn_function_output answers them as SCALAR). The body wrote them
+            # only into the RESULT, so a caller reading values[k] read its own never-written doubles (function smoke:
+            # scorecard_ks, overlap_diagnostics, resample.*, read_smiles, portfolio cvar: 4.7e-322, then 0 on the second
+            # call). `values` may be NULL or short for a result object (its fields are the answer): written when it has
+            # the place.
+            var to_values = values_out != 0 and scalar < n_values
             if not active:
                 # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
-                if not lay.result_object:
+                if to_values:
                     var absent = nan[DType.float64]()
                     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = absent
-                    scalar += 1
+                scalar += 1
                 continue
             var value: Float64
             var raw: UInt64
@@ -2089,9 +2116,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 var bytes = List[UInt8](length=8, fill=UInt8(0))
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = raw
                 kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
-            else:
+            if to_values:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value
-                scalar += 1
+            scalar += 1
             continue
         if not active:
             continue
