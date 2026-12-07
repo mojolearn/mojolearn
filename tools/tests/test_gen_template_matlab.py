@@ -150,6 +150,17 @@ def test_literals_exact():
     assert mt.m_doubles([]) == "zeros(1, 0)"
 
 
+def test_stated_values_keep_their_kind():
+    # an int is an int64 (an exact INT whatever the parameter's type); a whole float goes as Model.as_float (else the
+    # gateway would send it as an INT where the parameter takes an int); a fraction and a non-finite as literals
+    assert mt.stated_m("int", "3") == ("int64(3)", None)
+    assert mt.stated_m("float", 2.0) == ("mojolearn.Model.as_float(2)", None)
+    assert mt.stated_m("float", 0.5) == ("0.5", None)
+    assert mt.stated_m("float", "inf") == ("Inf", None)
+    assert mt.stated_m("None", "") == ("[]", None)
+    assert mt.stated_m("integers", [5])[0] is None
+
+
 def test_wrap_never_splits_a_quoted_text():
     items = ["a, b %d" % k for k in range(40)]
     text = mt.m_cellstr(items)
