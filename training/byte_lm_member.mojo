@@ -20,12 +20,18 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
   [0] kind
   kind 0 (trainer):   [1] lr, [2] beta1, [3] beta2, [4] eps, [5] weight_decay (as given; rounded through float32 and
                       checked here, the door's `_optimizer_scalars`), [6] resident (-1 None, 0 False, 1 True),
-                      [7] step_result (-1 None, 0 'full', 1 'lean'), [8] the shape tail's count (0: None, the default
-                      shape; else 11: the spec's words, kind then ten shape words), [9] the parameters tail's count
-                      (n_total float32 values, as float64 words), [10] the data schedule tail's count (its canonical
-                      JSON bytes, one a word); the three tails after word 10, in that order
-  kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's count,
-                      [4] the parameters tail's count; the two tails after word 4
+                      [7] step_result (-1 None, 0 'full', 1 'lean'), [8] the shape tail's word count (0: None, the
+                      default shape; else 11: the spec's words, kind then ten shape words), [9] the parameter count
+                      n_total, [10] the data schedule's byte count; the three tails after word 10, in that order, in
+                      the core's packing (core/cluster_member_words.mojo: the float32 parameters two a word, the
+                      schedule's canonical JSON bytes eight a word)
+                      THE RESTORES (the named constructors from_checkpoint / from_checkpoint_binary /
+                      from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
+                      path, 3 the JSON checkpoint's bytes), [10] the source's byte count, the source after word 10
+                      (eight bytes a word)
+  kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's word
+                      count, [4] the parameter count; the two tails after word 4 (the parameters two a word);
+                      from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
   kind 2 (config):    [1 .. 9] batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size,
                       [10] chunked_lm_head_v2 (0 / 1)
 
@@ -51,6 +57,10 @@ lengths form at [2] / [3] / [4 ..].
   8      TRANSFORM  0     close()                      (none)
   9      TRANSFORM  0     attention_stage_report()     report (JSON text; empty: None)
   10     TRANSFORM  0     run_metadata()               metadata (JSON text)
+  11     PREDICT    0     load_state_dict(state)       (admit, C59: `state` the metadata text; the array block
+                                                       parameters, m, v, flags)
+  12     PREDICT    0     export_checkpoint(path) / save_checkpoint(path)   (admit; C58 path)
+  13     PREDICT    0     export_checkpoint_binary(path)   sha256 (admit; a U8 RESULT field, C55 "text": "utf8")
   20     TRANSFORM  1     logits(ids, lengths, threaded, threads)
   21     TRANSFORM  1     loss_bits(ids, threaded, threads)   bits (int64)
   22     SCORE      1     loss(ids, threaded, threads)        value
@@ -96,6 +106,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
     MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_PREDICT,
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_DOOR,
     MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
@@ -109,6 +120,11 @@ from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.xseq_marshal import neural_first_bad_id
 from core.sha256 import sha256_hex_addr
 from core.native_json_value import JsonDoc, json_parse, json_escape_into
+from core.cluster_member_words import (
+    member_words_take_f32, member_words_take_text, member_words_f32_slots, member_words_byte_slots,
+)
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from core.result_store import ResultArray
 from training.byte_lm_trainer_core import (
     ByteCoreData, ByteCoreTrainer, ByteCoreEntries, BYTE_CORE_SCALARS, BYTE_CORE_TOKEN_REFUSAL, BYTE_CORE_MAX_STEP,
     byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
@@ -149,6 +165,11 @@ comptime LM_Q_EXPORT_STATE = 7
 comptime LM_Q_CLOSE = 8
 comptime LM_Q_STAGE_REPORT = 9
 comptime LM_Q_RUN_METADATA = 10
+#: the admit methods (grammar C59: the reader's finals in `call.values`, the array block in `call.arrays`, RESULT
+#: fields appended to `call.result_sink`; NN1's appended MemberCall words)
+comptime LM_Q_LOAD_STATE = 11
+comptime LM_Q_EXPORT_CHECKPOINT = 12
+comptime LM_Q_EXPORT_CHECKPOINT_BINARY = 13
 comptime LM_Q_INF_LOGITS = 20
 comptime LM_Q_INF_LOSS_BITS = 21
 comptime LM_Q_INF_LOSS = 22
@@ -479,17 +500,47 @@ def byte_lm_options_check(resident: Int, step_result: Int) raises -> Bool:
     return lean
 
 
+def _source(w: _F64P, count: Int, first: Int, n_bytes: Int) raises -> String:
+    """The named constructors' source text (a path, or a checkpoint's bytes), packed eight bytes a word from word
+    `first` (training/byte_lm_schema.mojo `byte_lm_source_hook`)."""
+    if n_bytes < 0 or count != first + member_words_byte_slots(n_bytes):
+        raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
+    return member_words_take_text(Int(w), first, n_bytes)
+
+
+def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
+    """The named constructors of the trainer (grammar C56; NEW word 8 = -1): word 9 the form (1 from_checkpoint(path),
+    2 from_checkpoint_binary(path), 3 from_checkpoint_bytes(encoded)), word 10 the source's byte count, the source
+    after word 10. The file is read and admitted whole before anything is allocated (the door's `byte_lm_checkpoint`
+    restore)."""
+    var form = Int(w[9])
+    var n_bytes = Int(w[10])
+    var resident = Int(w[6])
+    _ = byte_lm_options_check(resident, -1)
+    if form == 3:
+        if count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) or n_bytes < 0:
+            raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
+        return byte_lm_trainer_from_checkpoint_bytes(Int(w) + 8 * LM_TRAINER_WORDS, n_bytes, resident, call[].route)
+    var path = _source(w, count, LM_TRAINER_WORDS, n_bytes)
+    if form != 1 and form != 2:
+        raise Error("member ABI: unknown byte-LM restore form " + String(form))
+    return byte_lm_trainer_from_checkpoint(path, form == 2, resident, call[].route)
+
+
 def _new_trainer(call: _CallPtr) raises -> Int:
     var count = call[].param_count
     if count < LM_TRAINER_WORDS:
         raise Error("member ABI: a LanguageModelTrainer member takes " + String(LM_TRAINER_WORDS) + " NEW words")
     var w = _words(call)
+    if Int(w[8]) == -1:
+        return _restore_trainer(call, w, count)
     var resident = Int(w[6])
     var step_result = Int(w[7])
     var shape_count = Int(w[8])
     var n = Int(w[9])
     var schedule_count = Int(w[10])
-    if count != LM_TRAINER_WORDS + shape_count + n + schedule_count:
+    if (shape_count < 0 or n < 0 or schedule_count < 0 or count != LM_TRAINER_WORDS + shape_count
+            + member_words_f32_slots(n) + member_words_byte_slots(schedule_count)):
         raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
     var lean = byte_lm_options_check(resident, step_result)
     var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
@@ -499,9 +550,9 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var mode = GLOBAL_NUMERIC_MODE
     var data = ByteCoreData(shape.words(), total, shape.n_tensors(), shape_count > 0, shape.profile(), mode, True)
     var first = LM_TRAINER_WORDS + shape_count
+    # the constructor's one copy of the parameters: the float32 words the schema packed two a Float64 word, as bytes
+    data.parameters = member_words_take_f32(Int(w), first, total)
     var dest = _F32P(unsafe_from_address=Int(data.parameters.unsafe_ptr()))
-    for i in range(total):  # cpu-route: the constructor's one copy of the parameters (the schema packed them as words)
-        dest[i] = Float32(w[first + i])
     # the door's `training_words32_into` finite test (the schema hook ran it on the values; a raw mojolearn_member_new
     # caller gets the same refusal here: one parallel scan per construction)
     if all_finite_f32(dest, total) == 0:
@@ -515,11 +566,7 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     scalars.append(0.0)
     scalars.append(0.0)
     data.scalars = scalars^
-    var bytes = List[UInt8](capacity=schedule_count)
-    for i in range(schedule_count):  # small-loop(the canonical schedule's bytes: at most 16384)
-        bytes.append(UInt8(Int(w[first + total + i])))
-    var schedule = String(StringSlice(unsafe_from_utf8=Span(bytes)))
-    _ = len(bytes)
+    var schedule = member_words_take_text(Int(w), first + member_words_f32_slots(total), schedule_count)
     # the schedule as the door keeps it (canonical) and its vocabulary against the shape's: the hook's checks again
     # for a raw mojolearn_member_new caller (once per construction; a canonical text is its own canonical form)
     data.schedule = byte_schedule_admit(schedule, shape.vocab())
@@ -535,26 +582,27 @@ def _new_inference(call: _CallPtr) raises -> Int:
     if count < LM_INFERENCE_WORDS:
         raise Error("member ABI: a LanguageModelInference member takes " + String(LM_INFERENCE_WORDS) + " NEW words")
     var w = _words(call)
-    var shape_count = Int(w[3])
-    var n = Int(w[4])
-    if count != LM_INFERENCE_WORDS + shape_count + n:
-        raise Error("member ABI: a LanguageModelInference member's NEW tails do not add up to its words")
-    var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
-    var total = shape.n_total()
-    if n != total:
-        raise Error("ValueError: parameters has an unexpected shape")
-    var parameters = List[Float32](unsafe_uninit_length=total)
-    var first = LM_INFERENCE_WORDS + shape_count
-    for i in range(total):  # cpu-route: the constructor's one copy of the parameters (the schema packed them as words)
-        parameters[i] = Float32(w[first + i])
-    if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
-        raise Error("ValueError: parameters must be finite")
     var threaded = Int(w[1])
     var threads = Int(w[2])
     if threads < 0:
         threads = 0  # None: one per physical core (the host dispatch's 0)
     elif threads < 1 or threads > 1024:
         raise Error("ValueError: threads must be in [1, 1024]")
+    if Int(w[3]) == -1:
+        # LanguageModelInference.from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4 the path's byte count
+        return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads)
+    var shape_count = Int(w[3])
+    var n = Int(w[4])
+    if shape_count < 0 or n < 0 or count != LM_INFERENCE_WORDS + shape_count + member_words_f32_slots(n):
+        raise Error("member ABI: a LanguageModelInference member's NEW tails do not add up to its words")
+    var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
+    var total = shape.n_total()
+    if n != total:
+        raise Error("ValueError: parameters has an unexpected shape")
+    # the constructor's one copy of the parameters (float32 words packed two a Float64 word, as bytes)
+    var parameters = member_words_take_f32(Int(w), LM_INFERENCE_WORDS + shape_count, total)
+    if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
+        raise Error("ValueError: parameters must be finite")
     var profile = _host_profile(shape)
     return _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^))
 
@@ -1127,9 +1175,53 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         _stage_report(c[])
     elif query == LM_Q_RUN_METADATA:
         _run_metadata(c[])
+    elif query == LM_Q_LOAD_STATE:
+        var views = List[MemberMatrix]()
+        var names = [String("Byte-LM parameters"), String("Byte-LM m"), String("Byte-LM v"), String("Byte-LM flags")]
+        for i in range(4):  # small-loop(the four state arrays of the method's array block)
+            views.append(_admit_array(call, i, names[i]))
+        byte_lm_trainer_load_state(state, _admit_text(call, 0, "state"), views[0], views[1], views[2], views[3])
+    elif query == LM_Q_EXPORT_CHECKPOINT:
+        byte_lm_trainer_export_checkpoint(state, _admit_text(call, 0, "path"))
+    elif query == LM_Q_EXPORT_CHECKPOINT_BINARY:
+        var digest = byte_lm_trainer_export_checkpoint_binary(state, _admit_text(call, 0, "path"))
+        var bytes = List[UInt8](capacity=digest.byte_length())
+        var view = digest.as_bytes()
+        for i in range(len(view)):  # small-loop(the 64 hex digits)
+            bytes.append(view[i])
+        var count = len(bytes)
+        MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)[].append(
+            ResultArray(String("sha256"), MEMBER_U8, 1, count, 0, bytes^))
     else:
         raise Error("AttributeError: SmallByteLanguageModelTrainer has no query " + String(query))
     return 0.0
+
+
+def _admit_text(call: _CallPtr, at: Int, name: String) raises -> String:
+    """The admit method's TEXT final `at` (grammar C59: the reader's finals, `call.values`, in the method's order;
+    C58's empty / NUL refusals already ran)."""
+    if call[].values == 0 or call[].value_count <= at:
+        raise Error("TypeError: mojolearn core C API: " + name + " is required")
+    ref values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=call[].values)[]
+    if values[at].kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: " + name + " must be a str")
+    return values[at].text.copy()
+
+
+def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
+    """Array `at` of the admit method's array block (grammar C54: `call.arrays`, `call.array_ranks`,
+    `call.array_shapes`, `call.array_dtypes`, the caller's words borrowed for the call) as a dense host vector view:
+    the door's rank check ("<name> has an unexpected shape" for any rank but 1)."""
+    if call[].arrays == 0 or call[].array_count <= at:
+        raise Error("TypeError: mojolearn core C API: " + name + " is required")
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[at]
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[at])
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[at])
+    if rank != 1:
+        raise Error("ValueError: " + name + " has an unexpected shape")
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[at]
+    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0])
+    return MemberMatrix(data, count, 1, dtype)
 
 
 # ================================================================ LanguageModelInference
@@ -1442,7 +1534,8 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_EXPORT:
         _export(state, call)
         return 0
-    if (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE) and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+    if ((operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_PREDICT)
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
         var query = call[].block
         var value = 0.0
         if kind == LM_KIND_TRAINER:
