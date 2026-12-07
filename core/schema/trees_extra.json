@@ -352,6 +352,25 @@
         {"name": "device", "param": true, "doc": "The device recorded in the file.", "note": "lane parity-classic: the construction's value, kept as given, not a route (host_forest_new_named)"},
         {"name": "inference_engine", "param": true, "doc": "The inference engine the file named: 'sequential' or 'parallel_groves'.", "note": "lane parity-classic: the construction's value (also put on the state by host_forest_new_named)"}
       ]
+    },
+    {
+      "name": "HostForest.from_file",
+      "constructs": "HostForest",
+      "kind": 2,
+      "role": "regressor",
+      "predict_only": true,
+      "python": "bindings/mojolearn/_forest_host.py",
+      "doc": "Load a forest from a file written by a random forest or extra-trees save. A model saved with inference_engine='parallel_groves' must have been saved under numeric_mode='identical'; otherwise this raises ValueError.",
+      "note": "lane parity-classic2: Python's classmethod HostForest.from_file(path) (bindings/mojolearn/_forest_host.py:150; the door's bindings/host_archive_native_door.mojo `host_archive_forest` :2029) as a named constructor (C56): core/host_forest_admit.mojo `host_forest_from_file`, reached through `host_forest_serves` (core/member_host_params.mojo `member_host_named_state`, the W-HOST-1 line): the file read at `path`, the saving class looked up (Python's KeyError for another), the old HostForest loader's checks in their order and words (core/native_archive_reader.mojo `native_archive_forest_plan`, the device member), then the forest file's load (core/archive_member_trees.mojo `archive_load_forest`) through the one load tail on the CPU: decision (k), the state is the saved RandomForest* / ExtraTrees* state, as HostForest's own construction makes it.",
+      "conformance_verify": {"none": "A named constructor of HostForest that reads a model file; HostForest's lane covers the state it makes (the same forest state, made from its arrays)."},
+      "signature": ["path"],
+      "words": 1,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The saved model file."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ],
   "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. HostForest, ImportedTreeModel: c_pending."
