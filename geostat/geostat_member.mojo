@@ -55,7 +55,9 @@ Y_ADJUSTED[, Z_ADJUSTED] columns), + 4 the data values as given 1 x n (PyKrige's
 MEMBER_BLOCK_SCALARS float64 [XCENTER, YCENTER, n_iter_, converged_, 1 when variogram_parameters was given (the door
 sets no n_iter_ / converged_ then)]. Blocks + 3 and + 4 are what every execute reads besides the settings (audit-p3-n-geo:
 the core's one digest rule, core/member_digest.mojo, hashes the served attributes and the packed settings, so a C
-refit on new data, whose data no setting holds, changes the digest through them).
+refit on new data, whose data no setting holds, changes the digest through them). IMPORT (lane sfix-geo: the C
+library's RESTORE walk, NEW then every exported block) takes the same blocks back (`_import`); a kriging state's
+execute words are rebuilt at the last block by the construction's own body (`_krige_store`).
 
 A refusal is the door's text from the door's function, in the door's order, except where the schema reads a value
 before the member (core/schema/geostat.json "stages"). Views: X, y and the weights dense host float32 (the core
@@ -72,9 +74,10 @@ from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_SAMPLE_WEIGHT,
-    MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_FIT_OPTIONS, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -657,6 +660,26 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
         converged = 1.0 if stat[2] != Int64(0) else 0.0
         theta = fitted.copy()
     geo_check_params(vkind, theta[0], theta[1], theta[2], who)
+    var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
+                                  1.0 if given else 0.0]
+    _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^)
+    _ = len(none_fm)  # read by the preparation above
+    _ = len(no_spec)
+
+
+def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int,
+                 var cxy: List[Float32], aniso: Bool, nu: Int, var lags: List[Float32], var sv: List[Float32],
+                 var theta: List[Float32], var scalars: List[Float64]) raises:
+    """The end of the door's `geo_krige_init` (bindings/geostat_door.mojo:618-653), ONE body for a construction or a
+    C fit (`_krige_build`) and for a RESTORE (`_import`, lane sfix-geo): `pos` the anisotropy-adjusted coordinates
+    (n x d), `z` the data values as given; the drift (UniversalKriging's terms and specified drifts), the preparation
+    of the drift rows and of simple kriging's z - mean, then the state every execute reads (the factor and the last
+    outputs forgotten). Once per fit or restore; the specified-drift loop is over the drifts, never over rows."""
+    var who = _est_name(slot[].est)
+    var d = slot[].d
+    var kind = slot[].kk
+    var scaling = slot[].scaling
+    var angle = slot[].angle
     # drift (universal kriging): the specified drifts once per 'specified' term, each checked as the door checks it
     var linear = slot[].linear
     var spec = List[Float32]()
@@ -684,8 +707,6 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
-    var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
-                                  1.0 if given else 0.0]
     slot[].n = n
     slot[].nu = nu
     slot[].m = m
@@ -714,8 +735,6 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].out_steps = 0
     slot[].fitted = True
     _ = len(spec)  # read by the preparation above
-    _ = len(none_fm)
-    _ = len(no_spec)
 
 
 def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
@@ -1051,10 +1070,102 @@ def _export(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + _est_name(est) + " member has no block " + String(block))
 
 
+def _import_f32(x: MemberMatrix, who: String, what: String) raises -> List[Float32]:
+    """A float32 block's words, copied in (an empty block is an empty list)."""
+    var count = x.rows * x.cols
+    if count <= 0:
+        return List[Float32]()
+    if not x.dense_host(MEMBER_F32):
+        raise Error("member ABI: the " + who + " " + what + " block is a dense host float32 matrix")
+    return geo_words(x.data, count)
+
+
+def _import(slot: _Slot, call: _Call) raises:
+    """RESTORE (lane sfix-geo): copy one saved block in (the blocks `_export` hands out, `_block_of_index`);
+    MEMBER_IMPORT_DONE completes the state. VariogramModel: the parameters and the scalars, nothing derived. A kriging
+    object: the parameters, lags, semivariances, scalars, adjusted coordinates and data values; at DONE the state every
+    execute reads is rebuilt from them by `_krige_store`, the construction's own body (the drift rows and simple
+    kriging's z - mean on the route; the anisotropy and nu are the constructor's settings, the centre the scalars'
+    XCENTER / YCENTER). A state made by NEW is already fitted (PyKrige fits in the constructor): the first block
+    replaces that fit, so the state is unfitted until DONE. Once per block; no loop over rows here."""
+    var est = slot[].est
+    var who = _est_name(est)
+    var block = call[].block
+    var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    ref x = call[].x
+    var count = x.rows * x.cols
+    if block == GEO_BLOCK_PARAMS:
+        if count != 3 or not x.dense_host(MEMBER_F32):
+            raise Error("member ABI: the " + who + " parameters block is three host float32 words (psill, range, "
+                        + "nugget)")
+        slot[].fitted = False
+        slot[].theta = geo_words(x.data, 3)
+    elif block == MEMBER_BLOCK_SCALARS:
+        var want = _VM_SCALARS if est == GEO_EST_VARIOGRAM else _K_SCALARS
+        if count != want or not x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the " + who + " scalars block is " + String(want) + " host float64 words")
+        slot[].fitted = False
+        var source = _WP(unsafe_from_address=x.data)
+        var scalars = List[Float64](length=want, fill=0.0)
+        for i in range(want):  # small-loop(five or six scalar words)
+            scalars[i] = source[i]
+        slot[].scalars = scalars^
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_LAGS:
+        slot[].fitted = False
+        slot[].lags = _import_f32(x, who, "lags")
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_SEMIVARIANCE:
+        slot[].fitted = False
+        slot[].sv = _import_f32(x, who, "semivariance")
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_POS:
+        if x.cols != slot[].d:
+            raise Error("member ABI: the " + who + " coordinates block has " + String(slot[].d) + " columns, got "
+                        + String(x.cols))
+        slot[].fitted = False
+        slot[].pos = _import_f32(x, who, "coordinates")
+        slot[].n = x.rows
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DATA:
+        slot[].fitted = False
+        # held in `zin` until DONE (the values as given; `_krige_store` makes z, minus the mean for SimpleKriging)
+        slot[].zin = _import_f32(x, who, "data values")
+    elif block != 0 or not done:
+        raise Error("member ABI: a " + who + " member has no fitted block " + String(block))
+    if not done:
+        return
+    if est == GEO_EST_VARIOGRAM:
+        if len(slot[].theta) != 3 or len(slot[].scalars) != _VM_SCALARS:
+            raise Error("member ABI: a fitted VariogramModel state needs its parameters and scalars blocks")
+        slot[].fitted = True
+        return
+    var n = slot[].n
+    var d = slot[].d
+    if (n <= 0 or len(slot[].pos) != n * d or len(slot[].zin) != n or len(slot[].theta) != 3
+            or len(slot[].scalars) != _K_SCALARS):
+        raise Error("member ABI: a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
+                    + "coordinates and data blocks (" + String(n) + " points)")
+    geo_check_params(slot[].vkind, slot[].theta[0], slot[].theta[1], slot[].theta[2], who)
+    var cxy = List[Float32](length=2, fill=Float32(0.0))
+    cxy[0] = slot[].scalars[0].cast[DType.float32]()  # exported as the float64 of the float32 centre: exact
+    cxy[1] = slot[].scalars[1].cast[DType.float32]()
+    var pos = List[Float32]()
+    var z = List[Float32]()
+    var lags = List[Float32]()
+    var sv = List[Float32]()
+    var theta = List[Float32]()
+    var scalars = List[Float64]()
+    swap(pos, slot[].pos)  # owned fields leave the slot by swap (AGENTS.md part 6)
+    swap(z, slot[].zin)
+    swap(lags, slot[].lags)
+    swap(sv, slot[].sv)
+    swap(theta, slot[].theta)
+    swap(scalars, slot[].scalars)
+    _krige_store(slot, call[].route, pos^, z^, n, cxy^, geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
+                 sv^, theta^, scalars^)
+
+
 def _capabilities(call: _Call) raises -> Int:
-    var variogram = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
+    var variogram = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
                      | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS)
-    var kriging = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_TEST_ROWS
+    var kriging = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
     if call[].state == 0:
         return variogram | kriging
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
@@ -1111,6 +1222,8 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
         _model_eval(slot, call, 1)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
     else:
         member_unsupported(_est_name(est), operation)
     return 0
