@@ -801,11 +801,11 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
             # its owner's one-device plan, built once here, is bound around each of the layer's calls (the forward and
             # the typed decode loop; causal_lm_core.mojo `_owner_enter`), so every context its Mamba entries take is
             # the owner's (core/neural_context.mojo `process_ctx`). Owner 0 binds nothing (the process device).
-            var any = False
+            var off_root = False
             for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
-                any = any or devices[i] != 0
+                off_root = off_root or devices[i] != 0
             m.owners = List[List[Int]]()
-            if any:
+            if off_root:
                 for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                     if devices[i] != 0:
                         var one: List[Int] = [devices[i]]
