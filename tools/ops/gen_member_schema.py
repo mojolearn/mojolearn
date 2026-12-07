@@ -457,6 +457,10 @@ PARAM_KEYS = {
     "range_when", "when", "refuse_when", "forms", "hook", "length_rule", "nonnegative_text", "sum_one_text",
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
+    # genfix (2026-12-07): a method keyword that is the C form of a Python argument the method's array block also
+    # carries (Tokenizer.encode_bytes(data): a str through "text", bytes through the array "data"): signature_problems
+    # reads the Python argument once; the manifest carries it so an adapter maps the one argument onto either form
+    "form_of",
     "fitted_rows_text", "width_text", "note",
     # pass 3 wave 1 (wired by W1C-GEN): an ARRAY given as a vector refused (audit-p3-m-xnb SN2); a constructor param
     # fit checks and partial_fit does not (audit-p3-m-xdec S1)
@@ -2229,7 +2233,10 @@ def check_method(e, m, where):
 ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "same_count_as", "shape", "note", "doc",
                      # lane wire-gen2 (contract A10.1): the array's extents, each a sum of products of integers and
                      # symbols (SchemaArray.shape; the nn3 fill evaluates them over its words)
-                     "extents"}
+                     "extents",
+                     # genfix (2026-12-07): the method keyword this array is another form of (Tokenizer.encode(text):
+                     # bytes through the array "data", a str through the keyword "text"; manifest_array carries it)
+                     "form_of"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -2311,6 +2318,8 @@ def check_arrays(e, m, w):
                 problem(wa, "a variadic array list is the method's last (Python's *args)")
         if a.get("role") == "inout" and dtypes != ["F32"]:
             problem(wa, "an inout array is float32 (the core writes it back without a cast)")
+        if "form_of" in a and a["form_of"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
+            problem(wa, "form_of names the method keyword this array is another form of (genfix)")
         if "same_count_as" in a and a["same_count_as"] not in names:
             problem(wa, "same_count_as names another array of the method")
         if "extents" in a and (not isinstance(a["extents"], list) or not all(
@@ -4726,6 +4735,8 @@ def manifest_param(p, keyword_only):
         entry["required"] = True
     if p.get("python_pending"):
         entry["python_pending"] = True
+    if "form_of" in p:
+        entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
         entry["default_number"] = p["default_number"]
     c = choices(p)
@@ -4935,7 +4946,7 @@ def manifest_array(a):
     out = {"name": a["name"], "role": a.get("role", "input"), "dtypes": list(a.get("dtypes", ["F32"])),
            "rank": [rank, rank] if _is_int(rank) else list(rank),
            "optional": bool(a.get("optional")), "variadic": bool(a.get("variadic"))}
-    for key in ("same_count_as", "shape"):
+    for key in ("same_count_as", "shape", "form_of"):  # (genfix: form_of, the keyword this array is a form of)
         if key in a:
             out[key] = a[key]
     if "extents" in a:
@@ -4961,7 +4972,7 @@ def manifest_admit_method(m, inputs):
                 "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
                 "python_required", "none_positional",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword"):
+                "python_star", "python_positional", "python_dict_keyword", "dict_keywords"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -5139,6 +5150,22 @@ def old_layout():
         for path in (pkg / (module + ".py"), pkg / module / "__init__.py"):
             if path.is_file():
                 names |= static_all(path)
+                # genfix (2026-12-07): a public NAMESPACE class of the module (in its __all__, its body only
+                # `Name = Name` re-exports: mixedmodels.families.Gaussian, mixedmodels.cov_struct.Exchangeable, as
+                # statsmodels spells them) is the dotted submodule "<module>.<class>" holding those names
+                try:
+                    tree = ast.parse(path.read_text())
+                except (OSError, SyntaxError):
+                    tree = None
+                for node in tree.body if tree is not None else ():
+                    if not isinstance(node, ast.ClassDef) or node.name not in names:
+                        continue
+                    body = [s for s in node.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+                    held = [s.targets[0].id for s in body if isinstance(s, ast.Assign) and len(s.targets) == 1
+                            and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Name)
+                            and s.value.id == s.targets[0].id]
+                    if body and len(held) == len(body):
+                        layout[module + "." + node.name] = set(held)
         layout[module] = names
     return layout
 
@@ -6859,7 +6886,7 @@ def signature_problems(estimators, function_paths=frozenset()):
             # embedding's `ids` (a tensor handle keyword or a host array), so Python's argument stays a keyword)
             own_params = {q.get("name") for q in m["params"] if isinstance(q, dict)}
             inputs += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)
-                       and a.get("name") not in own_params]
+                       and a.get("name") not in own_params and not a.get("form_of")]
             dict_kw = m.get("python_dict_keyword")
             if isinstance(dict_kw, str):
                 # (genfix: Python's one dict argument is the C form's keywords and arrays together (sequence.json's
@@ -6877,7 +6904,9 @@ def signature_problems(estimators, function_paths=frozenset()):
             # not the data)
             named = {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}
             unnamed = [i for i in inputs if i not in named]
-            free = [a for a in undefaulted[1:] if a.arg not in inputs]
+            # (genfix: a Python argument named as one of the method's keywords is that keyword, never data matched by
+            # position: SmallByteLanguageModelTrainer.load_state_dict(state) with its four arrays)
+            free = [a for a in undefaulted[1:] if a.arg not in inputs and a.arg not in own_params]
             by_position = {a.arg for a in free[:len(unnamed)]}
             py_kw = {a.arg: None for a in undefaulted if a.arg not in data and a.arg not in by_position}
             py_kw.update({a.arg: d for a, d in zip(defaulted, fn.args.defaults)})
@@ -6895,7 +6924,25 @@ def signature_problems(estimators, function_paths=frozenset()):
                 # sample_weight, so the pop comes after them); "python_unused": arguments Python takes and never reads,
                 # which the C form leaves out (forecast_seq.json predict / forecast: X, X_future)
                 py_kw.pop(given, None)
-            names = [q["name"] for q in m["params"] if not q.get("python_pending")]
+            # (genfix: a keyword with "form_of" is the C form of the Python argument an array carries: read once, as
+            # that array)
+            for q in m["params"]:
+                if "form_of" in q and q["form_of"] not in [a.get("name") for a in m.get("arrays", [])]:
+                    problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
+                                                                                         q["name"]))
+            names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q]
+            # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
+            # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
+            # python_tuple folds arrays)
+            folded = {k: p for p, ks in (m.get("python_tuple_keyword") or {}).items() if isinstance(ks, list)
+                      for k in ks}
+            if folded:
+                regrouped = []
+                for n in names:
+                    p = folded.get(n, n)
+                    if p not in regrouped:
+                        regrouped.append(p)
+                names = regrouped
             if fn.args.kwarg is not None and [n for n in names if n in py_kw] == list(py_kw):
                 # lane W1C-GEN: a Python method taking **kwargs (NMF.fit(self, X, y=None, **params) forwards W / H to
                 # fit_transform) may be given more keywords than it names; the named ones keep Python's order
@@ -6908,11 +6955,14 @@ def signature_problems(estimators, function_paths=frozenset()):
                 problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))
                 continue
             for q in m["params"]:
-                if q.get("python_pending") or q["name"] in extra:
+                if q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded:
                     continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:
-                    if not q.get("required"):
+                    # (genfix: a required Python argument an array of the method also carries ("form_of": the keyword)
+                    # is optional as a keyword: the C caller gives one of the two forms)
+                    alt = {a.get("form_of") for a in m.get("arrays", []) if isinstance(a, dict)}
+                    if not q.get("required") and q["name"] not in alt:
                         problems.append("%s.%s(%s): Python requires it, schema has no \"required\"" % (
                             e["name"], m["name"], q["name"]))
                     continue

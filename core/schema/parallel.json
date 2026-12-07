@@ -141,7 +141,6 @@
       "kind": 4,
       "role": "spec",
       "python": "bindings/mojolearn/parallel_ivf.py",
-      "modules": ["parallel_ivf"],
       "doc": "Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`.",
       "signature": ["index", "*", "devices"],
       "words": 4,

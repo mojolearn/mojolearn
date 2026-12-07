@@ -335,12 +335,18 @@
       "receivers": ["Session.run.program", "Session.scan.cell", "Session.checkpoint.segment"],
       "python": "bindings/mojolearn/importers/_program.py",
       "doc": "A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.",
-      "signature": [],
+      "signature": ["session", "info", "inputs", "outputs"],
       "words": 1,
       "fixed": {"0": 2.0},
       "admit": "autograd/session_member.mojo session_member_v2",
-      "note": "Made by import_model (lane NN2b) through autograd/session_member.mojo `session_member_program_new(session, pid, 2)`; its methods are Program's (run_torch is the Torch adapter's).",
-      "params": [],
+      "note": "Made by import_model (lane NN2b) through autograd/session_member.mojo `session_member_program_new(session, pid, 2)`; its methods are Program's (run_torch is the Torch adapter's). genfix: Python's constructor (importers/_program.py:43) is stated; its C construction by name is refused (c_pending) until import_model is served.",
+      "c_pending": "NotImplementedError: mojolearn core C API: ImportedProgram(session, info, inputs, outputs) is not made by name; it is made by import_model, which the C library does not serve yet",
+      "params": [
+        {"name": "session", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "estimator", "doc": "The Session that holds the program."},
+        {"name": "info", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict", "doc": "The program's description."},
+        {"name": "inputs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|tuple", "doc": "The model's input names."},
+        {"name": "outputs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|tuple", "doc": "The model's output names."}
+      ],
       "methods": [
         {"name": "run", "op": "PREDICT", "query": 2000, "admit": "autograd/session_member.mojo session_member_v2", "arrays": [{"name": "arrays", "variadic": true, "dtypes": ["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], "rank": [0, 8]}], "named": true, "params": [], "outputs": [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": true}]},
         {"name": "save", "op": "PREDICT", "query": 2013, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "path", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str"}, {"name": "verify", "type": "ignored", "default": true, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": []},
