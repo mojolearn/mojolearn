@@ -2514,8 +2514,37 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         _aux_view(aux, aux_parts, e.role, e.aux_eval_x, call)
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
+    var record = _made_record(index, e, keys, values, plan, call.state, words, packed)
+    swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
+    swap(record.aux_parts, aux_parts)
+    return MemberNamed(plan^, call.state, record^)
+
+
+def member_host_adopt(index: Int, var plan: MemberPlan, state: Int) raises -> MemberNamed:
+    """A state a MEMBER made itself (a "state" output, C55: `capture`'s Program, a decode session, a TensorInfo;
+    interface version 13, lane wire-core) as a state of schema estimator `index`: no NEW (the member's state exists),
+    its record built exactly as a construction by name with no values builds it (the defaults' words, the mask, the
+    method tables: `_made_record`). `plan` is the calling state's plan with the new state's kind. A refusal (the mask
+    read) frees the member's state. Once per state output."""
+    ref e = schema_estimator_ref(index)[]
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var packed = schema_words_staged_on(e, keys, values)
+    var words = List[Float64]()
+    swap(words, packed.words)
+    plan.kind = e.kind
+    var record = _made_record(index, e, keys, values, plan, state, words, packed)
+    return MemberNamed(plan^, state, record^)
+
+
+def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], plan: MemberPlan,
+                 state: Int, words: List[Float64], packed: SchemaPacked) raises -> MemberSchemaRecord:
+    """The record of a state of schema estimator `index` made from `keys` / `values` (the one tail of `_new_made`, and of
+    `member_host_adopt`; lane wire-core split it out, unchanged): the mask (a refusal frees the state), the words, the
+    stages' refusals, the method tables. Once per construction."""
     # what the state's later fits and calls read (core/member_schema_state.mojo), once per construction, for the
     # owner to keep beside the plan (lane CAPI-STATE: was put into a process-wide locked store)
+    var call = MemberCall(plan.route, state)
     var record = MemberSchemaRecord()
     try:
         # the kind-exact capability mask, read once here (every later call read it again before); a refusal frees
@@ -2559,8 +2588,6 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             schema_check_given(e, schema_given(e, keys, values), SCHEMA_STAGE_UNFITTED_CALL, True, SchemaAt())
         except error:
             record.call_refusal = String(error)
-    swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
-    swap(record.aux_parts, aux_parts)
     for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition, its pending ones)
         ref method = e.methods[m]
         var unavailable = String("")
@@ -2599,4 +2626,4 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             # a non-fit method with keywords: a call given none packs their defaults (audit-p3-m-gp S1)
             record.keyword_ops.append(method.op)
             record.keyword_queries.append(method.query)
-    return MemberNamed(plan^, call.state, record^)
+    return record^
