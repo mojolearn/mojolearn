@@ -2113,6 +2113,14 @@ def check_method(e, m, where):
     # before an input: ARIMA.predict(start, end, exog)) and its python_unused names (Croston.fit(y, X): X never read)
     own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
     own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
+    # (lane wire-gen2: lack-b2 W10, nn2a2: a Python argument that is a tuple / dict of the C form's keywords or
+    # arrays (python_tuple_keyword's keys, python_dict_keyword), and the method's C54 arrays, are Python positions too)
+    if isinstance(m.get("python_tuple_keyword"), dict):
+        own += list(m["python_tuple_keyword"])
+    if isinstance(m.get("python_dict_keyword"), str):
+        own.append(m["python_dict_keyword"])
+    own += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+        if isinstance(m.get("arrays"), list) else []
     pp = m.get("python_positional")
     if "python_positional" in m and (not isinstance(pp, list) or not pp or not all(x in own for x in pp)
                                      or len(set(pp)) != len(pp)):
@@ -2344,7 +2352,9 @@ def check_wave1_method(e, m, w):
         problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords")
     if "python_tuple_keyword" in m:
         pt = m["python_tuple_keyword"]
-        own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+        # (lane wire-gen2, nn2a2: a tuple's items may be the method's C54 arrays too: fit(graph=(graph, weight)))
+        own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)] + \
+            [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)]
         if not isinstance(pt, dict) or not all(isinstance(v, list) and v and all(x in own for x in v)
                                                for v in pt.values()):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
