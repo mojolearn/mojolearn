@@ -532,3 +532,12 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- lane LM2 (2026-12-07): the LM_BYTE family (SmallByteLanguageModelTrainer / LanguageModelTrainer,
+# LanguageModelInference, ByteLanguageModelConfig / LanguageModelConfig) served through C
+# lm2-config-text-lr: training/byte_lm_checkpoint_codec.mojo:568 byte_config_text writes the state's lr doubled (both
+# columns: the state text, the JSON checkpoint, export_state's `state` field and the binary archive's header); the
+# trainer's export_state, checkpoints and restores
+# C smoke: capi/tests/smoke_p3lm2.h's model file round trip (a doubled lr changes the continued step) and the core
+# verify's SmallByteLanguageModelTrainer lane (export_state's digest) both catch it
+training/checks/byte_lm_codec_check.mojo	training/sabotage/byte_lm_config_text_lr.patch
