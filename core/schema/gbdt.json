@@ -152,7 +152,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "member_or_accuracy", "note": "lane lack-a: Python's score(X, y, sample_weight=None) (bindings/mojolearn/_gbdt_adapters.py:283, scikit-learn's weighted accuracy): without sample_weight the member's own SCORE (gbdt/gbdt_member.mojo _score), with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo _score_composed): the member publishes no weighted score"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},

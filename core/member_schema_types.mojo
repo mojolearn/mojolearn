@@ -160,6 +160,10 @@ comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
 comptime SCHEMA_SCORE_ACCURACY = 1         # PREDICT then accuracy (weighted with sample_weight)
 comptime SCHEMA_SCORE_R2 = 2               # PREDICT then R^2 in float64
 comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight, uniform over targets
+# lane lack-a: the member's own MEMBER_OP_SCORE without sample_weight (its resident fold path kept), PREDICT then the
+# weighted accuracy with it: a classifier whose member publishes no weighted score (no MEMBER_CAN_WEIGHTED_SCORE: the
+# forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
+comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 
 #: The role of an estimator (SchemaEstimator.role; C23).
 comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
