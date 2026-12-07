@@ -78,7 +78,8 @@ RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "U
 CALL_INPUTS = ("X", "y", "sample_weight")
 INPUT_NAMES = CALL_INPUTS + tuple(sorted(offer.KEYWORD_INPUTS))
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5); W2-GEN: "call")
-PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__"}
+PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__",
+             "contains": "__contains__"}  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")

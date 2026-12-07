@@ -4894,11 +4894,11 @@ def manifest_method(m):
         out["second_in_weights"] = True  # the second output exists only when y is given (audit-p3-m-xdec S2)
     if "available_when" in m:
         out["conditional"] = True  # pass 3 (2.2): served while a cond on the finals holds (the core evaluates it)
-    if m["name"] in PROTOCOLS:
+    if protocol_of(m) is not None:
         # audit-p3-n-split R2-4: a Python protocol method (ParameterGrid's __len__ / __iter__ / __getitem__): each
         # template maps it to its language's idiom (Python the dunder, C++ size / items / at, Go Len / Items / At,
         # Rust len / items / get, Julia Base.length / iterate / getindex, R length / as.list / [[, Mojo __len__ ...)
-        out["protocol"] = PROTOCOLS[m["name"]]
+        out["protocol"] = protocol_of(m)
     return out
 
 
@@ -4966,8 +4966,8 @@ def manifest_admit_method(m, inputs):
         out["arrays"] = [manifest_array(a) for a in m["arrays"]]
         if m.get("named"):
             out["arrays_named"] = True
-    if m["name"] in PROTOCOLS:
-        out["protocol"] = PROTOCOLS[m["name"]]
+    if protocol_of(m) is not None:
+        out["protocol"] = protocol_of(m)
     return out
 
 
@@ -4975,7 +4975,16 @@ def manifest_admit_method(m, inputs):
 PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
              # audit-p3-n-sigspec T2 (W2-GEN): the SHT plans' __call__ (Python __call__, R $call(), Julia functor, C++
              # operator(), Rust / Go call / Call)
-             "__call__": "call"}
+             "__call__": "call",
+             # genfix (2026-12-07): `key in obj` (HFConfig / SafetensorsFile / Checkpoint "contains")
+             "__contains__": "contains"}
+
+
+def protocol_of(m):
+    """The manifest's protocol word of method m: by its schema name (ParameterGrid's "__len__"), or, genfix
+    (2026-12-07), by its "python_name" when the C name is a plain word (HFConfig's "getitem" is Python's __getitem__,
+    "contains" its __contains__): an adapter maps its language's idiom onto it either way."""
+    return PROTOCOLS.get(m.get("name")) or PROTOCOLS.get(m.get("python_name"))
 
 
 ARCHIVE_ENTRY = REPO / "core" / "archive_member_entry.mojo"
@@ -6521,6 +6530,53 @@ def _class(tree, name):
     return next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name), None)
 
 
+_IMPORTED_TREES = {}
+
+
+def _imported_class(tree, rel, name):
+    """genfix (2026-12-07): (class node, its module tree, its module path) of `name` as module `rel` sees it: its own
+    class, else a class it imports by a relative `from .module import name` from another module of the package (read
+    once); (None, None, None) when neither."""
+    found = _class(tree, name)
+    if found is not None:
+        return found, tree, rel
+    for s in tree.body:
+        if not isinstance(s, ast.ImportFrom) or not s.level:
+            continue
+        for alias in s.names:
+            if (alias.asname or alias.name) != name:
+                continue
+            base = Path(rel).parent
+            for _ in range(s.level - 1):
+                base = base.parent
+            stem = base / (s.module or "").replace(".", "/") if s.module else base
+            for cand in (Path(str(stem) + ".py"), stem / "__init__.py"):
+                if (REPO / cand).exists():
+                    key = str(cand)
+                    if key not in _IMPORTED_TREES:
+                        _IMPORTED_TREES[key] = ast.parse((REPO / cand).read_text())
+                    other = _IMPORTED_TREES[key]
+                    return _imported_class(other, key, alias.name)
+    return None, None, None
+
+
+def _python_member_def(cls, py_name, m):
+    """genfix (2026-12-07): the def that is method m's Python form in class `cls`: the def named py_name, or, for a
+    method with "python_property_setter": p, the `@p.setter` def (GCNConv.set_cached is `layer.cached = value`)."""
+    prop = m.get("python_property_setter")
+    for b in cls.body:
+        if not isinstance(b, ast.FunctionDef):
+            continue
+        if prop is not None:
+            if b.name == prop and any(isinstance(d, ast.Attribute) and d.attr == "setter"
+                                      and isinstance(d.value, ast.Name) and d.value.id == prop
+                                      for d in b.decorator_list):
+                return b
+        elif b.name == py_name:
+            return b
+    return None
+
+
 def _base_init(tree, cls):
     """Does a base of `cls` (a class of the same module, transitively) define __init__? A base outside the module is
     taken to define one (unknown), so only a class whose whole chain is in the module and has none is init-free."""
@@ -6751,13 +6807,16 @@ def signature_problems(estimators, function_paths=frozenset()):
                     problems.append("%s.%s: no module-level def %s in %s" % (e["name"], m["name"],
                                                                              m["python_function"], rel))
                     continue
+            todo = [(n, tree, rel) for n in todo]
             while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
-                n = todo.pop(0)
+                n, n_tree, n_rel = todo.pop(0)
                 if n is None or n.name in seen:
                     continue
                 seen.add(n.name)
-                fn = next((b for b in n.body if isinstance(b, ast.FunctionDef) and b.name == py_name), None)
-                todo += [_class(tree, b.id) for b in n.bases if isinstance(b, ast.Name)]
+                fn = _python_member_def(n, py_name, m)
+                # genfix (2026-12-07): a base imported from another module of the package (`from ._training_impl
+                # import _LrTable`: StepLR's lr_at / lr_values / bits_at are _LrTable's) is read there
+                todo += [_imported_class(n_tree, n_rel, b.id) for b in n.bases if isinstance(b, ast.Name)]
             if fn is None:
                 problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
                     e["name"], m["name"]))
