@@ -377,9 +377,14 @@ def combat_labels(table: Int, n: Int, layout: CombatLayout) -> Tuple[List[Float6
     for t in range(len(layout.categorical)):  # small-loop(categorical columns: one parallel sort each)
         var ccol = _column(table, n, layout.c, layout.categorical[t])
         var cc = encode_codes(F64P(unsafe_from_address=Int(ccol.unsafe_ptr())), n)
+        _ = len(ccol)  # the column is read through its address by encode_codes: alive past that call
         for v in range(len(cc[1])):  # small-loop(the column's levels)
             levels.append(cc[1][v])
         counts.append(Float64(len(cc[1])))
+    # the batch column is read through its address by encode_codes: named again so it lives past that call (its last
+    # named use was the address, so it was freed before the sort read it and the labels came from freed words; the
+    # fit's own design then refused a training site: smoke_biomed.h:152)
+    _ = len(bcol)
     return (batches^, levels^, counts^)
 
 
