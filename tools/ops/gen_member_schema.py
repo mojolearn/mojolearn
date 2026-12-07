@@ -584,6 +584,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
                # place, every other adapter skips it as it skips an unused name (offer.unused_names)
                "python_input_alias",
+               # parity-nn W-NN7 (lane parity): one sentence saying why this method of the old Python image is a
+               # Python idiom and no operation (SGD.param_device answers the old training image's device array);
+               # manifest only: the Python template offers no def for it and writes no LEFT line
+               "python_idiom",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
@@ -2266,6 +2270,8 @@ def check_method(e, m, where):
     own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
     own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
     # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
+    if "python_idiom" in m and not (isinstance(m["python_idiom"], str) and m["python_idiom"].strip()):
+        problem(w, "python_idiom is one sentence: why the method is a Python idiom of the old image, no operation")
     # (parity-classic W2: "python_input_alias" {Y: y}, the name of one of the method's OPTIONAL inputs)
     aliases_of = m.get("python_input_alias")
     if "python_input_alias" in m:
@@ -4990,6 +4996,10 @@ def manifest_param(p, keyword_only):
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
         entry["default_number"] = p["default_number"]
+    if "default_python" in p:
+        # parity-nn W-NN6 (lane parity): the default as Python writes it where it is another spelling of the C
+        # default (Adafactor eps (None, 1e-3), Tokenizer bos_ids ()): a Python literal the Python template shows
+        entry["default_python"] = p["default_python"]
     c = choices(p)
     if c is not None:
         entry["choices"] = c
@@ -5153,6 +5163,8 @@ def manifest_method(m):
         out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
     if "python_input_alias" in m:
         out["python_input_alias"] = dict(m["python_input_alias"])  # parity-classic W2: Python's second name of an input
+    if "python_idiom" in m:
+        out["python_idiom"] = m["python_idiom"]  # parity-nn W-NN7: an idiom of the old image, no operation
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
@@ -5256,7 +5268,9 @@ def manifest_admit_method(m, inputs):
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword", "dict_keywords"):
+                "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
+                # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
+                "python_idiom", "python_input_alias"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:

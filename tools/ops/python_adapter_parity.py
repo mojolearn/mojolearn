@@ -704,6 +704,11 @@ def class_surface(source, rel, node, depth=0, seen=None):
     return params, methods, attrs, unread, method_args, defaults
 
 
+def offer_public(m):
+    """A manifest method's public Python name (python_template.def_name without the hidden-method underscore)."""
+    return m.get("python_name", m["name"])
+
+
 def _plain(v):
     """A default as plain data for the comparison (tuples as lists)."""
     if isinstance(v, (tuple, list)):
@@ -715,7 +720,10 @@ def _plain(v):
 
 def same_default(old, p):
     """Whether the old class's literal default equals the manifest parameter's default."""
-    if "default_number" in p:
+    if isinstance(p.get("default_python"), str):
+        # parity-nn W-NN6 (not leniency: python_template.default_literal writes exactly this default in the signature)
+        new = ast.literal_eval(p["default_python"])
+    elif "default_number" in p:
         new = float(str(p["default_number"]))
     else:
         new = p.get("default")
@@ -1027,9 +1035,15 @@ def describe(rows, manifest, source, lanes):
                                    else runtime_methods_all - MODEL_FILE_METHODS)
                 if not offered_e:
                     runtime_methods = set()  # an estimator not offered has none of the runtime's methods either
+                # parity-nn W-NN7 (lane parity): a method the schema states, in one sentence, to be an idiom of the old
+                # Python image and no operation ("python_idiom") is no lack; the sentence goes to the served column
+                idioms = {offer_public(mm): mm["python_idiom"] for mm in e["methods"] if mm.get("python_idiom")}
+                if idioms and offered_e:
+                    served = "%s (idioms: %s)" % (served, "; ".join("%s: %s" % kv for kv in sorted(idioms.items())))
                 m_lack = [named(m) if m not in MODEL_FILE_METHODS or e.get("model_file") else
                           "%s (the manifest does not name this estimator's model file: the core may refuse it)" % m
-                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods]
+                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods
+                          and not (offered_e and m in idioms)]
                 a_lack = [named(a) for a in sorted(attrs)
                           if a not in new_attrs and (a not in RUNTIME_ATTRIBUTES or not offered_e)]
                 if p_lack:

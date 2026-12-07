@@ -1365,6 +1365,12 @@ def _pack(named, key, x, vtype):
         elif isinstance(x, (tuple, list)) and x and all(isinstance(e, str) for e in x):
             # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
             _texts_value(named, key, list(x))
+        elif (isinstance(x, tuple) and x and any(e is None for e in x) and "tuple" in str(vtype).split("|")
+              and all(e is None or _is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x)):
+            # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)) as
+            # NUMBERS with NaN for each None; the parameter's core hook reads NaN as None (or refuses it in its words)
+            named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
+                       tuple_addr=_doubles(named, [float("nan") if e is None else float(e) for e in x]))
         elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
             # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
             # parameter takes one and not a list
@@ -3106,6 +3112,22 @@ class _Estimator:
         d["_classes"] = values
         d["classes_"] = values
         d["_cached"].append("classes_")
+
+    def _ragged_out(self, result, values, counts):
+        """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
+        the RESULT's flat class codes `values` cut by its per-row `counts` into Python's list of tuples, each code read
+        through classes_ (an index lookup, not an encoding). One pass over the codes."""
+        codes = getattr(result, values)
+        sizes = getattr(result, counts)
+        classes = self.classes_
+        codes = codes.tolist() if hasattr(codes, "tolist") else list(codes)
+        sizes = sizes.tolist() if hasattr(sizes, "tolist") else list(sizes)
+        items = classes.tolist() if hasattr(classes, "tolist") else list(classes)
+        out, at = [], 0
+        for size in sizes:
+            out.append(tuple(items[c] for c in codes[at:at + size]))
+            at += size
+        return out
 
     def _map_classes(self, index):
         """The class index of each row through classes_ (an index lookup, not an encoding)."""
