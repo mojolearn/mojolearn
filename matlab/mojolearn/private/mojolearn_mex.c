@@ -653,8 +653,31 @@ static double *ml_as_double(const mxArray *a) {
         case mxUINT16_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const uint16_t *)p)[i]; break;
         case mxINT32_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const int32_t *)p)[i]; break;
         case mxUINT32_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const uint32_t *)p)[i]; break;
-        case mxINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const int64_t *)p)[i]; break;
-        case mxUINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const uint64_t *)p)[i]; break;
+        /* lane AUDIT-ADAPTERS2 (care-series doubt): a 64-bit integer beyond 2^53 has no exact double; it is refused,
+         * never rounded silently (one compare in the same pass; x >= 2^63 / 2^64 is the one rounding that cannot be
+         * cast back) */
+        case mxINT64_CLASS:
+            for (size_t i = 0; i < n; i++) {
+                int64_t v = ((const int64_t *)p)[i];
+                double x = (double)v;
+                if (x >= 9223372036854775808.0 || (int64_t)x != v) {
+                    ml_fail("an int64 element (%lld, element %llu) has no exact double: give values within 2^53",
+                            (long long)v, (unsigned long long)i + 1);
+                }
+                d[i] = x;
+            }
+            break;
+        case mxUINT64_CLASS:
+            for (size_t i = 0; i < n; i++) {
+                uint64_t v = ((const uint64_t *)p)[i];
+                double x = (double)v;
+                if (x >= 18446744073709551616.0 || (uint64_t)x != v) {
+                    ml_fail("a uint64 element (%llu, element %llu) has no exact double: give values within 2^53",
+                            (unsigned long long)v, (unsigned long long)i + 1);
+                }
+                d[i] = x;
+            }
+            break;
         default: ml_fail("an array of class %s is not numeric", mxGetClassName(a));
     }
     return d;

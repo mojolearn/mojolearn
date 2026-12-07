@@ -233,10 +233,11 @@ def keyword_args(m, fit_params):
     first = offer.positional_keywords(m)
     pos, args = [], []
     body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
+    taken = method_names(m)
     for q in fit_params:
-        # the argument is mojo_arg(name) (a reserved word, or a name of the method's own arguments and locals,
+        # the argument is mojo_arg(name) (a reserved word, or a name of THIS method's own arguments and locals,
         # renamed: AGENTS.md part 6, lane adapter-fix); the core's key the Python name
-        arg = mojo_arg(q["name"])
+        arg = mojo_arg(q["name"], taken)
         if array_keyword(q):
             text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
         elif keyword_offered(q):
@@ -482,11 +483,39 @@ MOJO_RESERVED = {"out", "read", "match", "case", "ref", "var", "def", "fn", "str
                  # lane adapter-fix: the argument conventions and words the parser still claims (AGENTS.md part 6:
                  # `read` "was removed; use 'imm'"), and Python's other words
                  "imm", "inout", "borrowed", "async", "await", "del", "assert", "nonlocal"}
-#: lane adapter-fix (2026-12-06; Go's train_test_split `arrays` met its wrapper's local): the names a generated
-#: method's own arguments and locals take (data_args, keyword_args, named_method_text): a keyword argument of one of
-#: these names takes "_value" too (mojo_field), so it never meets them
-MOJO_METHOD_NAMES = {"x", "rows", "cols", "y", "sample_weight", "targets", "classes", "keys", "values", "fit_keys",
-                     "fit_values", "exog", "exog_cols", "lengths", "class_values"}
+#: lane adapter-fix (2026-12-06; Go's train_test_split `arrays` met its wrapper's local): a keyword argument that meets
+#: a name the generated method's OWN arguments and locals take (data_args, keyword_args, named_method_text) takes
+#: "_value" (mojo_arg). Lane AUDIT-ADAPTERS2: the names are the method's own (method_names / named_method_names), not
+#: one set for every method: the one set renamed keywords that met nothing (MarkovSwitching-style fit's `lengths` ->
+#: `lengths_value`, a permutation method's `x` -> `x_value`: the keyword the Python method takes no longer worked)
+
+
+def method_names(m):
+    """The names a fit / update method's own arguments and locals take in EVERY variant of it (data_args over the
+    weighted and label forms, keyword_args' locals and its KEYWORD_INPUTS arguments): the same keyword name in every
+    overload of one method."""
+    inputs = {i["name"] for i in m["inputs"]}
+    taken = {"x", "rows", "cols", "fit_keys", "fit_values"}
+    if "y" in inputs:
+        taken |= {"y", "targets", "classes"}
+    if "sample_weight" in inputs:
+        taken.add("sample_weight")
+    if "exog" in inputs:
+        taken |= {"exog", "exog_cols"}
+    if "lengths" in inputs:
+        taken.add("lengths")
+    if "classes" in inputs:
+        taken.add("class_values")
+    return taken
+
+
+def named_method_names(m):
+    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X, and
+    its `keys` / `values` lists."""
+    taken = {"keys", "values"}
+    if any(i["name"] == "X" for i in m["inputs"]):
+        taken |= {"x", "rows", "cols"}
+    return taken
 
 
 def mojo_field(name):
@@ -494,11 +523,11 @@ def mojo_field(name):
     return name + "_value" if name in MOJO_RESERVED else name
 
 
-def mojo_arg(name):
+def mojo_arg(name, taken):
     """A method keyword's argument name: mojo_field, then "_value" while it is a name the method's own arguments and
-    locals take (MOJO_METHOD_NAMES)."""
+    locals take (`taken`: method_names / named_method_names of that method)."""
     name = mojo_field(name)
-    while name in MOJO_RESERVED or name in MOJO_METHOD_NAMES:
+    while name in MOJO_RESERVED or name in taken:
         name += "_value"
     return name
 
@@ -665,15 +694,17 @@ def named_method_text(m):
     takes_x = any(i["name"] == "X" for i in m["inputs"])
     args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
+    taken = named_method_names(m)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
-        args.append("%s: Int" % mojo_arg(first))
+        args.append("%s: Int" % mojo_arg(first, taken))
         body += ["        keys.append(String(%s))" % json.dumps(first),
-                 "        values.append(named_int(%s))" % mojo_arg(first)]
+                 "        values.append(named_int(%s))" % mojo_arg(first, taken)]
     else:
         kw = []
         for q in m.get("params", []):
-            arg = mojo_arg(q["name"])   # a reserved word or a local's name renamed (mojo_arg); the key stays Python's
+            # a reserved word or a name of THIS method's arguments and locals renamed (mojo_arg); the key stays Python's
+            arg = mojo_arg(q["name"], taken)
             if names_input(m, q):
                 # ABI 11 (decision (a)): get_feature_names_out's input_features, a list of texts (TEXTS)
                 kw.append("%s: Optional[List[String]] = None" % arg)

@@ -834,7 +834,10 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                 continue
             end
             got = run_case()
-            again = run_case()
+            # a process-state function (the entry's twice false) is called once: a second call answers differently
+            # by definition and changes the process for later cases
+            twice = !hasproperty(entry, :twice) || entry.twice
+            again = twice ? run_case() : nothing
             for x in c.expect
                 out = output_named(f, got, x.name)
                 # lane W2-GEN (feature 15): the expected dtype (arrays only: a scalar output is a Float64, as the C
@@ -848,7 +851,6 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                     continue
                 end
                 a = rowmajor(out)
-                b = rowmajor(output_named(f, again, x.name))
                 @test length(a) == length(x.values)
                 for i in 1:min(length(a), length(x.values))
                     want = x.values[i]
@@ -859,7 +861,10 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                     @test good
                 end
                 # the same call twice gives the same bits
-                @test length(b) == length(a) && all(same_bits.(a, b))
+                if twice
+                    b = rowmajor(output_named(f, again, x.name))
+                    @test length(b) == length(a) && all(same_bits.(a, b))
+                end
             end
         end
         # with the first succeeding case's arrays: the unknown keyword in Python's words, and the schema's refusal

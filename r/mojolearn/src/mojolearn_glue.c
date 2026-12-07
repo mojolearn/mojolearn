@@ -54,6 +54,7 @@
  * holds no lock and starts no thread; mojolearn_function_describe's *flags are read and not needed. The error text is
  * read on the thread whose call refused (ml_raise_core, at once).
  */
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -484,9 +485,10 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                 } else {
                     words = (int64_t *)ml_alloc((int64_t)m, sizeof(int64_t));
                 }
+                const int *tvi = INTEGER(tv);  /* taken once (INTEGER() is a call into R per use: two per element) */
                 for (R_xlen_t k = 0; k < m; k++) {  /* one widening of the parameter's list */
-                    if (INTEGER(tv)[k] == NA_INTEGER) Rf_error("%s holds NA: give whole numbers", out->keys[i]);
-                    words[k] = (int64_t)INTEGER(tv)[k];
+                    if (tvi[k] == NA_INTEGER) Rf_error("%s holds NA: give whole numbers", out->keys[i]);
+                    words[k] = (int64_t)tvi[k];
                 }
                 out->tuples[i] = (const double *)(const void *)words;
             } else {
@@ -790,9 +792,18 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
             } else if (!strcmp(form, "c64") && TYPEOF(data) == CPLXSXP) {
                 float *pairs = (float *)ml_alloc(2 * (int64_t)(m > 0 ? m : 1), sizeof(float));
+                /* lane AUDIT-ADAPTERS2: the data pointer taken ONCE (COMPLEX() is a call into R per use: it was two
+                 * per element); a finite part beyond float32's range is refused, never made an infinity silently.
+                 * Rounding to float32's nearest is the narrowing the caller asked for with mojolearn_dtype = "C64". */
+                const Rcomplex *cx = COMPLEX(data);
                 for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing of the array's elements */
-                    pairs[2 * k] = (float)COMPLEX(data)[k].r;
-                    pairs[2 * k + 1] = (float)COMPLEX(data)[k].i;
+                    double re = cx[k].r, im = cx[k].i;
+                    if ((isfinite(re) && fabs(re) > (double)FLT_MAX) || (isfinite(im) && fabs(im) > (double)FLT_MAX)) {
+                        Rf_error("mojolearn: %s: a complex64 array holds parts within float32's range (element %lld)",
+                                 akeys[i], (long long)k + 1);
+                    }
+                    pairs[2 * k] = (float)re;
+                    pairs[2 * k + 1] = (float)im;
                 }
                 adata[i] = pairs;
                 adtypes[i] = MOJOLEARN_DTYPE_C64 | layout;
@@ -801,8 +812,9 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                 adtypes[i] = MOJOLEARN_DTYPE_U8 | layout;
             } else if (!strcmp(form, "i8") && TYPEOF(data) == INTSXP) {
                 int8_t *codes = (int8_t *)ml_alloc((int64_t)(m > 0 ? m : 1), 1);
+                const int *iv = INTEGER(data);  /* taken once (INTEGER() is a call into R per use) */
                 for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    int x = INTEGER(data)[k];
+                    int x = iv[k];
                     if (x == NA_INTEGER || x < -128 || x > 127) {
                         Rf_error("mojolearn: %s: an int8 array holds whole numbers -128 .. 127 (element %lld)", akeys[i],
                                  (long long)k + 1);
@@ -813,9 +825,12 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                 adtypes[i] = MOJOLEARN_DTYPE_I8 | layout;
             } else if (!strcmp(form, "u32") && (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
                 uint32_t *words = (uint32_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(uint32_t));
+                /* the data pointer and its type taken once (INTEGER() / REAL() / TYPEOF are calls into R per use:
+                 * up to four per element before) */
+                const int *iv = TYPEOF(data) == INTSXP ? INTEGER(data) : NULL;
+                const double *rv = iv == NULL ? REAL(data) : NULL;
                 for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    double x = TYPEOF(data) == INTSXP
-                        ? (INTEGER(data)[k] == NA_INTEGER ? -1.0 : (double)INTEGER(data)[k]) : REAL(data)[k];
+                    double x = iv != NULL ? (iv[k] == NA_INTEGER ? -1.0 : (double)iv[k]) : rv[k];
                     if (!(x >= 0.0 && x <= 4294967295.0 && x == floor(x))) {
                         Rf_error("mojolearn: %s: a uint32 array holds whole numbers 0 .. 4294967295 (element %lld)",
                                  akeys[i], (long long)k + 1);
@@ -829,8 +844,9 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                  * NANOSECONDS: whole seconds and the fraction apart, so the seconds stay exact (a double of nanoseconds
                  * near today is past 2^53); NA / NaN is NaT (INT64_MIN) */
                 int64_t *ticks = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
+                const double *rv = REAL(data);  /* taken once (REAL() is a call into R per use) */
                 for (R_xlen_t k = 0; k < m; k++) {  /* one conversion of the times */
-                    double x = REAL(data)[k];
+                    double x = rv[k];
                     if (ISNAN(x)) {
                         ticks[k] = INT64_MIN;
                     } else if (x > -9.2e9 && x < 9.2e9) {  /* inside int64 nanoseconds (about +-292 years) */
@@ -1689,7 +1705,8 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
         if (is_ints || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             SEXP iv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
             SEXP ib = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
-            for (int64_t k = 0; k < count; k++) REAL(iv)[k] = (double)ints[k];  /* the parameter's elements */
+            double *ivd = REAL(iv);  /* taken once (REAL() is a call into R per use) */
+            for (int64_t k = 0; k < count; k++) ivd[k] = (double)ints[k];  /* the parameter's elements */
             if (count > 0) memcpy(REAL(ib), ints, (size_t)count * sizeof(int64_t));
             SET_VECTOR_ELT(out, 7, iv);
             SET_VECTOR_ELT(out, 8, ib);
