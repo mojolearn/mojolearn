@@ -817,16 +817,22 @@ def _train(state: Int, call: _CallPtr, train: Bool, steps_call: Bool) raises -> 
     var full = train and not c[].core.lean
     var named = List[Int]()
     var flat = 0
+    var resident = byte_core_is_resident(c[].core)
     if full:
         flat = c[].blocks.sized(LM_B_FLAT, c[].core.data.n_total, 0, MEMBER_F32, 4)
-        c[].grads.resize(c[].core.data.n_total, Float32(0))
-        named = _named_addresses(c[], Int(c[].grads.unsafe_ptr()))
+        # CARE (audit-lm): the C form serves the flat gradient only; the per-tensor copy is written only where the
+        # entry's ABI demands it (the resident step: one named output per tensor). The stateless entry takes none
+        # (training/byte_lm_native_dispatch.mojo, byte_lm_host_trainer_dispatch.mojo `host_trainer_run`), so the
+        # stateless full step no longer scatters a second copy of every gradient word that no caller reads.
+        if resident:
+            c[].grads.resize(c[].core.data.n_total, Float32(0))
+            named = _named_addresses(c[], Int(c[].grads.unsafe_ptr()))
     var loss_address = Int(c[].core.loss.unsafe_ptr())
     if steps_call:
         loss_address = c[].blocks.sized(LM_B_LOSSES, n_steps, 0, MEMBER_F32, 4)
     var expected = 0
     try:
-        if byte_core_is_resident(c[].core):
+        if resident:
             byte_core_require_live(c[].core)
             expected = byte_core_step(c[].core, tokens, n_steps, train, loss_address, flat, named)
         else:

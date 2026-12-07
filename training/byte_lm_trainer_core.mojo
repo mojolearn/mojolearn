@@ -354,8 +354,9 @@ def byte_core_after_failure(mut s: ByteCoreTrainer):
 
 
 def _commit_step(mut s: ByteCoreTrainer, completed: Int):
+    # the previous flags stay in `next_flags` as the next step's buffer (refilled in place by `byte_core_step`: no
+    # allocation per step; audit-lm)
     swap(s.data.flags, s.next_flags)
-    s.next_flags = List[Int32]()
     s.data.completed = completed
 
 
@@ -389,7 +390,11 @@ def byte_core_step(mut s: ByteCoreTrainer, tokens: Int, n_steps: Int, train: Boo
         raise Error("ValueError: Byte-LM native call step counter is exhausted")
     byte_core_session_ensure(s)
     if train:
-        s.next_flags = List[Int32](length=s.data.n_tensors, fill=0)
+        # the step's next flags, zeroed in the kept buffer (the old code allocated a new list per step)
+        var tensors = s.data.n_tensors
+        s.next_flags.resize(tensors, Int32(0))
+        for i in range(tensors):  # driver-loop: one flag per model parameter tensor
+            s.next_flags[i] = Int32(0)
     var a = List[Int]()
     swap(a, s.addr)
     a.clear()
