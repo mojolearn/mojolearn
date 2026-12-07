@@ -9,6 +9,7 @@ plus one test that loads the repository's own core/schema/*.json (the deciding o
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -462,6 +463,11 @@ def test_fixtures():
     assert sorted(gen.FIXTURES.values()) == list(range(len(gen.FIXTURES)))
     for name, f in fx.items():
         assert len(f["x"]) == f["rows"] * f["cols"], name
+        if name == "text":
+            # (genfix round 6: the text fixture is ONE row of UTF-8 bytes and y the lengths of its documents, one per
+            # document (wire-core3 contract B7: the core hands y as 2 x 1), so y is per document, not per row)
+            assert len(f["y"]) == len(f["y_codes"]) and sum(f["y"]) == f["cols"], name
+            continue
         assert len(f["y"]) == len(f["y_codes"]) == f["rows"], name
     assert all(v >= 0 for v in fx["counts"]["x"])
     assert all(v > 0 for v in fx["positive_y"]["y"])                      # GammaRegressor's loss
@@ -1034,7 +1040,9 @@ def test_pass3_several_outputs():
     # refuses -1), and a member output has at most two axes (a MemberMatrix)
     labels2 = dict(KNEIGHBORS, outputs=[KNEIGHBORS["outputs"][0], dict(KNEIGHBORS["outputs"][1], dtype="labels")])
     assert any("the second output is written in a dtype" in x for x in method_problems(e, labels2))
-    cube = dict(KNEIGHBORS, outputs=[dict(KNEIGHBORS["outputs"][0], shape="[n,k,j]")])
+    # (genfix round 6: output 0 may be rank 3 since lane wire-gen A3.2 ([n,t,f] written as n x (t * f)); a SECOND
+    # output of three axes is still refused)
+    cube = dict(KNEIGHBORS, outputs=[KNEIGHBORS["outputs"][0], dict(KNEIGHBORS["outputs"][1], shape="[n,k,j]")])
     assert any("at most two axes" in x for x in method_problems(e, cube))
 
 
