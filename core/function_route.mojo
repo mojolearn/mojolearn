@@ -78,7 +78,7 @@ from core.function_call import (
     # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
     # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
     # `count_axis` / `shape_of` read below)
-    function_size_call, function_aux_counts, function_output_shape_of,
+    function_size_call, function_aux_counts, function_output_shape_of, function_dims_to_words,
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
 )
@@ -455,6 +455,8 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
     if plan[].route.served:
         # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
         # without "sizes" pays one compare inside)
+        if plan[].layout.sizes_slot >= 0:
+            function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
         function_size_call(plan[], dims, packed.words)
     var sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
     for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
