@@ -676,8 +676,24 @@ static void pv_multi_case(void) {
  * predict after the splitter's handle is freed (the construction's spec). Lane sfix-meta: was KFold() (n_splits=5),
  * which scikit-learn's CalibratedClassifierCV.fit refuses for 4 rows a class ("Requesting 5-fold cross-validation but
  * provided less than 5 examples for at least one class.": n_folds is the splitter's n_splits,
- * xtrees/trees_calibrated_fit_run.mojo `cal_cv_check`), so the product's refusal was right and the case never fit */
+ * xtrees/trees_calibrated_fit_run.mojo `cal_cv_check`), so the product's refusal was right and the case never fit.
+ * Lane sfix2: over PV_X as given (classes sorted: 0 0 0 0 1 1 1 1) unshuffled KFold(4)'s test folds {0,1} {2,3}
+ * {4,5} {6,7} each hold ONE class, so scikit-learn's sigmoid calibrator of each fold has one-class targets (Platt's
+ * 1 / (prior0 + 2) = 1/4, or (prior1 + 1) / (prior1 + 2) = 3/4) and starts at its optimum (AB0 = (0, log 3) or
+ * (0, -log 3)): every fold answers 1/4 or 3/4 for class 1 whatever the row, the ensemble mean is 1/2 on every row and
+ * the argmax tie goes to class 0, so scikit-learn itself predicts 0 for rows 4 to 7 (the b2 failure: the product
+ * agreed with it). The rows are therefore INTERLEAVED (0, 4, 1, 5, 2, 6, 3, 7 of PV_X): each unshuffled fold of 2
+ * holds one row of each class and its train side 3 + 3; GaussianNB scores each test pair ~0 and ~1, Platt's targets
+ * are 1/3 and 2/3 (prior0 = prior1 = 1) and its two parameters fit them exactly, so every class-1 row averages 2/3
+ * and every class-0 row 1/3: the predictions are the labels with a margin. */
 static void pv_splitter_case(void) {
+    float PVI_X[PV_N * PV_D];
+    int32_t PVI_Y[PV_N];
+    for (int q = 0; q < PV_N; q++) {
+        int src = (q % 2 == 0) ? q / 2 : PV_N / 2 + q / 2;
+        for (int j = 0; j < PV_D; j++) PVI_X[q * PV_D + j] = PV_X[src * PV_D + j];
+        PVI_Y[q] = PV_Y[src];
+    }
     int64_t fk = -1, fs = -1, family = -1, state = 0;
     const char *kf_key[1] = {"n_splits"};
     int64_t kf_kind[1] = {MOJOLEARN_VALUE_INT};
@@ -691,18 +707,22 @@ static void pv_splitter_case(void) {
     pv_est(&a, "estimator", nb);
     pv_est(&a, "cv", kfold);
     OK(pv_new(MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV, &a, &family, &state));
-    OK(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2));
+    OK(pv_fit_codes(family, state, PVI_X, PV_N, PV_D, PVI_Y, 2));
     double proba[PV_N * 2];
-    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PV_X, PV_N, PV_D, proba, 2, MOJOLEARN_DTYPE_F64));
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PVI_X, PV_N, PV_D, proba, 2, MOJOLEARN_DTYPE_F64));
     pv_rows_sum_one(proba, PV_N, 2, "calibrated over KFold");
-    int32_t pred[PV_N];
-    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, pred, 1, MOJOLEARN_DTYPE_I32));
     for (int i = 0; i < PV_N; i++)
-        CHECK(pred[i] == PV_Y[i], "calibrated over KFold row %d: %d, expected %d", i, pred[i], PV_Y[i]);
+        CHECK(PVI_Y[i] == 1 ? proba[2 * i + 1] > 0.6 : proba[2 * i + 1] < 0.4,
+              "calibrated over KFold row %d: P(class 1) %.17g, expected 2/3 for a class-1 row, 1/3 for a class-0 row",
+              i, proba[2 * i + 1]);
+    int32_t pred[PV_N];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PVI_X, PV_N, PV_D, pred, 1, MOJOLEARN_DTYPE_I32));
+    for (int i = 0; i < PV_N; i++)
+        CHECK(pred[i] == PVI_Y[i], "calibrated over KFold row %d: %d, expected %d", i, pred[i], PVI_Y[i]);
     OK(mojolearn_member_free(fk, kfold));
-    OK(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2));  /* the splitter freed: the construction's spec */
+    OK(pv_fit_codes(family, state, PVI_X, PV_N, PV_D, PVI_Y, 2));  /* the splitter freed: the construction's spec */
     int32_t again[PV_N];
-    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, again, 1, MOJOLEARN_DTYPE_I32));
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PVI_X, PV_N, PV_D, again, 1, MOJOLEARN_DTYPE_I32));
     CHECK(memcmp(pred, again, sizeof pred) == 0, "calibrated over a freed KFold: another predict");
     /* calibrated_classifiers_: one fitted base per fold (ensemble=True), each a state the caller owns */
     int64_t bases[8], base_families[8];
