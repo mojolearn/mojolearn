@@ -66,16 +66,16 @@
          "outputs": [{"name": "norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
          "arrays": [
-           {"name": "norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"]},
-           {"name": "in_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["2*d_inner", "d_model"]},
-           {"name": "conv1d.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 3], "shape": ["d_inner", "4"]},
-           {"name": "conv1d.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_inner"]},
-           {"name": "x_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["dt_rank+32", "d_inner"]},
-           {"name": "dt_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_inner", "dt_rank"]},
-           {"name": "dt_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_inner"]},
-           {"name": "A_log", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_inner", "16"]},
-           {"name": "D", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_inner"]},
-           {"name": "out_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_model", "d_inner"]}
+           {"name": "norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]"},
+           {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [2*d_inner, d_model]"},
+           {"name": "conv1d.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 3], "note": "shape [d_inner, 4]"},
+           {"name": "conv1d.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_inner]"},
+           {"name": "x_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [dt_rank+32, d_inner]"},
+           {"name": "dt_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_inner, dt_rank]"},
+           {"name": "dt_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_inner]"},
+           {"name": "A_log", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_inner, 16]"},
+           {"name": "D", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_inner]"},
+           {"name": "out_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_model, d_inner]"}
          ],
          "named": true,
          "unknown_text": "CausalLM: unexpected block tensor names",
@@ -101,9 +101,9 @@
          "note": "bindings/neural_block_public_door.mojo:750-767, bindings/torch_to_unpack.mojo."}
       ],
       "attributes": [
-        {"name": "d_model", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from norm.weight."},
-        {"name": "d_inner", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "2 * d_model."},
-        {"name": "dt_rank", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 2, "as": "I64", "doc": "ceil(d_model / 16)."},
+        {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from norm.weight."},
+        {"name": "d_inner", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "2 * d_model."},
+        {"name": "dt_rank", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 2, "as": "I64", "doc": "ceil(d_model / 16)."},
         {"name": "weight_format", "shape": "scalar", "dtype": "text", "constant_text": "float32", "doc": "The weights' format (the C path takes float32 arrays)."}
       ]
     },
@@ -163,15 +163,15 @@
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
          "arrays": [
-           {"name": "block_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"]},
-           {"name": "in_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["2*d_inner+256+nheads", "d_model"]},
-           {"name": "conv1d.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 3], "shape": ["conv_dim", "4"]},
-           {"name": "conv1d.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["conv_dim"]},
-           {"name": "dt_bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["nheads"]},
-           {"name": "A_log", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["nheads"]},
-           {"name": "D", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["nheads"]},
-           {"name": "norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_inner"]},
-           {"name": "out_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_model", "d_inner"]}
+           {"name": "block_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]"},
+           {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [2*d_inner+256+nheads, d_model]"},
+           {"name": "conv1d.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 3], "note": "shape [conv_dim, 4]"},
+           {"name": "conv1d.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [conv_dim]"},
+           {"name": "dt_bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [nheads]"},
+           {"name": "A_log", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [nheads]"},
+           {"name": "D", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [nheads]"},
+           {"name": "norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_inner]"},
+           {"name": "out_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_model, d_inner]"}
          ],
          "named": true,
          "unknown_text": "CausalLM: unexpected block tensor names",
@@ -195,7 +195,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "d_model", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
+        {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
         {"name": "h_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+64", "doc": "The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state."},
         {"name": "weight_format", "shape": "scalar", "dtype": "text", "constant_text": "float32", "doc": "The weights' format."}
       ]
@@ -255,15 +255,15 @@
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
          "arrays": [
-           {"name": "block_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"]},
-           {"name": "in_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_in_proj", "d_model"]},
-           {"name": "dt_bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["nheads"]},
-           {"name": "B_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["128"]},
-           {"name": "C_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["128"]},
-           {"name": "B_bias", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["nheads", "128"]},
-           {"name": "C_bias", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["nheads", "128"]},
-           {"name": "D", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["nheads"]},
-           {"name": "out_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_model", "d_inner"]}
+           {"name": "block_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]"},
+           {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_in_proj, d_model]"},
+           {"name": "dt_bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [nheads]"},
+           {"name": "B_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [128]"},
+           {"name": "C_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [128]"},
+           {"name": "B_bias", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [nheads, 128]"},
+           {"name": "C_bias", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [nheads, 128]"},
+           {"name": "D", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [nheads]"},
+           {"name": "out_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_model, d_inner]"}
          ],
          "named": true,
          "unknown_text": "CausalLM: unexpected block tensor names",
@@ -288,7 +288,7 @@
         {"name": "session_info", "op": "TRANSFORM", "query": 8, "inputs": [], "outputs": [], "note": "Python returns a dict of prefill-session counters, or None when no session is open: a C block holds no prefill session, so the answer is None (an empty RESULT)."}
       ],
       "attributes": [
-        {"name": "d_model", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
+        {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
         {"name": "h_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+64", "doc": "Report: (B, H, 64, 128)."},
         {"name": "k_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+65", "doc": "Report: (B, H, 128)."},
         {"name": "v_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+66", "doc": "Report: (B, H, 64)."},
@@ -381,26 +381,26 @@
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "input_layernorm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
          "arrays": [
-           {"name": "input_layernorm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"]},
-           {"name": "post_attention_layernorm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"]},
-           {"name": "q_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["n_heads*head_dim", "d_model"]},
-           {"name": "k_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["n_kv_heads*head_dim", "d_model"]},
-           {"name": "v_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["n_kv_heads*head_dim", "d_model"]},
-           {"name": "o_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_model", "n_heads*head_dim"]},
-           {"name": "gate_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["intermediate", "d_model"], "optional": true},
-           {"name": "up_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["intermediate", "d_model"]},
-           {"name": "down_proj.weight", "role": "weight", "dtypes": ["F32"], "rank": [2, 2], "shape": ["d_model", "intermediate"]},
-           {"name": "q_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["n_heads*head_dim"], "optional": true},
-           {"name": "k_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["n_kv_heads*head_dim"], "optional": true},
-           {"name": "v_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["n_kv_heads*head_dim"], "optional": true},
-           {"name": "o_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"], "optional": true},
-           {"name": "input_layernorm.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"], "optional": true},
-           {"name": "post_attention_layernorm.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"], "optional": true},
-           {"name": "up_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["intermediate"], "optional": true},
-           {"name": "down_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["d_model"], "optional": true},
-           {"name": "gate_proj.bias", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["intermediate"], "optional": true},
-           {"name": "q_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["head_dim"], "optional": true},
-           {"name": "k_norm.weight", "role": "weight", "dtypes": ["F32"], "rank": [1, 1], "shape": ["head_dim"], "optional": true}
+           {"name": "input_layernorm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]"},
+           {"name": "post_attention_layernorm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]"},
+           {"name": "q_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [n_heads*head_dim, d_model]"},
+           {"name": "k_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [n_kv_heads*head_dim, d_model]"},
+           {"name": "v_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [n_kv_heads*head_dim, d_model]"},
+           {"name": "o_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_model, n_heads*head_dim]"},
+           {"name": "gate_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [intermediate, d_model]", "optional": true},
+           {"name": "up_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [intermediate, d_model]"},
+           {"name": "down_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "note": "shape [d_model, intermediate]"},
+           {"name": "q_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [n_heads*head_dim]", "optional": true},
+           {"name": "k_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [n_kv_heads*head_dim]", "optional": true},
+           {"name": "v_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [n_kv_heads*head_dim]", "optional": true},
+           {"name": "o_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]", "optional": true},
+           {"name": "input_layernorm.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]", "optional": true},
+           {"name": "post_attention_layernorm.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]", "optional": true},
+           {"name": "up_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [intermediate]", "optional": true},
+           {"name": "down_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [d_model]", "optional": true},
+           {"name": "gate_proj.bias", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [intermediate]", "optional": true},
+           {"name": "q_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [head_dim]", "optional": true},
+           {"name": "k_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "note": "shape [head_dim]", "optional": true}
          ],
          "named": true,
          "unknown_text": "CausalLM: unexpected block tensor names",
@@ -426,10 +426,10 @@
          ]}
       ],
       "attributes": [
-        {"name": "d_model", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension."},
-        {"name": "n_kv_heads_", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 7, "as": "I64", "doc": "Key/value heads in use."},
-        {"name": "head_dim_", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 8, "as": "I64", "doc": "Head dimension in use."},
-        {"name": "intermediate", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 9, "as": "I64", "doc": "MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated)."}
+        {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension."},
+        {"name": "n_kv_heads_", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 7, "as": "I64", "doc": "Key/value heads in use."},
+        {"name": "head_dim_", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 8, "as": "I64", "doc": "Head dimension in use."},
+        {"name": "intermediate", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 9, "as": "I64", "doc": "MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated)."}
       ]
     },
     {
@@ -455,7 +455,7 @@
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba1State this session decodes from (its C handle)."},
-        {"name": "is_open", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
+        {"name": "is_open", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
       ]
     },
     {
@@ -476,7 +476,7 @@
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba2State this session decodes from."},
-        {"name": "is_open", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
+        {"name": "is_open", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
       ]
     },
     {
@@ -497,7 +497,7 @@
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba3State this session decodes from."},
-        {"name": "is_open", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
+        {"name": "is_open", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is open."}
       ]
     },
     {
@@ -520,7 +520,7 @@
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The TransformerState this session decodes."},
-        {"name": "is_open", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is still open."}
+        {"name": "is_open", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "BOOL", "doc": "Whether the session is still open."}
       ]
     },
     {
@@ -546,8 +546,8 @@
       "attributes": [
         {"name": "conv_window", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "The last four convolution inputs, oldest first."},
         {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "SSM state."},
-        {"name": "profile_id", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 3, "as": "I64", "doc": "The state profile."},
-        {"name": "absolute_position", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 4, "as": "I64", "doc": "Tokens consumed."}
+        {"name": "profile_id", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 3, "as": "I64", "doc": "The state profile."},
+        {"name": "absolute_position", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 4, "as": "I64", "doc": "Tokens consumed."}
       ]
     },
     {
@@ -573,7 +573,7 @@
         {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "(B, H, 64, 128)."},
         {"name": "buffer_xbc", "shape": "[n]", "dtype": "F32", "block": "FAMILY+2", "doc": "(B, 256, CD)."},
         {"name": "buffer_dtraw", "shape": "[n]", "dtype": "F32", "block": "FAMILY+3", "doc": "(B, 256, H)."},
-        {"name": "buffered_tokens", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid rows of the open chunk."}
+        {"name": "buffered_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid rows of the open chunk."}
       ]
     },
     {
@@ -603,10 +603,10 @@
       "methods": [
         {"name": "set_input_states", "op": "TRANSFORM", "query": 0, "inputs": [], "output": "self",
          "arrays": [
-           {"name": "theta", "role": "state", "dtypes": ["F32"], "rank": [1, 3], "shape": ["B*H*32"]},
-           {"name": "h", "role": "state", "dtypes": ["F32"], "rank": [1, 4], "shape": ["B*H*64*128"]},
-           {"name": "k", "role": "state", "dtypes": ["F32"], "rank": [1, 3], "shape": ["B*H*128"]},
-           {"name": "v", "role": "state", "dtypes": ["F32"], "rank": [1, 3], "shape": ["B*H*64"]}
+           {"name": "theta", "role": "input", "dtypes": ["F32"], "rank": [1, 3], "note": "shape [B*H*32]"},
+           {"name": "h", "role": "input", "dtypes": ["F32"], "rank": [1, 4], "note": "shape [B*H*64*128]"},
+           {"name": "k", "role": "input", "dtypes": ["F32"], "rank": [1, 3], "note": "shape [B*H*128]"},
+           {"name": "v", "role": "input", "dtypes": ["F32"], "rank": [1, 3], "note": "shape [B*H*64]"}
          ],
          "note": "Copies the four values into theta, h, pending_k, pending_v and marks them pending (bindings/mamba_public_native_door.mojo:403)."}
       ],
@@ -621,8 +621,8 @@
         {"name": "buffer_adt", "shape": "[n]", "dtype": "F32", "block": "FAMILY+7", "doc": "(B, 64, H)."},
         {"name": "pending_k", "shape": "[n]", "dtype": "F32", "block": "FAMILY+8", "doc": "(B, H, 128)."},
         {"name": "pending_v", "shape": "[n]", "dtype": "F32", "block": "FAMILY+9", "doc": "(B, H, 64)."},
-        {"name": "buffered_tokens", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid buffer rows."},
-        {"name": "pending", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 2, "as": "BOOL", "doc": "Whether set_input_states supplied the state."}
+        {"name": "buffered_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid buffer rows."},
+        {"name": "pending", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 2, "as": "BOOL", "doc": "Whether set_input_states supplied the state."}
       ]
     },
     {
@@ -652,13 +652,13 @@
       "attributes": [
         {"name": "k_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "The key cache."},
         {"name": "v_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "The value cache."},
-        {"name": "batch_size", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Number of sequences."},
-        {"name": "cached_tokens", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 5, "as": "I64", "doc": "Positions the cache holds."},
-        {"name": "max_tokens", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 6, "as": "I64", "doc": "Maximum total positions."},
-        {"name": "n_kv_heads", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 7, "as": "I64", "doc": "Key/value heads."},
-        {"name": "head_dim", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 8, "as": "I64", "doc": "Head dimension."},
-        {"name": "window", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 9, "as": "I64", "doc": "Sliding-window size."},
-        {"name": "capacity", "shape": "scalar", "dtype": "I64", "block": "SCALARS", "at": 10, "as": "I64", "doc": "Slots per (batch, kv head): max_tokens, or window under a sliding window."}
+        {"name": "batch_size", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Number of sequences."},
+        {"name": "cached_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 5, "as": "I64", "doc": "Positions the cache holds."},
+        {"name": "max_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 6, "as": "I64", "doc": "Maximum total positions."},
+        {"name": "n_kv_heads", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 7, "as": "I64", "doc": "Key/value heads."},
+        {"name": "head_dim", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 8, "as": "I64", "doc": "Head dimension."},
+        {"name": "window", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 9, "as": "I64", "doc": "Sliding-window size."},
+        {"name": "capacity", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 10, "as": "I64", "doc": "Slots per (batch, kv head): max_tokens, or window under a sliding window."}
       ]
     }
   ]

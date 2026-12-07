@@ -57,8 +57,8 @@
             "enum_text": "ValueError: unsupported parallel query method: {str}",
             "kind_texts": ["TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "", ""],
             "stage": "call", "value": "str|None", "doc": "'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order."},
-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 1}, "kwarg": true, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "stage": "call", "value": "int|None", "doc": "kneighbors' number of neighbors; None uses the estimator's."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "kwarg": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "kneighbors: also return the distances."}
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 1}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "stage": "call", "value": "int|None", "doc": "kneighbors' number of neighbors; None uses the estimator's."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "kneighbors: also return the distances."}
          ],
          "outputs": [
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "kneighbors: the distances, rows x n_neighbors, nearest first."},
@@ -114,8 +114,31 @@
       "python": "bindings/mojolearn/parallel_ivf.py",
       "modules": ["parallel_ivf"],
       "doc": "Search a fitted IVF index with the queries spread over the GPUs; DistributedIVFIndex.from_index(index, devices=(0, 1)) keeps the index's coarse quantizer and probes, so the answers are the index's own.",
-      "signature": ["*", "index", "devices"],
-      "added_at_import": ["index", "devices"],
+      "signature": [],
+      "words": 4,
+      "fixed": {"0": 4},
+      "conformance_verify": {"none": "Its index must be a FITTED IVFIndex state and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "note": "lane wire-gen (C56): Python's DistributedIVFIndex() takes nothing and DistributedIVFIndex.from_index(index, *, devices=(0, 1)) is the classmethod that makes a usable holder: the named constructor entry below (it makes a state of this family and kind; core/parallel_member.mojo `parallel_member_attach` reads its index and devices). This entry is the class (its search), made by name only through from_index.",
+      "params": [],
+      "methods": [
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"},
+         "note": "Python names X `queries`; the index's own search (its n_neighbors and n_probes) over row blocks (core/parallel_member.mojo `_ivf_search`)",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "The original row ids, -1 where padded."}
+         ]}
+      ],
+      "attributes": []
+    },
+    {
+      "name": "DistributedIVFIndex.from_index",
+      "constructs": "DistributedIVFIndex",
+      "kind": 4,
+      "role": "spec",
+      "python": "bindings/mojolearn/parallel_ivf.py",
+      "modules": ["parallel_ivf"],
+      "doc": "Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`.",
+      "signature": ["index", "*", "devices"],
       "words": 4,
       "fixed": {"0": 4},
       "conformance_verify": {"none": "Its index must be a FITTED IVFIndex state and the verify's makes are not fitted, so the core verify has no lane for it."},
@@ -125,14 +148,7 @@
          "stage": "construct", "value": "estimator", "doc": "The fitted IVFIndex (its state handle): from_index's index, copied when the holder is made."},
         {"name": "devices", "type": "int_list", "default": [0, 1], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "from_index's distinct device indices."}
       ],
-      "methods": [
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
-         "note": "Python names X `queries`; the index's own search (its n_neighbors and n_probes) over row blocks (core/parallel_member.mojo `_ivf_search`)",
-         "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
-           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "The original row ids, -1 where padded."}
-         ]}
-      ],
+      "methods": [],
       "attributes": []
     }
   ]

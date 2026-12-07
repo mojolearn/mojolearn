@@ -13,6 +13,7 @@
       "doc": "Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.",
       "signature": ["seed", "numeric_mode", "*", "device"],
       "words": 3,
+      "attributes": [],
       "fixed": {"0": 0},
       "params": [
         {"name": "seed", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_seed_hook", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "TypeError: Generator: seed must be an integer", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: Generator: seed must be an integer", "TypeError: Generator: seed must be an integer"], "min": {"value": 0, "inclusive": true, "text": "Generator: seed must be in [0, 2^64)"}, "max": {"value": 18446744073709551615, "inclusive": true, "text": "Generator: seed must be in [0, 2^64)"}, "stage": "construct", "value": "int|str", "doc": "Seed in [0, 2**64); a seed of 2**63 or more is given as its decimal text (a C int is an int64)."},
