@@ -662,9 +662,9 @@ var (
 	libErr  error
 )
 
-// runtimeABI is the C API version this runtime is written against (ABI 11: mojolearn_estimator_class, the LENT
+// runtimeABI is the C API version this runtime is written against (ABI 12: mojolearn_verify_*; ABI 11: mojolearn_estimator_class, the LENT
 // flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or generated file of another is refused.
-const runtimeABI = 11
+const runtimeABI = 12
 
 // checkLibrary refuses, once per process, a library of another C API version or another estimator schema than
 // this runtime, the header this package was built against and the manifest its wrappers were generated from.
