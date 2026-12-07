@@ -12,8 +12,9 @@ Python and NO table a Python image publishes. The signature and meaning of core/
 
 The family numbers are docs/plans/C_LIBRARY_NN_SURFACE.md section 8's: core/member_families.mojo reserves 62 .. 72 and
 the wiring lane names them there (MEMBER_FAMILY_NN_SCHEDULE 67, MEMBER_FAMILY_NN_GENERATOR 68); until it does, this
-file states them (NN2B_FAMILY_*), and the wiring replaces these two lines by imports. NN_OPTIM (66) is not routed
-here: its members are c_pending (nn2b-RESULT.md: the member array block, ABI delta D2).
+file states them (NN2B_FAMILY_*), and the wiring replaces these two lines by imports. Lane nn2b2: NN_OPTIM (66) is
+routed here too (training/optim_member.mojo `optim_member_v2`: the member array block and the admit methods of
+interface version 13 carry its steps).
 
 The members read no slot of the route: the schedule member is host code with no kernel (every column the same), the
 Generator names its column's primitive table at compile time (MEMBER_ROUTE_COLUMN_HOST). Both modes: an identical
@@ -24,7 +25,9 @@ Cost: a metadata operation, once per state's construction. Serial by nature.
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_COUNT, MEMBER_FAMILY_NN_SCHEDULE, MEMBER_FAMILY_NN_GENERATOR
+from core.member_families import (
+    MEMBER_FAMILY_COUNT, MEMBER_FAMILY_NN_SCHEDULE, MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_OPTIM,
+)
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,
     member_route_vendor_refusal,
@@ -32,18 +35,23 @@ from core.member_route_rule import (
 from core.member_route_rows import member_route_row_device
 from training.schedule_member import schedule_member_v2
 from training.generator_member import generator_member_v2
+from training.optim_member import optim_member_v2
 
 #: docs/plans/C_LIBRARY_NN_SURFACE.md section 8, now core/member_families.mojo's (lane wire-core)
 comptime NN2B_FAMILY_NN_SCHEDULE = MEMBER_FAMILY_NN_SCHEDULE
 comptime NN2B_FAMILY_NN_GENERATOR = MEMBER_FAMILY_NN_GENERATOR
+#: lane nn2b2: the optimizers and ParamGroup (training/optim_member.mojo); their tables are the column's own, named
+#: at compile time inside the member (MEMBER_ROUTE_COLUMN_HOST), so the plan carries no slot
+comptime NN2B_FAMILY_NN_OPTIM = MEMBER_FAMILY_NN_OPTIM
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
-comptime NN2B_ROUTE_FAMILIES = "NN_SCHEDULE (67), NN_GENERATOR (68)"
+comptime NN2B_ROUTE_FAMILIES = "NN_OPTIM (66), NN_SCHEDULE (67), NN_GENERATOR (68)"
 
 
 def nn2b_route_serves(family: Int) -> Bool:
     """Whether `nn2b_route` routes `family` (on either column)."""
-    return family == NN2B_FAMILY_NN_SCHEDULE or family == NN2B_FAMILY_NN_GENERATOR
+    return (family == NN2B_FAMILY_NN_SCHEDULE or family == NN2B_FAMILY_NN_GENERATOR
+            or family == NN2B_FAMILY_NN_OPTIM)
 
 
 def nn2b_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -82,6 +90,8 @@ def nn2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     plan.route = route
     if family == NN2B_FAMILY_NN_SCHEDULE:
         plan.member = MemberRef(EntryRef(schedule_member_v2, 0), 0)
+    elif family == NN2B_FAMILY_NN_OPTIM:
+        plan.member = MemberRef(EntryRef(optim_member_v2, 0), 0)
     else:
         plan.member = MemberRef(EntryRef(generator_member_v2, 0), 0)
     return plan^
