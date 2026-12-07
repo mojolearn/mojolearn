@@ -1924,6 +1924,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 _put_int(packed.words, lay.aux_keys_slot[c], Int(joined.unsafe_ptr()))
             _put_int(packed.words, lay.aux_keys_length[c], length)
             key_bytes.append(joined^)
+    # misc-b2 W-EMPTY-TEXT (integ2): a GIVEN '' lends this zeroed stack word, never address 0 (address 0 means None
+    # for every entry); on the frame, no allocation, alive to the end of the call (named after the entry call below)
+    var empty_text = Array[UInt64, 1](fill=UInt64(0))
     for t in range(len(lay.texts)):  # small-loop(the TEXT params lent by address: a program's path)
         var j = plan.text_params[t]
         var k = given_at[j]
@@ -1950,10 +1953,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var bytes = values[k].text.as_bytes()  # the caller's value: alive for the call
             text_at = Int(bytes.unsafe_ptr())
             text_length = len(bytes)
+            if text_at == 0:
+                text_at = Int(empty_text.unsafe_ptr())
         elif k < 0 and e.params[j].default_value.kind == SCHEMA_VALUE_TEXT:
             var bytes = e.params[j].default_value.text.as_bytes()  # the plan's default: alive for the process
             text_at = Int(bytes.unsafe_ptr())
             text_length = len(bytes)
+            if text_at == 0:
+                text_at = Int(empty_text.unsafe_ptr())
         if descriptor:
             addresses[lay.texts[t].slot] = text_at
         else:
@@ -2246,6 +2253,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = len(buffers)
     _ = len(item_buffers)
     _ = frame
+    _ = empty_text
     if lay.entry_result:
         # THE ENTRY MINTED ITS RESULT (audit-p3-f3b SN2): its result word is the handle (0: it kept none); what the call
         # kept itself (its own outputs, a result word's notices) joins that RESULT, or is minted alone

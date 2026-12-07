@@ -2002,6 +2002,15 @@ static void restore_case(void) {
 #include "smoke_p3nncnn.h"   /* lane nn-cnn: the CNN layers (64 kinds 0-11) */
 #include "smoke_p3nngraph.h" /* lane nn-graph: GCNConv, SAGEConv, MoEBlock, Embedding (64 kinds 12, 13, 15, 16) */
 #include "smoke_p3nnscvi.h"  /* lane nn-scvi: SCVI (69) */
+/* the second wave (lane integ2): after every header whose helpers they reuse (p1c, p3lm2, p3lm3, p3nn1, sparse, p3mani) */
+#include "smoke_misc_b2.h"   /* lane misc-b2: check(fit_both), digest of values, recipe layout */
+#include "smoke_p3nn1b.h"    /* lane nn1b: load_weights, load_control, GraphIR */
+#include "smoke_p3nn2b2.h"   /* lane nn2b2: the optimizers (66), ParamGroup, import_model, onnx.read */
+#include "smoke_p3lm3c.h"    /* lane lm3c: checkpoint Python form, holds, CausalLMState, blocks, profile dict */
+#include "smoke_p1c2.h"      /* lane p1c2: Worker, ParallelByteLanguageModelTrainer, ParallelCausalLM, Distributed / PartitionedProgram */
+#include "smoke_p3nngraph2.h" /* lane nn-graph2: device tensors (session ids), Embedding model file, MoE weight check */
+#include "smoke_sparse2.h"   /* lane sparse2: sparse RESULT, sparse keyword arrays */
+#include "smoke_misca2.h"    /* lane misc-a2: the conformal classes and the explainers (55, 56) */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2140,7 +2149,9 @@ int main(int argc, char **argv) {
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
         /* wave 2 (lane wire-core2) */
-        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi"};
+        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi",
+        /* the second wave (lane integ2) */
+        "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2271,6 +2282,15 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3nncnn")) smoke_p3nncnn(); /* reads checks/oracle_fixtures/cnn: run from the repo root */
     if (!part || !strcmp(part, "p3nngraph")) smoke_p3nngraph();
     if (!part || !strcmp(part, "p3nnscvi")) smoke_p3nnscvi();
+    /* the second wave (lane integ2) */
+    if (!part || !strcmp(part, "misc_b2")) smoke_misc_b2();
+    if (!part || !strcmp(part, "p3nn1b")) smoke_p3nn1b();
+    if (!part || !strcmp(part, "p3nn2b2")) smoke_p3nn2b2();
+    if (!part || !strcmp(part, "p3lm3c")) smoke_p3lm3c();
+    if (!part || !strcmp(part, "p1c2")) smoke_p1c2();
+    if (!part || !strcmp(part, "p3nngraph2")) smoke_p3nngraph2();
+    if (!part || !strcmp(part, "sparse2")) smoke_sparse2();
+    if (!part || !strcmp(part, "misca2")) smoke_misca2();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
