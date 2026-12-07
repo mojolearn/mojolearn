@@ -57,7 +57,7 @@ struct VerifyRow(Copyable, Movable):
 
 
 def verify(tamper: Bool = False) raises -> List[VerifyRow]:
-    """Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in its last place first."""
+    """Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified."""
     var handle = verify_run_report(-1, VERIFY_TAMPER if tamper else 0)
     var outcomes: List[String] = [String("matched"), String("differs"), String("owed"), String("refused"), String("not_on_column")]
     var kinds: List[String] = [String("estimator"), String("function")]

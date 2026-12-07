@@ -15813,7 +15813,8 @@ struct VerifyRow {
 /// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
 /// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
 /// its last place first. One row per lane; `outcome` is "matched", "differs", "owed", "refused"
-/// or "not_on_column".
+/// or "not_on_column". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so
+/// it is not verified.
 inline std::vector<VerifyRow> verify(bool tamper = false) {
     const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, {"lane", "kind", "outcome", "digest", "expected", "text"});
     std::vector<VerifyRow> rows(c[0].texts.size());
