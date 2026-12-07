@@ -1192,13 +1192,18 @@ mutable struct _Method
     rich::Any
     # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X is answered sparse (`_sparse_answer`)
     sparse_out::Bool
+    # lane wire-gen2 (lack-a2 W10): a fit's keyword arrays (eval_set, group_id, ...): the rich form used when one of
+    # `array_kw` is given (`_fit!`), every other fit keeps its path
+    rich_kw::Any
+    array_kw::Vector{String}
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
         position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
-        y_rows::Bool = false, rich = nothing, sparse_out::Bool = false) =
+        y_rows::Bool = false, rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[]) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype, y_rows, rich, sparse_out)
+            String[a for a in result_object], nested, x_dtype, y_rows, rich, sparse_out, rich_kw,
+            String[a for a in array_kw])
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -1234,10 +1239,9 @@ end
 # THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
 # call's positional arguments (Python's positions in order; more go to a *args array list), `kwargs` the keywords.
 # Returns one output as itself, several as a NamedTuple in Python's order, the model for "self", nothing for "none".
-function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs)
+function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
     _usable(s)
     h = _live(m)
-    r = s.rich::_Rich
     given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
     slots = [n for n in r.order if !haskey(given, n)]
     k = min(length(args), length(slots))
@@ -1293,6 +1297,12 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs)
             if r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
                 for (key, item) in pairs(a)
                     push_array!(String(key), item, dtypes)
+                end
+            elseif a isa Tuple || (a isa AbstractVector && !isempty(a) && all(e -> e isa Tuple, a))
+                # lane wire-gen2 (lack-a2 W10): a tuple keyword (eval_set = (X_val, y_val)) or a vector of them: each
+                # array under the repeated key, in order
+                for item in (a isa Tuple ? a : Iterators.flatten(a))
+                    push_array!(name, item, dtypes)
                 end
             else
                 push_array!(name, a, dtypes)
@@ -1507,6 +1517,13 @@ end
 # after the fit) is `_fit_result!`.
 function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     _usable(s)
+    if s.rich_kw !== nothing && any(k -> (v = get(kwargs, Symbol(k), nothing); v !== nothing && !(v isa _Unset)),
+                                    s.array_kw)
+        # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays sends them in the array block (the rich form)
+        out = _call_rich(m, s, (), (; kwargs..., X = X, y = y, sample_weight = w), s.rich_kw::_Rich)
+        m.fitted = true
+        return out
+    end
     (s.output == _OUTPUT.result || s.call === :result) && return _fit_result!(m, s, X, y, w, kwargs)
     h = _live(m)
     xa, steps = _x_arg(X, s)

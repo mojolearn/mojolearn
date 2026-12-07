@@ -1023,6 +1023,15 @@ def method_def(e, m):
     if (m.get("sparse") or {}).get("output") in ("same", "csr"):
         # lane wire-gen2 (C60): a sparse X (SparseArrays) answered sparse, from the RESULT (`_sparse_answer`)
         kws.append("sparse_out = true")
+    akw = [p for p in m.get("params") or [] if p.get("array_block")]
+    if akw:
+        # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays as a rich form used when one of them is given
+        # (every core real taken as given: ids and labels never narrowed; the core casts once, member_fit_arrays)
+        kws.append("rich_kw = %s" % rich_literal(dict(m, arrays=[{"name": p["name"],
+                                                                  "dtypes": ["F32", "F64", "I32", "I64"],
+                                                                  "optional": True, "variadic": False} for p in akw],
+                                                      outputs=[])))
+        kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       types_literal(method_types(m)),
                                                       "; " + ", ".join(kws) if kws else "")]
