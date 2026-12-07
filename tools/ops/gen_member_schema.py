@@ -2834,8 +2834,12 @@ def resolve_aliases(estimators):
         if parent is None:
             problem(where, "alias_of %r is not an estimator of any file" % (e["alias_of"],))
             continue
-        if not isinstance(fixed, dict) or not fixed:
-            problem(where, "an alias has fixed_params {param: value} (C9)")
+        # genfix (2026-12-07): `fixed_params: {}` is a PURE alias, the same class under a second public name
+        # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
+        # signature whole. `check_python_init` then requires that module-level assignment, so an empty dict is
+        # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
+        if not isinstance(fixed, dict):
+            problem(where, "an alias has fixed_params {param: value} (C9; {} for `Name = Parent`)")
             continue
         alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
             "_family", "_family_name", "_devices", "_modes")})
@@ -6574,7 +6578,14 @@ def signature_problems(estimators):
         consts = _module_constants(tree)
         cls = _class(tree, e["name"])
         if "_alias" in e:
-            if cls is None:
+            if not e["_alias"]["fixed"]:
+                # genfix: a pure alias (fixed_params {}) is the module-level `Name = Parent` (resolve_aliases)
+                if not any(isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                           and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
+                           and s.value.id == e["_alias"]["of"] for s in tree.body):
+                    problems.append("%s: a pure alias (fixed_params {}) is `%s = %s` at module level of %s" % (
+                        e["name"], e["name"], e["_alias"]["of"], rel))
+            elif cls is None:
                 problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
             elif not any(isinstance(b, ast.Name) and b.id == e["_alias"]["of"] or
                          isinstance(b, ast.Attribute) and b.attr == e["_alias"]["of"] for b in cls.bases):
