@@ -27,9 +27,14 @@ WHAT THE PYTHON DOOR DOES AND WHERE IT IS HERE (bindings/causal_lm_construct_doo
   complete` :4076, the text stream :4132-4186
   `_causal_digest_members` :4268                    `causal_core_digest` (the same members in the same order, hashed
                                                     by core/fitted_digest.mojo)
-  `causal_lm_snapshot_binding` :4446, `causal_lm_   `causal_stream_snapshot` / `causal_stream_resume`: one self-
-  resume_binding` :4550                             describing checkpoint (header JSON + the arrays), checked by its
-                                                    checksum and the model fingerprint (the digest), as the door's
+  `causal_lm_snapshot_binding` :4446, `causal_lm_   `causal_stream_snapshot` / `causal_stream_resume`: THE CHECKPOINT
+  resume_binding` :4550                             IN THE PYTHON FORM (lane lm3c): one field per key of the door's
+                                                    dict (schema, sampling_policy (v2), model, maximum, produced,
+                                                    positions, prompt, current, lengths, finished, text, tokenizer,
+                                                    pending_bytes, options (the list as JSON text), layers.<i>.<key>,
+                                                    checksum); the checksum is the door's own body
+                                                    (transformer/causal_checkpoint_hash.mojo), so a checkpoint crosses
+                                                    between the Python door and the C library both ways
 
 ROUTES. One route per column, chosen at compile time: the CPU library runs the host block images
 (MEMBER_ROUTE_COLUMN_HOST), a GPU library the device images (the transformer layers through each block's device
