@@ -1,0 +1,122 @@
+{
+  "family": "NN_LAYER",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane NN2a (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8 family 64 kinds 17-21). The layer SPECIFICATIONS of bindings/mojolearn/_x_sequence_layers.py (Conv3d :14, ConvTranspose2d :59, ConvTranspose3d :105, Upsample :151, AFNO2D :188): role spec, made by name, never fitted, given to Sequential.add as an ESTIMATOR value. Their door bindings/sequential_native_pack.mojo `_sequential_layer_spec` :107-153 admits every argument at construction through Sequential.add's own body; here autograd/sequential_admit.mojo `sequential_spec_hook` runs the method form's body (`seq_layer_words`) in the door's order and words and packs THE SPECIFICATION'S WORDS (its module note), which Sequential.add reads through the handle (autograd/sequential_describe.mojo `seq_add_spec`: in_channels against the input's channels, an Upsample of a scalar size taking its 3-D kind on a volume). Made by the Sequential member (sequence/sequential_member.mojo, NEW kinds 17-21). The standalone layers of family 64 (kinds 0-16: Conv2d .. Embedding) are not in this file yet (lane NN2a RESULT).",
+  "estimators": [
+    {
+      "name": "Conv3d",
+      "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
+      "kind": 17,
+      "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_layers.py",
+      "doc": "A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.",
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"],
+      "words": 26,
+      "fixed": {"0": 17},
+      "params": [
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
+        {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The window: an integer or (depth, height, width)."},
+        {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between windows."},
+        {"name": "padding", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "An integer, a triple, 'valid' or 'same'."},
+        {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps."},
+        {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups."},
+        {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros' (the other padding modes are refused)."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "ConvTranspose2d",
+      "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
+      "kind": 18,
+      "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_layers.py",
+      "doc": "A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d.",
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode"],
+      "words": 26,
+      "fixed": {"0": 18},
+      "params": [
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
+        {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The square window."},
+        {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between the input positions in the output."},
+        {"name": "padding", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Positions removed at both ends of each output axis."},
+        {"name": "output_padding", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Positions added at the end of each output axis, smaller than the stride."},
+        {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups; divides out_channels."},
+        {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
+        {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps."},
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "ConvTranspose3d",
+      "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
+      "kind": 19,
+      "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_layers.py",
+      "doc": "A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d.",
+      "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode"],
+      "words": 26,
+      "fixed": {"0": 19},
+      "params": [
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input, checked against the layer's input when added."},
+        {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the output."},
+        {"name": "kernel_size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The window: an integer or a triple."},
+        {"name": "stride", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The step between the input positions in the output."},
+        {"name": "padding", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Positions removed at both ends of each output axis."},
+        {"name": "output_padding", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Positions added at the end of each output axis, smaller than the stride (at most 127)."},
+        {"name": "groups", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channel groups; divides out_channels."},
+        {"name": "bias", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Add a learned bias per output channel."},
+        {"name": "dilation", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The spacing between kernel taps (at most 127)."},
+        {"name": "padding_mode", "type": "ignored", "default": "zeros", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'zeros'."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "Upsample",
+      "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
+      "kind": 20,
+      "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_layers.py",
+      "doc": "An upsampling layer for Sequential.add, as PyTorch's nn.Upsample.",
+      "signature": ["size", "scale_factor", "mode", "align_corners", "recompute_scale_factor"],
+      "words": 26,
+      "fixed": {"0": 20},
+      "params": [
+        {"name": "size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The output size of each spatial axis."},
+        {"name": "scale_factor", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The factor of every spatial axis; give either size or scale_factor."},
+        {"name": "mode", "type": "ignored", "default": "nearest", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'nearest', 'linear', 'bilinear' or 'trilinear'."},
+        {"name": "align_corners", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "With a linear mode: align the corner positions."},
+        {"name": "recompute_scale_factor", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "None or False: the scale of each axis is 1 / scale_factor."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "AFNO2D",
+      "conformance_verify": {"none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one."},
+      "kind": 21,
+      "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_layers.py",
+      "doc": "FourCastNet's adaptive Fourier neural operator block for Sequential.add.",
+      "signature": ["hidden_size", "num_blocks", "sparsity_threshold", "hard_thresholding_fraction", "hidden_size_factor"],
+      "words": 26,
+      "fixed": {"0": 21},
+      "params": [
+        {"name": "hidden_size", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_spec_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the input (its last axis)."},
+        {"name": "num_blocks", "type": "ignored", "default": 8, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Diagonal blocks of the MLP; divides hidden_size."},
+        {"name": "sparsity_threshold", "type": "ignored", "default": 0.01, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The soft shrinkage threshold."},
+        {"name": "hard_thresholding_fraction", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The fraction of frequency modes kept, in [0, 1]."},
+        {"name": "hidden_size_factor", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "The MLP's hidden width per block, as a multiple of the block size."}
+      ],
+      "methods": [],
+      "attributes": []
+    }
+  ]
+}

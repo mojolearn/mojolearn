@@ -27,7 +27,7 @@ Serial by nature.
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_COUNT
+from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_COUNT
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal,
     member_route_mode_refusal, member_route_vendor_refusal,
@@ -38,12 +38,13 @@ from sequence.model_host_dispatch import model_native_v1 as nn2a_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as nn2a_model_device_v1
 
 #: The families these rows route, for the resolver's words.
-comptime NN2A_ROUTE_FAMILIES = "NnSequential (63)"
+comptime NN2A_ROUTE_FAMILIES = "NnSequential (63), NnLayer (64)"
 
 
 def nn2a_route_serves(family: Int) -> Bool:
-    """Whether `nn2a_route` routes `family` (on either column): NN_SEQUENTIAL."""
-    return family == MEMBER_FAMILY_NN_SEQUENTIAL
+    """Whether `nn2a_route` routes `family` (on either column): NN_SEQUENTIAL and NN_LAYER (the layer specifications
+    kinds 17 .. 21, made by the same member)."""
+    return family == MEMBER_FAMILY_NN_SEQUENTIAL or family == MEMBER_FAMILY_NN_LAYER
 
 
 def nn2a_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:

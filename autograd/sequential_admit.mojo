@@ -1216,6 +1216,7 @@ def _transformer_block(o: List[SchemaValue]) raises -> List[Float64]:
 comptime SEQ_QUERY_LAYERS_END = 107  # the layer methods are queries 0 .. 106
 comptime SEQ_QUERY_LAYERS = 107
 comptime SEQ_QUERY_COMPILE = 108
+comptime SEQ_QUERY_ADD = 109
 
 
 def seq_query_bare_code(query: Int) -> Int:

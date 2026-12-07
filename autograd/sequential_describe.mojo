@@ -19,11 +19,12 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
-from autograd.model import SPEC2_SEG_OUTPUT
+from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
-    SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT, SEQ_RESIDUAL, SEQ_BRANCH,
-    SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D, SEQ_CONV3D,
+    SEQ_FORM_SPEC, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
+    SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
+    SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
 )
 
 
@@ -236,6 +237,8 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
         seq_lm_head(d, w)
     elif form == SEQ_FORM_ENCODER or form == SEQ_FORM_DECODER:
         seq_transformer_layer(d, w)
+    elif form == SEQ_FORM_SPEC:
+        seq_add_spec(d, w)
     else:
         raise Error("RuntimeError: mojolearn core: unknown Sequential layer form " + String(form))
 
@@ -322,3 +325,78 @@ def seq_sample_shape(d: SeqDesc, dims: List[Int], mut sample: List[Int]) raises 
     return True
 
 
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Sequential.add(layer specification) (the door's `_add_layer_object` :291 and `_sample_shape_here` :263)
+
+
+def seq_sample_shape_here(d: SeqDesc, mut shape: List[Int]) raises -> Bool:
+    """The per-sample shape the layers so far give, False when the model has no input_shape: the description with a
+    flatten and a linear(1) appended (so a partial model parses) through parse_model_v2, as the door's
+    `_sample_shape_here`. Once per added specification."""
+    shape.clear()
+    if not d.has_shape:
+        return False
+    var count = len(d.layers)
+    if count == 0:
+        for k in range(len(d.shape)):  # small-loop(the input_shape's dimensions)
+            shape.append(d.shape[k])
+        return True
+    var probe = d.copy()
+    _ = seq_simple(probe, SEQ_FLATTEN, 0, 0, 0.0)
+    var linear_args: List[Int] = [1, 1, 0, 0, 0, 0]
+    _ = seq_append(probe, SEQ_LINEAR, 1, 1, 0.0, linear_args)
+    var program = List[Int]()
+    var scalars = List[Float64]()
+    seq_program(probe, 0, d.shape, True, False, program, scalars)
+    var table = List[Float32](capacity=len(scalars))
+    for k in range(len(scalars)):  # driver-loop: over the layers' scalars (model structure)
+        table.append(Float32(scalars[k]))
+    var spec = parse_model_v2(program, table)
+    ref o = spec.out_shape[count - 1]
+    for k in range(o.ndim):  # small-loop(the sample rank, at most 7)
+        shape.append(o.d[k])
+    return True
+
+
+def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
+    """Append the layer a specification's words describe (SEQ_FORM_SPEC: [7, its 26 words]), in_channels checked
+    against the channels its input has, an Upsample of a scalar size taking its 3-D kind on a (channels, depth,
+    height, width) input; the door's words."""
+    if len(w) < 1 + SEQ_SPEC_WORDS:
+        raise Error("RuntimeError: mojolearn core: a Sequential.add specification is " + String(1 + SEQ_SPEC_WORDS)
+            + " words")
+    var kind = Int(w[1])
+    var name = seq_spec_class(kind)
+    var method = seq_spec_method(kind)
+    var has_in = w[2] != 0.0
+    var in_channels = Int(w[3])
+    var by_rank = w[4] != 0.0
+    var shape = List[Int]()
+    var known = False
+    if has_in or by_rank:
+        try:
+            known = seq_sample_shape_here(d, shape)
+        except error:
+            raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so far "
+                + "do not form a model on their own (" + String(error) + "); add the layer by its method (Sequential."
+                + method + "), which takes its input when the whole model is built")
+    if has_in:
+        if not known:
+            raise Error("ValueError: " + name + ": in_channels is checked against the layer's input when it is "
+                + "added: give the Sequential an input_shape, or add the layer by its method (Sequential." + method
+                + "), which takes the channels from its input")
+        if shape[0] != in_channels:
+            raise Error("ValueError: " + name + ": in_channels=" + String(in_channels) + " but its input has "
+                + String(shape[0]) + " channels")
+    var first = 1 + SEQ_SPEC_RECORD
+    if by_rank and known and len(shape) == 4:
+        first = 1 + SEQ_SPEC_RECORD3
+        if w[first] == 0.0:
+            # the 3-D kind of a mode the volume does not take: the door adds it by its own body, which refuses it
+            raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
+    var record = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
+    for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
+        record.append(w[first + k])
+    _ = seq_add_record(d, record)
