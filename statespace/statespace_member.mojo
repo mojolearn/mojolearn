@@ -456,7 +456,8 @@ def _shown_shape(rows_in: Int, cols_in: Int, want: List[Int], vector: Bool) -> L
 
 
 def ss_model_array(mut job: SsMemberJob, given: Bool, rows_in: Int, cols_in: Int, values: List[Float32],
-                   who: String, name: String, rows: Int, cols: Int, d: _Dims, identity: Bool) raises -> Tuple[Int, Int]:
+                   who: String, name: String, rows: Int, cols: Int, d: _Dims, identity: Bool,
+                   lent: Bool = False) raises -> Tuple[Int, Int]:
     """A model array of logical shape (rows, cols) (cols 0: a vector of `rows`), the door's `_model`: None takes
     pykalman's default (identity or zeros) made here; a given array is SHARED by every filter (its shape; a 1 x 1
     array stands for a scalar of a one-word array) or, when X holds several filters, PER FILTER: the door's
@@ -502,6 +503,10 @@ def ss_model_array(mut job: SsMemberJob, given: Bool, rows_in: Int, cols_in: Int
     var count = words * (d.nf if per != 0 else 1)
     if not host_all_finite_f32(_F32P(unsafe_from_address=Int(values.unsafe_ptr())), count):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+    if lent:
+        # care-series (2026-12-06): the state's own model array (`slot.mats[j]`, made once at construction and not
+        # replaced during a call: one state, one thread) is read IN PLACE by the run; it was copied at every call
+        return (Int(values.unsafe_ptr()), per)
     return (job.keep(values.copy()), per)
 
 
@@ -607,7 +612,7 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
     var pers = List[Int]()
     for j in range(8):  # small-loop(the eight model arrays)
         var s = ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
-                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j])
+                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j], True)
         addrs.append(s[0])
         pers.append(s[1])
     job.req.f = addrs[0]
@@ -714,7 +719,7 @@ def ss_nonlinear_job(slot: _SlotPtr, x: MemberMatrix, query: Int) raises -> SsMe
     var pers = List[Int]()
     for j in range(4):  # small-loop(the four model arrays)
         var s = ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
-                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j])
+                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j], True)
         addrs.append(s[0])
         pers.append(s[1])
     job.req.q = addrs[0]
