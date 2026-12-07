@@ -12,287 +12,288 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 
 ## Counts
 
-913 public names; 60 served with nothing lacking; 175 served with something lacking.
+938 public names; 398 served with nothing lacking; 290 served with something lacking.
 
 | kind | names | served, nothing lacking |
 |---|---|---|
 | MS | 143 | 0 |
 | MP | 15 | 0 |
 | META | 28 | 0 |
-| FN | 394 | 8 |
-| NM | 147 | 0 |
-| CU | 69 | 4 |
+| FN | 394 | 285 |
+| NM | 147 | 7 |
+| CU | 69 | 39 |
 | CONST | 49 | 48 |
 | AO | 9 | 0 |
-| ? | 59 | 0 |
+| MOD | 52 | 19 |
+| ? | 32 | 0 |
 
 ## Rows
 
 | name | kind | family / group | served by mojolearn_capi | what the old public surface has that the generated adapter lacks |
 |---|---|---|---|---|
-| ElasticNet | MS | CD | yes | methods: check, load, numeric_mode_used, save, vendor_used; attributes: fortran_copied_ (C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)) |
-| Lasso | MS | CD | yes | methods: check, load, numeric_mode_used, save, vendor_used; attributes: fortran_copied_ (C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)) |
-| Cholesky | MS | CHOLESKY | yes | methods: check, load, numeric_mode_used, profile_jitter, save, vendor_used; method arguments: fit(A); solve(B) |
-| CNNClassifier | MS | CNN | yes | methods: check, numeric_mode_used, vendor_used, weights |
-| DARTRegressor | MS | DART | yes | methods: check, numeric_mode_used, vendor_used |
-| DARTClassifier | MS | DART | yes | methods: check, numeric_mode_used, vendor_used |
-| PCA | MS | DECOMPOSITION | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used |
-| TruncatedSVD | MS | DECOMPOSITION | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used |
-| KernelDensity | MS | DENSITY | yes | methods: check, load, numeric_mode_used, sample (takes no X (a y-only call): not offered in this pass (spec 3.2)), save, vendor_used |
-| DBSCAN | MS | DENSITY | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| LinearDiscriminantAnalysis | MS | DISCRIMINANT | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used |
-| QuadraticDiscriminantAnalysis | MS | DISCRIMINANT | yes | methods: check, fit_transform, numeric_mode_used, vendor_used |
-| ExtraTreesClassifier | MS | EXTRA_TREES | yes | methods: check, load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used; method arguments: score(sample_weight) |
-| ExtraTreesRegressor | MS | EXTRA_TREES | yes | methods: check, load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| ARIMA | MS | FORECAST | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, load, numeric_mode_used, predict, save, vendor_used; attributes: aic_, ar_, batch_size_, beta_, bic_, complexity_, input_copied_, k_, llf_, ma_, mu_, n_exog_, n_iter_, n_obs_, params_, retcode_, sar_, sigma2_, sma_, x0_, x_ |
-| AutoTheta | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, model_ |
-| Theta | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, model_ |
-| OptimizedTheta | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, model_ |
-| DynamicTheta | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, model_ |
-| DynamicOptimizedTheta | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, model_ |
-| ETS | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, seasonal_states_ |
-| DampedETS | MS | FORECAST_SEQ | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, forecast, numeric_mode_used, predict, vendor_used; attributes: info_, seasonal_states_ |
-| RandomForestClassifier | MS | FOREST | yes | methods: check, load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used; method arguments: score(sample_weight) |
-| RandomForestRegressor | MS | FOREST | yes | methods: check, load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| GradientBoosting | MP | GBDT | yes | methods: check, get_leaf_values (gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), get_tree_leaf_counts (gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used; method arguments: fit(eval_set, group_id, subgroup_id, pairs, pairs_weight, eval_at); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)) |
-| GradientBoostingClassifier | MP | GBDT | yes | methods: check, load, numeric_mode_used, save, vendor_used; method arguments: fit(eval_set); score(sample_weight); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)), numeric_mode_ |
-| GradientBoostingRegressor | MP | GBDT | yes | methods: check, load, numeric_mode_used, save, vendor_used; method arguments: fit(eval_set); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)), numeric_mode_ |
-| OrderedRMSE | MP | GBDT | no: Python: its fit method is not offered | methods: check, fit (Python: its keyword permutation is required: a method keyword has a default in Python), get_leaf_values (gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), get_tree_leaf_counts (gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, predict, predict_classes, predict_proba, save, vendor_used; attributes: best_iteration_, bias_, boosting_type_, feature_importances_, fit_loop_, learning_rate_, loss_curve_, model_, n_features_in_, stopped_early_, test_loss_curve_ |
-| ExperimentalTwoLevelFeatureFreq | MP | GBDT | yes | methods: check, get_leaf_values (gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), get_tree_leaf_counts (gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used; attributes: boosting_type_, fit_loop_, learning_rate_, loss_curve_, model_, test_loss_curve_ |
-| GaussianProcessRegressor | MS | GP | yes | methods: check, load, log_marginal_likelihood (gives log_likelihood, gradient: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, save, vendor_used; method arguments: predict(return_std, return_cov); attributes: kernel_ (C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7) |
-| GaussianProcessClassifier | MS | GP | yes | methods: check, latent_mean_and_variance (gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, log_marginal_likelihood (gives log_likelihood: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, save, vendor_used; attributes: estimators_ (C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)), kernel_ (C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)) |
-| HDBSCAN | MP | HDBSCAN | no: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work) | methods: check, fit, fit_predict, load, numeric_mode_used, save, vendor_used; attributes: core_distances_, labels_, n_boruvka_rounds_, n_clusters_, n_condensed_clusters_, n_features_in_, n_outliers_, probabilities_ |
-| AgglomerativeClustering | MS | HIERARCHY | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| IsolationForest | MS | ISOLATION_FOREST | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| Nystroem | MS | KERNEL_APPROX | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used |
-| RBFSampler | MS | KERNEL_APPROX | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used |
-| KernelRidge | MS | KERNEL_RIDGE | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| SVC | MS | KERNEL_SVM | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| SVR | MS | KERNEL_SVM | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| KMeans | MS | KMEANS | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, save, vendor_used; method arguments: score(sample_weight) |
-| LinearRegression | MS | LINEAR | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| Ridge | MS | LINEAR | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| LinearSVC | MS | LINEAR_SVM | yes | methods: check, numeric_mode_used, vendor_used |
-| LinearSVR | MS | LINEAR_SVM | yes | methods: check, numeric_mode_used, vendor_used |
-| LogisticRegression | MS | LOGISTIC | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| QNRegressor | MS | LOGISTIC | yes | methods: check, numeric_mode_used, vendor_used |
-| UMAP | MS | MANIFOLD | yes | methods: check, get_feature_names_out, load, numeric_mode_used, save, vendor_used; method arguments: fit_transform(graph); attributes: _n_neighbors (Python: the attribute _n_neighbors starts with '_' (private in Python)) |
-| GaussianMixture | MS | MIXTURE | yes | methods: check, load, numeric_mode_used, sample (gives x, y: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| MLPRegressor | MS | MLP | yes | methods: check, numeric_mode_used, vendor_used |
-| MLPClassifier | MS | MLP | yes | methods: check, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| GaussianNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| MultinomialNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| BernoulliNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| ComplementNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| CategoricalNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform, numeric_mode_used, partial_fit (takes classes: the runtime has no form for it in this pass), vendor_used |
-| NearestNeighbors | MS | NEIGHBORS | yes | methods: check, kneighbors (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), radius_neighbors_graph (gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| KNeighborsClassifier | MS | NEIGHBORS | yes | methods: check, kneighbors (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), radius_neighbors_graph (gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used; attributes: outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
-| KNeighborsRegressor | MS | NEIGHBORS | yes | methods: check, kneighbors (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), load, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), radius_neighbors_graph (gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used; attributes: outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
-| RadiusNeighbors | MP | NEIGHBORS | yes | methods: check, load, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| RadiusNeighborsClassifier | MP | NEIGHBORS | yes | methods: check, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), radius_neighbors_graph (gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; attributes: effective_metric_params_ (C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry), outlier_label_ (C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)), outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
-| RadiusNeighborsRegressor | MP | NEIGHBORS | yes | methods: check, numeric_mode_used, radius_neighbors (gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), radius_neighbors_graph (gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; attributes: effective_metric_params_ (C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry), outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
-| IVFIndex | MP | NEIGHBORS | yes | methods: check, load, numeric_mode_used, save, search (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| PLSRegression | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)), get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), inverse_transform (gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, transform (gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; method arguments: fit(Y) |
-| PLSCanonical | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)), get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), inverse_transform (gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, transform (gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; method arguments: fit(Y) |
-| CCA | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)), get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), inverse_transform (gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, transform (gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; method arguments: fit(Y) |
-| RobustScaler | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| MaxAbsScaler | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| Binarizer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| Normalizer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| PolynomialFeatures | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_, powers_ |
-| QuantileTransformer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| PowerTransformer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| SimpleImputer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| KBinsDiscretizer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: bin_edges_, n_bins_, numeric_mode_ |
-| SplineTransformer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: bsplines_, numeric_mode_ |
-| OrdinalEncoder | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: categories_, numeric_mode_ |
-| OneHotEncoder | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: categories_, drop_idx_, numeric_mode_ |
-| TargetEncoder | MP | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| Log1pTransformer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| ArcsinhTransformer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| TotalCountNormalizer | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| ClippedStandardScaler | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| RegressOut | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, transform (Python: takes y outside fit and score: mojolearn_member_call reads y for SCORE only), vendor_used; attributes: numeric_mode_ |
-| HighlyVariableGenes | MS | PREP | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| LabelEncoder | MP | PREP | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, fit_transform, inverse_transform, numeric_mode_used, transform, vendor_used; attributes: classes_, numeric_mode_ |
-| LabelBinarizer | MP | PREP | no: fit takes no X (a y-only call): not offered in this pass (spec 3.2) | methods: check, fit, fit_transform, inverse_transform, numeric_mode_used, transform, vendor_used; attributes: classes_, numeric_mode_, y_type_ |
-| StandardScaler | MS | SCALER | yes | methods: check, get_feature_names_out, load, numeric_mode_used, save, vendor_used |
-| MinMaxScaler | MS | SCALER | yes | methods: check, get_feature_names_out, load, numeric_mode_used, save, vendor_used |
-| VarianceThreshold | MS | SELECT | yes | methods: check, get_feature_names_out, get_support, numeric_mode_used, vendor_used |
-| SelectKBest | MS | SELECT | yes | methods: check, get_feature_names_out, get_support, numeric_mode_used, vendor_used |
-| LSTMRegressor | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, score, state_dict, step, vendor_used; attributes: best_epoch_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| LSTMClassifier | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, predict_proba, score, state_dict, step, vendor_used; attributes: best_epoch_, classes_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| GRURegressor | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, score, state_dict, step, vendor_used; attributes: best_epoch_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| GRUClassifier | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, predict_proba, score, state_dict, step, vendor_used; attributes: best_epoch_, classes_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| RNNRegressor | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, score, state_dict, step, vendor_used; attributes: best_epoch_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| RNNClassifier | MS | SEQUENCE | no: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass | methods: check, fit, hidden_sequence, load_state_dict, numeric_mode_used, partial_fit, predict, predict_proba, score, state_dict, step, vendor_used; attributes: best_epoch_, classes_, fit_loop_, loss_curve_, n_features_in_, n_iter_, n_outputs_, n_timesteps_, params_, validation_loss_ |
-| SGDClassifier | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| SGDRegressor | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| Perceptron | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| PassiveAggressiveClassifier | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| PassiveAggressiveRegressor | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| SGDOneClassSVM | MS | SGD | yes | methods: check, numeric_mode_used, vendor_used |
-| SpectralClustering | MS | SPECTRAL | yes | methods: check, load, numeric_mode_used, save, vendor_used |
-| SpectralEmbedding | MS | SPECTRAL | yes | methods: check, numeric_mode_used, vendor_used |
-| DecisionTreeClassifier | MS | TREE | yes | methods: check, get_depth (takes no X (a y-only call): not offered in this pass (spec 3.2)), get_n_leaves (takes no X (a y-only call): not offered in this pass (spec 3.2)), load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used; method arguments: score(sample_weight) |
-| DecisionTreeRegressor | MS | TREE | yes | methods: check, get_depth (takes no X (a y-only call): not offered in this pass (spec 3.2)), get_n_leaves (takes no X (a y-only call): not offered in this pass (spec 3.2)), load, numeric_mode_used, predict_with_leaves (gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), save, vendor_used |
-| TSNE | MS | TSNE | yes | methods: check, numeric_mode_used, vendor_used |
-| MiniBatchKMeans | MS | XCLUSTER | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| BisectingKMeans | MS | XCLUSTER | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| MeanShift | MS | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| OPTICS | MS | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| AffinityPropagation | MS | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| BayesianGaussianMixture | MS | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| IncrementalPCA | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| NMF | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| GaussianRandomProjection | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| SparseRandomProjection | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| FastICA | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| FactorAnalysis | MS | XDECOMP | yes | methods: check, get_covariance (takes no X (a y-only call): not offered in this pass (spec 3.2)), get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), get_precision (takes no X (a y-only call): not offered in this pass (spec 3.2)), numeric_mode_used, vendor_used |
-| DictionaryLearning | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| MiniBatchDictionaryLearning | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| SparseCoder | MS | XDECOMP | yes | methods: check, get_feature_names_out (C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)), numeric_mode_used, vendor_used |
-| SparsePCA | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| MiniBatchSparsePCA | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| MinCovDet | MS | XDECOMP | yes | methods: check, fit_transform, get_precision (takes no X (a y-only call): not offered in this pass (spec 3.2)), numeric_mode_used, vendor_used |
-| EllipticEnvelope | MS | XDECOMP | yes | methods: check, fit_transform, get_precision (takes no X (a y-only call): not offered in this pass (spec 3.2)), numeric_mode_used, score (Python: its y is class codes the core does not take as labels here: encoding labels is the core's), vendor_used |
-| LatentDirichletAllocation | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| Isomap | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, reconstruction_error (takes no X (a y-only call): not offered in this pass (spec 3.2)), vendor_used |
-| LocallyLinearEmbedding | MS | XDECOMP | yes | methods: check, get_feature_names_out (gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), numeric_mode_used, vendor_used |
-| MDS | MS | XDECOMP | yes | methods: check, numeric_mode_used, vendor_used |
-| ClassicalMDS | MS | XDECOMP | yes | methods: check, numeric_mode_used, vendor_used |
-| AlternatingLeastSquares | MS | XDECOMP | yes | methods: check, fit_transform, numeric_mode_used, recommend (gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), similar_items (gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used; method arguments: fit(user_items) |
-| PoissonRegressor | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| GammaRegressor | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| TweedieRegressor | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| HuberRegressor | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| BayesianRidge | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used; method arguments: predict(return_std); attributes: X_scale_, sigma_ |
-| ARDRegression | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used; attributes: X_scale_ |
-| Lars | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| LassoLars | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| QuantileRegressor | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| RidgeClassifier | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| RidgeCV | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| LassoCV | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| ElasticNetCV | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| LogisticRegressionCV | MS | XLINEAR | yes | methods: check, numeric_mode_used, vendor_used |
-| IsotonicRegression | MS | XLINEAR | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used; method arguments: predict(T); transform(T) |
-| NearestCentroid | MS | XNEIGHBORS | yes | methods: check, numeric_mode_used, predict_log_proba, vendor_used |
-| LocalOutlierFactor | MS | XNEIGHBORS | yes | methods: check, numeric_mode_used, vendor_used |
-| OneClassSVM | MS | XNEIGHBORS | yes | methods: check, numeric_mode_used, vendor_used |
-| KernelPCA | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, inverse_transform, numeric_mode_used, vendor_used |
-| PolynomialCountSketch | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used |
-| AdditiveChi2Sampler | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used |
-| SkewedChi2Sampler | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used |
-| LabelPropagation | MP | XNEIGHBORS | yes | methods: check, numeric_mode_used, vendor_used |
-| LabelSpreading | MP | XNEIGHBORS | yes | methods: check, numeric_mode_used, vendor_used |
-| KNNImputer | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, numeric_mode_used, vendor_used |
-| SVGP | MS | XNEIGHBORS | yes | methods: check, numeric_mode_used, predict_f (gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), predict_y (gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| VotingClassifier | META | META-E | not in C yet: spec lane E1a META-VOTE | the whole class: 6 parameters, methods check, fit, fit_transform, get_feature_names_out, get_params, numeric_mode_used, predict, predict_proba, score, set_params, transform, vendor_used, attributes classes_, digest_, estimators_, n_classes_, n_features_in_, named_estimators_, training_digest_ |
-| VotingRegressor | META | META-E | not in C yet: spec 1.6 group META-E, no lane names it | the whole class: 4 parameters, methods check, fit, fit_transform, get_feature_names_out, get_params, numeric_mode_used, predict, score, set_params, transform, vendor_used, attributes digest_, estimators_, n_features_in_, named_estimators_, training_digest_ |
-| StackingClassifier | META | META-E | not in C yet: spec lane E1a META-VOTE | the whole class: 7 parameters, methods fit, fit_transform, get_feature_names_out, get_params, numeric_mode_used, predict, predict_proba, score, set_params, transform, vendor_used, attributes classes_, estimators_, final_estimator_, n_features_in_, named_estimators_, stack_method_ |
-| StackingRegressor | META | META-E | not in C yet: spec 1.6 group META-E, no lane names it | the whole class: 6 parameters, methods fit, fit_transform, get_feature_names_out, get_params, numeric_mode_used, predict, score, set_params, transform, vendor_used, attributes estimators_, final_estimator_, n_features_in_, named_estimators_, stack_method_ |
-| OneVsRestClassifier | META | META-E | not in C yet: spec lane E1a META-VOTE | the whole class: 3 parameters, methods check, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, vendor_used, attributes classes_, digest_, estimators_, n_features_in_, training_digest_ |
-| CalibratedClassifierCV | META | META-E | not in C yet: spec lane E1a META-VOTE | the whole class: 5 parameters, methods check, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, vendor_used, attributes calibrated_classifiers_, classes_, digest_, n_features_in_, training_digest_ |
-| BaggingClassifier | META | META-E | not in C yet: spec lane E1b META-BOOST | the whole class: 12 parameters, methods check, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, vendor_used, attributes classes_, digest_, estimators_, estimators_features_, fit_loop_, n_classes_, n_features_in_, oob_decision_function_, oob_score_, training_digest_ |
-| BaggingRegressor | META | META-E | not in C yet: spec 1.6 group META-E, no lane names it | the whole class: 12 parameters, methods check, fit, get_params, numeric_mode_used, predict, score, set_params, vendor_used, attributes digest_, estimators_, estimators_features_, fit_loop_, n_features_in_, oob_prediction_, oob_score_, training_digest_ |
-| AdaBoostClassifier | META | META-E | not in C yet: spec lane E1b META-BOOST | the whole class: 6 parameters, methods check, decision_function, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, vendor_used, attributes classes_, digest_, estimator_errors_, estimator_weights_, estimators_, fit_loop_, n_classes_, n_features_in_, training_digest_ |
-| AdaBoostRegressor | META | META-E | not in C yet: spec 1.6 group META-E, no lane names it | the whole class: 6 parameters, methods check, fit, get_params, numeric_mode_used, predict, score, set_params, vendor_used, attributes digest_, estimator_errors_, estimator_weights_, estimators_, fit_loop_, n_features_in_, training_digest_ |
-| model_selection.GridSearchCV | META | META-E | not in C yet: spec lane E1c META-SEARCH | the whole class: 11 parameters, methods check, decision_function, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, transform, vendor_used, attributes best_estimator_, best_index_, best_params_, best_score_, classes_, cv_results_, digest_, multimetric_, n_splits_, scorer_, training_digest_ |
-| model_selection.RandomizedSearchCV | META | META-E | not in C yet: spec lane E1c META-SEARCH | the whole class: 13 parameters, methods check, decision_function, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, transform, vendor_used, attributes best_estimator_, best_index_, best_params_, best_score_, classes_, cv_results_, digest_, multimetric_, n_splits_, scorer_, training_digest_ |
-| MultiOutputClassifier | META | META-E | not in C yet: spec lane E1a META-VOTE | the whole class: 2 parameters, methods check, fit, get_params, numeric_mode_used, predict, predict_proba, score, set_params, vendor_used, attributes classes_, digest_, estimators_, n_features_in_, training_digest_ |
-| MultiOutputRegressor | META | META-E | not in C yet: spec 1.6 group META-E, no lane names it | the whole class: 2 parameters, methods check, fit, get_params, numeric_mode_used, predict, score, set_params, vendor_used, attributes digest_, estimators_, n_features_in_, training_digest_ |
-| RFE | META | META-E | not in C yet: spec lane E1d META-SELECT | the whole class: 6 parameters, methods check, decision_function, fit, fit_transform, get_feature_names_out, get_params, get_support, numeric_mode_used, predict, predict_proba, score, set_params, transform, vendor_used, attributes digest_, estimator_, n_features_, numeric_mode_, ranking_, support_, training_digest_ |
-| IterativeImputer | META | META-E | not in C yet: spec lane E1d META-SELECT | the whole class: 17 parameters, methods check, fit, fit_transform, get_feature_names_out, get_params, numeric_mode_used, set_params, transform, vendor_used, attributes digest_, imputation_sequence_, initial_imputer_, n_features_with_missing_, n_iter_, numeric_mode_, training_digest_ |
-| metrics.accuracy_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.confusion_matrix | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.precision_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.recall_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.f1_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.log_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.roc_auc_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.precision_recall_curve | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.adjusted_rand_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.completeness_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.entropy | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.fowlkes_mallows_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.homogeneity_completeness_v_measure | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.homogeneity_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.kl_divergence | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mutual_info_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_squared_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_absolute_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.root_mean_squared_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.r2_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.rand_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.silhouette_samples | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.silhouette_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.trustworthiness | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.v_measure_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.balanced_accuracy_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.class_likelihood_ratios | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.classification_report | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.cohen_kappa_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.fbeta_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.hamming_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.jaccard_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.matthews_corrcoef | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.multilabel_confusion_matrix | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.precision_recall_fscore_support | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.zero_one_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.d2_absolute_error_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.d2_pinball_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.d2_tweedie_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.explained_variance_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.max_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_absolute_percentage_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_gamma_deviance | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_pinball_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_poisson_deviance | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_squared_log_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.mean_tweedie_deviance | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.median_absolute_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.root_mean_squared_log_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.auc | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.average_precision_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.det_curve | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.roc_curve | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.top_k_accuracy_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.brier_score_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.coverage_error | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.d2_brier_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.d2_log_loss_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.dcg_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.hinge_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.label_ranking_average_precision_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.label_ranking_loss | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.ndcg_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.adjusted_mutual_info_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.calinski_harabasz_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.contingency_matrix | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.davies_bouldin_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.normalized_mutual_info_score | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| metrics.pair_confusion_matrix | FN | MET | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
+| ElasticNet | MS | CD | yes | methods: check |
+| Lasso | MS | CD | yes | methods: check |
+| Cholesky | MS | CHOLESKY | yes | methods: check, profile_jitter; method arguments: fit(A); solve(B) |
+| CNNClassifier | MS | CNN | yes | methods: check, weights |
+| DARTRegressor | MS | DART | yes | methods: check |
+| DARTClassifier | MS | DART | yes | methods: check |
+| PCA | MS | DECOMPOSITION | yes | methods: check |
+| TruncatedSVD | MS | DECOMPOSITION | yes | methods: check |
+| KernelDensity | MS | DENSITY | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: sample(n_samples, random_state) |
+| DBSCAN | MS | DENSITY | yes | methods: check |
+| LinearDiscriminantAnalysis | MS | DISCRIMINANT | yes | methods: check, get_feature_names_out |
+| QuadraticDiscriminantAnalysis | MS | DISCRIMINANT | yes | methods: check, fit_transform |
+| ExtraTreesClassifier | MS | EXTRA_TREES | yes | methods: check; method arguments: score(sample_weight) |
+| ExtraTreesRegressor | MS | EXTRA_TREES | yes | methods: check |
+| ARIMA | MS | FORECAST | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments keyword-only or moved here, positional in the old method: forecast(steps, exog); predict(start, end, exog); attributes: input_copied_ (C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)) |
+| AutoTheta | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| Theta | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| OptimizedTheta | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| DynamicTheta | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| DynamicOptimizedTheta | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| ETS | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| DampedETS | MS | FORECAST_SEQ | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted); attributes: seasonal_states_ |
+| RandomForestClassifier | MS | FOREST | yes | methods: check; method arguments: score(sample_weight) |
+| RandomForestRegressor | MS | FOREST | yes | methods: check |
+| GradientBoosting | MP | GBDT | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: fit(eval_set, group_id, subgroup_id, pairs, pairs_weight, eval_at); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)) |
+| GradientBoostingClassifier | MP | GBDT | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: fit(eval_set); score(sample_weight); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)), numeric_mode_ |
+| GradientBoostingRegressor | MP | GBDT | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: fit(eval_set); attributes: fit_loop_ (C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)), model_ (C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)), numeric_mode_ |
+| OrderedRMSE | MP | GBDT | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); attributes: best_iteration_, boosting_type_, fit_loop_, learning_rate_, loss_curve_, model_, test_loss_curve_ |
+| ExperimentalTwoLevelFeatureFreq | MP | GBDT | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); attributes: boosting_type_, fit_loop_, learning_rate_, loss_curve_, model_, test_loss_curve_ |
+| GaussianProcessRegressor | MS | GP | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: predict(return_std, return_cov); method arguments keyword-only or moved here, positional in the old method: sample_y(n_samples, random_state); attributes: kernel_ (C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7) |
+| GaussianProcessClassifier | MS | GP | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); attributes: estimators_ (C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)), kernel_ (C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)) |
+| HDBSCAN | MP | HDBSCAN | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it) |
+| AgglomerativeClustering | MS | HIERARCHY | yes | methods: check |
+| IsolationForest | MS | ISOLATION_FOREST | yes | methods: check |
+| Nystroem | MS | KERNEL_APPROX | yes | methods: check |
+| RBFSampler | MS | KERNEL_APPROX | yes | methods: check |
+| KernelRidge | MS | KERNEL_RIDGE | yes | methods: check |
+| SVC | MS | KERNEL_SVM | yes | methods: check |
+| SVR | MS | KERNEL_SVM | yes | methods: check |
+| KMeans | MS | KMEANS | yes | methods: check; method arguments: score(sample_weight) |
+| LinearRegression | MS | LINEAR | yes | methods: check |
+| Ridge | MS | LINEAR | yes | methods: check |
+| LinearSVC | MS | LINEAR_SVM | yes | methods: check |
+| LinearSVR | MS | LINEAR_SVM | yes | methods: check |
+| LogisticRegression | MS | LOGISTIC | yes | methods: check |
+| QNRegressor | MS | LOGISTIC | yes | methods: check |
+| UMAP | MS | MANIFOLD | yes | methods: check, get_feature_names_out; method arguments: fit_transform(graph); attributes: _n_neighbors (Python: the attribute _n_neighbors starts with '_' (private in Python)) |
+| GaussianMixture | MS | MIXTURE | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: sample(n_samples) |
+| MLPRegressor | MS | MLP | yes | methods: check |
+| MLPClassifier | MS | MLP | yes | methods: check |
+| GaussianNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform |
+| MultinomialNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform |
+| BernoulliNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform |
+| ComplementNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform |
+| CategoricalNB | MS | NAIVE_BAYES | yes | methods: check, fit_transform |
+| NearestNeighbors | MS | NEIGHBORS | yes | methods: check |
+| KNeighborsClassifier | MS | NEIGHBORS | yes | methods: check; attributes: outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
+| KNeighborsRegressor | MS | NEIGHBORS | yes | methods: check; attributes: outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
+| RadiusNeighbors | MP | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it) |
+| RadiusNeighborsClassifier | MP | NEIGHBORS | yes | methods: check; attributes: effective_metric_params_ (C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry), outlier_label_ (C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)), outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
+| RadiusNeighborsRegressor | MP | NEIGHBORS | yes | methods: check; attributes: effective_metric_params_ (C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry), outputs_2d_ (C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed) |
+| IVFIndex | MP | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: search(queries); method arguments keyword-only or moved here, positional in the old method: search(filter) |
+| PLSRegression | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)); method arguments: fit(Y); transform(Y); inverse_transform(Y); method arguments keyword-only or moved here, positional in the old method: predict(copy); transform(copy) |
+| PLSCanonical | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)); method arguments: fit(Y); transform(Y); inverse_transform(Y); method arguments keyword-only or moved here, positional in the old method: predict(copy); transform(copy) |
+| CCA | MS | PLS | yes | methods: check, fit_transform (C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)); method arguments: fit(Y); transform(Y); inverse_transform(Y); method arguments keyword-only or moved here, positional in the old method: predict(copy); transform(copy) |
+| RobustScaler | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| MaxAbsScaler | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| Binarizer | MS | PREP | yes | methods: check, get_feature_names_out; method arguments keyword-only or moved here, positional in the old method: transform(copy); attributes: numeric_mode_ |
+| Normalizer | MS | PREP | yes | methods: check, get_feature_names_out; method arguments keyword-only or moved here, positional in the old method: transform(copy); attributes: numeric_mode_ |
+| PolynomialFeatures | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_, powers_ |
+| QuantileTransformer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| PowerTransformer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| SimpleImputer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| KBinsDiscretizer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: bin_edges_, n_bins_, numeric_mode_ |
+| SplineTransformer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: bsplines_, numeric_mode_ |
+| OrdinalEncoder | MS | PREP | yes | methods: check, get_feature_names_out; attributes: categories_, numeric_mode_ |
+| OneHotEncoder | MS | PREP | yes | methods: check, get_feature_names_out; attributes: categories_, drop_idx_, numeric_mode_ |
+| TargetEncoder | MP | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| Log1pTransformer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| ArcsinhTransformer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| TotalCountNormalizer | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| ClippedStandardScaler | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| RegressOut | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| HighlyVariableGenes | MS | PREP | yes | methods: check, get_feature_names_out; attributes: numeric_mode_ |
+| LabelEncoder | MP | PREP | yes | methods: check; attributes: numeric_mode_ |
+| LabelBinarizer | MP | PREP | yes | methods: check; method arguments: inverse_transform(Y); method arguments keyword-only or moved here, positional in the old method: inverse_transform(threshold); attributes: numeric_mode_ |
+| StandardScaler | MS | SCALER | yes | methods: check, get_feature_names_out |
+| MinMaxScaler | MS | SCALER | yes | methods: check, get_feature_names_out |
+| VarianceThreshold | MS | SELECT | yes | methods: check, get_feature_names_out, get_support |
+| SelectKBest | MS | SELECT | yes | methods: check, get_feature_names_out, get_support |
+| LSTMRegressor | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); score(lengths) |
+| LSTMClassifier | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); predict_proba(lengths, h_0, c_0); score(lengths) |
+| GRURegressor | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); score(lengths) |
+| GRUClassifier | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); predict_proba(lengths, h_0, c_0); score(lengths) |
+| RNNRegressor | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); score(lengths) |
+| RNNClassifier | MS | SEQUENCE | yes | methods: check, hidden_sequence (C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)), load_state_dict (C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)), state_dict (C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)), step (C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)); method arguments keyword-only or moved here, positional in the old method: fit(lengths, sample_weight, h_0, c_0, validation_data, restore_best); partial_fit(lengths, sample_weight, h_0, c_0); predict(lengths, h_0, c_0); predict_proba(lengths, h_0, c_0); score(lengths) |
+| SGDClassifier | MS | SGD | yes | methods: check |
+| SGDRegressor | MS | SGD | yes | methods: check |
+| Perceptron | MS | SGD | yes | methods: check |
+| PassiveAggressiveClassifier | MS | SGD | yes | methods: check |
+| PassiveAggressiveRegressor | MS | SGD | yes | methods: check |
+| SGDOneClassSVM | MS | SGD | yes | methods: check |
+| SpectralClustering | MS | SPECTRAL | yes | methods: check |
+| SpectralEmbedding | MS | SPECTRAL | yes | methods: check |
+| DecisionTreeClassifier | MS | TREE | yes | methods: check, get_depth (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only), get_n_leaves (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only); method arguments: score(sample_weight) |
+| DecisionTreeRegressor | MS | TREE | yes | methods: check, get_depth (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only), get_n_leaves (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only) |
+| TSNE | MS | TSNE | yes | methods: check |
+| MiniBatchKMeans | MS | XCLUSTER | yes | methods: check |
+| BisectingKMeans | MS | XCLUSTER | yes | methods: check |
+| MeanShift | MS | XCLUSTER | yes | methods: check |
+| OPTICS | MS | XCLUSTER | yes | methods: check |
+| AffinityPropagation | MS | XCLUSTER | yes | methods: check |
+| BayesianGaussianMixture | MS | XCLUSTER | yes | methods: check |
+| IncrementalPCA | MS | XDECOMP | yes | methods: check |
+| NMF | MS | XDECOMP | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: fit_transform(W, H) |
+| GaussianRandomProjection | MS | XDECOMP | yes | methods: check |
+| SparseRandomProjection | MS | XDECOMP | yes | methods: check |
+| FastICA | MS | XDECOMP | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: transform(copy); inverse_transform(copy) |
+| FactorAnalysis | MS | XDECOMP | yes | methods: check |
+| DictionaryLearning | MS | XDECOMP | yes | methods: check |
+| MiniBatchDictionaryLearning | MS | XDECOMP | yes | methods: check |
+| SparseCoder | MS | XDECOMP | yes | methods: check, get_feature_names_out (C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)) |
+| SparsePCA | MS | XDECOMP | yes | methods: check |
+| MiniBatchSparsePCA | MS | XDECOMP | yes | methods: check |
+| MinCovDet | MS | XDECOMP | yes | methods: check, fit_transform |
+| EllipticEnvelope | MS | XDECOMP | yes | methods: check, fit_transform, score (Python: its y is class codes the core does not take as labels here: encoding labels is the core's) |
+| LatentDirichletAllocation | MS | XDECOMP | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: perplexity(sub_sampling) |
+| Isomap | MS | XDECOMP | yes | methods: check |
+| LocallyLinearEmbedding | MS | XDECOMP | yes | methods: check |
+| MDS | MS | XDECOMP | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: fit(init); fit_transform(init) |
+| ClassicalMDS | MS | XDECOMP | yes | methods: check |
+| AlternatingLeastSquares | MS | XDECOMP | yes | methods: check, fit_transform; method arguments: fit(user_items); method arguments keyword-only or moved here, positional in the old method: fit(show_progress); recommend(userid, user_items, N, filter_already_liked_items); similar_items(itemid, N) |
+| PoissonRegressor | MS | XLINEAR | yes | methods: check |
+| GammaRegressor | MS | XLINEAR | yes | methods: check |
+| TweedieRegressor | MS | XLINEAR | yes | methods: check |
+| HuberRegressor | MS | XLINEAR | yes | methods: check |
+| BayesianRidge | MS | XLINEAR | yes | methods: check; method arguments: predict(return_std); attributes: X_scale_, sigma_ |
+| ARDRegression | MS | XLINEAR | yes | methods: check; attributes: X_scale_ |
+| Lars | MS | XLINEAR | yes | methods: check |
+| LassoLars | MS | XLINEAR | yes | methods: check |
+| QuantileRegressor | MS | XLINEAR | yes | methods: check |
+| RidgeClassifier | MS | XLINEAR | yes | methods: check |
+| RidgeCV | MS | XLINEAR | yes | methods: check |
+| LassoCV | MS | XLINEAR | yes | methods: check |
+| ElasticNetCV | MS | XLINEAR | yes | methods: check |
+| LogisticRegressionCV | MS | XLINEAR | yes | methods: check |
+| IsotonicRegression | MS | XLINEAR | yes | methods: check, get_feature_names_out; method arguments: predict(T); transform(T) |
+| NearestCentroid | MS | XNEIGHBORS | yes | methods: check, predict_log_proba |
+| LocalOutlierFactor | MS | XNEIGHBORS | yes | methods: check |
+| OneClassSVM | MS | XNEIGHBORS | yes | methods: check |
+| KernelPCA | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out, inverse_transform |
+| PolynomialCountSketch | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out |
+| AdditiveChi2Sampler | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out |
+| SkewedChi2Sampler | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out |
+| LabelPropagation | MP | XNEIGHBORS | yes | methods: check |
+| LabelSpreading | MP | XNEIGHBORS | yes | methods: check |
+| KNNImputer | MS | XNEIGHBORS | yes | methods: check, get_feature_names_out |
+| SVGP | MS | XNEIGHBORS | yes | methods: check |
+| VotingClassifier | META | ENSEMBLE | yes | methods: check, get_feature_names_out |
+| VotingRegressor | META | ENSEMBLE | yes | methods: check, get_feature_names_out |
+| StackingClassifier | META | ENSEMBLE | yes | methods: get_feature_names_out |
+| StackingRegressor | META | ENSEMBLE | yes | methods: get_feature_names_out |
+| OneVsRestClassifier | META | ENSEMBLE | yes | methods: check |
+| CalibratedClassifierCV | META | ENSEMBLE | yes | methods: check |
+| BaggingClassifier | META | ENSEMBLE | yes | methods: check |
+| BaggingRegressor | META | ENSEMBLE | yes | methods: check |
+| AdaBoostClassifier | META | ENSEMBLE | yes | methods: check |
+| AdaBoostRegressor | META | ENSEMBLE | yes | methods: check |
+| model_selection.GridSearchCV | META | ENSEMBLE | yes | methods: check; attributes: scorer_ (C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')) |
+| model_selection.RandomizedSearchCV | META | ENSEMBLE | yes | methods: check; attributes: scorer_ (C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')) |
+| MultiOutputClassifier | META | ENSEMBLE | yes | methods: check |
+| MultiOutputRegressor | META | ENSEMBLE | yes | methods: check |
+| RFE | META | ENSEMBLE | yes | methods: check, get_feature_names_out, get_support; attributes: numeric_mode_ (C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)) |
+| IterativeImputer | META | ENSEMBLE | yes | methods: check, get_feature_names_out; attributes: initial_imputer_ (C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)), numeric_mode_ (C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)) |
+| metrics.accuracy_score | FN | MET | yes |  |
+| metrics.confusion_matrix | FN | MET | yes |  |
+| metrics.precision_score | FN | MET | yes |  |
+| metrics.recall_score | FN | MET | yes |  |
+| metrics.f1_score | FN | MET | yes |  |
+| metrics.log_loss | FN | MET | yes |  |
+| metrics.roc_auc_score | FN | MET | yes |  |
+| metrics.precision_recall_curve | FN | MET | yes |  |
+| metrics.adjusted_rand_score | FN | MET | yes |  |
+| metrics.completeness_score | FN | MET | yes |  |
+| metrics.entropy | FN | MET | yes |  |
+| metrics.fowlkes_mallows_score | FN | MET | yes |  |
+| metrics.homogeneity_completeness_v_measure | FN | MET | yes |  |
+| metrics.homogeneity_score | FN | MET | yes |  |
+| metrics.kl_divergence | FN | MET | yes |  |
+| metrics.mutual_info_score | FN | MET | yes |  |
+| metrics.mean_squared_error | FN | MET | yes |  |
+| metrics.mean_absolute_error | FN | MET | yes |  |
+| metrics.root_mean_squared_error | FN | MET | yes |  |
+| metrics.r2_score | FN | MET | yes |  |
+| metrics.rand_score | FN | MET | yes |  |
+| metrics.silhouette_samples | FN | MET | yes |  |
+| metrics.silhouette_score | FN | MET | yes |  |
+| metrics.trustworthiness | FN | MET | yes |  |
+| metrics.v_measure_score | FN | MET | yes |  |
+| metrics.balanced_accuracy_score | FN | MET | yes |  |
+| metrics.class_likelihood_ratios | FN | MET | yes |  |
+| metrics.classification_report | FN | MET | yes |  |
+| metrics.cohen_kappa_score | FN | MET | yes |  |
+| metrics.fbeta_score | FN | MET | yes |  |
+| metrics.hamming_loss | FN | MET | yes |  |
+| metrics.jaccard_score | FN | MET | yes |  |
+| metrics.matthews_corrcoef | FN | MET | yes |  |
+| metrics.multilabel_confusion_matrix | FN | MET | yes |  |
+| metrics.precision_recall_fscore_support | FN | MET | yes |  |
+| metrics.zero_one_loss | FN | MET | yes |  |
+| metrics.d2_absolute_error_score | FN | MET | yes |  |
+| metrics.d2_pinball_score | FN | MET | yes |  |
+| metrics.d2_tweedie_score | FN | MET | yes |  |
+| metrics.explained_variance_score | FN | MET | yes |  |
+| metrics.max_error | FN | MET | yes |  |
+| metrics.mean_absolute_percentage_error | FN | MET | yes |  |
+| metrics.mean_gamma_deviance | FN | MET | yes |  |
+| metrics.mean_pinball_loss | FN | MET | yes |  |
+| metrics.mean_poisson_deviance | FN | MET | yes |  |
+| metrics.mean_squared_log_error | FN | MET | yes |  |
+| metrics.mean_tweedie_deviance | FN | MET | yes |  |
+| metrics.median_absolute_error | FN | MET | yes |  |
+| metrics.root_mean_squared_log_error | FN | MET | yes |  |
+| metrics.auc | FN | MET | yes |  |
+| metrics.average_precision_score | FN | MET | yes |  |
+| metrics.det_curve | FN | MET | yes |  |
+| metrics.roc_curve | FN | MET | yes |  |
+| metrics.top_k_accuracy_score | FN | MET | yes |  |
+| metrics.brier_score_loss | FN | MET | yes |  |
+| metrics.coverage_error | FN | MET | yes |  |
+| metrics.d2_brier_score | FN | MET | yes |  |
+| metrics.d2_log_loss_score | FN | MET | yes |  |
+| metrics.dcg_score | FN | MET | yes |  |
+| metrics.hinge_loss | FN | MET | yes |  |
+| metrics.label_ranking_average_precision_score | FN | MET | yes |  |
+| metrics.label_ranking_loss | FN | MET | yes |  |
+| metrics.ndcg_score | FN | MET | yes |  |
+| metrics.adjusted_mutual_info_score | FN | MET | yes |  |
+| metrics.calinski_harabasz_score | FN | MET | yes |  |
+| metrics.contingency_matrix | FN | MET | yes |  |
+| metrics.davies_bouldin_score | FN | MET | yes |  |
+| metrics.normalized_mutual_info_score | FN | MET | yes |  |
+| metrics.pair_confusion_matrix | FN | MET | yes |  |
 | cross_val_score | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
-| model_selection.split_descriptor | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| model_selection.default_folds | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| model_selection.KFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.StratifiedKFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.GroupKFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.StratifiedGroupKFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.TimeSeriesSplit | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.ShuffleSplit | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.StratifiedShuffleSplit | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.GroupShuffleSplit | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.LeaveOneOut | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.LeavePOut | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.LeaveOneGroupOut | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.LeavePGroupsOut | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.RepeatedKFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.RepeatedStratifiedKFold | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.PredefinedSplit | CU | SPLIT | yes | methods: get_n_splits (gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), split (gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)) |
-| model_selection.train_test_split | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| model_selection.check_cv | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
+| model_selection.split_descriptor | FN | MSEL | yes |  |
+| model_selection.default_folds | FN | MSEL | yes |  |
+| model_selection.KFold | CU | SPLIT | yes |  |
+| model_selection.StratifiedKFold | CU | SPLIT | yes |  |
+| model_selection.GroupKFold | CU | SPLIT | yes |  |
+| model_selection.StratifiedGroupKFold | CU | SPLIT | yes |  |
+| model_selection.TimeSeriesSplit | CU | SPLIT | yes |  |
+| model_selection.ShuffleSplit | CU | SPLIT | yes |  |
+| model_selection.StratifiedShuffleSplit | CU | SPLIT | yes | methods: split (Python: its required argument y follows an optional one: no Python signature has that order) |
+| model_selection.GroupShuffleSplit | CU | SPLIT | yes |  |
+| model_selection.LeaveOneOut | CU | SPLIT | yes |  |
+| model_selection.LeavePOut | CU | SPLIT | yes |  |
+| model_selection.LeaveOneGroupOut | CU | SPLIT | yes |  |
+| model_selection.LeavePGroupsOut | CU | SPLIT | yes |  |
+| model_selection.RepeatedKFold | CU | SPLIT | yes |  |
+| model_selection.RepeatedStratifiedKFold | CU | SPLIT | yes |  |
+| model_selection.PredefinedSplit | CU | SPLIT | yes |  |
+| model_selection.train_test_split | FN | MSEL | yes |  |
+| model_selection.check_cv | FN | MSEL | yes |  |
 | model_selection.cross_validate | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
 | model_selection.cross_val_predict | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
 | model_selection.ParameterGrid | CU | SPLIT | yes |  |
@@ -300,37 +301,37 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | model_selection.validation_curve | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
 | model_selection.learning_curve | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
 | model_selection.permutation_test_score | FN | MSEL | not in C yet: spec lane E2 META-FN | all of it (not served) |
-| model_selection.get_scorer | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| model_selection.make_scorer | CU | MSEL | not in C yet: spec lane F8 FN-MSEL | definition not compared (model_selection.py:1235 is a FunctionDef, not the class this row names) |
-| model_selection.get_scorer_names | FN | MSEL | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| mannwhitneyu | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| ranksums | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| wilcoxon | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| ttest_ind | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| ttest_rel | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| ttest_1samp | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| false_discovery_control | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
-| multipletests | FN | STATS | not in C yet: spec 1.6 group STATS, no lane names it | all of it (not served) |
+| model_selection.get_scorer | FN | MSEL | yes |  |
+| model_selection.make_scorer | CU | SPLIT | yes | definition not compared (model_selection.py:1235 is a FunctionDef, not the class this row names) |
+| model_selection.get_scorer_names | FN | MSEL | yes |  |
+| mannwhitneyu | FN | STATS | yes |  |
+| ranksums | FN | STATS | yes |  |
+| wilcoxon | FN | STATS | yes |  |
+| ttest_ind | FN | STATS | yes |  |
+| ttest_rel | FN | STATS | yes |  |
+| ttest_1samp | FN | STATS | yes |  |
+| false_discovery_control | FN | STATS | yes |  |
+| multipletests | FN | STATS | yes |  |
 | PermutationMethod | CU | SPLIT | yes |  |
 | MonteCarloMethod | CU | SPLIT | yes |  |
-| KaplanMeierFitter | NM | SURV | not in C yet: spec 1.6 group SURV, no lane names it | the whole class: 4 parameters, methods at_risk_counts, cumulative_density_at_times, fit, fit_right_censoring, percentile, predict, survival_function_at_times, attributes alpha_, ci_labels_, confidence_interval_, confidence_interval_cumulative_density_, confidence_interval_survival_function_, cumulative_density_, digest_, event_table, event_table_, label_, median_confidence_interval_, median_survival_time_, n_samples_, survival_function_, timeline, timeline_, training_digest_, variance_ |
-| logrank_test | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| multivariate_logrank_test | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| CoxPHFitter | NM | SURV | not in C yet: spec 1.6 group SURV, no lane names it | the whole class: 10 parameters, methods fit, log_likelihood_ratio_test, predict_cumulative_hazard, predict_expectation, predict_log_partial_hazard, predict_median, predict_partial_hazard, predict_percentile, predict_survival_function, attributes AIC_partial_, baseline_cumulative_hazard_, baseline_hazard_, baseline_survival_, baseline_timeline_, concordance_index_, confidence_intervals_, converged_, digest_, hazard_ratios_, iterations_, log_likelihood_, log_likelihood_null_, n_events_, n_features_in_, n_samples_, norm_mean_, norm_std_, params_, score_, standard_errors_, strata_, summary, timeline_, training_digest_, variance_matrix_ |
-| concordance_index | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| concordance_index_censored | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| concordance_index_ipcw | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| cumulative_dynamic_auc | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| brier_score | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| integrated_brier_score | FN | SURV | not in C yet: spec 1.6 group SURV, no lane names it | all of it (not served) |
-| AalenJohansenFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 5 parameters, methods check, cumulative_density_at_times, fit, get_params, set_params, vendor_used, attributes alpha_, confidence_interval_, cumulative_density_, digest_, event_of_interest_, event_table, event_table_, label_, n_samples_, timeline, timeline_, training_digest_, variance_ |
-| FineGrayFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 5 parameters, methods check, fit, get_params, predict_cumulative_incidence, set_params, vendor_used, attributes baseline_cumulative_hazard_, baseline_hazard_, baseline_timeline_, causes_, confidence_intervals_, digest_, event_of_interest_, log_likelihood_, n_rows_, n_samples_, params_, standard_errors_, summary, training_digest_, variance_matrix_ |
-| CauseSpecificCoxFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 5 parameters, methods check, fit, get_params, predict_cumulative_incidence, set_params, vendor_used, attributes causes_, digest_, fitters_, n_samples_, params_, standard_errors_, training_digest_ |
-| WeibullAFTFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 6 parameters, methods check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used, attributes digest_, training_digest_ |
-| ExponentialAFTFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 6 parameters, methods check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used, attributes digest_, training_digest_ |
-| LogNormalAFTFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 6 parameters, methods check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used, attributes digest_, training_digest_ |
-| LogLogisticAFTFitter | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 6 parameters, methods check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used, attributes digest_, training_digest_ |
-| RandomSurvivalForest | NM | SURVX | not in C yet: spec lane N-SURV | the whole class: 12 parameters, methods check, fit, get_params, predict, predict_cumulative_hazard_function, predict_survival_function, set_params, vendor_used, attributes digest_, n_features_in_, training_digest_, unique_times_ |
+| KaplanMeierFitter | NM | SURVIVAL | yes | method arguments: fit(durations); fit_right_censoring(durations, event_observed, timeline, entry, label, alpha, ci_labels, weights); predict(times); survival_function_at_times(times); cumulative_density_at_times(times); percentile(p); at_risk_counts(times); method arguments keyword-only or moved here, positional in the old method: fit(event_observed, timeline, entry, label, alpha, ci_labels, weights); predict(interpolate); survival_function_at_times(label); cumulative_density_at_times(label) |
+| logrank_test | FN | SURV | yes |  |
+| multivariate_logrank_test | FN | SURV | yes |  |
+| CoxPHFitter | NM | SURVIVAL | yes | method arguments: fit(durations); method arguments keyword-only or moved here, positional in the old method: fit(event_observed); predict_cumulative_hazard(times); predict_survival_function(times); predict_percentile(p) |
+| concordance_index | FN | SURV | yes |  |
+| concordance_index_censored | FN | SURV | yes |  |
+| concordance_index_ipcw | FN | SURV | yes |  |
+| cumulative_dynamic_auc | FN | SURV | yes |  |
+| brier_score | FN | SURV | yes |  |
+| integrated_brier_score | FN | SURV | yes |  |
+| AalenJohansenFitter | NM | SURVX | yes | methods: check; method arguments: fit(durations); cumulative_density_at_times(times); method arguments keyword-only or moved here, positional in the old method: fit(event_observed, event_of_interest, timeline, entry, label, alpha, ci_labels, weights); cumulative_density_at_times(label) |
+| FineGrayFitter | NM | SURVX | yes | methods: check; method arguments: fit(durations); method arguments keyword-only or moved here, positional in the old method: fit(event_observed, event_of_interest); predict_cumulative_incidence(times) |
+| CauseSpecificCoxFitter | NM | SURVX | yes | methods: check; method arguments: fit(durations); method arguments keyword-only or moved here, positional in the old method: fit(event_observed); predict_cumulative_incidence(times) |
+| WeibullAFTFitter | NM | SURVX | no: fit its required argument y follows an optional one: no Python signature has that order | methods: check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used; attributes: digest_, training_digest_ |
+| ExponentialAFTFitter | NM | SURVX | no: fit its required argument y follows an optional one: no Python signature has that order | methods: check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used; attributes: digest_, training_digest_ |
+| LogNormalAFTFitter | NM | SURVX | no: fit its required argument y follows an optional one: no Python signature has that order | methods: check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used; attributes: digest_, training_digest_ |
+| LogLogisticAFTFitter | NM | SURVX | no: fit its required argument y follows an optional one: no Python signature has that order | methods: check, fit, get_params, predict_cumulative_hazard, predict_expectation, predict_median, predict_percentile, predict_survival_function, set_params, vendor_used; attributes: digest_, training_digest_ |
+| RandomSurvivalForest | NM | SURVX | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: predict_cumulative_hazard_function(return_array); predict_survival_function(return_array) |
 | LogisticRegressionPropensityModel | NM | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | the whole class: 7 parameters, methods check, fit, fit_predict, get_params, predict, set_params, vendor_used, attributes coef_, digest_, intercept_, n_features_in_, n_iter_, training_digest_ |
 | compute_propensity_score | FN | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | all of it (not served) |
 | trim_propensity | FN | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | all of it (not served) |
@@ -348,224 +349,224 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | perfect_qini_curve | FN | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | all of it (not served) |
 | uplift_auc_score | FN | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | all of it (not served) |
 | qini_auc_score | FN | CAUSAL | not in C yet: spec lane E3a META-CAUSAL | all of it (not served) |
-| conformal.split_conformal_interval | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.split_conformal_set | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.regression_coverage_score | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.regression_mean_width_score | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.classification_coverage_score | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.classification_mean_width_score | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.conformal_folds | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.cross_conformal_interval | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.conformalized_quantile_interval | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal.adaptive_conformal_interval | FN | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
+| conformal.split_conformal_interval | FN | CONF | yes |  |
+| conformal.split_conformal_set | FN | CONF | yes |  |
+| conformal.regression_coverage_score | FN | CONF | yes |  |
+| conformal.regression_mean_width_score | FN | CONF | yes |  |
+| conformal.classification_coverage_score | FN | CONF | yes |  |
+| conformal.classification_mean_width_score | FN | CONF | yes |  |
+| conformal.conformal_folds | FN | CONF | yes |  |
+| conformal.cross_conformal_interval | FN | CONF | yes |  |
+| conformal.conformalized_quantile_interval | FN | CONF | yes |  |
+| conformal.adaptive_conformal_interval | FN | CONF | yes |  |
 | conformal.SplitConformalRegressor | META | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 8 parameters, methods check, conformalize, fit, predict, predict_interval, attributes conformity_scores_, digest_, estimator_, training_digest_ |
 | conformal.SplitConformalClassifier | META | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 10 parameters, methods check, conformalize, fit, predict, predict_set, attributes conformity_scores_, digest_, estimator_, training_digest_ |
 | conformal.CrossConformalRegressor | META | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 9 parameters, methods check, fit_conformalize, predict, predict_interval, attributes conformity_scores_, digest_, estimator_, estimators_, folds_, training_digest_ |
 | conformal.ConformalizedQuantileRegressor | META | CONF | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 4 parameters, methods check, conformalize, fit, predict, predict_interval, attributes conformity_scores_, digest_, estimators_, training_digest_ |
-| bayes.MultivariateNormalModel | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 2 parameters, methods none, attributes none |
-| bayes.LinearRegressionModel | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 6 parameters, methods none, attributes none |
-| bayes.LogisticRegressionModel | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 5 parameters, methods none, attributes none |
-| bayes.HierarchicalNormalModel | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 4 parameters, methods none, attributes none |
-| bayes.UserModel | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 2 parameters, methods none, attributes none |
-| bayes.RandomWalkMetropolis | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 2 parameters, methods none, attributes none |
-| bayes.HMC | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 8 parameters, methods none, attributes none |
-| bayes.NUTS | CU | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 7 parameters, methods none, attributes none |
-| bayes.MCMC | NM | BAYES | not in C yet: spec lane N-MIXBAYES | the whole class: 10 parameters, methods check, get_extra_fields, get_samples, run, summary, attributes digest_, last_state, training_digest_ |
-| bayes.rhat | FN | BAYES | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| bayes.ess | FN | BAYES | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| bayes.mcse | FN | BAYES | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| bayes.summary | FN | BAYES | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| CategoricalHMM | NM | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 14 parameters, methods decode, fit, get_params, predict, predict_proba, score, score_samples, set_params, vendor_used, attributes digest_, emissionprob_, monitor_, startprob_, training_digest_, transmat_ |
-| GaussianHMM | NM | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 18 parameters, methods decode, fit, get_params, predict, predict_proba, score, score_samples, set_params, vendor_used, attributes covars_, digest_, means_, monitor_, n_features, startprob_, training_digest_, transmat_ |
-| ParticleFilter | NM | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 11 parameters, methods filter, get_params, set_params, vendor_used, attributes ESSs_, X_, digest_, logLt_, logLts_, lw_, means_, rs_flags_, training_digest_, vars_ |
-| LinearGauss | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 4 parameters, methods get_params, set_params, attributes none |
-| MVLinearGauss | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 6 parameters, methods get_params, set_params, attributes none |
-| StochVol | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 3 parameters, methods get_params, set_params, attributes none |
-| BearingsOnly | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 6 parameters, methods get_params, set_params, attributes none |
+| bayes.MultivariateNormalModel | CU | BAYES | yes |  |
+| bayes.LinearRegressionModel | CU | BAYES | yes |  |
+| bayes.LogisticRegressionModel | CU | BAYES | yes |  |
+| bayes.HierarchicalNormalModel | CU | BAYES | yes |  |
+| bayes.UserModel | CU | BAYES | yes |  |
+| bayes.RandomWalkMetropolis | CU | BAYES | yes |  |
+| bayes.HMC | CU | BAYES | yes |  |
+| bayes.NUTS | CU | BAYES | yes |  |
+| bayes.MCMC | NM | BAYES | yes | methods: check |
+| bayes.rhat | FN | BAYES | yes |  |
+| bayes.ess | FN | BAYES | yes |  |
+| bayes.mcse | FN | BAYES | yes |  |
+| bayes.summary | FN | BAYES | yes |  |
+| CategoricalHMM | NM | SEQMC | yes | methods: decode (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only), score_samples (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only); method arguments keyword-only or moved here, positional in the old method: fit(lengths); score(lengths); predict_proba(lengths); predict(lengths); attributes: monitor_ (C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)) |
+| GaussianHMM | NM | SEQMC | yes | methods: decode (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only), score_samples (Python: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only); method arguments keyword-only or moved here, positional in the old method: fit(lengths); score(lengths); predict_proba(lengths); predict(lengths); attributes: monitor_ (C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)) |
+| ParticleFilter | NM | SEQMC | yes | method arguments: filter(data) |
+| LinearGauss | CU | SEQMC | yes |  |
+| MVLinearGauss | CU | SEQMC | yes |  |
+| StochVol | CU | SEQMC | yes |  |
+| BearingsOnly | CU | SEQMC | yes |  |
 | seqmc.ConvergenceMonitor | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 3 parameters, methods none, attributes converged, history, iter |
-| seqmc.UserStateSpace | CU | SEQMC | not in C yet: spec lane N-SEQSS | the whole class: 4 parameters, methods get_params, set_params, attributes none |
-| statespace.KalmanFilter | NM | SS | not in C yet: spec lane N-SEQSS | the whole class: 13 parameters, methods check, filter, filter_information, get_params, loglikelihood, set_params, smooth, vendor_used, attributes digest_, training_digest_ |
-| statespace.ExtendedKalmanFilter | NM | SS | not in C yet: spec lane N-SEQSS | the whole class: 10 parameters, methods check, filter, get_params, loglikelihood, set_params, vendor_used, attributes digest_, training_digest_ |
-| statespace.UnscentedKalmanFilter | NM | SS | not in C yet: spec lane N-SEQSS | the whole class: 15 parameters, methods check, filter, get_params, loglikelihood, set_params, vendor_used, attributes digest_, training_digest_ |
-| statespace.UnobservedComponents | NM | SS | not in C yet: spec lane N-SEQSS | the whole class: 19 parameters, methods fit, vendor_used, attributes none |
+| seqmc.UserStateSpace | CU | SEQMC | yes |  |
+| statespace.KalmanFilter | NM | STATESPACE | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: filter_information(initial_information_vector, initial_information_matrix) |
+| statespace.ExtendedKalmanFilter | NM | STATESPACE | yes | methods: check |
+| statespace.UnscentedKalmanFilter | NM | STATESPACE | yes | methods: check |
+| statespace.UnobservedComponents | NM | STATESPACE | yes | method arguments keyword-only or moved here, positional in the old method: fit(start_params, method, maxiter, disp, callback) |
 | statespace.UnobservedComponentsResults | CU | SS | not in C yet: spec lane N-SEQSS | the whole class: 1 parameters, methods none, attributes aic, bic, digest_, llf, mle_retvals, model, nobs, nobs_effective, param_names, params, smoothed_state, smoothed_state_cov, training_digest_ |
-| mixedmodels.GEE | NM | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 14 parameters, methods fit, attributes none |
+| mixedmodels.GEE | NM | MIXEDMODELS | yes |  |
 | mixedmodels.GEEResults | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 0 parameters, methods check, conf_int, cov_params, predict, attributes bse, converged, cov_naive, cov_params_default, cov_robust, cov_type, dep_params, digest_, fittedvalues, groups_, model, n_groups, n_iter, nobs, params, pvalues, resid, scale, score_norm, training_digest_, tvalues |
-| mixedmodels.MixedLM | NM | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 8 parameters, methods fit, attributes none |
+| mixedmodels.MixedLM | NM | MIXEDMODELS | yes |  |
 | mixedmodels.MixedLMResults | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 0 parameters, methods check, conf_int, cov_params, predict, attributes aic, bic, bse, bse_fe, converged, cov_params_default, cov_re, digest_, fe_params, fittedvalues, groups_, k_fe, k_re, llf, method, model, n_eval, n_groups, n_iter, nobs, params, pvalues, random_effects, resid, scale, theta_, training_digest_, tvalues |
-| mixedmodels.MixedGLM | NM | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 7 parameters, methods fit, attributes none |
+| mixedmodels.MixedGLM | NM | MIXEDMODELS | yes |  |
 | mixedmodels.MixedGLMResults | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 0 parameters, methods check, conf_int, cov_params, predict, attributes aic, approximation, bic, bse, bse_fe, converged, cov_params_default, cov_re, deviance, digest_, fe_params, fittedvalues, groups_, k_fe, k_re, llf, method, model, n_eval, n_groups, n_iter, nobs, params, pvalues, random_effects, resid, scale, theta_, training_digest_, tvalues |
 | mixedmodels.families | CU | MIXED | not in C yet: spec lane N-SURV | the whole class: 0 parameters, methods Binomial, Gaussian, Poisson, attributes none |
 | mixedmodels.cov_struct | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 0 parameters, methods Autoregressive, Exchangeable, Independence, attributes none |
-| mixedmodels.Gaussian | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 1 parameters, methods none, attributes none |
-| mixedmodels.Binomial | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 1 parameters, methods none, attributes none |
-| mixedmodels.Poisson | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 1 parameters, methods none, attributes none |
-| mixedmodels.Independence | CU | MIXED | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| mixedmodels.Exchangeable | CU | MIXED | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| mixedmodels.Autoregressive | CU | MIXED | not in C yet: spec lane N-MIXBAYES | the whole class: 1 parameters, methods none, attributes none |
-| vario_estimate | FN | GEO | not in C yet: spec 1.6 group GEO, no lane names it | all of it (not served) |
-| standard_bins | FN | GEO | not in C yet: spec 1.6 group GEO, no lane names it | all of it (not served) |
-| VariogramModel | NM | GEO | not in C yet: spec 1.6 group GEO, no lane names it | the whole class: 8 parameters, methods covariance, fit, get_params, set_params, variogram, vendor_used, attributes converged_, digest_, n_iter_, nugget_, psill_, range_, sill_, training_digest_, variogram_model_parameters_ |
-| SimpleKriging | NM | GEO | not in C yet: spec 1.6 group GEO, no lane names it | the whole class: 19 parameters, methods execute, vendor_used, attributes digest_, training_digest_ |
-| OrdinaryKriging | NM | GEO | not in C yet: spec 1.6 group GEO, no lane names it | the whole class: 18 parameters, methods execute, vendor_used, attributes digest_, training_digest_ |
-| UniversalKriging | NM | GEO | not in C yet: spec 1.6 group GEO, no lane names it | the whole class: 23 parameters, methods execute, vendor_used, attributes digest_, training_digest_ |
-| OrdinaryKriging3D | NM | GEO | not in C yet: spec 1.6 group GEO, no lane names it | the whole class: 20 parameters, methods execute, vendor_used, attributes digest_, training_digest_ |
+| mixedmodels.Gaussian | CU | MIXEDMODELS | yes |  |
+| mixedmodels.Binomial | CU | MIXEDMODELS | yes |  |
+| mixedmodels.Poisson | CU | MIXEDMODELS | yes |  |
+| mixedmodels.Independence | CU | MIXEDMODELS | yes |  |
+| mixedmodels.Exchangeable | CU | MIXEDMODELS | yes |  |
+| mixedmodels.Autoregressive | CU | MIXEDMODELS | yes |  |
+| vario_estimate | FN | GEO | yes |  |
+| standard_bins | FN | GEO | yes |  |
+| VariogramModel | NM | GEOSTAT | yes | method arguments: fit(lags, semivariance, weights); variogram(h); covariance(h) |
+| SimpleKriging | NM | GEOSTAT | yes | method arguments keyword-only or moved here, positional in the old method: execute(style, xpoints, ypoints, mask, backend, n_closest_points) |
+| OrdinaryKriging | NM | GEOSTAT | yes | method arguments keyword-only or moved here, positional in the old method: execute(style, xpoints, ypoints, mask, backend, n_closest_points) |
+| UniversalKriging | NM | GEOSTAT | yes | method arguments keyword-only or moved here, positional in the old method: execute(style, xpoints, ypoints, mask, backend, specified_drift_arrays) |
+| OrdinaryKriging3D | NM | GEOSTAT | yes | method arguments keyword-only or moved here, positional in the old method: execute(style, xpoints, ypoints, zpoints, mask, backend, n_closest_points) |
 | chem.DESCRIPTOR_NAMES | CONST | CHEM | yes |  |
-| chem.read_smiles | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| chem.morgan_fingerprint | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| chem.path_fingerprint | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| chem.molecular_descriptors | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| chem.butina_clustering | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| chem.maxmin_pick | FN | CHEM | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| mcrisk.black_scholes | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.mc_barrier | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.black_scholes_merton | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.mc_american | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.delta | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.var_es | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.gamma | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.value_at_risk | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.vega | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.expected_shortfall | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.theta | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.monte_carlo_var | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.rho | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.stress_test | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.implied_volatility | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.GaussianCopula | NM | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | the whole class: 4 parameters, methods check, fit_corr_param, logpdf, pdf, rvs, attributes digest_, training_digest_ |
-| mcrisk.simulate_gbm | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.StudentTCopula | NM | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | the whole class: 5 parameters, methods check, fit_corr_param, logpdf, pdf, rvs, attributes digest_, training_digest_ |
-| mcrisk.simulate_ou | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.ClaytonCopula | NM | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | the whole class: 4 parameters, methods cdf, check, fit_corr_param, logpdf, pdf, rvs, attributes digest_, training_digest_ |
-| mcrisk.simulate_heston | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.GumbelCopula | NM | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | the whole class: 4 parameters, methods cdf, check, fit_corr_param, logpdf, pdf, rvs, attributes digest_, training_digest_ |
-| mcrisk.mc_european | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| mcrisk.FrankCopula | NM | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | the whole class: 4 parameters, methods cdf, check, fit_corr_param, logpdf, pdf, rvs, attributes digest_, training_digest_ |
-| mcrisk.mc_asian | FN | MCRISK | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| portfolio.min_variance | FN | PORT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| portfolio.mean_variance | FN | PORT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| portfolio.max_sharpe | FN | PORT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| portfolio.risk_parity | FN | PORT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| chem.read_smiles | FN | CHEM | yes |  |
+| chem.morgan_fingerprint | FN | CHEM | yes |  |
+| chem.path_fingerprint | FN | CHEM | yes |  |
+| chem.molecular_descriptors | FN | CHEM | yes |  |
+| chem.butina_clustering | FN | CHEM | yes |  |
+| chem.maxmin_pick | FN | CHEM | yes |  |
+| mcrisk.black_scholes | FN | MCRISK | yes |  |
+| mcrisk.mc_barrier | FN | MCRISK | yes |  |
+| mcrisk.black_scholes_merton | FN | MCRISK | yes |  |
+| mcrisk.mc_american | FN | MCRISK | yes |  |
+| mcrisk.delta | FN | MCRISK | yes |  |
+| mcrisk.var_es | FN | MCRISK | yes |  |
+| mcrisk.gamma | FN | MCRISK | yes |  |
+| mcrisk.value_at_risk | FN | MCRISK | yes |  |
+| mcrisk.vega | FN | MCRISK | yes |  |
+| mcrisk.expected_shortfall | FN | MCRISK | yes |  |
+| mcrisk.theta | FN | MCRISK | yes |  |
+| mcrisk.monte_carlo_var | FN | MCRISK | yes |  |
+| mcrisk.rho | FN | MCRISK | yes |  |
+| mcrisk.stress_test | FN | MCRISK | yes |  |
+| mcrisk.implied_volatility | FN | MCRISK | yes |  |
+| mcrisk.GaussianCopula | NM | COPULA | yes | methods: check; method arguments: logpdf(u); pdf(u); fit_corr_param(data); method arguments keyword-only or moved here, positional in the old method: rvs(nobs, args, random_state); logpdf(args); pdf(args) |
+| mcrisk.simulate_gbm | FN | MCRISK | yes |  |
+| mcrisk.StudentTCopula | NM | COPULA | yes | methods: check; method arguments: logpdf(u); pdf(u); fit_corr_param(data); method arguments keyword-only or moved here, positional in the old method: rvs(nobs, args, random_state); logpdf(args); pdf(args) |
+| mcrisk.simulate_ou | FN | MCRISK | yes |  |
+| mcrisk.ClaytonCopula | NM | COPULA | yes | methods: check; method arguments: logpdf(u); pdf(u); cdf(u); fit_corr_param(data); method arguments keyword-only or moved here, positional in the old method: rvs(nobs, args, random_state); logpdf(args); pdf(args); cdf(args) |
+| mcrisk.simulate_heston | FN | MCRISK | yes |  |
+| mcrisk.GumbelCopula | NM | COPULA | yes | methods: check; method arguments: logpdf(u); pdf(u); cdf(u); fit_corr_param(data); method arguments keyword-only or moved here, positional in the old method: rvs(nobs, args, random_state); logpdf(args); pdf(args); cdf(args) |
+| mcrisk.mc_european | FN | MCRISK | yes |  |
+| mcrisk.FrankCopula | NM | COPULA | yes | methods: check; method arguments: logpdf(u); pdf(u); cdf(u); fit_corr_param(data); method arguments keyword-only or moved here, positional in the old method: rvs(nobs, args, random_state); logpdf(args); pdf(args); cdf(args) |
+| mcrisk.mc_asian | FN | MCRISK | yes |  |
+| portfolio.min_variance | FN | PORT | yes | arguments: weight_bounds |
+| portfolio.mean_variance | FN | PORT | yes | arguments: weight_bounds |
+| portfolio.max_sharpe | FN | PORT | yes | arguments: weight_bounds |
+| portfolio.risk_parity | FN | PORT | yes |  |
 | portfolio.PortfolioResult | CU | PORT | not in C yet: spec lane F5 FN-SCI | the whole class: 0 parameters, methods none, attributes expected_return, iterations, risk_contributions, sharpe_ratio, status, status_val, variance, volatility, weights |
-| optimize.solve_qp | FN | OPT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| optimize.linprog | FN | OPT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| optimize.minimize | FN | OPT | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| optimize.solve_qp | FN | OPT | yes |  |
+| optimize.linprog | FN | OPT | yes | return form: success comes back as byte values (the manifest's output has no "text" decoding) |
+| optimize.minimize | FN | OPT | no: Python: its required argument x0 follows an optional one | arguments: args; return form: success comes back as byte values (the manifest's output has no "text" decoding) |
 | optimize.OptimizeResult | CU | OPT | not in C yet: spec lane F5 FN-SCI | the whole class: 0 parameters, methods check, attributes con, digest_, eqlin, fun, ineqlin, message, nit, slack, status, success, training_digest_, x; bases not read (outside the package): dict |
 | optimize.QPResult | CU | OPT | not in C yet: spec lane F5 FN-SCI | the whole class: 0 parameters, methods check, attributes digest_, info, training_digest_, x, y |
 | optimize.QPInfo | CU | OPT | not in C yet: spec lane F5 FN-SCI | the whole class: 0 parameters, methods check, attributes digest_, dua_res, iter, obj_val, pri_res, rho_estimate, status, status_val, training_digest_ |
 | optimize.UserObjective | CU | OPT | not in C yet: spec lane F5 FN-SCI | the whole class: 1 parameters, methods none, attributes none |
-| pde.heat | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pde.advection | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pde.wave | FN | PDE | not in C yet: spec lane M-MLPSEQ | all of it (not served) |
-| pde.shallow_water | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pde.spectral_poisson | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pde.spectral_heat | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pde.spectral_burgers | FN | PDE | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pharmadev.nca | FN | PHD | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pharmadev.bioequivalence | FN | PHD | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pharmadev.drm | FN | PHD | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| pharmadev.pbpk_simulate | FN | PHD | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| NonlinearMixedEffects | NM | PMX | not in C yet: spec lane N-NLME | the whole class: 42 parameters, methods fit, from_nmtran, predict, simulate, to_nmtran, attributes aic_, bic_, cond_mean_eta_, cond_var_eta_, condition_number_, converged_, correlation_, covariance_, covariance_eigenvalues_, covariance_lin_, covariance_lin_ok_, covariance_message_, covariance_ok_, covariate_theta_, covariate_theta_se_, cwres_, digest_, ebv_shrinkage_, ebv_shrinkage_vr_, eps_shrinkage_, eps_shrinkage_vr_, eta_, eta_shrinkage_, eta_shrinkage_vr_, history_, ipred_, iwres_, loglik_, loglik_is_, loglik_lin_, n_evaluations_, n_iter_, ofv_, ofv_lin_, omega_, omega_se_, pred_, se_lin_, sigma_, sigma_se_, subject_ids_, theta_, theta_se_, training_digest_ |
-| pharmacometrics.simulate | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| pharmacometrics.vpc | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| pharmacometrics.npde | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| pharmacometrics.expm | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| pharmacometrics.expm_multiply | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| pharmacometrics.read_nmtran | FN | PMX | not in C yet: spec lane N-NLME | all of it (not served) |
-| astro.quaternion_multiply | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ecef_to_eci | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.quaternion_rotate | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.earth_rotation_angle | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.quaternion_slerp | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.haversine_distance | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.quaternion_to_matrix | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.vincenty_inverse | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.matrix_to_quaternion | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.vincenty_direct | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.quaternion_to_euler | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.kepler_to_state | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.euler_to_quaternion | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.state_to_kepler | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.geodetic2ecef | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.kepler_propagate | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ecef2geodetic | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.propagate_orbits | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ecef2enu | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ballistic_trajectory | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ecef2ned | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| pde.heat | FN | PDE | yes |  |
+| pde.advection | FN | PDE | yes |  |
+| pde.wave | FN | PDE | yes |  |
+| pde.shallow_water | FN | PDE | yes |  |
+| pde.spectral_poisson | FN | PDE | yes |  |
+| pde.spectral_heat | FN | PDE | yes |  |
+| pde.spectral_burgers | FN | PDE | yes |  |
+| pharmadev.nca | FN | PHD | yes |  |
+| pharmadev.bioequivalence | FN | PHD | yes | return form: bioequivalent comes back as byte values (the manifest's output has no "text" decoding) |
+| pharmadev.drm | FN | PHD | yes | return form: converged comes back as byte values (the manifest's output has no "text" decoding) |
+| pharmadev.pbpk_simulate | FN | PHD | yes |  |
+| NonlinearMixedEffects | NM | NLME | yes | methods: from_nmtran (C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.from_nmtran (a classmethod constructor) has no C form yet (owed: a C constructor from a control stream TEXT keeping the text for the nm_* attributes and to_nmtran); read the control stream with the function pharmacometrics.read_nmtran and make the estimator from its "estimator" values with mojolearn_estimator_new_named), to_nmtran (C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.to_nmtran writes the control stream of an estimator made by from_nmtran, which the C path has no constructor for yet (owed: a C constructor from a control stream TEXT that keeps the text in the state, then this method's UTF-8 output; the control stream is read today by the function pharmacometrics.read_nmtran)) |
+| pharmacometrics.simulate | FN | PMX | yes |  |
+| pharmacometrics.vpc | FN | PMX | yes |  |
+| pharmacometrics.npde | FN | PMX | yes |  |
+| pharmacometrics.expm | FN | PMX | yes |  |
+| pharmacometrics.expm_multiply | FN | PMX | yes |  |
+| pharmacometrics.read_nmtran | FN | PMX | yes |  |
+| astro.quaternion_multiply | FN | ASTRO | yes |  |
+| astro.ecef_to_eci | FN | ASTRO | yes |  |
+| astro.quaternion_rotate | FN | ASTRO | yes |  |
+| astro.earth_rotation_angle | FN | ASTRO | yes |  |
+| astro.quaternion_slerp | FN | ASTRO | yes |  |
+| astro.haversine_distance | FN | ASTRO | yes |  |
+| astro.quaternion_to_matrix | FN | ASTRO | yes |  |
+| astro.vincenty_inverse | FN | ASTRO | yes |  |
+| astro.matrix_to_quaternion | FN | ASTRO | yes |  |
+| astro.vincenty_direct | FN | ASTRO | yes |  |
+| astro.quaternion_to_euler | FN | ASTRO | yes |  |
+| astro.kepler_to_state | FN | ASTRO | yes |  |
+| astro.euler_to_quaternion | FN | ASTRO | yes |  |
+| astro.state_to_kepler | FN | ASTRO | yes |  |
+| astro.geodetic2ecef | FN | ASTRO | yes |  |
+| astro.kepler_propagate | FN | ASTRO | yes |  |
+| astro.ecef2geodetic | FN | ASTRO | yes |  |
+| astro.propagate_orbits | FN | ASTRO | yes |  |
+| astro.ecef2enu | FN | ASTRO | yes |  |
+| astro.ballistic_trajectory | FN | ASTRO | yes |  |
+| astro.ecef2ned | FN | ASTRO | yes |  |
 | astro.GM_EARTH | CONST | ASTRO | yes |  |
-| astro.geodetic2enu | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| astro.geodetic2enu | FN | ASTRO | yes |  |
 | astro.J2_EARTH | CONST | ASTRO | yes |  |
-| astro.geodetic2ned | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| astro.geodetic2ned | FN | ASTRO | yes |  |
 | astro.R_EARTH | CONST | ASTRO | yes |  |
-| astro.enu2ecef | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
+| astro.enu2ecef | FN | ASTRO | yes |  |
 | astro.OMEGA_EARTH | CONST | ASTRO | yes |  |
-| astro.ned2ecef | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.enu2geodetic | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.ned2geodetic | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| astro.eci_to_ecef | FN | ASTRO | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| image.resize | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.rescale | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.zoom | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.map_coordinates | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.spline_filter | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.spline_filter1d | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| image.resample_to_spacing | FN | IMG | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| signal.lfilter | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.stft | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.sosfilt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.istft | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.filtfilt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.spectrogram | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.sosfiltfilt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.csd | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.upfirdn | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.dwt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.resample_poly | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.idwt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.get_window | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.wavedec | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.firwin | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.waverec | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.butter | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.WaveletPacket | NM | SIGNAL | not in C yet: spec lane N-SIGSPEC | the whole class: 6 parameters, methods get_level, reconstruct, attributes digest_, training_digest_ |
-| signal.cheby1 | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.cwt | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.cheby2 | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.cusum | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.lfilter_zi | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.Pelt | NM | SIGNAL | not in C yet: spec lane N-SIGSPEC | the whole class: 6 parameters, methods fit, fit_predict, predict, attributes digest_, training_digest_ |
-| signal.sosfilt_zi | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.online_changepoint_detection | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.welch | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| signal.periodogram | FN | SIGNAL | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| fft.fft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.irfftn | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.ifft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.fftfreq | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.rfft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.rfftfreq | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.irfft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.fftshift | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.hfft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.ifftshift | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.ihfft | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.RealSHT | NM | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | the whole class: 8 parameters, methods none, attributes none |
-| fft.fft2 | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.InverseRealSHT | NM | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | the whole class: 8 parameters, methods none, attributes none |
-| fft.ifft2 | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.RealVectorSHT | NM | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | the whole class: 8 parameters, methods none, attributes none |
-| fft.rfft2 | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.InverseRealVectorSHT | NM | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | the whole class: 8 parameters, methods none, attributes none |
-| fft.irfft2 | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.fftn | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.ifftn | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| fft.rfftn | FN | FFT | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| resample.bootstrap | FN | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| resample.permutation_test | FN | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| resample.monte_carlo_integrate | FN | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| resample.resample | FN | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| resample.resample_indices | FN | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
+| astro.ned2ecef | FN | ASTRO | yes |  |
+| astro.enu2geodetic | FN | ASTRO | yes |  |
+| astro.ned2geodetic | FN | ASTRO | yes |  |
+| astro.eci_to_ecef | FN | ASTRO | yes |  |
+| image.resize | FN | IMG | yes |  |
+| image.rescale | FN | IMG | yes |  |
+| image.zoom | FN | IMG | yes |  |
+| image.map_coordinates | FN | IMG | yes |  |
+| image.spline_filter | FN | IMG | yes |  |
+| image.spline_filter1d | FN | IMG | yes |  |
+| image.resample_to_spacing | FN | IMG | yes |  |
+| signal.lfilter | FN | SIGNAL | yes |  |
+| signal.stft | FN | SIGNAL | yes |  |
+| signal.sosfilt | FN | SIGNAL | yes |  |
+| signal.istft | FN | SIGNAL | yes |  |
+| signal.filtfilt | FN | SIGNAL | yes |  |
+| signal.spectrogram | FN | SIGNAL | yes |  |
+| signal.sosfiltfilt | FN | SIGNAL | yes |  |
+| signal.csd | FN | SIGNAL | yes |  |
+| signal.upfirdn | FN | SIGNAL | yes |  |
+| signal.dwt | FN | SIGNAL | yes |  |
+| signal.resample_poly | FN | SIGNAL | yes |  |
+| signal.idwt | FN | SIGNAL | no: Python: its required argument wavelet follows an optional one | all of it (not served) |
+| signal.get_window | FN | SIGNAL | yes |  |
+| signal.wavedec | FN | SIGNAL | yes |  |
+| signal.firwin | FN | SIGNAL | yes |  |
+| signal.waverec | FN | SIGNAL | yes |  |
+| signal.butter | FN | SIGNAL | yes |  |
+| signal.WaveletPacket | NM | SIGNAL | yes | parameters: data; method arguments keyword-only or moved here, positional in the old method: get_level(level, order, decompose); reconstruct(update) |
+| signal.cheby1 | FN | SIGNAL | yes |  |
+| signal.cwt | FN | SIGNAL | yes |  |
+| signal.cheby2 | FN | SIGNAL | yes |  |
+| signal.cusum | FN | SIGNAL | yes |  |
+| signal.lfilter_zi | FN | SIGNAL | yes |  |
+| signal.Pelt | NM | SIGNAL | yes | method arguments: fit(signal); fit_predict(signal); method arguments keyword-only or moved here, positional in the old method: predict(pen); fit_predict(pen) |
+| signal.sosfilt_zi | FN | SIGNAL | yes |  |
+| signal.online_changepoint_detection | FN | SIGNAL | yes |  |
+| signal.welch | FN | SIGNAL | yes |  |
+| signal.periodogram | FN | SIGNAL | yes |  |
+| fft.fft | FN | FFT | yes |  |
+| fft.irfftn | FN | FFT | yes |  |
+| fft.ifft | FN | FFT | yes |  |
+| fft.fftfreq | FN | FFT | yes |  |
+| fft.rfft | FN | FFT | yes |  |
+| fft.rfftfreq | FN | FFT | yes |  |
+| fft.irfft | FN | FFT | yes |  |
+| fft.fftshift | FN | FFT | yes |  |
+| fft.hfft | FN | FFT | yes |  |
+| fft.ifftshift | FN | FFT | yes |  |
+| fft.ihfft | FN | FFT | yes |  |
+| fft.RealSHT | NM | FFT | yes |  |
+| fft.fft2 | FN | FFT | yes |  |
+| fft.InverseRealSHT | NM | FFT | yes |  |
+| fft.ifft2 | FN | FFT | yes |  |
+| fft.RealVectorSHT | NM | FFT | yes |  |
+| fft.rfft2 | FN | FFT | yes |  |
+| fft.InverseRealVectorSHT | NM | FFT | yes |  |
+| fft.irfft2 | FN | FFT | yes |  |
+| fft.fftn | FN | FFT | yes |  |
+| fft.ifftn | FN | FFT | yes |  |
+| fft.rfftn | FN | FFT | yes |  |
+| resample.bootstrap | FN | RESAMPLE | yes |  |
+| resample.permutation_test | FN | RESAMPLE | yes |  |
+| resample.monte_carlo_integrate | FN | RESAMPLE | yes |  |
+| resample.resample | FN | RESAMPLE | yes |  |
+| resample.resample_indices | FN | RESAMPLE | yes |  |
 | resample.BootstrapResult | CU | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 8 parameters, methods none, attributes confidence_interval, distribution, order_high, order_low, point_estimate, sorted_distribution, standard_error |
 | resample.PermutationTestResult | CU | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 5 parameters, methods none, attributes count_greater, count_less, null_distribution, pvalue, statistic |
 | resample.MonteCarloResult | CU | RESAMPLE | not in C yet: spec lane F6a FN-CONFCAUSAL | the whole class: 4 parameters, methods none, attributes closed_form, integral, mean, volume |
@@ -573,106 +574,106 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | resample.METHODS | CONST | RESAMPLE | yes |  |
 | resample.ALTERNATIVES | CONST | RESAMPLE | yes |  |
 | resample.INTEGRANDS | CONST | RESAMPLE | yes |  |
-| RandomStream | NM | RAND | not in C yet: spec 1.6 group RAND, no lane names it | the whole class: 3 parameters, methods exponential, gamma, integers, load_state_dict, normal, permutation, random, standard_exponential, standard_gamma, standard_normal, state_dict, uniform, attributes none |
-| Sobol | NM | RAND | not in C yet: spec 1.6 group RAND, no lane names it | the whole class: 6 parameters, methods fast_forward, random, random_base2, reset, attributes none |
-| Halton | NM | RAND | not in C yet: spec 1.6 group RAND, no lane names it | the whole class: 5 parameters, methods fast_forward, random, reset, attributes none |
-| matmul | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
+| RandomStream | NM | RANDSTREAM | yes | method arguments keyword-only or moved here, positional in the old method: random(size); uniform(low, high, size); normal(loc, scale, size); standard_normal(size); exponential(scale, size); standard_exponential(size); gamma(shape, scale, size); standard_gamma(shape, size); integers(low, high, size, dtype, endpoint); permutation(x); load_state_dict(state) |
+| Sobol | NM | RANDSTREAM | yes | method arguments keyword-only or moved here, positional in the old method: random(n); random_base2(m); fast_forward(n) |
+| Halton | NM | RANDSTREAM | yes | method arguments keyword-only or moved here, positional in the old method: random(n); fast_forward(n) |
+| matmul | FN | LINALG | yes |  |
 | linalg.PROFILE_INT15 | CONST | LINALG | yes |  |
-| linalg.numeric_mode | FN | LINALG | not in C yet: spec lane F9 FN-RUN | all of it (not served) |
+| linalg.numeric_mode | FN | LINALG | yes |  |
 | linalg.INT15_MAX_K | CONST | LINALG | yes |  |
-| linalg.profile | FN | LINALG | not in C yet: spec lane F9 FN-RUN | all of it (not served) |
-| linalg.expm | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.require_identical | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.expm_multiply | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.qr | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg_fast.matmul_fused | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.eigh | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg_fast.has_fused | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.svdvals | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
+| linalg.profile | FN | LINALG | yes |  |
+| linalg.expm | FN | LINALG | yes |  |
+| linalg.require_identical | FN | LINALG | yes |  |
+| linalg.expm_multiply | FN | LINALG | yes |  |
+| linalg.qr | FN | LINALG | yes |  |
+| linalg_fast.matmul_fused | FN | LINALG | yes |  |
+| linalg.eigh | FN | LINALG | yes |  |
+| linalg_fast.has_fused | FN | LINALG | yes |  |
+| linalg.svdvals | FN | LINALG | yes |  |
 | linalg_fast.EPILOGUES | CONST | LINALG | yes |  |
-| linalg.svd | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg_fast.has_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | definition not read (linalg_fast.py:61 is not a class or def of this name) |
+| linalg.svd | FN | LINALG | yes |  |
+| linalg_fast.has_bf16 | FN | LINALG | yes | definition not read (linalg_fast.py:61 is not a class or def of this name) |
 | linalg.PROFILE | CONST | LINALG | yes |  |
-| linalg_fast.to_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | definition not read (linalg_fast.py:61 is not a class or def of this name) |
+| linalg_fast.to_bf16 | FN | LINALG | yes | definition not read (linalg_fast.py:61 is not a class or def of this name) |
 | linalg.PROFILE_FAMILY | CONST | LINALG | yes |  |
-| linalg_fast.from_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | definition not read (linalg_fast.py:61 is not a class or def of this name) |
+| linalg_fast.from_bf16 | FN | LINALG | yes | definition not read (linalg_fast.py:61 is not a class or def of this name) |
 | linalg.PROFILE_VERSION | CONST | LINALG | yes |  |
-| linalg_fast.matmul_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | definition not read (linalg_fast.py:61 is not a class or def of this name) |
-| linalg.matmul_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
+| linalg_fast.matmul_bf16 | FN | LINALG | yes | definition not read (linalg_fast.py:61 is not a class or def of this name) |
+| linalg.matmul_bf16 | FN | LINALG | yes |  |
 | lowbit.FORMATS | CONST | LINALG | yes |  |
-| linalg.matmul_int8 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.BF16Weight | CU | LINALG | not in C yet: spec lane F3a FN-LINALG | the whole class: 1 parameters, methods none, attributes bits, format, shape |
-| linalg.to_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.Int8Weight | CU | LINALG | not in C yet: spec lane F3a FN-LINALG | the whole class: 2 parameters, methods none, attributes codes, exponents, format, shape |
-| linalg.from_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.pack | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.quantize_int8 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.unpack | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.dequantize_int8 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.materialize | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | definition not read (lowbit.py:205 is not a class or def of this name) |
+| linalg.matmul_int8 | FN | LINALG | yes |  |
+| lowbit.BF16Weight | CU | LINALG | yes |  |
+| linalg.to_bf16 | FN | LINALG | yes |  |
+| lowbit.Int8Weight | CU | LINALG | yes |  |
+| linalg.from_bf16 | FN | LINALG | yes |  |
+| lowbit.pack | FN | LINALG | no: Python: its required argument fmt follows an optional one | all of it (not served) |
+| linalg.quantize_int8 | FN | LINALG | yes |  |
+| lowbit.unpack | FN | LINALG | yes |  |
+| linalg.dequantize_int8 | FN | LINALG | yes |  |
+| lowbit.materialize | FN | LINALG | yes | definition not read (lowbit.py:205 is not a class or def of this name) |
 | linalg.PROFILE_BF16 | CONST | LINALG | yes |  |
-| lowbit.format_of | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
+| lowbit.format_of | FN | LINALG | yes |  |
 | linalg.PROFILE_INT8 | CONST | LINALG | yes |  |
-| lowbit.is_packed | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.matmul_int15 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.pack_one | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.quantize_int15 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.materialize_one | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| linalg.dequantize_int15 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit.widen_bf16 | FN | LINALG | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| MultiLabelBinarizer | NM | PREP | yes | methods: check, inverse_transform (C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)), numeric_mode_used, transform (Python: takes y outside fit and score: mojolearn_member_call reads y for SCORE only), vendor_used; attributes: numeric_mode_ |
-| Scrublet | NM | PREP | yes | methods: check, numeric_mode_used, vendor_used; attributes: numeric_mode_ |
-| PageRank | NM | GRAPH | not in C yet: spec lane N-GRAPH | the whole class: 9 parameters, methods check, fit, get_params, numeric_mode_used, set_params, vendor_used, attributes digest_, n_iter_, pagerank_, training_digest_ |
-| fingerprint_kneighbors | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| connected_components | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| fingerprint_radius_neighbors_graph | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| Louvain | NM | GRAPH | not in C yet: spec lane N-GRAPH | the whole class: 7 parameters, methods check, fit, fit_predict, get_params, numeric_mode_used, set_params, vendor_used, attributes digest_, labels_, modularity_, n_communities_, n_levels_, training_digest_ |
-| spatial_neighbors | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| Leiden | NM | GRAPH | not in C yet: spec lane N-GRAPH | the whole class: 9 parameters, methods check, fit, fit_predict, get_params, numeric_mode_used, set_params, vendor_used, attributes digest_, labels_, n_communities_, n_iterations_, quality_, training_digest_ |
-| PhenoGraph | NM | GRAPH | not in C yet: spec lane N-GRAPH | the whole class: 18 parameters, methods check, fit, fit_predict, get_params, numeric_mode_used, set_params, vendor_used, attributes Q_, digest_, graph_, labels_, n_communities_, n_iterations_, training_digest_ |
-| shared_neighbors_graph | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| spatial_autocorr | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| PAGA | NM | GRAPH | not in C yet: spec lane N-GRAPH | the whole class: 3 parameters, methods check, fit, get_params, numeric_mode_used, set_params, vendor_used, attributes connectivities_, connectivities_tree_, digest_, group_sizes_, n_groups_, training_digest_ |
-| ripley | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| tanimoto_similarity | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| nhood_enrichment | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| minmax_similarity | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| co_occurrence | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| fingerprint_distances | FN | GRAPH | not in C yet: spec lane N-GRAPH | all of it (not served) |
-| IVFPQIndex | NM | NEIGHBORS | yes | methods: check, load, numeric_mode_used, save, search (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| CagraIndex | NM | NEIGHBORS | yes | methods: check, load, numeric_mode_used, save, search (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| IVFSQIndex | NM | NEIGHBORS | yes | methods: check, load, numeric_mode_used, save, search (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| IVFRaBitQIndex | NM | NEIGHBORS | yes | methods: check, load, numeric_mode_used, save, search (gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), vendor_used |
-| refine | FN | ANN | not in C yet: spec lane M-NBR | all of it (not served) |
-| knn_graph | FN | ANN | not in C yet: spec lane M-NBR | all of it (not served) |
-| neighbors_graph | FN | ANN | not in C yet: spec lane M-NBR | all of it (not served) |
-| Harmony | NM | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used; method arguments: fit(batch); fit_transform(batch) |
-| SelfOrganizingMap | NM | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| FlowSOM | NM | XCLUSTER | yes | methods: check, numeric_mode_used, vendor_used |
-| DiffusionMap | NM | SPEC | not in C yet: spec lane N-SIGSPEC | the whole class: 2 parameters, methods check, fit, fit_transform, get_params, numeric_mode_used, pseudotime, set_params, vendor_used, attributes digest_, eigenvalues_, embedding_, n_features_in_, training_digest_ |
-| manifold.diffusion_pseudotime | FN | SPEC | not in C yet: spec lane M-MANI | all of it (not served) |
-| manifold.spectral_embedding | FN | SPEC | not in C yet: spec lane M-MANI | all of it (not served) |
-| ExponentialSmoothing | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 8 parameters, methods fit, forecast, get_level, get_season, get_trend, load, numeric_mode_used, predict, save, score, vendor_used, attributes alpha_, beta_, criterion_, digest_, gamma_, level_, n_iter_, season_, sse_, training_digest_, trend_ |
-| CrostonClassic | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 2 parameters, methods check, fit, forecast, get_params, numeric_mode_used, predict, set_params, vendor_used, attributes digest_, mean_, training_digest_ |
+| lowbit.is_packed | FN | LINALG | yes |  |
+| linalg.matmul_int15 | FN | LINALG | yes |  |
+| lowbit.pack_one | FN | LINALG | yes |  |
+| linalg.quantize_int15 | FN | LINALG | yes |  |
+| lowbit.materialize_one | FN | LINALG | yes |  |
+| linalg.dequantize_int15 | FN | LINALG | yes |  |
+| lowbit.widen_bf16 | FN | LINALG | yes |  |
+| MultiLabelBinarizer | NM | PREP | yes | methods: check, inverse_transform (C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)); method arguments keyword-only or moved here, positional in the old method: fit(y); transform(y); fit_transform(y); attributes: numeric_mode_ |
+| Scrublet | NM | PREP | yes | methods: check; attributes: numeric_mode_ |
+| PageRank | NM | GRAPH | yes | methods: check; method arguments: fit(A) |
+| fingerprint_kneighbors | FN | GRAPH | yes |  |
+| connected_components | FN | GRAPH | yes |  |
+| fingerprint_radius_neighbors_graph | FN | GRAPH | yes |  |
+| Louvain | NM | GRAPH | yes | methods: check; method arguments: fit(A); fit_predict(A) |
+| spatial_neighbors | FN | GRAPH | yes |  |
+| Leiden | NM | GRAPH | yes | methods: check; method arguments: fit(A); fit_predict(A) |
+| PhenoGraph | NM | GRAPH | yes | methods: check |
+| shared_neighbors_graph | FN | GRAPH | yes |  |
+| spatial_autocorr | FN | GRAPH | yes |  |
+| PAGA | NM | GRAPH | yes | methods: check; method arguments: fit(A) |
+| ripley | FN | GRAPH | yes |  |
+| tanimoto_similarity | FN | GRAPH | yes |  |
+| nhood_enrichment | FN | GRAPH | yes |  |
+| minmax_similarity | FN | GRAPH | yes |  |
+| co_occurrence | FN | GRAPH | yes |  |
+| fingerprint_distances | FN | GRAPH | yes |  |
+| IVFPQIndex | NM | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: search(queries); method arguments keyword-only or moved here, positional in the old method: search(filter) |
+| CagraIndex | NM | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: search(queries); method arguments keyword-only or moved here, positional in the old method: search(filter) |
+| IVFSQIndex | NM | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: search(queries); method arguments keyword-only or moved here, positional in the old method: search(filter) |
+| IVFRaBitQIndex | NM | NEIGHBORS | yes | methods: check, load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments: search(queries); method arguments keyword-only or moved here, positional in the old method: search(filter) |
+| refine | FN | ANN | yes |  |
+| knn_graph | FN | ANN | yes |  |
+| neighbors_graph | FN | ANN | yes |  |
+| Harmony | NM | XCLUSTER | yes | methods: check; method arguments: fit(batch); fit_transform(batch) |
+| SelfOrganizingMap | NM | XCLUSTER | yes | methods: check |
+| FlowSOM | NM | XCLUSTER | yes | methods: check |
+| DiffusionMap | NM | SPECTRAL | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: pseudotime(root) |
+| manifold.diffusion_pseudotime | FN | SPEC | yes |  |
+| manifold.spectral_embedding | FN | SPEC | yes |  |
+| ExponentialSmoothing | NM | FORECAST_X | yes | methods: load (the manifest does not name this estimator's model file: the core may refuse it), save (the manifest does not name this estimator's model file: the core may refuse it); method arguments keyword-only or moved here, positional in the old method: predict(start, end, index); forecast(h, index); score(index); get_level(index); get_trend(index); get_season(index) |
+| CrostonClassic | NM | FORECAST_X | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
 | kpss_test | FN | TSA | yes |  |
-| CrostonOptimized | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 2 parameters, methods check, fit, forecast, get_params, numeric_mode_used, predict, set_params, vendor_used, attributes digest_, mean_, training_digest_ |
+| CrostonOptimized | NM | FORECAST_X | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
 | select_d | FN | TSA | yes |  |
-| CrostonSBA | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 2 parameters, methods check, fit, forecast, get_params, numeric_mode_used, predict, set_params, vendor_used, attributes digest_, mean_, training_digest_ |
-| AutoARIMA | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 2 parameters, methods check, fit, forecast, get_params, predict, search, set_params, vendor_used, attributes d_, digest_, ic_, models, order_, training_digest_ |
-| GARCH | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 8 parameters, methods check, fit, forecast, get_params, numeric_mode_used, set_params, vendor_used, attributes conditional_volatility_, digest_, loglikelihood_, n_iter_, params_, training_digest_ |
-| STL | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 14 parameters, methods check, fit, get_params, numeric_mode_used, set_params, vendor_used, attributes config, digest_, training_digest_ |
-| ProphetForecaster | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 14 parameters, methods add_seasonality, check, fit, get_params, numeric_mode_used, predict, set_params, vendor_used, attributes changepoints_t_, digest_, n_iter_, objective_, params_, seasonalities, training_digest_, trend_ |
-| VAR | NM | TSA | not in C yet: spec 1.6 group TSA, no lane names it | the whole class: 4 parameters, methods check, fit, get_params, numeric_mode_used, set_params, vendor_used, attributes digest_, training_digest_ |
-| RandomTreesEmbedding | NM | EXTRA_TREES | yes | methods: check, fit_transform (gives embedding: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)), get_feature_names_out, numeric_mode_used, vendor_used; attributes: forest_ (C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)) |
-| ImportedTreeModel | NM | EXTRA_TREES | no: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names)) | methods: check, numeric_mode_used, predict, vendor_used; attributes: classes_, feature_names, format_, n_classes_, n_features_in_, n_iterations_, n_outputs_, n_trees_, objective_ |
+| CrostonSBA | NM | FORECAST_X | yes | methods: check; method arguments: fit(X); predict(X); forecast(X, X_future); method arguments keyword-only or moved here, positional in the old method: predict(h, level); forecast(h, level, fitted) |
+| AutoARIMA | NM | FORECAST_X | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: search(s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate); fit(h, maxiter, method, truncate); predict(start, end, level); forecast(nsteps, level) |
+| GARCH | NM | FORECAST_X | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: fit(horizon); forecast(horizon) |
+| STL | NM | FORECAST_X | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: fit(inner_iter, outer_iter) |
+| ProphetForecaster | NM | FORECAST_X | yes | methods: add_seasonality (Python: returns the estimator from an operation that is not a fit: the runtime has no such call), check; method arguments: fit(t); predict(t); method arguments keyword-only or moved here, positional in the old method: fit(holidays); predict(holidays) |
+| VAR | NM | FORECAST_X | yes | methods: check; method arguments keyword-only or moved here, positional in the old method: fit(maxlags, method, ic, trend) |
+| RandomTreesEmbedding | NM | EXTRA_TREES | yes | methods: check, get_feature_names_out; attributes: forest_ (C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)) |
+| ImportedTreeModel | NM | EXTRA_TREES | no: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names)) | methods: check, close, get_params, numeric_mode_used, predict, set_params, vendor_used; attributes: classes_, digest_, feature_names, format_, n_classes_, n_features_in_, n_iterations_, n_outputs_, n_trees_, objective_, training_digest_ |
 | TreeExplainer | META | TREEX | not in C yet: spec 1.6 group TREEX, no lane names it | the whole class: 10 parameters, methods check, close, get_params, numeric_mode_used, set_params, shap_interaction_values, shap_values, vendor_used, attributes digest_, expected_value, n_features_in_, n_outputs_, training_digest_ |
 | KernelExplainer | META | TREEX | not in C yet: spec 1.6 group TREEX, no lane names it | the whole class: 6 parameters, methods check, get_params, numeric_mode_used, set_params, shap_values, vendor_used, attributes digest_, expected_value, n_features_in_, n_outputs_, training_digest_ |
 | PermutationExplainer | META | TREEX | not in C yet: spec 1.6 group TREEX, no lane names it | the whole class: 5 parameters, methods check, get_params, numeric_mode_used, set_params, shap_values, vendor_used, attributes digest_, expected_value, n_features_in_, n_outputs_, training_digest_ |
-| HostForest | NM | EXTRA_TREES | no: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state) | methods: from_file, model_sha256, predict, predict_proba; attributes: classes_, device, estimator, inference_engine, n_classes_, n_features_in_, n_trees |
-| HostGBDT | NM | GBDT | no: no fit method | methods: from_file, model_sha256, predict, predict_proba; attributes: approx_dim_, bias_, feature_importances_, inference_engine, model_, n_classes_, n_features_in_, n_trees |
-| host_model | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | all of it (not served) |
-| host_predict | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | all of it (not served) |
-| host_predict_proba | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | all of it (not served) |
+| HostForest | NM | EXTRA_TREES | no: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state) | methods: from_file, model_sha256, predict, predict_proba; attributes: classes_, device, digest_, estimator, inference_engine, n_classes_, n_features_in_, n_trees |
+| HostGBDT | NM | GBDT | no: no fit method | methods: from_file, model_sha256, predict, predict_proba; attributes: approx_dim_, bias_, digest_, feature_importances_, inference_engine, model_, n_classes_, n_features_in_, n_trees |
+| host_model | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | return form: value comes back as byte values (the manifest's output has no "text" decoding) |
+| host_predict | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | return form: value comes back as byte values (the manifest's output has no "text" decoding) |
+| host_predict_proba | FN | HOST | no: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does | return form: value comes back as byte values (the manifest's output has no "text" decoding) |
 | ensemble.catboost_auto_learning_rate | FN | GBDTX | yes |  |
 | ensemble.SCORE_FUNCTION_NEWTON_L2 | CONST | GBDTX | yes |  |
 | ensemble.LOSSES | CONST | GBDTX | yes |  |
@@ -720,7 +721,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | ExponentialLR | NM | NN | not in C yet: spec lane NN2 LAYERS | the whole class: 3 parameters, methods bits_at, lr_at, lr_values, lrs, attributes none |
 | transformer.TransformerDecodeSession | NM | NN | not in C yet: spec lane NN2 LAYERS | the whole class: 2 parameters, methods close, decode, discard, forward, load_state, step, sync_state, attributes is_open, state |
 | OneCycleLR | NM | NN | not in C yet: spec lane NN2 LAYERS | the whole class: 8 parameters, methods bits_at, lr_at, lr_values, lrs, attributes none |
-| ops.Session | NM | NN | not in C yet: spec lane NN1 PROGRAM | the whole class: 3 parameters, methods abs, accuracy, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, add, afno2d, all, any, argmax, attention, attention_block, attention_step, avg_pool1d, avg_pool2d, avg_pool3d, backward, batch_norm, bce_with_logits, binary_cross_entropy_with_logits, capture, ceil, checkpoint, clip, close, concat, conv1d, conv2d, conv3d, conv_block, conv_linear, conv_transpose1d, conv_transpose2d, conv_transpose3d, copy, cos, cross_entropy, ctc_loss, cumsum, custom, custom_op, detach, digamma, div, dmpnn, dropout, elu, embedding, equal, erf, execution_profile_begin, execution_profile_end, exp, expand, fft, fft2, fftn, flatten, flip, floor, free, full, gamma_sample, gather, gather_rows, gelu, grad, grad_tensor, gradient_report, greater, greater_equal, group_norm, gru, hard_sigmoid, hard_swish, huber, hvp, ids, ifft, ifft2, ifftn, index, instance_norm, interpolate, irfft, irfft2, irfftn, jvp, kl_div, layer_norm, leaky_relu, learning_rate, learning_rates, less, less_equal, lgamma, linear, lm_alive, lm_embedding, lm_head_loss, lm_pick, lm_rows, load_control, load_distributed, load_optimizer_state, load_optimizer_state_dict, load_partitioned, load_program, load_state, load_training, load_weights, log, log_loss, log_softmax, logical_and, logical_not, logical_or, logsumexp, lstm, mae, mamba_block, mamba_step, matmul, max, max_pool1d, max_pool2d, max_pool3d, maximum, mean, mesh_block, minimum, mish, mse, mul, multi_head_attention, nb_log_prob, nll_loss, nn_conv, non_max_suppression, not_equal, numpy, optimizer, optimizer_state, optimizer_state_dict, pad, param_group_optimizer, permutation, permute, pixel_shuffle, pixel_unshuffle, poisson_log_prob, poisson_sample, positional_encoding, pow, pow_scalar, prelu, profile_report, profile_reset, randn_like, reciprocal, relu, reset, reshape, rfft, rfft2, rfftn, rms_norm, rnn, roc_auc, rotary, round, run, save_state, scalar, scale, scan, scatter_add, scatter_nd, scheduler_step, segment_max, segment_mean, segment_sum, selective_scan, sequence_mask, shape, sigmoid, sign, silu, sin, small_mlp, smooth_l1_loss, softmax, softplus, split, sqrt, squeeze, ssd_scan, state, step, sub, sum, take, tanh, tensor, topk, transpose, trapezoid_scan, unsqueeze, vjp, where, zero_grad, zinb_log_prob, attributes none |
+| ops.Session | NM | NN | not in C yet: spec lane NN1 PROGRAM | the whole class: 3 parameters, methods abs, accuracy, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, add, afno2d, all, any, arange, argmax, argmin, argsort, attention, attention_block, attention_step, avg_pool1d, avg_pool2d, avg_pool3d, backward, batch_norm, bce_with_logits, binary_cross_entropy_with_logits, capture, ceil, checkpoint, clamp, clip, close, concat, conv1d, conv2d, conv3d, conv_block, conv_linear, conv_transpose1d, conv_transpose2d, conv_transpose3d, copy, cos, cross_entropy, ctc_loss, cummax, cummin, cumprod, cumsum, custom, custom_op, detach, digamma, div, dmpnn, dropout, einsum, elu, embedding, equal, erf, execution_profile_begin, execution_profile_end, exp, expand, eye, fft, fft2, fftn, flatten, flip, floor, free, full, gamma_sample, gather, gather_rows, gelu, grad, grad_tensor, gradient_report, greater, greater_equal, group_norm, gru, hard_sigmoid, hard_swish, huber, hvp, ids, ifft, ifft2, ifftn, index, index_select, instance_norm, interpolate, irfft, irfft2, irfftn, jvp, kl_div, layer_norm, leaky_relu, learning_rate, learning_rates, less, less_equal, lgamma, linear, lm_alive, lm_embedding, lm_head_loss, lm_pick, lm_rows, load_control, load_distributed, load_optimizer_state, load_optimizer_state_dict, load_partitioned, load_program, load_state, load_training, load_weights, log, log_loss, log_softmax, logical_and, logical_not, logical_or, logical_xor, logsumexp, lstm, mae, mamba_block, mamba_step, masked_fill, matmul, max, max_pool1d, max_pool2d, max_pool3d, maximum, mean, mesh_block, min, minimum, mish, mse, mul, multi_head_attention, nb_log_prob, neg, nll_loss, nn_conv, non_max_suppression, not_equal, numpy, one_hot, optimizer, optimizer_state, optimizer_state_dict, outer, pad, param_group_optimizer, permutation, permute, pixel_shuffle, pixel_unshuffle, poisson_log_prob, poisson_sample, positional_encoding, pow, pow_scalar, prelu, profile_report, profile_reset, randn_like, reciprocal, relu, repeat, repeat_interleave, reset, reshape, rfft, rfft2, rfftn, rms_norm, rnn, roc_auc, roll, rotary, round, rsqrt, run, save_state, scalar, scale, scan, scatter, scatter_add, scatter_nd, scatter_reduce, scheduler_step, segment_max, segment_mean, segment_sum, selective_scan, sequence_mask, shape, sigmoid, sign, silu, sin, slice, small_mlp, smooth_l1_loss, softmax, softplus, sort, split, sqrt, square, squeeze, ssd_scan, stack, state, std, step, sub, sum, take, tanh, tensor, tile, topk, transpose, trapezoid_scan, tril, triu, unsqueeze, var, vjp, where, zero_grad, zinb_log_prob, attributes none |
 | training.ConstantLR | NM | NN | not in C yet: spec lane M-MLPSEQ | the whole class: 5 parameters, methods bits_at, config, from_config, lr_at, lr_values, attributes none |
 | ops.Program | NM | NN | not in C yet: spec lane NN1 PROGRAM | the whole class: 2 parameters, methods decode, distribute, fit, fit_if, free, inspect, partition, profile, run, run_dynamic, run_if, save, save_control, save_training, vjp_if, vjp_while, while_loop, attributes input_kinds, input_shapes, output_shapes, params |
 | training.WarmupLinearLR | NM | NN | not in C yet: spec lane M-MLPSEQ | the whole class: 5 parameters, methods bits_at, config, from_config, lr_at, lr_values, attributes none |
@@ -878,68 +879,93 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | gpu_arch | FN | RUN | yes |  |
 | gpu_arch_how | FN | RUN | yes |  |
 | runtime_report | FN | RUN | yes |  |
-| digest | FN | RUN | no: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet | all of it (not served) |
+| digest | FN | RUN | no: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet | return form: value comes back as byte values (the manifest's output has no "text" decoding) |
 | check | AO | RUN | adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO) |  |
 | recipe | AO | RUN | adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO) |  |
 | Array | AO | RUN | adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO) |  |
 | exceptions.NotFittedError | AO | RUN | adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO) |  |
 | __version__ | CONST | RUN | not in C yet: spec 1.6 group RUN, no lane names it | all of it (not served) |
-| parallel_classical | ? | not in the spec's inventory | not in C yet: spec lane P1a MULTI-GPU-CLASSICAL | all of it (not served) |
-| parallel_ensemble | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| parallel_forecasting | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| parallel_gaussian_process | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| parallel_graph | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| parallel_ivf | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| parallel_model_selection | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| parallel_neighbors | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| parallel_neighbors_reference | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| parallel_preprocessing | ? | not in the spec's inventory | not in C yet: spec lane P1b MULTI-GPU-REST (audit: P1 split in three) | all of it (not served) |
-| model_selection | ? | not in the spec's inventory | not in C yet: spec lane F8 FN-MSEL | all of it (not served) |
-| preprocessing | ? | not in the spec's inventory | not in C yet: spec lane PY1..PY8 FAMILY SWITCH | all of it (not served) |
-| embedding | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| kernel_methods | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| mixture | ? | not in the spec's inventory | not in C yet: spec lane M-MIX | all of it (not served) |
-| hdbscan | ? | not in the spec's inventory | not in C yet: spec lane M-HDB | all of it (not served) |
-| resample | ? | not in the spec's inventory | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
+| parallel_classical | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_ensemble | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_forecasting | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_gaussian_process | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_graph | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_ivf | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_model_selection | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_neighbors | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_neighbors_reference | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| parallel_preprocessing | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| model_selection | MOD | not in the spec's inventory | yes (module) | names not laid out in it: cross_val_predict, cross_val_score, cross_validate, learning_curve, permutation_test_score, validation_curve |
+| preprocessing | MOD | not in the spec's inventory | yes (module) |  |
+| embedding | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| kernel_methods | MOD | not in the spec's inventory | yes (module) |  |
+| mixture | MOD | not in the spec's inventory | yes (module) |  |
+| hdbscan | MOD | not in the spec's inventory | yes (module) | names not laid out in it: all_points_membership_vectors, approximate_predict, membership_vector |
+| resample | MOD | not in the spec's inventory | yes (module) | names not laid out in it: BootstrapResult, MonteCarloResult, PermutationTestResult |
 | ConstantKernel | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
 | Matern | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
 | RBF | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
 | WhiteKernel | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
 | TanimotoKernel | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
 | MinMaxKernel | ? | GP | yes | old definition not located in bindings/mojolearn: its surface was not compared |
-| lm_corpus | ? | not in the spec's inventory | not in C yet: spec lane LM1 TOKENIZE | all of it (not served) |
-| svm | ? | not in the spec's inventory | not in C yet: spec lane M-SVM (audit: split from M-MIX, a third family) | all of it (not served) |
-| linalg | ? | not in the spec's inventory | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| lowbit | ? | not in the spec's inventory | not in C yet: spec lane F3a FN-LINALG | all of it (not served) |
-| models | ? | not in the spec's inventory | not in C yet: spec lane LM3 HF-MODELS | all of it (not served) |
-| mamba | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| manifold | ? | not in the spec's inventory | not in C yet: spec lane M-MANI | all of it (not served) |
-| metrics | ? | not in the spec's inventory | not in C yet: spec lane F1 FN-METRICS | all of it (not served) |
-| neural_network | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| language_model | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| ops | ? | not in the spec's inventory | not in C yet: spec lane NN1 PROGRAM | all of it (not served) |
-| importers | ? | not in the spec's inventory | not in C yet: spec lane NN2 LAYERS | all of it (not served) |
-| tokenizer | ? | not in the spec's inventory | not in C yet: spec lane LM3 HF-MODELS | all of it (not served) |
-| transformer | ? | not in the spec's inventory | not in C yet: spec 1.6 group not in the spec's inventory, no lane names it | all of it (not served) |
-| training | ? | not in the spec's inventory | not in C yet: spec lane M-MLPSEQ | all of it (not served) |
-| umap | ? | not in the spec's inventory | not in C yet: spec lane M-MANI | all of it (not served) |
-| fft | ? | not in the spec's inventory | not in C yet: spec lane F3b FN-FFTDEC (audit: split from F3) | all of it (not served) |
-| image | ? | not in the spec's inventory | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| pharmacometrics | ? | not in the spec's inventory | not in C yet: spec lane N-NLME | all of it (not served) |
-| statespace | ? | not in the spec's inventory | not in C yet: spec lane N-SEQSS | all of it (not served) |
-| seqmc | ? | not in the spec's inventory | not in C yet: spec lane N-SEQSS | all of it (not served) |
+| lm_corpus | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| svm | MOD | not in the spec's inventory | yes (module) |  |
+| linalg | MOD | not in the spec's inventory | yes (module) |  |
+| lowbit | MOD | not in the spec's inventory | yes (module) | names not laid out in it: pack |
+| models | MOD | not in the spec's inventory | yes (module) | names not laid out in it: CausalLM, CausalLMState, Checkpoint, GenerationStream, HFConfig, ModelPlan, ParallelCausalLM, SafetensorsFile, Tokenizer, UnsupportedModel, catalog, plan_for, verify_catalog_entry |
+| mamba | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| manifold | MOD | not in the spec's inventory | yes (module) |  |
+| metrics | MOD | not in the spec's inventory | yes (module) |  |
+| neural_network | MOD | not in the spec's inventory | yes (module) |  |
+| language_model | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| ops | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| importers | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| tokenizer | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| transformer | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| training | MOD | not in the spec's inventory | namespace: each adapter lays out its own; nothing in it is served yet |  |
+| umap | MOD | not in the spec's inventory | yes (module) |  |
+| fft | MOD | not in the spec's inventory | yes (module) |  |
+| image | MOD | not in the spec's inventory | yes (module) |  |
+| pharmacometrics | MOD | not in the spec's inventory | yes (module) |  |
+| statespace | MOD | not in the spec's inventory | yes (module) | names not laid out in it: UnobservedComponentsResults |
+| seqmc | MOD | not in the spec's inventory | yes (module) | names not laid out in it: ConvergenceMonitor |
 | signal | ? | not in the spec's inventory | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
-| astro | ? | not in the spec's inventory | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| mcrisk | ? | not in the spec's inventory | not in C yet: spec lane N-RAND (audit: split from N-GEO, which held three new families as M) | all of it (not served) |
-| optimize | ? | not in the spec's inventory | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| portfolio | ? | not in the spec's inventory | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| survx | ? | not in the spec's inventory | not in C yet: spec lane N-SURV | all of it (not served) |
-| mixedmodels | ? | not in the spec's inventory | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| causal | ? | not in the spec's inventory | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| conformal | ? | not in the spec's inventory | not in C yet: spec lane F6a FN-CONFCAUSAL | all of it (not served) |
-| bayes | ? | not in the spec's inventory | not in C yet: spec lane N-MIXBAYES | all of it (not served) |
-| pharmadev | ? | not in the spec's inventory | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| chem | ? | not in the spec's inventory | not in C yet: spec lane F6b FN-BAYESCHEM (audit: split from F6, which wrote five families' host entries) | all of it (not served) |
-| pde | ? | not in the spec's inventory | not in C yet: spec lane F5 FN-SCI | all of it (not served) |
-| medimg | ? | not in the spec's inventory | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
-| neuralops | ? | not in the spec's inventory | not in C yet: spec lane F4 FN-SIGNAL | all of it (not served) |
+| astro | MOD | not in the spec's inventory | yes (module) |  |
+| mcrisk | MOD | not in the spec's inventory | yes (module) |  |
+| optimize | MOD | not in the spec's inventory | yes (module) | names not laid out in it: OptimizeResult, QPInfo, QPResult, UserObjective, minimize |
+| portfolio | MOD | not in the spec's inventory | yes (module) | names not laid out in it: PortfolioResult |
+| survx | MOD | not in the spec's inventory | yes (module) | names not laid out in it: ExponentialAFTFitter, LogLogisticAFTFitter, LogNormalAFTFitter, WeibullAFTFitter |
+| mixedmodels | MOD | not in the spec's inventory | yes (module) | names not laid out in it: GEEResults, MixedGLMResults, MixedLMResults, cov_struct, families |
+| causal | MOD | not in the spec's inventory | yes (module) | names not laid out in it: DRLearner, IPWEstimator, LogisticRegressionPropensityModel, NearestNeighborMatch, OverlapResult, SLearner, TLearner, XLearner, overlap_diagnostics |
+| conformal | MOD | not in the spec's inventory | yes (module) | names not laid out in it: ConformalizedQuantileRegressor, CrossConformalRegressor, SplitConformalClassifier, SplitConformalRegressor |
+| bayes | MOD | not in the spec's inventory | yes (module) |  |
+| pharmadev | MOD | not in the spec's inventory | yes (module) |  |
+| chem | MOD | not in the spec's inventory | yes (module) |  |
+| pde | MOD | not in the spec's inventory | yes (module) |  |
+| medimg | MOD | not in the spec's inventory | yes (module) |  |
+| neuralops | MOD | not in the spec's inventory | yes (module) | names not laid out in it: sage_conv |
+| johnson_lindenstrauss_min_dim | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| lu_factor | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| lu_solve | ? | not in the spec's inventory | no: Python: its required argument b follows an optional one | all of it (not served) |
+| solve | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| lstsq | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| randomized_svd | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| sparse_encode | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| f_classif | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| f_regression | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| r_regression | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| chi2 | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| rank_genes_groups | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| mutual_info_classif | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| rankdata | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| mutual_info_regression | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| woe_binning | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| woe_transform | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| select_features_by_iv | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| scorecard_points | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| scorecard_score | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| population_stability_index | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| characteristic_stability_index | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| ks_2samp | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| scorecard_ks | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
+| logistic_inference | ? | not in the spec's inventory | yes | old definition not located in bindings/mojolearn: its surface was not compared |
