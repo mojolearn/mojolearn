@@ -4959,7 +4959,9 @@ def manifest_admit_method(m, inputs):
     for key in ("python_name", "c_pending",
                 # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
                 "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
-                "python_required", "none_positional"):
+                "python_required", "none_positional",
+                # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
+                "python_star", "python_positional", "python_dict_keyword"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -6597,16 +6599,20 @@ def _base_init(tree, cls):
     return False
 
 
-def names_rule_problems(tree, cls, source, e, m):
+def names_rule_problems(tree, cls, source, e, m, rel=""):
     """Decision (a) (lane W1C-GEN): a NAMES method against the Python class's `get_feature_names_out =
     [_]names_rule([_]PREFIXED, "<attribute>", <axis>)` (bindings/mojolearn/_feature_names.py), found on the class,
     init_from or their bases in the module: the attribute and the axis must be the schema's. A c_pending NAMES method
     is not compared (its Python rule is another form)."""
     if "c_pending" in m:
         return []
-    found, seen, todo = None, set(), [cls, source]
-    while todo and found is None:
-        n = todo.pop(0)
+    # genfix (2026-12-07): the class, init_from and their bases, a base imported from another module of the package
+    # included (RFE / SelectKBest take get_feature_names_out from _prep_stateless._SelectorMixin); the first of an
+    # assignment `name = names_rule(...)` or a def of that name (a def writes its own names: KernelPCA,
+    # PolynomialCountSketch, SkewedChi2Sampler) decides, as Python's attribute lookup does
+    found, defined, seen, todo = None, False, set(), [(cls, tree, rel), (source, tree, rel)]
+    while todo and found is None and not defined:
+        n, n_tree, n_rel = todo.pop(0)
         if n is None or n.name in seen:
             continue
         seen.add(n.name)
@@ -6614,15 +6620,17 @@ def names_rule_problems(tree, cls, source, e, m):
             if (isinstance(b, ast.Assign) and len(b.targets) == 1 and isinstance(b.targets[0], ast.Name)
                     and b.targets[0].id == m["name"] and isinstance(b.value, ast.Call)):
                 found = b.value
-        todo += [_class(tree, b.id) for b in n.bases if isinstance(b, ast.Name)]
+            elif isinstance(b, ast.FunctionDef) and b.name == m["name"]:
+                defined = True
+        todo += [_imported_class(n_tree, n_rel, b.id) for b in n.bases if isinstance(b, ast.Name)]
+    if defined and found is None:
+        return []
     kind = m["names"].get("kind", "prefixed")
     if kind != "prefixed":
         # lane wire-gen (G0, one names rule): another kind's Python form is `names_rule(<KIND>, ...)` (its arguments
         # are the rule's own) or a def the class writes; the rule's name must be the schema's kind
         if found is None:
-            defined = any(isinstance(b, ast.FunctionDef) and b.name == m["name"]
-                          for n in (cls, source) if n is not None for b in n.body)
-            return [] if defined else ["%s.%s: no names_rule(%s, ...) and no def in the Python class (op NAMES)" % (
+            return ["%s.%s: no names_rule(%s, ...) and no def in the Python class (op NAMES)" % (
                 e["name"], m["name"], kind.upper())]
         rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
         if rule is None or rule.lstrip("_") != kind.upper():
@@ -6632,9 +6640,15 @@ def names_rule_problems(tree, cls, source, e, m):
     if found is None:
         return ["%s.%s: no `%s = names_rule(PREFIXED, attribute, axis)` in the Python class (op NAMES)" % (
             e["name"], m["name"], m["name"])]
-    args = [a.value if isinstance(a, ast.Constant) else None for a in found.args]
+    # (genfix: Python's AXIS_ONE / _AXIS_ONE constant is the schema's axis "one": IsotonicRegression)
+    args = [a.value if isinstance(a, ast.Constant) else
+            ("one" if isinstance(a, ast.Name) and a.id.lstrip("_") == "AXIS_ONE" else None) for a in found.args]
     want = [m["names"]["attribute"], m["names"].get("axis", 0)]
     rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
+    # (genfix: a rule whose count is a NEW word ("word") reads it from the constructor param Python names: SparseCoder's
+    # names_rule(PREFIXED, 'dictionary', 0) counts the dictionary's rows, which NEW word 9 holds before any fit)
+    if len(args) == 3 and "word" in m["names"] and args[1] in {p.get("name") for p in e["params"]}:
+        want[0] = args[1]
     if len(args) != 3 or args[1:] != want or rule not in ("PREFIXED", "_PREFIXED"):
         return ["%s.%s: Python's names rule %s, schema PREFIXED %r axis %s" % (
             e["name"], m["name"], ast.unparse(found), want[0], want[1])]
@@ -6787,7 +6801,7 @@ def signature_problems(estimators, function_paths=frozenset()):
         # a method's keyword params against the Python method's keyword-only arguments
         for m in e["methods"]:
             if m.get("op") == "NAMES":
-                problems.extend(names_rule_problems(tree, cls, source, e, m))
+                problems.extend(names_rule_problems(tree, cls, source, e, m, rel))
                 continue
             if not m.get("params") or m.get("python_pending"):
                 continue
@@ -6839,7 +6853,21 @@ def signature_problems(estimators, function_paths=frozenset()):
                                                    else (aliases.get(i) or [i]))]
             # (lane wire-gen, C54: a method's array block names Python arguments too, data, not keywords; a variadic
             # list is Python's *args)
-            inputs += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict) and not a.get("variadic")]
+            # (genfix 2026-12-07: a variadic array is data too when Python takes it as ONE named list argument
+            # (Session.mamba_block(weights, ...)); popping a *args name Python does not list is harmless. An array
+            # that is ALSO a keyword of the method is that keyword's array form, not data: Session.take's `indices`,
+            # embedding's `ids` (a tensor handle keyword or a host array), so Python's argument stays a keyword)
+            own_params = {q.get("name") for q in m["params"] if isinstance(q, dict)}
+            inputs += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)
+                       and a.get("name") not in own_params]
+            dict_kw = m.get("python_dict_keyword")
+            if isinstance(dict_kw, str):
+                # (genfix: Python's one dict argument is the C form's keywords and arrays together (sequence.json's
+                # load_state_dict, SCVI.set_state): the def must take it; the keys are the C form's, not Python's)
+                if dict_kw not in {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}:
+                    problems.append("%s.%s: python_dict_keyword %r is no argument of the Python def" % (
+                        e["name"], m["name"], dict_kw))
+                continue
             data = {"self", "y", "Y"} | set(inputs)
             if m.get("python_function") and fn.args.args:
                 data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self
@@ -6853,6 +6881,13 @@ def signature_problems(estimators, function_paths=frozenset()):
             by_position = {a.arg for a in free[:len(unnamed)]}
             py_kw = {a.arg: None for a in undefaulted if a.arg not in data and a.arg not in by_position}
             py_kw.update({a.arg: d for a, d in zip(defaulted, fn.args.defaults)})
+            if fn.args.vararg is not None and fn.args.vararg.arg in own_params:
+                # genfix (2026-12-07): Python's *args the C form takes as one keyword (Session.checkpoint / custom
+                # `inputs`, einsum `operands`), at its Python place: after the positional arguments; required
+                py_kw[fn.args.vararg.arg] = None
+                if m.get("python_star") != fn.args.vararg.arg:
+                    problems.append("%s.%s: Python takes %s as *%s: give \"python_star\": %r (the manifest's mark)" % (
+                        e["name"], m["name"], fn.args.vararg.arg, fn.args.vararg.arg, fn.args.vararg.arg))
             py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})
             for given in ["y", "Y"] + inputs + list(m.get("python_unused", [])):
                 # data arguments (y, PLS's Y, sample_weight, ...) are inputs, not keyword params (lane W1C-GEN: Y too,
