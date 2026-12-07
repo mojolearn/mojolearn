@@ -1135,7 +1135,9 @@ def check_param(e, p, j, where, ctx):
     if not isinstance(name, str) or not name:
         problem(where, "no name")
         return
-    if not isinstance(p.get("doc"), str) or not p["doc"]:
+    if (not isinstance(p.get("doc"), str) or not p["doc"]) and not (ctx.get("admit") and "doc" not in p):
+        # (lane wire-gen: an admit method's keyword (C59, NN1's ops.Session: 400 tensor ids and flags) may leave its
+        # doc to the method's own; the manifest then carries "" and the docs owe it: RESULT doubt)
         problem(where, "a doc line is required")
     value = p.get("value")
     if not isinstance(value, str) or not set(value.split("|")) <= VALUE_PARTS:
@@ -2121,7 +2123,7 @@ def check_method(e, m, where):
     seen = {}
     for j, q in enumerate(params):
         check_param(e, q, j, "%s param %s" % (w, q.get("name") if isinstance(q, dict) else j),
-                    {"method": m.get("name"), "params": params, "pending": "c_pending" in e})
+                    {"method": m.get("name"), "params": params, "pending": "c_pending" in e, "admit": "admit" in m})
         # every option word a keyword's packs cover (split32 two, matrix_words its three-word header: lanes M-GP R2-2,
         # AUDIT-P3-M-XDEC G1) is one keyword's (a none_flag_word is not counted: none_flag_bit shares one word)
         words = method_option_words(q)
@@ -4502,7 +4504,7 @@ def manifest_input(spec):
 
 def manifest_param(p, keyword_only):
     entry = {"name": p["name"], "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
-             "stage": p["stage"], "doc": p["doc"]}
+             "stage": p["stage"], "doc": p.get("doc", "")}
     # W2-GEN (manifest only): 0-based positions (decision (m): R / Julia convert), a **kwargs keyword (R2-F8b), Python's
     # out= of a function (S-DST-OF: the adapters pass the caller's array as that output's dst)
     for key in ("positions", "kwarg"):

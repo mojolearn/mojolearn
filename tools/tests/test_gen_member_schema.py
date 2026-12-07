@@ -1741,6 +1741,127 @@ def test_w2_offer_call_forms():
     assert offer.stated_value("texts", ["a"]) == (["a"], None) and offer.stated_value("integers", [3]) == ([3], None)
 
 
+# ---- lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md B): the wave-1 grammar
+
+def method_problems(e, m):
+    del gen._PROBLEMS[:]
+    e = dict(e, methods=list(e.get("methods", [])) + [m])
+    gen.check_method(e, m, "T")
+    return list(gen._PROBLEMS)
+
+
+def tensor_param(**kw):
+    p = {"name": "h", "type": "tensor", "what": "handle", "required": True, "default": None, "stage": "call",
+         "value": "int"}
+    p.update(kw)
+    return p
+
+
+def test_wave1_tensor_param_kind_texts_from_what():
+    p = tensor_param()
+    texts = gen.kind_texts(p)
+    assert texts[0] == "" and texts[1] == "TypeError: handle must be an integer" and texts[2] == texts[1]
+    assert len(texts) == gen.VALUE_KIND_COUNT
+    listed = gen.kind_texts(tensor_param(list=True, scalar_as_list="all", value="list", none=True))
+    assert listed[0] == "" and listed[4] == "" and listed[5] == "" and "has no len()" in listed[1]
+    m = {"name": "free", "op": "PREDICT", "query": 32, "admit": "autograd/session_member.mojo session_member_v2",
+         "params": [p], "outputs": []}
+    found = method_problems(est([]), m)
+    assert not [x for x in found if "tensor" in x or "kind_texts" in x], found
+
+
+def test_wave1_tensor_param_packs_nothing():
+    m = {"name": "free", "op": "PREDICT", "query": 32, "params": [tensor_param(pack={"option": 0})],
+         "inputs": [], "outputs": [{"name": "o", "kind": "data", "dtype": "F32", "block": "FAMILY"}]}
+    assert any("a tensor param packs nothing" in x for x in method_problems(est([]), m))
+
+
+def test_wave1_path_keyword_only_bytes_json_text():
+    assert problems(est([param(type="ignored", value="str", default="x", path="read")])) == []
+    assert any("path is read / write / dir" in x
+               for x in problems(est([param(type="ignored", value="str", default="x", path="open")])))
+    assert any("keyword_only takes true, on a method keyword" in x
+               for x in problems(est([param(keyword_only=True)])))
+    assert problems(est([param(type="ignored", value="list|None", default=None, bytes=True)])) == []
+    assert any("json_text takes true, on an ignored param" in x for x in problems(est([param(json_text=True)])))
+
+
+def test_wave1_state_words_is_no_pack_code():
+    p = {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "default": None,
+         "pack": {"state_words": 0}, "kind_texts": ["t", "t", "t", "t", "", "t", "t", "t"], "stage": "call",
+         "value": "estimator|None", "doc": "S."}
+    text = emitted(est([p]))
+    assert "p0.state_word = 0" in text and "p0.pack" not in text and "p0.est_fitted = 2" in text
+
+
+def test_wave1_sparse_rules():
+    for rule in gen.SPARSE_RULES:
+        spec = {"rule": rule}
+        if rule in ("kernel_or_densify", "kernel_or_refuse"):
+            spec["when"] = "decomp_fit"
+        del gen._PROBLEMS[:]
+        gen.check_sparse_rule(spec, "T")
+        assert gen._PROBLEMS == [], (rule, gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    gen.check_sparse_rule({"rule": "kernel", "when": "nb"}, "T")
+    gen.check_sparse_rule({"rule": "dense"}, "T")
+    gen.check_sparse_rule({"rule": "densify", "output": "sparse"}, "T")
+    assert len(gen._PROBLEMS) == 3, gen._PROBLEMS
+    e = est([], sparse={"rule": "densify"})
+    m = {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+    assert gen.sparse_rule_of(e, m) == {"rule": "densify"}
+    assert gen.sparse_rule_of(e, dict(m, inputs=[])) is None
+
+
+def test_wave1_names_kinds_one_rule():
+    assert gen.NAMES_KINDS["voting"] == 9 and gen.NAMES_KINDS["trees_embedding"] == 11
+    assert gen.NAMES_KINDS["masked"] == 2 and gen.NAMES_KINDS["spline"] == 5
+    a = {"name": "n_features_in_", "shape": "scalar", "dtype": "I64", "doc": "D.", "block": "SCALARS", "at": 0}
+    m = {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_",
+                                                                               "kind": "rule_of_old"},
+         "params": [{"name": "input_features", "type": "ignored", "default": None, "kind_texts": list(NONE5),
+                     "stage": "call", "value": "list|None", "doc": "F."}]}
+    assert any("names kind 'rule_of_old'" in x for x in method_problems(est([], attributes=[a]), m))
+
+
+def test_wave1_admit_outputs_and_arrays():
+    e = est([], admit="autograd/session_member.mojo session_member_v2")
+    m = {"name": "run", "op": "PREDICT", "query": 11, "admit": "autograd/session_member.mojo session_member_v2",
+         "arrays": [{"name": "arrays", "variadic": True, "dtypes": ["F32", "I64"], "rank": [0, 8]}],
+         "params": [], "outputs": [{"name": "y", "kind": "tensor"}, {"name": "v", "kind": "scalar"},
+                                   {"name": "f", "kind": "data", "dtype": "TEXT", "text": "json"}]}
+    assert method_problems(e, m) == []
+    bad = dict(m, arrays=[{"name": "a", "variadic": True}, {"name": "b"}],
+               outputs=[{"name": "y", "kind": "array", "dtype": "F32"}])
+    found = method_problems(e, bad)
+    assert any("variadic array list is the method's last" in x for x in found), found
+    assert any("kind 'array'" in x for x in found), found
+    words = gen.output_words(m, None)
+    assert words[0] == ("y", 3, 0, -1) and words[2][2] == -3
+
+
+def test_wave1_result_class_one_form():
+    del gen._PROBLEMS[:]
+    gen.check_result_class({"name": "GEEResults"}, "T", True)
+    gen.check_result_class({"name": "QPResult", "fields": ["x"], "parts": [{"attribute": "info", "class": "QPInfo"}]},
+                           "T", False)
+    assert gen._PROBLEMS == []
+    gen.check_result_class("GEEResults", "T", True)
+    gen.check_result_class({"name": "R", "fields": ["x"]}, "T", True)
+    assert len(gen._PROBLEMS) == 2, gen._PROBLEMS
+
+
+def test_wave1_positional_names_inputs_and_unused():
+    m = {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "output": "F32[n]",
+         "python_positional": ["start", "X"], "python_unused": ["Z"],
+         "params": [{"name": "start", "type": "ignored", "default": None, "kind_texts": list(NONE5),
+                     "stage": "call", "value": "int|None", "doc": "S."}]}
+    out = gen.manifest_method(m)
+    assert out["positional"] == ["start", "X"] and out["unused"] == ["Z"]
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": True}
+    assert gen.manifest_method(fit)["positional"] == ["X"]
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():
