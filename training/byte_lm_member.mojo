@@ -157,8 +157,9 @@ comptime LM_Q_INF_SHA256 = 24
 comptime LM_Q_CONFIG_DICT = 30
 comptime LM_Q_CONFIG_REGISTRY = 31
 
-#: MEMBER dtype word of a TEXT block (THE ONE dtype table, capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT 5)
-comptime LM_TEXT = 5
+#: the MEMBER dtype of a TEXT block: NUL-ended UTF-8 values as MEMBER_U8 bytes, one row (the reader's text block form:
+#: schema "text_block": true on an attribute; a RESULT output of dtype TEXT, SHARED NEED of lm2-RESULT.md)
+comptime LM_TEXT = MEMBER_U8
 #: the export blocks (MEMBER_BLOCK_FAMILY + k), named at `_export`
 comptime LM_B_LOSS = 0
 comptime LM_B_STEP = 1
@@ -252,13 +253,12 @@ struct LmBlocks(Movable):
         _I64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_I64, 8))[0] = Int64(value)
 
     def text(mut self, block: Int, texts: List[String]):
-        """TEXT values, each followed by a NUL byte (module note): ONE row of `total` bytes. The words are sized for 8
-        bytes an element, so a reader that copies rows x cols x 8 bytes of a view whose dtype it does not size (before
-        the SHARED NEED's text block lands) never reads past them; the bytes after the text are zero."""
+        """TEXT values, each followed by a NUL byte: ONE row of `total` bytes, MEMBER_U8 (the reader's text block form,
+        audit-p3-n-surv SN-TEXT: survival/survival_member.mojo `put_text`)."""
         var total = 0
         for i in range(len(texts)):  # small-loop(the values of one text field)
             total += texts[i].byte_length() + 1
-        var base = self.sized(block, 1, total, LM_TEXT, 8)
+        var base = self.sized(block, 1, total, LM_TEXT, 1)
         self.rows[block] = 1
         self.cols[block] = total
         var at = 0
@@ -272,7 +272,7 @@ struct LmBlocks(Movable):
 
     def bytes_text(mut self, block: Int, bytes: List[UInt8]):
         """One TEXT value from its UTF-8 bytes (sized as `text`)."""
-        var base = self.sized(block, 1, len(bytes) + 1, LM_TEXT, 8)
+        var base = self.sized(block, 1, len(bytes) + 1, LM_TEXT, 1)
         self.rows[block] = 1
         self.cols[block] = len(bytes) + 1
         if len(bytes) > 0:
@@ -290,8 +290,11 @@ struct LmBlocks(Movable):
         var view = MemberMatrix(Int(self.data[block].unsafe_ptr()), self.rows[block], cols if cols > 0 else 1,
                                 self.dtypes[block])
         if self.dtypes[block] == LM_TEXT:
+            # an absent text (zero rows) is 0 x 0 (Python's None), never a 1 x 0 view of a possibly NULL list
             view.cols = cols
             view.stride = cols
+            view.steps = 0
+            return view
         # a rank-1 field (cols 0): one column, the member's rank words (core/member_result.mojo rank -2): -1 a vector,
         # -2 a scalar; a rank-3 field: `steps` its middle extent
         view.steps = self.steps[block] if self.steps[block] > 0 else (-1 if cols == 0 and self.rows[block] != 1 else (
@@ -1239,8 +1242,7 @@ def _config_query(state: Int, call: _CallPtr, query: Int) raises:
     if query == LM_Q_CONFIG_DICT:
         for i in range(9):  # small-loop(the nine dimensions: FAMILY + 30 + i)
             c[].blocks.scalar_i64(LM_B_DICT + i, shape.d[i])
-        var chunked = c[].blocks.sized(LM_B_DICT + 9, 1, 0, MEMBER_U8, 1)
-        _U8P(unsafe_from_address=chunked)[0] = UInt8(Int(shape.chunked))
+        c[].blocks.scalar_i64(LM_B_DICT + 9, Int(shape.chunked))  # Python's bool as 0 / 1 (the field's doc)
         return
     if query == LM_Q_CONFIG_REGISTRY:
         _registry_blocks(c[].blocks, shape)
