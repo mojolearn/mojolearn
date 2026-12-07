@@ -89,7 +89,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from survival.common import F64P, any_not_positive
 from survival.cox_door_run import cox_aic_partial
 from survival.surv_member_words import (
-    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, surv_cast_f64, surv_text_tail,
+    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, surv_take, surv_cast_f64, surv_text_tail,
     surv_label_text, SURV_FORM_SCALAR, SURV_AS_GIVEN,
 )
 from survival.survival_member import (
@@ -516,8 +516,7 @@ def _aj_at(slot: _SlotPtr, call: _CallPtr) raises:
                                   Int(fit.ptr(SURVX_AJ_B_CIF)), xs, n_x, Int(out_values.unsafe_ptr()))
         _read_run(call, words)
         _ = words^
-    slot[].result = _result_one(surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), n_x), 0)
-    _ = len(out_values)
+    slot[].result = _result_one(surv_take(out_values^, n_x), 0)  # the output buffer itself, no copy
 
 
 # ---------------------------------------------------------------- Fine-Gray and cause-specific Cox
@@ -653,8 +652,7 @@ def _fg_predict(slot: _SlotPtr, call: _CallPtr) raises:
         _read_run(call, words)
         _ = words^
     _ = len(times)
-    slot[].result = _result_one(surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), nt * m), m)
-    _ = len(out_values)
+    slot[].result = _result_one(surv_take(out_values^, nt * m), m)  # the output buffer itself, no copy
 
 
 def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -799,9 +797,7 @@ def _cs_predict(slot: _SlotPtr, call: _CallPtr) raises:
         _read_run(call, words)
         _ = words^
     _ = len(times)
-    slot[].result = _result_one(surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), blocks * nt * m),
-                                m)
-    _ = len(out_values)
+    slot[].result = _result_one(surv_take(out_values^, blocks * nt * m), m)  # the output buffer itself, no copy
 
 
 # ---------------------------------------------------------------- the AFT models
@@ -1007,9 +1003,8 @@ def _aft_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _ = words^
     _ = len(times)
     _ = len(dummy)
-    slot[].result = _result_one(surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), width * m),
+    slot[].result = _result_one(surv_take(out_values^, width * m),  # the output buffer itself, no copy
                                 m if aft_curve_read(read) else 0)
-    _ = len(out_values)
 
 
 # ---------------------------------------------------------------- the random survival forest
@@ -1206,20 +1201,20 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                              Int(risk.unsafe_ptr())]
         var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs]
         _ = entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]())
+    # the asked output's buffer becomes the RESULT by swap (lane care-survival: it was copied, n x T words); each
+    # buffer is exactly its output's size whenever that size is positive
+    forest.result = List[Float32]()
     if which == RSF_PREDICT_CHF:
-        forest.result = List[Float32](unsafe_uninit_length=n * t_count)
         if n * t_count > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=chf.unsafe_ptr(), count=n * t_count)
+            swap(forest.result, chf)
         forest.result_cols = t_count
     elif which == RSF_PREDICT_SURVIVAL:
-        forest.result = List[Float32](unsafe_uninit_length=n * t_count)
         if n * t_count > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=surv.unsafe_ptr(), count=n * t_count)
+            swap(forest.result, surv)
         forest.result_cols = t_count
     else:
-        forest.result = List[Float32](unsafe_uninit_length=n)
         if n > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=risk.unsafe_ptr(), count=n)
+            swap(forest.result, risk)
         forest.result_cols = 0
     _ = len(chf)
     _ = len(surv)

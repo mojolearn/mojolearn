@@ -95,6 +95,11 @@ def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata:
     var h = W_ZERO
     var u = 0
     var r = r0
+    # lane care-survival: the row's relative hazard exp((x_r - mean) . params) is formed once per path row, when the
+    # walk first reaches it, and kept for every baseline time inside that row (it was re-formed, p products and one
+    # exp, at each baseline time). Same fold, same words: same bits.
+    var risk_row = -1
+    var risk = W_ZERO
     for c in range(nt):  # the evaluation times, ascending
         var tc = times[c]
         while u < nb and wle(base_t[u], tc):  # the baseline event times up to this evaluation time
@@ -105,10 +110,13 @@ def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata:
                 var st = Int(strata[r]) if has_strata else 0
                 var prev = base_h[(u - 1) * k + st] if u > 0 else W_ZERO
                 var dh = wsub(base_h[u * k + st], prev)
-                var eta = W_ZERO
-                for j in range(p):  # covariates, ascending (the fit's predict fold)
-                    eta = wadd(eta, wmul(wsub(x[r * p + j], mean[j]), params[j]))
-                h = wadd(h, wmul(dh, wexp(eta)))
+                if r != risk_row:
+                    var eta = W_ZERO
+                    for j in range(p):  # covariates, ascending (the fit's predict fold)
+                        eta = wadd(eta, wmul(wsub(x[r * p + j], mean[j]), params[j]))
+                    risk = wexp(eta)
+                    risk_row = r
+                h = wadd(h, wmul(dh, risk))
             u += 1
         cum_dst[c * n_subjects + s] = h
         surv_dst[c * n_subjects + s] = wexp(wneg(h))
@@ -316,15 +324,10 @@ def cox_ph_test_host(sch: Schoenfeld, p: Int, se: List[Float64], transform: Int,
                 raise Error("ValueError: proportional_hazard_test: time_transform='log' needs positive event times")
             g[q] = logd(sch.times[q])
     elif transform == COX_PH_RANK:
-        var t = List[Float64](length=e_count, fill=0.0)
-        for q in range(e_count):  # small-loop(event rows: a copy)
-            t[q] = sch.times[q]
-        g = _average_ranks(t)
+        # the residuals' own times are read in place (lane care-survival: a serial copy of them was made first)
+        g = _average_ranks(sch.times)
     elif transform == COX_PH_KM:
-        var t = List[Float64](length=e_count, fill=0.0)
-        for q in range(e_count):  # small-loop(event rows: a copy)
-            t[q] = sch.times[q]
-        g = _km_transform(start, has_start, stop, event, weight, n, t)
+        g = _km_transform(start, has_start, stop, event, weight, n, sch.times)
     else:
         raise Error("ValueError: time_transform must be 'rank', 'km', 'identity' or 'log'")
     var gbar = 0.0

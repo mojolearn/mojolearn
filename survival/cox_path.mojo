@@ -223,10 +223,12 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
     var passes = 0
     var converged = False
     var objective = mul(-step.loglik, inv_n) + coxnet_penalty(beta, alpha, l1, factor, p)
+    # the quadratic model's words, one buffer each for the whole solve, rewritten whole at every iteration (lane
+    # care-survival: they were allocated per Newton iteration)
+    var a = List[Float64](length=max(p * p, 1), fill=0.0)
+    var q = List[Float64](length=max(p, 1), fill=0.0)
     while True:  # driver-loop: over proximal Newton iterations (one shared step each)
         # the quadratic model: A = -H / n, q = A (z - beta) - g / n (z = beta: q = -g / n)
-        var a = List[Float64](length=max(p * p, 1), fill=0.0)
-        var q = List[Float64](length=max(p, 1), fill=0.0)
         for j in range(p):  # small-loop(p x p: the model's matrix)
             q[j] = mul(-step.grad[j], inv_n)
             for k in range(p):
