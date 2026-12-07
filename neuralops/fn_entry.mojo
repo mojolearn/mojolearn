@@ -796,8 +796,9 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
             for d in range(len(want)):  # small-loop(the axes)
                 if want[d] != shapes[key][d]:
                     same = False
-        _need(same, fname, _mpnn_key(key) + " must have shape " + fn_shape_text(want) + ", got "
-              + fn_shape_text(shapes[key]))
+        if not same:  # care-functions: the refusal's words built only when it refuses (not per parameter per call)
+            _need(False, fname, _mpnn_key(key) + " must have shape " + fn_shape_text(want) + ", got "
+                  + fn_shape_text(shapes[key]))
     var mol = NoMolIds(c.p.ints(m + 1, ap.address), c.p.ints(atoms, z.address), c.p.ints(atoms, chg.address),
                        c.p.ints(atoms, arom.address), c.p.ints(atoms, hs.address), c.p.ints(nb, begin.address),
                        c.p.ints(nb, ends.address), c.p.ints(nb, bt.address), m, atoms, nb)
@@ -905,25 +906,28 @@ def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[
     _need(len(items) >= 1, fname, name + " must hold at least one array")
     for l in range(len(items)):  # driver-loop: over the net's layers
         ref it = items[l]
-        var label = name + "[" + String(l) + "]"
+        # care-functions: the layer's label and the refusals' words are built only when a check refuses (the lane's
+        # body built three to four strings per layer per call on the accepting path)
         var count = _count_of(it.dims)
         if count > _MAX_WORDS:
-            raise Error("ValueError: " + _where(fname) + label + " has more than 2**30 words")
+            raise Error("ValueError: " + _where(fname) + name + "[" + String(l) + "] has more than 2**30 words")
         if weights:
-            _need(len(it.dims) == 2 and it.dims[0] >= 1 and it.dims[1] >= 1, fname,
-                  label + " must have shape (out_features, in_features), got " + fn_shape_text(it.dims))
+            if not (len(it.dims) == 2 and it.dims[0] >= 1 and it.dims[1] >= 1):
+                _need(False, fname, name + "[" + String(l) + "] must have shape (out_features, in_features), got "
+                      + fn_shape_text(it.dims))
             if l == 0:
                 dims.append(it.dims[1])
-            else:
-                _need(it.dims[1] == dims[l], fname, label + " takes " + String(it.dims[1]) + " inputs; layer "
+            elif it.dims[1] != dims[l]:
+                _need(False, fname, name + "[" + String(l) + "] takes " + String(it.dims[1]) + " inputs; layer "
                       + String(l - 1) + " gives " + String(dims[l]))
             dims.append(it.dims[0])
         else:
             # audit P3-F4: a bias beyond the weights is refused in the words the door gives after both lists (the
             # door indexes its widths past their end here, bindings/neuralops_door.mojo:974: a defect of the door)
             _need(l + 1 < len(dims), fname, "each net needs one bias per weight")
-            _need(len(it.dims) == 1 and it.dims[0] == dims[l + 1], fname, label + " must have shape ("
-                  + String(dims[l + 1]) + ",), got " + fn_shape_text(it.dims))
+            if not (len(it.dims) == 1 and it.dims[0] == dims[l + 1]):
+                _need(False, fname, name + "[" + String(l) + "] must have shape (" + String(dims[l + 1]) + ",), got "
+                      + fn_shape_text(it.dims))
         ids.append(c.p.input(count, _item_f32(it, c)))
 
 

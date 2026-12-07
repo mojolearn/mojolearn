@@ -152,7 +152,7 @@ def _per_unit(a: F5IntPtr, q: F5IntPtr, j: Int, units: Int, name: String, where:
     if len(shape) != 1 or shape[0] != units:
         raise Error("ValueError: " + where + ": " + name + " must be a number or a 1-D array with one value per "
                     + "subject (" + String(units) + ")")
-    var dst = List[Float32](length=units, fill=Float32(0))
+    var dst = List[Float32](unsafe_uninit_length=units)  # every word is copied below (care-functions: no zero pass)
     unsafe_memcpy(dest=dst.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address),
                   count=units)
     return dst^

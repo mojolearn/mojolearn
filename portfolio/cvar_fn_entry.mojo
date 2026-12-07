@@ -35,6 +35,7 @@ THE REQUEST (descriptor layout; every word borrowed until return):
   floats (PORTFOLIO_CVAR_FLOATS): 0 beta, 1 the target (target_return / target_cvar; operations 1 and 2), 2 budget,
     3 eps_abs, 4 eps_rel
 """
+from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from portfolio.words import (
@@ -171,9 +172,10 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
                         + ": the constraints may be infeasible (a target the bounds and budget cannot reach), or "
                         + "raise max_iter; no approximate portfolio is returned")
     if a[5]:
-        var dst = _F32P(unsafe_from_address=a[5])
-        for j in range(m * n):  # small-loop(over the batch's weights out)
-            dst[j] = w[j]
+        # care-functions: one block copy of the batch's weights (was an element loop over m * n words with a bounds-
+        # checked list read each)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=a[5]), src=_F32P(unsafe_from_address=Int(w.unsafe_ptr())),
+                      count=m * n)
     for b in range(m):  # small-loop(over the batch's info rows: the scalar outputs)
         var row = b * CI_LEN
         _put(a, 6, b, Float64(info[row + CI_RETURN]))

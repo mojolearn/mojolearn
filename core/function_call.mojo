@@ -86,7 +86,7 @@ buffers (the RESULT's own, a converted dst's), the small address array on this f
 casts and scans the Python door makes; nothing per row in this file.
 """
 from std.math import nan
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
@@ -1645,24 +1645,39 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
             rest_values.append(values[k].copy())
             continue
         # the items NUL-ended back to back (a TEXTS value's items, or one TEXT value's chr(31)-joined items)
+        # care-functions (2026-12-06): the packed bytes sized once and each label copied whole (the lane's body
+        # appended byte by byte into a growing list, and scanned the joined text a second time for its separators)
         var packed = List[UInt8]()
         var n = 0
         if len(values[k].texts) > 0:
-            for t in range(len(values[k].texts)):  # small-loop(the labels: their bytes, once per call)
+            var total = 0
+            for t in range(len(values[k].texts)):  # small-loop(the labels' lengths, once per call)
+                total += values[k].texts[t].byte_length() + 1
+            packed = List[UInt8](unsafe_uninit_length=total)  # every byte is written below
+            var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(packed.unsafe_ptr()))
+            var at = 0
+            for t in range(len(values[k].texts)):  # small-loop(the labels: one copy each, once per call)
                 var bytes = values[k].texts[t].as_bytes()
-                for b in range(len(bytes)):  # small-loop(one label's bytes)
-                    packed.append(bytes[b])
-                packed.append(UInt8(0))
-                n += 1
+                var length = len(bytes)
+                if length > 0:
+                    unsafe_memcpy(dest=dst + at, src=MutPointer[UInt8, MutUntrackedOrigin](
+                        unsafe_from_address=Int(bytes.unsafe_ptr())), count=length)
+                dst[at + length] = UInt8(0)
+                at += length + 1
+            n = len(values[k].texts)
         else:
             var bytes = values[k].text.as_bytes()
-            for b in range(len(bytes)):  # small-loop(the joined labels' bytes, once per call)
-                packed.append(UInt8(0) if bytes[b] == 31 else bytes[b])
-            packed.append(UInt8(0))
+            var length = len(bytes)
+            packed = List[UInt8](unsafe_uninit_length=length + 1)  # every byte is written below
             n = 1
-            for b in range(len(bytes)):  # small-loop(the separators)
-                if bytes[b] == 31:
+            for b in range(length):  # small-loop(the joined labels' bytes and their separators, one pass per call)
+                var byte = bytes[b]
+                if byte == 31:
                     n += 1
+                    packed[b] = UInt8(0)
+                else:
+                    packed[b] = byte
+            packed[length] = UInt8(0)
         var one = List[Int32]()
         if n > 0:
             _ = member_labels_encode_text(MemberMatrix(Int(packed.unsafe_ptr()), n, 1, _FUNCTION_DTYPE_TEXT),

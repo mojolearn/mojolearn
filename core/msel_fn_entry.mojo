@@ -222,7 +222,7 @@ def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
         none.given = True
         none.n = n
         return none^
-    var wide = List[Float64](length=n, fill=0.0)
+    var wide = List[Float64](unsafe_uninit_length=n)  # every word is written by `widen` (care-functions: no zero pass)
     var wide_at = Int(wide.unsafe_ptr())
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
