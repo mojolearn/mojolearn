@@ -46,8 +46,10 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_GIL_FREE, MEMBER_F32, MEMBER_F64,
     MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
-from core.member_host_door import MemberNamed, member_host_clone, member_host_apply, member_host_mask
+from core.member_host_door import MemberNamed, member_host_clone, member_host_call, member_host_mask
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaValue
+from core.result_store import ResultArray
 from core.meta_admit_result import meta_fitted_copy
 from core.host_parallel import host_parallelize
 
@@ -186,16 +188,21 @@ def par_twin_fitted(src: MemberStatePtr) raises -> MemberNamed:
     `src` copied in (core/meta_admit_result.mojo `meta_fitted_copy`, the save / restore walk) and the record's fitted
     facts (labels, fitted shape, call-stage refusal) copied, so the copy answers every call as the state does. Once per
     device per call; one copy of the fitted blocks (the old door shipped the snapshot to each worker once)."""
-    var twin = member_host_clone(src[].record)
+    return par_twin_copy(src[].plan, src[].state, src[].record)
+
+
+def par_twin_copy(plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises -> MemberNamed:
+    """`par_twin_fitted` of a fitted member state held outside the state table (a PARALLEL holder's snapshot)."""
+    var twin = member_host_clone(record)
     try:
-        meta_fitted_copy(src[].plan, src[].state, twin.plan, twin.state)
+        meta_fitted_copy(plan, state, twin.plan, twin.state)
     except error:
         par_twin_free(twin)
         raise error^
-    twin.record.labels = src[].record.labels.copy()
-    twin.record.fitted_shape = src[].record.fitted_shape.copy()
-    twin.record.call_refusal = src[].record.call_refusal.copy()
-    twin.record.y_labels = src[].record.y_labels
+    twin.record.labels = record.labels.copy()
+    twin.record.fitted_shape = record.fitted_shape.copy()
+    twin.record.call_refusal = record.call_refusal.copy()
+    twin.record.y_labels = record.y_labels
     twin.record.fitted = True
     return twin^
 
@@ -266,11 +273,25 @@ def par_query_rows(src: MemberStatePtr, devices: List[Int], operation: Int, x: I
                    x_dtype: Int, dst: Int, dst_cols: Int, dst_dtype: Int, width: Int,
                    mut shards_out: List[Int]) raises:
     """`operation` (MEMBER_OP_PREDICT, _PREDICT_PROBA, _TRANSFORM, _INVERSE_TRANSFORM, _SCORE_SAMPLES, _DECISION) of the
-    fitted state over `rows` rows of X (row-major, `cols` columns, MEMBER dtype `x_dtype`), the row blocks of `width`
-    rows (0: one block per device) dealt to the devices (block r to device r mod D), each device's blocks answered by
-    its own fitted twin into rows [lo, hi) of `dst` (`dst_cols` columns of `dst_dtype`, row-major): every row's answer
-    is the estimator's own, so `dst` is the one-device answer. `shards_out` gets [lo, hi, device] per block (the old
-    holders' `last_shards_`). Views only: no copy of X or of the answer."""
+    fitted table state over `rows` rows of X into the row-major `dst` (`dst_cols` columns of `dst_dtype`): the plain
+    form of `par_rows_call` (no keyword, no query block, no second output)."""
+    par_rows_call(Int(MutPointer(to=src[].plan)), src[].state, Int(MutPointer(to=src[].record)),
+                  par_parallel_kind(src), devices, operation, 0, 0, List[String](), List[SchemaValue](), x, rows, cols,
+                  x_dtype, MemberMatrix(dst, rows, dst_cols, dst_dtype), MemberMatrix(), width, shards_out)
+
+
+def par_rows_call(plan_at: Int, state: Int, record_at: Int, parallel: Bool, devices: List[Int], operation: Int,
+                  flags: Int, block: Int, keys: List[String], values: List[SchemaValue], x: Int, rows: Int, cols: Int,
+                  x_dtype: Int, dst: MemberMatrix, second: MemberMatrix, width: Int,
+                  mut shards_out: List[Int]) raises:
+    """THE ROW-BLOCK QUERY: `operation` of a fitted member state (its plan, state word and record at `plan_at`,
+    `state`, `record_at`: a table state's or a holder's snapshot) over `rows` rows of X (row-major, `cols` columns,
+    MEMBER dtype `x_dtype`), the row blocks of `width` rows (0: one block per device) dealt to the devices (block r
+    to device r mod D), each device's blocks answered by its own fitted twin (`par_twin_copy`) with the call's flags,
+    query block and keywords (core/member_host_door.mojo `member_host_call`, the named call of the C library) into
+    rows [lo, hi) of `dst` and of `second` (a method's second output: kneighbors' indices; rows 0 none): every row's
+    answer is the estimator's own, so they are the one-device answer. `shards_out` gets [lo, hi, device] per block
+    (the old holders' `last_shards_`). Views only: no copy of X or of the answers."""
     var n_dev = len(devices)
     var bounds = par_shards(rows, width, n_dev)
     var n_blocks = len(bounds) // 2
@@ -280,32 +301,44 @@ def par_query_rows(src: MemberStatePtr, devices: List[Int], operation: Int, x: I
         shards_out.append(bounds[2 * r + 1])
         shards_out.append(devices[r % n_dev])
     var errors = List[String](length=n_dev, fill=String(""))
+    var held_keys = keys.copy()
+    var held_values = values.copy()
     var errors_at = Int(errors.unsafe_ptr())
     var bounds_at = Int(bounds.unsafe_ptr())
     var devices_at = Int(devices.unsafe_ptr())
-    var src_at = Int(src)
+    var keys_at = Int(MutPointer(to=held_keys))
+    var values_at = Int(MutPointer(to=held_values))
     var x_item = member_dtype_bytes(x_dtype)
-    var dst_item = member_dtype_bytes(dst_dtype)
+    var out = dst
+    var two = second
 
-    def _unit(d: Int) {imm errors_at, imm bounds_at, imm devices_at, imm src_at, imm n_dev, imm n_blocks, imm operation,
-                       imm x, imm cols, imm x_dtype, imm x_item, imm dst, imm dst_cols, imm dst_dtype, imm dst_item}:
+    def _unit(d: Int) {imm errors_at, imm bounds_at, imm devices_at, imm keys_at, imm values_at, imm plan_at, imm state,
+                       imm record_at, imm n_dev, imm n_blocks, imm operation, imm flags, imm block, imm x, imm cols,
+                       imm x_dtype, imm x_item, imm out, imm two}:
         try:
-            var b = ParIntP(unsafe_from_address=bounds_at)
-            var device = ParIntP(unsafe_from_address=devices_at)[d]
             if d >= n_blocks:
                 return  # block r goes to device r mod D: a device past the last block has none
-            par_unit_enter(device)
+            var b = ParIntP(unsafe_from_address=bounds_at)
+            par_unit_enter(ParIntP(unsafe_from_address=devices_at)[d])
             try:
-                var source = MemberStatePtr(unsafe_from_address=src_at)
-                var twin = par_twin_fitted(source)
+                var twin = par_twin_copy(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)[],
+                                         state, MutPointer[MemberSchemaRecord, MutUntrackedOrigin](
+                                             unsafe_from_address=record_at)[])
                 try:
+                    ref k = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
+                    ref v = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=values_at)[]
                     for r in range(d, n_blocks, n_dev):  # driver-loop: over this device's row blocks
                         var lo = b[2 * r]
                         var hi = b[2 * r + 1]
                         var call = MemberCall(twin.plan.route, twin.state)
                         call.x = MemberMatrix(x + lo * cols * x_item, hi - lo, cols, x_dtype)
-                        call.dst = MemberMatrix(dst + lo * dst_cols * dst_item, hi - lo, dst_cols, dst_dtype)
-                        member_host_apply(twin.plan, twin.record, operation, call)
+                        if out.given():
+                            call.dst = out.rows_from(lo, hi - lo)
+                        call.flags = flags
+                        call.block = block
+                        var other = two.rows_from(lo, hi - lo) if two.given() else MemberMatrix()
+                        var extra = List[ResultArray]()
+                        member_host_call(twin.plan, twin.record, operation, call, k, v, other, extra)
                 finally:
                     par_twin_free(twin)
             finally:
@@ -313,9 +346,11 @@ def par_query_rows(src: MemberStatePtr, devices: List[Int], operation: Int, x: I
         except error:
             (ParStrP(unsafe_from_address=errors_at) + d)[] = String(error)
 
-    par_dispatch(_unit, n_dev, par_parallel_kind(src))
+    par_dispatch(_unit, n_dev, parallel)
     _ = len(bounds)  # read through bounds_at by the units: alive past the dispatch
     _ = len(devices)
+    _ = len(held_keys)
+    _ = len(held_values)
     par_errors_raise(errors)
 
 
