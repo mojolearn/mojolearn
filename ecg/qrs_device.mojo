@@ -102,11 +102,11 @@ def k_cp_choose(y: SigPtr, peaks: IP32, m: Int32, k: Int32, n: Int32, direction:
     cp_line_choose(y, peaks, line, Int(k), Int(n), Int(direction), up, down, both, dst)
 
 
-def k_cmp(m: Int32, ref: IP32, a: Int32, test: IP32, b: Int32, window: Int32, matching: IP32, stats: W64):
+def k_cmp(m: Int32, ref_i: IP32, a: Int32, test: IP32, b: Int32, window: Int32, matching: IP32, stats: W64):
     var line = _tid()
     if line >= Int(m):
         return
-    cmp_line_body(line, ref, Int(a), test, Int(b), Int(window), matching, stats, Int(m))
+    cmp_line_body(line, ref_i, Int(a), test, Int(b), Int(window), matching, stats, Int(m))
 
 
 def k_rr(m: Int32, beats: IP32, k: Int32, fs: UInt64, seconds: Int32, lo: UInt64, has_min: Int32, hi: UInt64,
@@ -268,11 +268,11 @@ def correct_peaks_device(sig: Int, m: Int, n: Int, peaks: Int, k: Int, radius: I
     _ = out^
 
 
-def compare_device(m: Int, ref: Int, a: Int, test: Int, b: Int, window: Int, matching: Int,
+def compare_device(m: Int, ref_i: Int, a: Int, test: Int, b: Int, window: Int, matching: Int,
                    stats: List[Int]) raises:
     """ecg/qrs.mojo `compare_host` on the device: one line per thread."""
     var ctx = process_ctx[_ECG_DEVCTX_SLOT]()
-    var rd = _up_i(ctx, ref, m * a)
+    var rd = _up_i(ctx, ref_i, m * a)
     var td = _up_i(ctx, test, m * b)
     var md = ctx.enqueue_create_buffer[DType.int32](max(m * a, 1))
     var sd = ctx.enqueue_create_buffer[DType.uint64](max(m * CMP_WORDS, 1))

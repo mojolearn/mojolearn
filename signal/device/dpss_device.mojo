@@ -99,8 +99,8 @@ def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: 
                      mut hold: List[DeviceBuffer[DType.uint64]]) raises:
     """The tapers into `dst` (kmax x length words) and, with `want_ratios`, the ratios into `ratios` (kmax words),
     in stream order on `ctx`; the workspaces go into `hold`, kept by the caller until its wait (nothing here waits)."""
-    var dp: DW = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var rp: DW = ratios.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var dp = DW(unsafe_from_address=Int(dst.unsafe_ptr()))
+    var rp = DW(unsafe_from_address=Int(ratios.unsafe_ptr()))
     if length <= 1:
         ctx.enqueue_function[dpss_ones_kernel](Int32(kmax * length), dp, grid_dim=_grid(kmax * length),
                                                block_dim=_TPB)

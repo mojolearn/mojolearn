@@ -135,7 +135,7 @@ def combat_factor(gram: List[UInt64], m: Int) raises -> List[UInt64]:
     return out^
 
 
-def combat_rank_check(gram: List[UInt64], lower: List[UInt64], q: Int, b: Int, has_ref: Bool, ref: Int,
+def combat_rank_check(gram: List[UInt64], lower: List[UInt64], q: Int, b: Int, has_ref: Bool, ref_i: Int,
                       n: Int) raises -> Tuple[Float64, Int]:
     """The design's confounding, from the q x q Gram matrix and its Cholesky factor (once per fit, q-sized; both
     columns call it on the same words). The batch columns come first and span the intercept (the indicators sum to
@@ -157,7 +157,7 @@ def combat_rank_check(gram: List[UInt64], lower: List[UInt64], q: Int, b: Int, h
         var gkk = dv(gram[k * q + k])
         var s = 0.0
         if has_ref:
-            s = dv(gram[k * q + ref])
+            s = dv(gram[k * q + ref_i])
         else:
             for j in range(b):  # small-loop(the batch columns)
                 s += dv(gram[k * q + j])
@@ -194,12 +194,12 @@ def combat_fix_zero_variance(mut var_pooled: List[UInt64], d: Int):
             var_pooled[f] = dw(med)
 
 
-def combat_varpool_rows(des: CombatDesign, has_ref: Bool, ref: Int) -> List[Int32]:
+def combat_varpool_rows(des: CombatDesign, has_ref: Bool, ref_i: Int) -> List[Int32]:
     """The rows the pooled variance folds over: every row, or the reference batch's rows (in row order)."""
     if not has_ref:
         return narrow_ids(identity_ids(des.n))
-    var lo = Int(des.bounds[ref])
-    var hi = Int(des.bounds[ref + 1])
+    var lo = Int(des.bounds[ref_i])
+    var hi = Int(des.bounds[ref_i + 1])
     var rows = List[Int32](length=max(hi - lo, 1), fill=Int32(0))
     for t in range(lo, hi):  # small-loop(the reference batch's rows: a copy of their indices)
         rows[t - lo] = des.order[t]

@@ -190,7 +190,10 @@ def cross_csd_device(ctx: DeviceContext, c: CrossCall, result: Int) raises:
     var dl = _up(ctx, lam)
     var dcsd = ctx.enqueue_create_buffer[DType.float32](max(2 * cells, 1))
     if adaptive:
-        ctx.enqueue_function[csd_adaptive_kernel](kept[0].unsafe_ptr(), kept[1].unsafe_ptr(), dcsd.unsafe_ptr(),
+        # two elements of one list in one launch read as the same value to the aliasing check: addresses first
+        var y_p = FP(unsafe_from_address=Int(kept[0].unsafe_ptr()))
+        var dk_p = FP(unsafe_from_address=Int(kept[1].unsafe_ptr()))
+        ctx.enqueue_function[csd_adaptive_kernel](y_p, dk_p, dcsd.unsafe_ptr(),
                                                   Int32(cells), Int32(c.epochs), Int32(ch), Int32(kk), Int32(nf),
                                                   ascale, grid_dim=_grid(cells), block_dim=_TPB)
     else:
@@ -290,7 +293,10 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
     var djv = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
     var dlo = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
     var dhi = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
-    ctx.enqueue_function[jackknife_kernel](kept[0].unsafe_ptr(), dl.unsafe_ptr(), kept[1].unsafe_ptr(),
+    # two elements of one list in one launch read as the same value to the aliasing check: addresses first
+    var y_p = FP(unsafe_from_address=Int(kept[0].unsafe_ptr()))
+    var psd_p = FP(unsafe_from_address=Int(kept[1].unsafe_ptr()))
+    ctx.enqueue_function[jackknife_kernel](y_p, dl.unsafe_ptr(), psd_p,
                                            djv.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int32(cells),
                                            Int32(kk), Int32(nf), q, grid_dim=_grid(cells), block_dim=_TPB)
     _down(ctx, kept[1], cells, c.out)

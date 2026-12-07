@@ -95,10 +95,10 @@ def solve_body(f: Int, lower: DP, rhs: DP, m: Int, d: Int, dst: DP):
 
 
 @always_inline
-def grand_body(f: Int, b_hat: DP, d: Int, b: Int, counts: DP, n: Int, has_ref: Bool, ref: Int, grand: DP):
+def grand_body(f: Int, b_hat: DP, d: Int, b: Int, counts: DP, n: Int, has_ref: Bool, ref_i: Int, grand: DP):
     """The grand mean of feature f: the reference batch's coefficient, else sum_j (n_j / n) B[j, f]."""
     if has_ref:
-        grand[f] = b_hat[ref * d + f]
+        grand[f] = b_hat[ref_i * d + f]
         return
     var s = D64_ZERO
     var nn = dfrom_int(n)
@@ -307,12 +307,12 @@ def _log_lh(s: DP, order: IP, lo: Int, hi: Int, d: Int, f: Int, g: D64, dk: D64,
 
 @always_inline
 def adjust_body(cell: Int, s: DP, design: DP, q: Int, b: Int, d: Int, gamma_star: DP, delta_star: DP, var_in: DP,
-                grand: DP, mod_in: DP, code: IP, has_ref: Bool, ref: Int, y: DP, dst: FP):
+                grand: DP, mod_in: DP, code: IP, has_ref: Bool, ref_i: Int, y: DP, dst: FP):
     """Row i, feature f of the harmonized data (cell = i d + f), as float32."""
     var i = cell // d
     var f = cell - i * d
     var j = Int(code[i])
-    if has_ref and j == ref:
+    if has_ref and j == ref_i:
         dst[cell] = sf64_to_f32(y[cell])
         return
     var gt = D64_ZERO
