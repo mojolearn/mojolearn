@@ -424,3 +424,10 @@ Python image never sees it; two C libraries in one process share that table and 
 the library that made it. Built from different sources with a changed slot layout,
 the first touch of that slot stops the process (`mojolearn: mixed binary versions (<name>)`). The
 library's own slot (`MojolearnCapiLastErrorV1`) is named by no image. Not verified by a run.
+
+## Citing
+
+Homepage: <https://mojolearn.org>. To cite Mojolearn, cite the paper: Andrew Hendel, *Bitwise-Identical
+Machine Learning Across GPU and CPU Vendors*, 2026,
+[doi:10.5281/zenodo.23829034](https://doi.org/10.5281/zenodo.23829034). `CITATION.cff` at the top of the repository
+has the same in machine-readable form.
