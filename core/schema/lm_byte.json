@@ -123,7 +123,7 @@
         "refs": {"shape": 0}, "fit": false, "call": {"method": "export_state", "input": "none"},
         "note": "lane LM2: a light trainer (168 parameters, the 8-value cycle 21 times) and its export_state: the state text (profile, registry, config, canonical schedule), the parameters, zero moments and flags. The training steps take int32 ids as X, which no FIXTURES word holds: capi/tests/smoke_p3lm2.h runs them (N steps, the digests, the checkpoint round trip)."},
       "params": [
-        {"name": "parameters", "type": "ignored", "required": true, "default": null,
+        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false,
          "kind_texts": ["TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "", "TypeError: mojolearn core C API: Byte-LM named parameters (a dict of tensors) have no C value yet; give the flat float32 vector of shape.n_total values in parameter_registry order"],
          "stage": "construct", "value": "array|dict",
          "doc": "Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end).",

@@ -479,6 +479,9 @@ PARAM_KEYS = {
     # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
     # value's item count (eval_set's (X, y[, weight]) items under the repeated key)
     "array_block", "tuple_items",
+    # lane wire-gen2 (contract A10.4, LM2 (2) (c)): false = the state's record keeps no copy of this ARRAY value
+    # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
+    "keep",
     # lane wire-gen2 (nn2a W8, lack-a2 W14 / nn3b (2) are outputs' and attributes' keys: see their key sets)
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
@@ -1656,6 +1659,8 @@ def check_wave1_param(e, p, t, where, ctx):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
     if "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
         problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
+    if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
+        problem(where, "keep takes false, on a param taking an array (the record keeps no copy: passed lent)")
 
 
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
@@ -2204,7 +2209,10 @@ def check_method(e, m, where):
 
 
 #: C54's array object keys and values (docs/plans/SCHEMA_READER_SPEC.md; WIRE_WAVE1_CONTRACT.md A4 SchemaArray)
-ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "same_count_as", "shape", "note", "doc"}
+ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "same_count_as", "shape", "note", "doc",
+                     # lane wire-gen2 (contract A10.1): the array's extents, each a sum of products of integers and
+                     # symbols (SchemaArray.shape; the nn3 fill evaluates them over its words)
+                     "extents"}
 ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
@@ -2284,6 +2292,9 @@ def check_arrays(e, m, w):
             problem(wa, "an inout array is float32 (the core writes it back without a cast)")
         if "same_count_as" in a and a["same_count_as"] not in names:
             problem(wa, "same_count_as names another array of the method")
+        if "extents" in a and (not isinstance(a["extents"], list) or not all(
+                isinstance(x, str) and re.match(r"^[A-Za-z0-9_]+([*+][A-Za-z0-9_]+)*$", x) for x in a["extents"])):
+            problem(wa, "extents lists the array's extents, each a sum of products of integers and symbols")
         shape = a.get("shape")
         if shape is not None and not (isinstance(shape, str) and re.match(r"^(rows_of|like):", shape)
                                       and shape.split(":", 1)[1] in names):
@@ -3719,6 +3730,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
             lines.append("    %s.%s = %d" % (v, field, p[key]))
     if "none_flag_value" in p:
         lines.append("    %s.none_flag_value = %s" % (v, mojo_float(p["none_flag_value"])))
+    if p.get("keep") is False:
+        lines.append("    %s.keep_value = False" % v)  # lane wire-gen2 (A10.4): the record keeps no copy
     if t in ("numbers", "number_list", "int_list"):
         lines.append("    %s.length = %d" % (v, p.get("length", -1)))
         if "length_text" in p:
@@ -4337,6 +4350,9 @@ def wave1_method_lines(e, m, k, texts):
         j = names.index(a["name"])
         if "same_count_as" in a:
             out.append("    m%d.arrays[%d].same_count_as = %d" % (k, j, names.index(a["same_count_as"])))
+        for x in a.get("extents") or []:
+            # lane wire-gen2 (contract A10.1): SchemaArray.shape, one extent text each
+            out.append("    m%d.arrays[%d].shape.append(String(%s))" % (k, j, mojo_str(x)))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))
@@ -4706,6 +4722,8 @@ def manifest_param(p, keyword_only):
         entry["array_block"] = True
         if "tuple_items" in p:
             entry["tuple_items"] = p["tuple_items"]
+    if p.get("keep") is False:
+        entry["lent"] = True  # lane wire-gen2 (A10.4): the adapters pass the array MOJOLEARN_VALUE_LENT
     return entry
 
 
@@ -4885,6 +4903,8 @@ def manifest_array(a):
     for key in ("same_count_as", "shape"):
         if key in a:
             out[key] = a[key]
+    if "extents" in a:
+        out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
     return out
 
 
@@ -5807,6 +5827,16 @@ def _verify_fill(t, fill, where):
         problem(where, "arrays is {\"method\": a method of %s declaring arrays, \"fill\": %s, \"words\": {name: int}}"
                 % (t.get("name"), " | ".join(VERIFY_FILLS)))
         return None
+    # lane wire-gen2 (contract A10.1; B: "the schema verify entries list the derived words"): the core evaluates each
+    # array's extents over these words, so they name every symbol the method's extents use
+    used = set()
+    for a in methods[fill["method"]].get("arrays") or []:
+        for x in a.get("extents") or [] if isinstance(a, dict) else []:
+            used |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(x)))
+    missing = sorted(used - set(fill.get("words", {})))
+    if missing:
+        problem(where, "the fill's words name no %s (every symbol of %s.%s's array extents)" % (
+            ", ".join(missing), t.get("name"), fill["method"]))
     return copy.deepcopy(fill)
 
 
