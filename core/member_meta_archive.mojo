@@ -114,6 +114,7 @@ from core.member_schema_types import (
     SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
+from core.member_lent import lent_len, lent_f64_ptr  # a LENT value's elements, saved where they are (lane care-members)
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
@@ -217,11 +218,28 @@ def _tagged(bytes: Int, length: Int) -> Bool:
 
 
 struct _Writer(Movable):
-    """The growing file: words, texts and raw blocks appended in place, every item 8-aligned from the first byte."""
+    """The growing file: words, texts and raw blocks appended in place, every item 8-aligned from the first byte.
+    `class_family` / `class_kind` / `class_name`: the last (family, kind) whose public class `_save_member` looked up
+    (lane care-members: the nested states of one META are usually one family and kind, a Bagging's or an AdaBoost's
+    hundreds of units, so the schema scan runs once per distinct pair, not once per nested state)."""
     var bytes: List[UInt8]
+    var class_family: Int
+    var class_kind: Int
+    var class_name: String
 
     def __init__(out self):
         self.bytes = List[UInt8]()
+        self.class_family = -1
+        self.class_kind = -1
+        self.class_name = String("")
+
+    def class_of(mut self, family: Int, kind: Int) raises -> String:
+        """`_class_of`, the answer of the last pair asked kept (one compare pair for a repeated one)."""
+        if family != self.class_family or kind != self.class_kind:
+            self.class_name = _class_of(family, kind)
+            self.class_family = family
+            self.class_kind = kind
+        return self.class_name.copy()
 
     def bits(mut self, value: UInt64):
         for k in range(8):  # small-loop(the 8 bytes of one word, little-endian)
@@ -482,7 +500,15 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     w.word(Int(v.integer))
     w.word(v.cols)
     w.text(v.text)
-    w.numbers(v.numbers)
+    # the elements WHERE THEY ARE (lane care-members): a LENT view (core/member_lent.mojo: `numbers` empty, the elements
+    # in the caller's memory) wrote an empty list, so the loaded state lost the array; the file holds the elements and
+    # the loaded value owns them (as the plain save's `archive_named_value` reads a view: `lent_owned`). One pass, no copy
+    var count = lent_len(v)
+    var src = lent_f64_ptr(v)
+    w.word(count)
+    for k in range(count):  # small-loop(the numbers of one value, once per save)
+        w.number(src[k])
+    _ = len(v.numbers)  # read through `src` above (an owned value's elements)
     w.texts(v.keys)
     w.int64s(v.exact)
     w.texts(v.texts)
@@ -545,8 +571,9 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
 
 def _class_of(family: Int, kind: Int) raises -> String:
     """The public class of member `family` and `kind` (the first schema estimator of that pair), "" when no class names
-    it (an internal kind). One pass over the schema per nested state per save."""
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per nested state)
+    it (an internal kind). One pass over the schema per distinct (family, kind) per save (`_Writer.class_of` keeps the
+    last answer)."""
+    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per distinct family and kind)
         ref c = schema_estimator_ref(i)[]
         if c.family == family and c.kind == kind:
             return c.name.copy()
@@ -560,7 +587,8 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
     if plan.kind == META_ITERIMP and plan.family == MEMBER_FAMILY_ENSEMBLE:
         raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer state is not saved to bytes")
     var meta = plan.family == MEMBER_FAMILY_ENSEMBLE
-    w.text(_class_of(plan.family, plan.kind))
+    var class_name = w.class_of(plan.family, plan.kind)  # the schema scan once per distinct pair (lane care-members)
+    w.text(class_name)
     w.word(plan.family)
     w.word(plan.kind)
     var view = MetaStateView()
