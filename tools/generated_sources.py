@@ -47,13 +47,22 @@ UNICODE_PIN = "tokenizer/impl/unicode_class.mojo"
 ARCHIVE_TABLE = "core/archive_unicode_names_generated.mojo"
 ARCHIVE_GENERATOR = "tools/gen_archive_unicode.py"
 ARCHIVE_PIN = "core/native_archive_unicode_names.mojo"
+#: lane lm3b (wired by wire-gen2): models.Tokenizer's NFC tables (UAX #15 compositions from the pinned unicodedata),
+#: written by the same command as UNICODE_TABLE through tokenizer/tools/gen_unicode_nfc.py; the file carries its
+#: version and the sha256 of its table text, and the version must be UNICODE_PIN's
+UNICODE_NFC_TABLE = "tokenizer/impl/unicode_nfc_generated.mojo"
+UNICODE_NFC_GENERATOR = "tokenizer/tools/gen_unicode_nfc.py"
 GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
-             ARCHIVE_TABLE: (ARCHIVE_GENERATOR, ARCHIVE_PIN)}
+             ARCHIVE_TABLE: (ARCHIVE_GENERATOR, ARCHIVE_PIN),
+             UNICODE_NFC_TABLE: (UNICODE_NFC_GENERATOR, UNICODE_PIN)}
 #: The directory release_reuse.identity records as `generators` for it.
-GENERATOR_DIRS = {UNICODE_TABLE: "tokenizer/tools", ARCHIVE_TABLE: ARCHIVE_GENERATOR}
+GENERATOR_DIRS = {UNICODE_TABLE: "tokenizer/tools", ARCHIVE_TABLE: ARCHIVE_GENERATOR,
+                  UNICODE_NFC_TABLE: "tokenizer/tools"}
 COMMANDS = {UNICODE_TABLE: ["sh", "tokenizer/tools/gen_unicode_table.sh"],
-            ARCHIVE_TABLE: ["python3", ARCHIVE_GENERATOR]}
-LOG_NAMES = {UNICODE_TABLE: "generate-unicode.log", ARCHIVE_TABLE: "generate-archive-unicode.log"}
+            ARCHIVE_TABLE: ["python3", ARCHIVE_GENERATOR],
+            UNICODE_NFC_TABLE: ["sh", "tokenizer/tools/gen_unicode_table.sh"]}
+LOG_NAMES = {UNICODE_TABLE: "generate-unicode.log", ARCHIVE_TABLE: "generate-archive-unicode.log",
+             UNICODE_NFC_TABLE: "generate-unicode-nfc.log"}
 #: Runs of a generator that exits non-zero before preparation fails, and the backoff step between them.
 GENERATOR_ATTEMPTS = 4
 GENERATOR_RETRY_SECONDS = 5
@@ -117,6 +126,53 @@ def render_unicode_table(generator_bytes, pin_bytes, text, version):
         return Path(module.OUT).read_bytes()
 
 
+def _nfc_payload(data, pin):
+    """(version, table text) of the NFC file: its version must be the pinned unicodedata version and its text must
+    hash to the sha256 it carries (lane lm3b; the generator writes both)."""
+    version, _ = _pins(pin)
+    try:
+        body = data.decode("ascii")
+    except UnicodeDecodeError:
+        raise GeneratedSourceError("generated source: " + UNICODE_NFC_TABLE + " is not ASCII")
+    found = re.search(r'^comptime UNICODE_NFC_VERSION = "([^"]+)"$', body, re.M)
+    digest = re.search(r'^comptime UNICODE_NFC_SHA256 = "([0-9a-f]{64})"$', body, re.M)
+    literal = re.search(r'^comptime UNICODE_NFC_TEXT = "((?:[^"\\\n]|\\.)*)"$', body, re.M)
+    require(found and digest and literal, UNICODE_NFC_TABLE + " carries no version, sha256 or table literal")
+    require(found.group(1) == version, UNICODE_NFC_TABLE + " is not unicodedata " + version)
+    out, chars, i = [], literal.group(1), 0
+    escapes = {"\\": "\\", '"': '"', "t": "\t", "n": "\n"}
+    while i < len(chars):
+        c = chars[i]
+        if c == "\\":
+            require(i + 1 < len(chars) and chars[i + 1] in escapes, "unknown escape in the NFC table literal")
+            out.append(escapes[chars[i + 1]])
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    text = "".join(out)
+    require(sha256(text.encode("ascii")) == digest.group(1), UNICODE_NFC_TABLE + " table text differs from its sha256")
+    return version, text
+
+
+def render_nfc_table(generator_bytes, version, text):
+    """What the tracked NFC generator writes for this table text: its own main() with unicodedata's two outputs (the
+    version string and table_text) given, into a fresh scratch file."""
+    module = types.ModuleType("mojolearn_pinned_nfc_generator")
+    exec(compile(generator_bytes, UNICODE_NFC_GENERATOR, "exec"), module.__dict__)  # tracked generator source
+    module.unicodedata = types.SimpleNamespace(unidata_version=version)
+    module.table_text = lambda: text
+    module.pinned_version = lambda: version
+    scratch = Path.home() / "mojolearn-evidence/generated-source-render"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="render-nfc-", dir=scratch) as directory:
+        module.OUT = str(Path(directory) / "unicode_nfc_generated.mojo")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = module.main([])
+        require(rc in (0, None), "the tracked NFC generator refuses this table (version differs)")
+        return Path(module.OUT).read_bytes()
+
+
 def _archive_payload(data, pin):
     body = data.decode("ascii")
     pinned = re.search(r'^comptime ARCHIVE_UNICODE_TABLE_SHA256_PINNED = "([0-9a-f]{64})"$', pin.decode(), re.M)
@@ -151,6 +207,11 @@ def verify(rel, data, inputs):
     require(rel in GENERATED, "unknown generated file " + rel)
     require(set(inputs) == set(GENERATED[rel]), "generator inputs differ for " + rel)
     generator, pin = (inputs[name] for name in GENERATED[rel])
+    if rel == UNICODE_NFC_TABLE:
+        version, text = _nfc_payload(data, pin)
+        require(render_nfc_table(generator, version, text) == data,
+                rel + " differs from what the tracked generator writes")
+        return sha256(data)
     if rel == ARCHIVE_TABLE:
         try:
             payload = _archive_payload(data, pin)
@@ -186,6 +247,10 @@ def regenerate(rel, inputs):
     version, _ = _pins(pin)
     if unicodedata.unidata_version != version:
         return None
+    if rel == UNICODE_NFC_TABLE:
+        module = types.ModuleType("mojolearn_pinned_nfc_generator")
+        exec(compile(generator, UNICODE_NFC_GENERATOR, "exec"), module.__dict__)  # tracked generator source
+        return render_nfc_table(generator, version, module.table_text())
     module = types.ModuleType("mojolearn_pinned_unicode_generator")
     exec(compile(generator, UNICODE_GENERATOR, "exec"), module.__dict__)  # tracked generator source
     text = module.table_text()

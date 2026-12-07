@@ -224,7 +224,10 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       "text", "rank_of", "when", "family", "kind_name", "holds", "per_output", "note",
                       # W2-GEN: a RESULT output whose rank the call decides (audit-p3-n-geo S-B: "rank": "call"); the
                       # 0-based position mark of decision (m) (audit-a3-r SN3: R / Julia convert at the boundary)
-                      "rank", "positions"}
+                      "rank", "positions",
+                      # lane wire-gen2 (nn3b WIRING (2)): a data field left out of the RESULT when its export block is
+                      # empty (state_dict's optional tensors; session_info's counters: Python's None)
+                      "absent_when_empty"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -2437,6 +2440,8 @@ def check_method_outputs(e, m, w, params):
         for key in ("rank_of", "when", "family", "kind_name", "holds", "per_output"):
             if key in o:
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
+        if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
+            problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
         shape = o.get("shape")
         if kind == "scalar" and shape is not None:
             problem(wo, "a scalar output has no shape")
@@ -4160,6 +4165,12 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
+    # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
+    absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
+                 and o.get("absent_when_empty"))
+    if absent:
+        out.append("    m%d.out_absent_when_empty = %d" % (k, absent))
     out += wave1_method_lines(e, m, k, texts)
     if m.get("query") is not None:
         rule, size_op = query_size_rule(e, m)
@@ -4744,6 +4755,8 @@ def manifest_output(o):
             item[key] = copy.deepcopy(o[key])
     if o.get("per_output"):
         item["per_output"] = True
+    if o.get("absent_when_empty"):
+        item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
     return item
 
 
