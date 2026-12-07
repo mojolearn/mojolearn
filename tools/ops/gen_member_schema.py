@@ -1425,8 +1425,11 @@ def check_param(e, p, j, where, ctx):
     texts5 = kind_texts(p) if ("kind_texts" in p or t in ("mode", "device")) else [""] * 8
     str_text = texts5[3]
     wanted = next((k for k, text in TEXT_READ_TEXTS.items() if text == str_text), None)
-    if wanted and p.get("text_read") != wanted and "str_as_sequence" not in p:
+    if wanted and p.get("text_read") != wanted and "str_as_sequence" not in p and t != "hook":
         # (a str_as_sequence param iterates a str: its characters are parsed by its element, C3)
+        # (genfix 2026-12-07: a "hook" param is handed its TEXT value as given and parses it itself, refusing with
+        # this same str kind text: the reader leaves a hook's str kind text to the hook, randstreams/stream_schema.mojo
+        # rs_seed_hook, whose decimal reaches 2**64 where the reader's int() text_read stops at 2**63: Generator(seed))
         problem(where, "its str kind text is Python's %s() failure: \"text_read\": \"%s\" is required (C2)" % (
             wanted, wanted))
     if "text_read" in p:
