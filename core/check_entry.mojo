@@ -92,6 +92,8 @@ comptime _DEVICE_CPU = 1
 comptime _DEVICE_DEFAULT = 2
 #: _check_both.py FIT_BOTH_WARN_ROWS
 comptime CHECK_FIT_BOTH_WARN_ROWS = 100000
+#: core/member_families.mojo NN_SEQUENTIAL (WIRE_WAVE1_CONTRACT.md A1)
+comptime CHECK_FAMILY_NN_SEQUENTIAL = 63
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -265,8 +267,20 @@ def _check(a: _IntP, q: _IntP) raises -> String:
         return head + ", \"reason\": " + np_json_text(name + "." + method + " answers no single array for X: the "
             + "check compares predict, predict_proba, decision_function, transform, inverse_transform, predict_std "
             + "and score_samples answers") + "}"
+    if m.admit:
+        # (lane misc-b2) a method of the C59 admit form (CausalLM.forward, the layer and session calls) answers through
+        # its member's own request, which this driver does not replay on the other side: said in words, nothing run
+        return head + ", \"reason\": " + np_json_text(name + "." + method + " is answered through its member's own "
+            + "request form, which check does not replay in the other library; compare the two libraries' digest_ "
+            + "and outputs instead") + "}"
     if fit_both and not fit_given:
         return head + ", \"reason\": \"fit_both needs the fit arguments: there is nothing to fit on each side\"}"
+    if fit_both and entry[].family == CHECK_FAMILY_NN_SEQUENTIAL:
+        # Python's `rebuilt`: a Sequential's layers are added by its methods, not given as parameters, so its settings
+        # alone do not build the same model (Python: "Sequential has no get_params, so the same estimator cannot be
+        # built on device='cpu'")
+        return head + ", \"reason\": " + np_json_text(name + " has no get_params, so the same estimator cannot be "
+            + "built on device='" + (String("gpu") if MEMBER_ROUTE_COLUMN_HOST else String("cpu")) + "'") + "}"
     var rows = q[1]
     var cols = q[2] if q[4] >= 2 else 1
     var x_dtype = q[3]

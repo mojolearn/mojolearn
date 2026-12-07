@@ -318,8 +318,8 @@ def _array_member(name: String, items: DigestItems, k: Int) raises -> NativeArch
         raise Error("ValueError: digest(): the value's structure names array " + String(k) + " of "
             + String(len(items.address)))
     var code = items.dtype[k]
-    var word: String
-    var width: Int
+    var word = String("")
+    var width = 0
     if code == MEMBER_F32:
         word = String("<f4")
         width = 4
