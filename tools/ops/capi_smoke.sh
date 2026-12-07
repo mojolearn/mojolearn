@@ -40,10 +40,22 @@ keep=""
 if [ "$target" != host ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then
     keep="LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
 fi
-env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name"
+# lane fnfix: the estimator smoke's failure (or crash) no longer stops the script before the function smoke is
+# rebuilt: under `set -e` it did, and a later run of build/capi/function_smoke_<name> ran the binary of an EARLIER
+# source (2026-12-06: function_smoke.c of 057ac40fde against an ABI 10 header and 23 generated cases, while the tree
+# held ABI 11 and 633 cases). Both programs run; the script's status is the first failure's.
+estimator_rc=0
+env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
-# `function_smoke: PASS`
+# `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
+rm -f "build/capi/function_smoke_$name"
 cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
-env -i PATH=/usr/bin:/bin $keep "build/capi/function_smoke_$name"
+function_rc=0
+env -i PATH=/usr/bin:/bin $keep "build/capi/function_smoke_$name" || function_rc=$?
+if [ "$estimator_rc" -ne 0 ]; then
+    echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
+    exit "$estimator_rc"
+fi
+exit "$function_rc"
