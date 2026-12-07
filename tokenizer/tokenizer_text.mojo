@@ -119,6 +119,9 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
     if n <= 0:
         return
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    # valid input is copied as it is: room for all n bytes once, not a regrowth as the appends pass each capacity
+    # (audit-lm; an invalid subpart's replacement may still grow it)
+    dst.reserve(len(dst) + n)
     var i = 0
     while i < n:  # serial by nature: a UTF-8 scan (module note)
         var b = Int(src[i])
