@@ -124,6 +124,7 @@
       "conformance_verify": {"construct": {"normalized_shape": 3}, "fit": false, "call": {"method": "forward", "input": "x"}},
       "kind": 14,
       "role": "transformer",
+      "predict_only": true,
       "python": "bindings/mojolearn/_x_sequence_norm.py",
       "doc": "Layer normalization layer, as torch.nn.LayerNorm.",
       "note": "lane NN2a (C_LIBRARY_NN_SURFACE.md 2.2 row LayerNorm, family 64 kind 14): sequence/nn_layer_member.mojo; forward and backward are the model entry's SEQ_LAYER_NORM, the door's host call (bindings/sequence_layers_native_door.mojo:374-404); construction the door's seqln_initialize (:439-481: the weight ones, the bias zeros, the bias only with elementwise_affine). to_device (a resident tensor of the Python image) has no C form.",
