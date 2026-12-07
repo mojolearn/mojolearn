@@ -434,7 +434,8 @@ def python_method_reason(m):
     if x is not None and x["shape"]:
         rank = x["shape"].count(",") + 1
         if x.get("dtype") == "given":
-            if rank not in (1, 2):
+            if rank not in (1, 2, 3):
+                # (parity-nn W-NN17: rank 3 in its own dtype too, n rows of t * f with MOJOLEARN_X_STEPS, `_x_in`)
                 # a "given" X (audit-p3-n-prophet X4) travels as a vector or a matrix in its own dtype
                 return "takes X of shape %s in its own dtype: the runtime passes a vector or a matrix" % x["shape"]
         elif x.get("dtype") == "C64":

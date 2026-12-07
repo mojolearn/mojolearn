@@ -918,6 +918,15 @@ def _x_in(X, arg="X", x3=False, xdtype=None):
     if layout is not None:
         return _sparse_in(X, layout, arg)
     if xdtype == "given":
+        if x3 and _np is not None and getattr(_np.asarray(X), "ndim", 0) == 3:
+            # parity-nn W-NN17 (lane parity): a "given" X of rank 3 (train_steps' ids (n_steps, batch, length + 1))
+            # in ITS dtype, as the F32 rank-3 path passes it: n rows of t * f columns, t its MOJOLEARN_X_STEPS (a view
+            # when already C order; one copy otherwise)
+            arr = _np.ascontiguousarray(_np.asarray(X))
+            found = _array_in(arr.reshape(arr.shape[0], -1), _GIVEN_CODES, (2,), arg)
+            found.steps = arr.shape[1]
+            found.keep = (found.keep, arr, X)
+            return found
         return _x_given_in(X, arg)
     if xdtype == "C64":
         return _array_in(X, (DTYPE_C64,), (2,), arg)
