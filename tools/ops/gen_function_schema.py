@@ -2225,6 +2225,11 @@ def load_estimator_cases(gen, functions):
     values as conformance.json's), fits it first when it gives "prefit", calls the function with the state as the value
     of its estimator param, and compares with a SECOND state made the same way running the plain method `same_as`."""
     by_path = {f["_path"]: f for f in functions}
+    # genfix (round 5): the estimators of the last load, from gen_member_schema (`LOADED`, filled where the schemas are
+    # loaded): this module may be a second instance of the one load_functions filled (its __main__, a test's import)
+    _ESTIMATORS.clear()
+    _ESTIMATORS.update({e["name"]: e for e in getattr(gen, "LOADED", {}).get("estimators", [])
+                        if isinstance(e, dict) and isinstance(e.get("name"), str)})
     out = []
     for path in sorted(CASES_DIR.glob("function_estimator_cases_*.json")):
         doc = gen.parse_json(path)
@@ -2899,12 +2904,6 @@ def main():
     gen = member_schema()
     try:
         _estimators, functions, _constants, digest = gen.load_all()
-        # genfix (round 4): gen.load_all() loads THIS file as a second module instance (gen_member_schema's
-        # `function_schema_module`), whose _ESTIMATORS it fills; this __main__ instance's stayed empty, so every
-        # estimator case's make was "no served schema estimator". Fill this one from the same estimators.
-        _ESTIMATORS.clear()
-        _ESTIMATORS.update({e["name"]: e for e in _estimators if isinstance(e, dict)
-                            and isinstance(e.get("name"), str)})
         outputs = outputs_of(gen, functions, gen.abi_numbers(), digest)
     except (gen.SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_function_schema: %s" % e)

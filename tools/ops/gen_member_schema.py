@@ -3392,6 +3392,10 @@ def load():
     return estimators, digest
 
 
+#: genfix (round 5): the last load_all's estimators and function paths (see load_all)
+LOADED = {"estimators": [], "function_paths": frozenset()}
+
+
 def load_all():
     """`load`, with the function schemas (tools/ops/gen_function_schema.py) and the constants: (estimators,
     functions, constants, schema hash); the hash covers all three (the manifest body)."""
@@ -3430,6 +3434,11 @@ def load_all():
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
     functions = function_schema_module().load_functions(module_view(), estimators, abi)
+    # genfix (round 5): THE ONE PLACE the loaded schemas are kept for every reader of this module: gen_function_schema
+    # (whichever module instance calls it: its __main__ or the one function_schema_module loads, or a test's) reads
+    # the estimators from here for its estimator cases, and signature_problems the function paths for made_by
+    LOADED["estimators"] = estimators
+    LOADED["function_paths"] = frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict))
     check_estimator_refs(estimators, functions)
     check_conformance_verify(estimators)  # lane VERIFY-COVER: the core verify's lanes need every estimator read
     constants = load_constants()
@@ -6974,7 +6983,7 @@ def names_rule_problems(tree, cls, source, e, m, rel=""):
     return []
 
 
-def signature_problems(estimators, function_paths=frozenset()):
+def signature_problems(estimators, function_paths=None):
     """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
     defaults); one text per difference. C8: `init_from` names the class whose own __init__ is read (a base in the
     same module), `added_at_import` params are appended keyword-only with default None, `python_pending` params are
@@ -6988,6 +6997,8 @@ def signature_problems(estimators, function_paths=frozenset()):
     problems = []
     trees = {}
     by_name = {x.get("name"): x for x in estimators}
+    if function_paths is None:
+        function_paths = LOADED["function_paths"]  # (genfix round 5: the loaded function schemas' paths)
     for e in estimators:
         if "made_by" in e:
             mb = e["made_by"]
