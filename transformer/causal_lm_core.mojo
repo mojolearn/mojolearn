@@ -118,6 +118,10 @@ from transformer.causal_lm_public_impl import (
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
+from transformer.causal_checkpoint_hash import (
+    CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
+    causal_py_bools, causal_py_shape, causal_py_options,
+)
 from mamba.nn_block_member import (
     NNBlockSlot, NNB_MAMBA1, NNB_MAMBA2, NNB_TRANSFORMER, NNB_STATE, nn_block_weight_names,
     _load_from, _carried_lists, _carried_run, _fresh, _new_state, _transformer_session, _transformer_session_close,
@@ -135,10 +139,11 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
-#: The generation checkpoint's schema words (the door's `mojolearn.generation.v1`; the FP32 sampling policy v2 is the
-#: door's retired experiment's: only v1 is written and read here).
+#: The generation checkpoint's schema words (the door's: v1, and v2 for a stream under the FP32-compensated sampling
+#: policy, which a Python checkpoint may carry; lane lm3c reads and writes both, as the door does).
 comptime CAUSAL_CHECKPOINT_SCHEMA = "mojolearn.generation.v1"
-comptime CAUSAL_CHECKPOINT_MAGIC = "MLGEN001"
+comptime CAUSAL_CHECKPOINT_SCHEMA_V2 = "mojolearn.generation.v2"
+comptime CAUSAL_SAMPLING_POLICY_V2 = "mojolearn.sampling.fp32-compensated.v1"
 
 
 @always_inline
@@ -1333,6 +1338,8 @@ struct CausalCoreStream(Movable):
     var tokenizer: Int            # the models.Tokenizer's store handle (0: an id stream)
     var tokenizer_fingerprint: String
     var pending: List[UInt8]
+    #: the door's sampling policy word (0 the default, 1 the FP32-compensated policy a v2 checkpoint carries; lane lm3c)
+    var sampling_policy: Int
 
     def __init__(out self):
         self.owner = 0
@@ -1357,6 +1364,7 @@ struct CausalCoreStream(Movable):
         self.tokenizer = 0
         self.tokenizer_fingerprint = String()
         self.pending = List[UInt8]()
+        self.sampling_policy = 0
 
     def batch(self) -> Int:
         return len(self.finished)
@@ -1448,13 +1456,13 @@ def _counter_put(kind: Int, mut st: NNBlockSlot, value: Int):
 
 
 def _program_served(m: CausalCoreModel, s: CausalCoreStream) -> Bool:
-    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column; greedy (the C stream's
-    sampling is the door's sampling policy 0, which the door's typed loop serves, as here); a model with layers; a
-    final norm with eps > 0. fixed15_v1 layers and heads are served (the program adopts their planes)."""
+    """`causal_program_route` (core/causal_owner.mojo) on the core's words: a GPU column; greedy, or sampling under the
+    FP32-compensated policy (policy 0's sampling runs on the host: the typed loop, as the door's); a model with
+    layers; a final norm with eps > 0. fixed15_v1 layers and heads are served (the program adopts their planes)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
-        if not s.greedy or m.n_layers == 0:
+        if (not s.greedy and s.sampling_policy != 1) or m.n_layers == 0:
             return False
         if m.has_norm and not (m.norm_eps > 0):
             return False
@@ -1775,6 +1783,7 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
         plan.limited = m.limited
         plan.max_positions = m.max_positions if m.limited else 0
         var sampling = GenerationSamplingScratch()
+        sampling.use_f32_policy = s.sampling_policy == 1  # the door's `_read` (:3898)
         try:
             causal_host_decode_run[_CoreDecodeCalls](plan, capacity, s.max_new, s.produced, s.finished,
                 s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, tokens, sampling)
@@ -2061,226 +2070,447 @@ def causal_core_state_dict(m: CausalCoreModel) raises -> List[CausalNamed]:
 # ---------------------------------------------------------------- the generation checkpoint
 
 
-def _put_i64(mut dst: List[UInt8], value: Int):
-    var v = UInt64(value)
-    for k in range(8):  # small-loop(the bytes of one word)
-        dst.append(UInt8((v >> UInt64(8 * k)) & UInt64(255)))
+struct CausalCkField(Copyable, Movable):
+    """One key of the checkpoint (module note THE CHECKPOINT): its name, MEMBER dtype, shape and bytes."""
+    var name: String
+    var dtype: Int
+    var shape: List[Int]
+    var data: List[UInt8]
+
+    def __init__(out self, var name: String, dtype: Int, var shape: List[Int], var data: List[UInt8]):
+        self.name = name^
+        self.dtype = dtype
+        self.shape = shape^
+        self.data = data^
 
 
-def _get_i64(data: List[UInt8], mut at: Int) raises -> Int:
-    if at + 8 > len(data):
-        raise Error("generation: checkpoint is truncated")
-    var v = UInt64(0)
-    for k in range(8):  # small-loop(the bytes of one word)
-        v |= UInt64(data[at + k]) << UInt64(8 * k)
-    at += 8
-    return Int(v)
+def _ck_bytes(address: Int, n: Int) -> List[UInt8]:
+    var out = List[UInt8](unsafe_uninit_length=max(n, 1))
+    if n > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_U8P(unsafe_from_address=address), count=n)
+    out.resize(n, UInt8(0))
+    return out^
 
 
-def _put_bytes(mut dst: List[UInt8], address: Int, n: Int):
-    _put_i64(dst, n)
-    var src = _U8P(unsafe_from_address=address)
-    for i in range(n):  # small-loop(one checkpoint section's bytes)
-        dst.append(src[i])
+def _ck_text(var name: String, text: String) -> CausalCkField:
+    var view = text.as_bytes()
+    var raw = List[UInt8](capacity=len(view))
+    for i in range(len(view)):  # small-loop(one short text's bytes)
+        raw.append(view[i])
+    var n = len(raw)
+    return CausalCkField(name^, MEMBER_U8, [n], raw^)
 
 
-def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> List[UInt8]:
-    """GenerationStream.state_dict() (`causal_lm_snapshot_binding` :4446): one self-describing checkpoint: the magic,
-    a JSON header (schema, the model fingerprint, maximum, produced, positions, lengths, finished, text, the
-    tokenizer fingerprint, options; the door's keys), then the prompt, the current tokens, the pending bytes and every
-    layer state's pieces, then the SHA-256 of everything before it (the checksum). Independent bytes: nothing is
-    shared with the stream."""
+def _ck_int(var name: String, value: Int) -> CausalCkField:
+    var raw = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))[0] = Int64(value)
+    return CausalCkField(name^, MEMBER_I64, List[Int](), raw^)
+
+
+def _options_json(s: CausalCoreStream) -> String:
+    """The options list as JSON (the C form of the door's list; the seed an exact unsigned integer)."""
+    var eos = String("[")
+    for k in range(len(s.eos)):  # small-loop(the eos ids)
+        if k > 0:
+            eos += ", "
+        eos += String(s.eos[k])
+    eos += "]"
+    return ("[" + (String("true") if s.greedy else String("false")) + ", " + String(s.seed) + ", "
+            + schema_float_repr(Float64(s.temperature)) + ", " + String(s.top_k) + ", " + schema_float_repr(s.top_p)
+            + ", " + eos + ", " + String(s.pad) + "]")
+
+
+def _hash_input(m: CausalCoreModel, s: CausalCoreStream, schema: String, policy: String, model: String,
+                tokenizer_text: String) -> CausalCheckpointHashInput:
+    """The checksum's input from the typed stream (transformer/causal_checkpoint_hash.mojo: the texts Python's str()
+    gives; the arrays in place)."""
+    var w = CausalCheckpointHashInput()
+    w.scalars.append(schema.copy())
+    w.scalars.append(model.copy())
+    w.scalars.append(causal_py_options(s.greedy, s.seed, s.temperature, s.top_k, s.top_p, s.eos, s.pad))
+    w.scalars.append(String(s.max_new))
+    w.scalars.append(String(s.produced))
+    w.scalars.append(String(s.state.positions))
+    w.scalars.append(causal_py_ints(s.lengths))
+    w.scalars.append(causal_py_bools(s.finished))
+    w.scalars.append(causal_py_bool(s.tokenizer != 0))
+    w.scalars.append(tokenizer_text.copy())
+    w.policy = policy.copy()
+    w.pending_address = Int(s.pending.unsafe_ptr())
+    w.pending_count = len(s.pending)
+    w.prompt_address = Int(s.prompt.unsafe_ptr())
+    w.prompt_nbytes = 4 * len(s.prompt)
+    w.current_address = Int(s.current.unsafe_ptr())
+    w.current_nbytes = 4 * len(s.current)
+    var names = causal_state_array_names(m.kind)
+    var counters = causal_state_counter_names(m.kind)
+    for i in range(len(s.state.layers)):  # driver-loop: over the state's layers
+        ref ls = s.state.layers[i]
+        var shapes = causal_state_piece_shapes(m, i, s.batch(), s.state.capacity)
+        var items = List[CausalCheckpointItem]()
+        for k in range(len(names)):  # small-loop(a layer state's arrays)
+            items.append(CausalCheckpointItem(names[k].copy(), causal_py_shape(shapes[k]), String("<f4"),
+                                              Int(ls.pieces[k].unsafe_ptr()), 4 * len(ls.pieces[k])))
+        for k in range(len(counters)):  # small-loop(a layer state's counters)
+            items.append(CausalCheckpointItem(counters[k].copy(), String(_counter_value(m.kind, ls, k))))
+        w.layers.append(items^)
+    return w^
+
+
+def _schema_of(s: CausalCoreStream) -> String:
+    return String(CAUSAL_CHECKPOINT_SCHEMA_V2) if s.sampling_policy == 1 else String(CAUSAL_CHECKPOINT_SCHEMA)
+
+
+def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> List[CausalCkField]:
+    """GenerationStream.state_dict() (`causal_lm_snapshot_binding` :4446-4541) IN THE PYTHON FORM (lane lm3c): one
+    field per key of the door's dict, the same names, values and checksum, so a checkpoint made through C is resumed
+    by Python and the reverse (module note THE CHECKPOINT). Independent bytes: nothing is shared with the stream."""
     if s.busy or not s.usable:
         raise Error("generation: cannot checkpoint a busy or failed stream")
     if s.owner != m.model_id:
         raise Error("generation: the stream's model was released")
-    var doc = JsonDoc()
-    var o = json_add_object(doc)
-    json_put(doc, o, "schema", json_add_string(doc, String(CAUSAL_CHECKPOINT_SCHEMA)))
-    json_put(doc, o, "model", json_add_string(doc, causal_core_digest(m)))
-    json_put(doc, o, "maximum", json_add_int(doc, s.max_new))
-    json_put(doc, o, "produced", json_add_int(doc, s.produced))
-    json_put(doc, o, "positions", json_add_int(doc, s.state.positions))
-    json_put(doc, o, "batch", json_add_int(doc, s.batch()))
-    json_put(doc, o, "prompt_length", json_add_int(doc, s.prompt_length))
-    json_put(doc, o, "current_length", json_add_int(doc, s.current_length))
-    var lens = json_add_array(doc)
-    var fin = json_add_array(doc)
-    for r in range(s.batch()):  # small-loop(the batch rows)
-        json_push(doc, lens, json_add_int(doc, s.lengths[r]))
-        json_push(doc, fin, json_add_bool(doc, s.finished[r]))
-    json_put(doc, o, "lengths", lens)
-    json_put(doc, o, "finished", fin)
-    json_put(doc, o, "text", json_add_bool(doc, s.tokenizer != 0))
-    json_put(doc, o, "tokenizer", json_add_string(doc, s.tokenizer_fingerprint) if s.tokenizer != 0
-             else json_add_null(doc))
-    var options = json_add_array(doc)
-    json_push(doc, options, json_add_bool(doc, s.greedy))
-    json_push(doc, options, json_add_string(doc, String(s.seed)))  # decimal: the full unsigned range
-    json_push(doc, options, json_add_float(doc, Float64(s.temperature)))
-    json_push(doc, options, json_add_int(doc, s.top_k))
-    json_push(doc, options, json_add_float(doc, s.top_p))
-    var eos = json_add_array(doc)
-    for k in range(len(s.eos)):  # small-loop(the eos ids)
-        json_push(doc, eos, json_add_int(doc, s.eos[k]))
-    json_push(doc, options, eos)
-    json_push(doc, options, json_add_int(doc, s.pad))
-    json_put(doc, o, "options", options)
-    var header = List[UInt8]()
-    json_write(doc, o, header)
-    var out = List[UInt8]()
-    var magic = String(CAUSAL_CHECKPOINT_MAGIC).as_bytes()
-    for i in range(len(magic)):  # small-loop(the magic's eight bytes)
-        out.append(magic[i])
-    _put_bytes(out, Int(header.unsafe_ptr()), len(header))
-    _put_bytes(out, Int(s.prompt.unsafe_ptr()), 4 * len(s.prompt))
-    _put_bytes(out, Int(s.current.unsafe_ptr()), 4 * len(s.current))
-    _put_bytes(out, Int(s.pending.unsafe_ptr()), len(s.pending))
-    _put_i64(out, len(s.state.layers))
+    var schema = _schema_of(s)
+    var policy = String(CAUSAL_SAMPLING_POLICY_V2) if s.sampling_policy == 1 else String()
+    var model = causal_core_digest(m)
+    var tokenizer_text = s.tokenizer_fingerprint.copy() if s.tokenizer != 0 else String("None")
+    var out = List[CausalCkField]()
+    out.append(_ck_text(String("schema"), schema))
+    if s.sampling_policy == 1:
+        out.append(_ck_text(String("sampling_policy"), policy))
+    out.append(_ck_text(String("model"), model))
+    out.append(_ck_int(String("maximum"), s.max_new))
+    out.append(_ck_int(String("produced"), s.produced))
+    out.append(_ck_int(String("positions"), s.state.positions))
+    var b = s.batch()
+    var prompt_shape: List[Int] = [b, s.prompt_length]
+    out.append(CausalCkField(String("prompt"), MEMBER_I32, prompt_shape^, _ck_bytes(Int(s.prompt.unsafe_ptr()), 4 * len(s.prompt))))
+    var current_shape: List[Int] = [b, s.current_length]
+    out.append(CausalCkField(String("current"), MEMBER_I32, current_shape^,
+                             _ck_bytes(Int(s.current.unsafe_ptr()), 4 * len(s.current))))
+    var lens = List[UInt8](length=max(8 * b, 1), fill=UInt8(0))
+    var fins = List[UInt8](length=max(b, 1), fill=UInt8(0))
+    var lp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(lens.unsafe_ptr()))
+    for r in range(b):  # small-loop(the batch rows)
+        lp[r] = Int64(s.lengths[r])
+        fins[r] = UInt8(1 if s.finished[r] else 0)
+    lens.resize(8 * b, UInt8(0))
+    fins.resize(b, UInt8(0))
+    out.append(CausalCkField(String("lengths"), MEMBER_I64, [b], lens^))
+    out.append(CausalCkField(String("finished"), MEMBER_U8, [b], fins^))
+    var text_flag = List[UInt8](length=1, fill=UInt8(1 if s.tokenizer != 0 else 0))
+    out.append(CausalCkField(String("text"), MEMBER_U8, List[Int](), text_flag^))
+    if s.tokenizer != 0:
+        out.append(_ck_text(String("tokenizer"), s.tokenizer_fingerprint))
+    out.append(CausalCkField(String("pending_bytes"), MEMBER_U8, [len(s.pending)],
+                             _ck_bytes(Int(s.pending.unsafe_ptr()), len(s.pending))))
+    out.append(_ck_text(String("options"), _options_json(s)))
+    var names = causal_state_array_names(m.kind)
+    var counters = causal_state_counter_names(m.kind)
     for i in range(len(s.state.layers)):  # driver-loop: over the state's layers
         ref ls = s.state.layers[i]
-        _put_i64(out, _counter_of(m.kind, ls))
-        _put_i64(out, len(ls.pieces))
-        for k in range(len(ls.pieces)):  # small-loop(one layer state's pieces)
-            _put_bytes(out, Int(ls.pieces[k].unsafe_ptr()), 4 * len(ls.pieces[k]))
-    var h = Sha256()
-    h.update(Int(out.unsafe_ptr()), len(out))
-    var check = h.hexdigest().as_bytes()
-    for i in range(len(check)):  # small-loop(the checksum's 64 hex digits)
-        out.append(check[i])
-    _ = len(header)
+        var shapes = causal_state_piece_shapes(m, i, b, s.state.capacity)
+        var at = String("layers.") + String(i) + "."
+        for k in range(len(names)):  # small-loop(a layer state's arrays)
+            out.append(CausalCkField(at + names[k], MEMBER_F32, shapes[k].copy(),
+                                     _ck_bytes(Int(ls.pieces[k].unsafe_ptr()), 4 * len(ls.pieces[k]))))
+        for k in range(len(counters)):  # small-loop(a layer state's counters)
+            out.append(_ck_int(at + counters[k], _counter_value(m.kind, ls, k)))
+    var w = _hash_input(m, s, schema, policy, model, tokenizer_text)
+    out.append(_ck_text(String("checksum"), causal_checkpoint_checksum(w)))
     return out^
 
 
-def _section(data: List[UInt8], mut at: Int) raises -> Tuple[Int, Int]:
-    var n = _get_i64(data, at)
-    if n < 0 or at + n > len(data):
-        raise Error("generation: checkpoint is truncated")
-    var start = at
-    at += n
-    return (start, n)
+struct _CkFields:
+    """The checkpoint's fields as the caller gave them (views; module note THE CHECKPOINT)."""
+    var arrays: List[CausalNamedArray]
+
+    def __init__(out self, var arrays: List[CausalNamedArray]):
+        self.arrays = arrays^
+
+    def find(self, name: String) -> Int:
+        for j in range(len(self.arrays)):  # small-loop(the checkpoint's keys, once per resume)
+            if self.arrays[j].name == name:
+                return j
+        return -1
+
+    def has(self, name: String) -> Bool:
+        return self.find(name) >= 0
+
+    def at(self, name: String) raises -> Int:
+        var j = self.find(name)
+        if j < 0:
+            raise Error("KeyError: " + "'" + name + "'")
+        return j
+
+    def text(self, name: String) raises -> String:
+        """A str value: its UTF-8 bytes as a U8 array."""
+        ref a = self.arrays[self.at(name)]
+        if (a.dtype & MEMBER_DTYPE_MASK) != MEMBER_U8:
+            raise Error("TypeError: generation: checkpoint " + name + " must be a str (UTF-8 bytes)")
+        var n = _count(a.shape) if len(a.shape) > 0 else 1
+        var raw = _ck_bytes(a.address, n)
+        return String(StringSlice(unsafe_from_utf8=Span(raw)))
+
+    def integer(self, name: String) raises -> Int:
+        """An int value: one int64 (or int32) element."""
+        ref a = self.arrays[self.at(name)]
+        var code = a.dtype & MEMBER_DTYPE_MASK
+        if _count(a.shape) != 1 or (code != MEMBER_I64 and code != MEMBER_I32):
+            raise Error("TypeError: generation: checkpoint " + name + " must be an integer")
+        if code == MEMBER_I64:
+            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[0])
+        return Int(_I32P(unsafe_from_address=a.address)[0])
+
+    def flag(self, name: String) raises -> Bool:
+        ref a = self.arrays[self.at(name)]
+        if _count(a.shape) != 1:
+            raise Error("TypeError: generation: checkpoint " + name + " must be a bool")
+        return _U8P(unsafe_from_address=a.address)[0] != 0
+
+    def ints(self, name: String) raises -> List[Int]:
+        ref a = self.arrays[self.at(name)]
+        var code = a.dtype & MEMBER_DTYPE_MASK
+        if code != MEMBER_I64 and code != MEMBER_I32:
+            raise Error("TypeError: generation: checkpoint " + name + " must hold integers")
+        var n = _count(a.shape)
+        var out = List[Int](capacity=n)
+        for r in range(n):  # small-loop(the batch rows)
+            if code == MEMBER_I64:
+                out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[r]))
+            else:
+                out.append(Int(_I32P(unsafe_from_address=a.address)[r]))
+        return out^
+
+    def flags(self, name: String) raises -> List[Bool]:
+        ref a = self.arrays[self.at(name)]
+        var n = _count(a.shape)
+        var out = List[Bool](capacity=n)
+        for r in range(n):  # small-loop(the batch rows)
+            out.append(_U8P(unsafe_from_address=a.address)[r] != 0)
+        return out^
 
 
-def causal_stream_resume(m: CausalCoreModel, data: List[UInt8], tokenizer: Int, tokenizer_fingerprint: String) raises -> CausalCoreStream:
-    """resume_generation(checkpoint, *, tokenizer=None) (`causal_lm_resume_binding` :4550-4675): the schema, the model
-    fingerprint, the checksum and the text stream's tokenizer checked in the door's order and words; a new stream on
-    this model with the checkpoint's prompt, options, rows and layer states."""
-    var magic = String(CAUSAL_CHECKPOINT_MAGIC).as_bytes()
-    if len(data) < 8 + 64:
-        raise Error("generation: unsupported checkpoint schema")
-    for i in range(8):  # small-loop(the magic's eight bytes)
-        if data[i] != magic[i]:
-            raise Error("generation: unsupported checkpoint schema")
-    # the checksum first: every word read below was written by `causal_stream_snapshot` whole (a damaged checkpoint is
-    # refused here rather than read; the door checks its fingerprint first, which a damaged dict could not crash)
-    var body_end = len(data) - 64
-    var h = Sha256()
-    h.update(Int(data.unsafe_ptr()), body_end)
-    var want = h.hexdigest().as_bytes()
-    for i in range(64):  # small-loop(the checksum's 64 hex digits)
-        if data[body_end + i] != want[i]:
-            raise Error("generation: checkpoint checksum differs")
-    var at = 8
-    var hs = _section(data, at)
-    var raw = List[UInt8](capacity=hs[1])
-    for i in range(hs[1]):  # small-loop(the header's bytes)
-        raw.append(data[hs[0] + i])
+def _parse_options(text: String, mut oo: CausalOptions) raises:
+    """The options list (JSON: [greedy, seed, temperature, top_k, top_p, [eos...], pad])."""
+    var view = text.as_bytes()
+    var raw = List[UInt8](capacity=len(view))
+    for i in range(len(view)):  # small-loop(the options' bytes)
+        raw.append(view[i])
     var doc = JsonDoc()
     var root = json_parse(doc, raw)
-    var schema = json_member(doc, root, "schema")
-    if schema < 0 or doc.text[schema] != CAUSAL_CHECKPOINT_SCHEMA:
+    if doc.kind[root] != JSON_ARRAY or json_count(doc, root) != 7:
+        raise Error("generation: checkpoint options must be [greedy, seed, temperature, top_k, top_p, eos, pad]")
+    var g = json_item(doc, root, 0)
+    if doc.kind[g] != JSON_TRUE and doc.kind[g] != JSON_FALSE:
+        raise Error("generation: greedy must be bool")
+    oo.greedy = doc.kind[g] == JSON_TRUE
+    oo.seed_given = True
+    var seed_node = json_item(doc, root, 1)
+    var seed_digits = doc.text[seed_node].as_bytes()
+    var seed = UInt64(0)
+    if len(seed_digits) == 0:
+        raise Error("generation: seed must be an integer in [0, 2**64)")
+    for k in range(len(seed_digits)):  # small-loop(the seed's decimal digits)
+        var c = Int(seed_digits[k])
+        if c < 48 or c > 57:
+            raise Error("generation: seed must be an integer in [0, 2**64)")
+        seed = seed * 10 + UInt64(c - 48)
+    oo.seed = seed
+    oo.temperature = _json_float(doc, json_item(doc, root, 2))
+    oo.top_k = json_number_int(doc, json_item(doc, root, 3))
+    oo.top_p = _json_float(doc, json_item(doc, root, 4))
+    var eos = json_item(doc, root, 5)
+    if doc.kind[eos] == JSON_ARRAY:
+        for k in range(json_count(doc, eos)):  # small-loop(the eos ids)
+            oo.eos.append(json_number_int(doc, json_item(doc, eos, k)))
+    oo.pad_given = True
+    oo.pad = json_number_int(doc, json_item(doc, root, 6))
+
+
+def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray], tokenizer: Int,
+                         tokenizer_fingerprint: String) raises -> CausalCoreStream:
+    """resume_generation(checkpoint, *, tokenizer=None) (`causal_lm_resume_binding` :4550-4675) from the PYTHON FORM
+    (lane lm3c; module note THE CHECKPOINT): the schema, the sampling policy, the model fingerprint, the checksum (the
+    one body, transformer/causal_checkpoint_hash.mojo), the tokenizer, then the stream rebuilt and every key checked,
+    in the door's order and words."""
+    var f = _CkFields(fields^)
+    var schema = f.text(String("schema"))
+    if schema != CAUSAL_CHECKPOINT_SCHEMA and schema != CAUSAL_CHECKPOINT_SCHEMA_V2:
         raise Error("generation: unsupported checkpoint schema")
-    if doc.text[json_member(doc, root, "model")] != causal_core_digest(m):
+    var policy = String()
+    var sampling_policy = 0
+    if schema == CAUSAL_CHECKPOINT_SCHEMA_V2:
+        if not f.has(String("sampling_policy")) or f.text(String("sampling_policy")) != CAUSAL_SAMPLING_POLICY_V2:
+            raise Error("generation: unsupported checkpoint sampling policy")
+        policy = String(CAUSAL_SAMPLING_POLICY_V2)
+        sampling_policy = 1
+    elif f.has(String("sampling_policy")):
+        raise Error("generation: legacy checkpoint cannot declare a sampling policy")
+    var model = f.text(String("model"))
+    if model != causal_core_digest(m):
         raise Error("generation: checkpoint model weights/settings do not match")
-    var text = json_member(doc, root, "text")
-    var is_text = text >= 0 and doc.kind[text] == JSON_TRUE
+    # the checksum over the fields AS GIVEN (the door hashes its dict's values: their str(), their bytes)
+    if f.text(String("checksum")) != causal_checkpoint_checksum(_fields_hash_input(f, schema, policy, model)):
+        raise Error("generation: checkpoint checksum differs")
+    var is_text = f.flag(String("text"))
+    var tokenizer_text = f.text(String("tokenizer")) if f.has(String("tokenizer")) else String("None")
     if is_text and tokenizer == 0:
         raise Error("generation: a text checkpoint requires its tokenizer")
-    if is_text and doc.text[json_member(doc, root, "tokenizer")] != tokenizer_fingerprint:
+    if is_text and tokenizer_text != tokenizer_fingerprint:
         raise Error("generation: checkpoint tokenizer differs")
-    var b = json_number_int(doc, json_member(doc, root, "batch"))
-    var l = json_number_int(doc, json_member(doc, root, "prompt_length"))
-    var maximum = json_number_int(doc, json_member(doc, root, "maximum"))
-    var ps = _section(data, at)
-    var prompt = List[Int32](length=max(ps[1] // 4, 1), fill=Int32(0))
-    if ps[1] > 0:
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(prompt.unsafe_ptr())), src=data.unsafe_ptr() + ps[0], count=ps[1])
-    prompt.resize(ps[1] // 4, Int32(0))
-    if b < 1 or l < 1 or len(prompt) != b * l:
-        raise Error("generation: checkpoint batch counts differ")
+    # the stream the checkpoint describes, rebuilt (`causal_lm_stream_binding` with its prompt, maximum, options)
+    var ps = f.at(String("prompt"))
+    ref pa = f.arrays[ps]
+    if len(pa.shape) != 2 or ((pa.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32 and (pa.dtype & MEMBER_DTYPE_MASK) != MEMBER_I64):
+        raise Error("generation: ids must have shape (B, L), or (B,) for step")
+    var b = pa.shape[0]
+    var l = pa.shape[1]
+    var prompt = List[Int32]()
+    var pb = 0
+    var pl = 0
+    causal_core_ids(MemberMatrix(pa.address, b, l, pa.dtype), m.v, False, prompt, pb, pl)
     var oo = CausalOptions()
-    var options = json_member(doc, root, "options")
-    oo.greedy = doc.kind[json_item(doc, options, 0)] == JSON_TRUE
-    oo.seed_given = True
-    var seed_digits = doc.text[json_item(doc, options, 1)].as_bytes()
-    var seed = UInt64(0)
-    for k in range(len(seed_digits)):  # small-loop(the seed's decimal digits)
-        seed = seed * 10 + UInt64(Int(seed_digits[k]) - 48)
-    oo.seed = seed
-    oo.temperature = _json_float(doc, json_item(doc, options, 2))
-    oo.top_k = json_number_int(doc, json_item(doc, options, 3))
-    oo.top_p = _json_float(doc, json_item(doc, options, 4))
-    var eos = json_item(doc, options, 5)
-    for k in range(json_count(doc, eos)):  # small-loop(the eos ids)
-        oo.eos.append(json_number_int(doc, json_item(doc, eos, k)))
-    oo.pad_given = True
-    oo.pad = json_number_int(doc, json_item(doc, options, 6))
-    var s = causal_stream_new(m, prompt^, b, l, maximum, oo)
-    s.produced = json_number_int(doc, json_member(doc, root, "produced"))
+    _parse_options(f.text(String("options")), oo)
+    var s = causal_stream_new(m, prompt^, b, l, f.integer(String("maximum")), oo)
+    s.sampling_policy = sampling_policy
+    if sampling_policy == 1 and s.greedy:
+        raise Error("generation: sampled checkpoint policy requires greedy=False")
+    s.produced = f.integer(String("produced"))
     if s.produced < 0 or s.produced > s.max_new:
         raise Error("generation: invalid checkpoint output position")
-    var cs = _section(data, at)
-    var current_length = json_number_int(doc, json_member(doc, root, "current_length"))
-    if cs[1] != 4 * b * current_length:
+    var cs = f.at(String("current"))
+    ref ca = f.arrays[cs]
+    if len(ca.shape) != 2:
+        raise Error("generation: ids must have shape (B, L), or (B,) for step")
+    var current = List[Int32]()
+    var cb = 0
+    var cl = 0
+    causal_core_ids(MemberMatrix(ca.address, ca.shape[0], ca.shape[1], ca.dtype), m.v, False, current, cb, cl)
+    var lengths = f.ints(String("lengths"))
+    var finished = f.flags(String("finished"))
+    if cb != b or len(lengths) != b or len(finished) != b:
         raise Error("generation: checkpoint batch counts differ")
-    if s.produced > 0 and current_length != 1:
+    if s.produced > 0 and cl != 1:
         raise Error("generation: continuation checkpoint must hold one pending token per row")
-    s.current = List[Int32](length=max(b * current_length, 1), fill=Int32(0))
-    unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(s.current.unsafe_ptr())), src=data.unsafe_ptr() + cs[0], count=cs[1])
-    s.current.resize(b * current_length, Int32(0))
-    s.current_length = current_length
+    s.current = current^
+    s.current_length = cl
     var position = 0 if s.produced == 0 else l + s.produced - 1
-    if json_number_int(doc, json_member(doc, root, "positions")) != position:
+    if f.integer(String("positions")) != position:
         raise Error("generation: checkpoint cache position disagrees with output count")
     s.state.positions = position
-    var lens = json_member(doc, root, "lengths")
-    var fin = json_member(doc, root, "finished")
-    if json_count(doc, lens) != b or json_count(doc, fin) != b:
-        raise Error("generation: checkpoint batch counts differ")
     for r in range(b):  # small-loop(the batch rows)
-        s.lengths[r] = json_number_int(doc, json_item(doc, lens, r))
-        s.finished[r] = doc.kind[json_item(doc, fin, r)] == JSON_TRUE
+        s.lengths[r] = lengths[r]
+        s.finished[r] = finished[r]
         if s.lengths[r] < 0 or s.lengths[r] > s.produced:
             raise Error("generation: invalid checkpoint row length")
-    var pend = _section(data, at)
-    s.pending = List[UInt8](capacity=pend[1])
-    for i in range(pend[1]):  # small-loop(the pending bytes: at most three)
-        s.pending.append(data[pend[0] + i])
-    var n_layers = _get_i64(data, at)
-    if n_layers != len(s.state.layers):
+    var names = causal_state_array_names(m.kind)
+    var counters = causal_state_counter_names(m.kind)
+    var keys_per_layer = len(names) + len(counters)
+    var layer_keys = 0
+    for j in range(len(f.arrays)):  # small-loop(the checkpoint's keys)
+        if f.arrays[j].name.startswith("layers."):
+            layer_keys += 1
+    if layer_keys != keys_per_layer * len(s.state.layers):
         raise Error("generation: checkpoint layer count differs")
-    for i in range(n_layers):  # driver-loop: over the state's layers
-        var counter = _get_i64(data, at)
-        var pieces = _get_i64(data, at)
-        if pieces != len(s.state.layers[i].pieces):
-            raise Error("generation: checkpoint state array shape or dtype differs")
-        for k in range(pieces):  # small-loop(one layer state's pieces)
-            var sec = _section(data, at)
-            if sec[1] != 4 * len(s.state.layers[i].pieces[k]):
+    for i in range(len(s.state.layers)):  # driver-loop: over the state's layers
+        var at = String("layers.") + String(i) + "."
+        var shapes = causal_state_piece_shapes(m, i, b, s.state.capacity)
+        for k in range(len(names)):  # small-loop(a layer state's arrays)
+            if not f.has(at + names[k]):
+                raise Error("generation: checkpoint layer count differs")
+            ref given = f.arrays[f.at(at + names[k])]
+            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not _shape_equal(given.shape, shapes[k]):
                 raise Error("generation: checkpoint state array shape or dtype differs")
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(s.state.layers[i].pieces[k].unsafe_ptr())),
-                          src=data.unsafe_ptr() + sec[0], count=sec[1])
-        if m.kind == NNB_TRANSFORMER and counter != position:
-            raise Error("generation: checkpoint layer cache position differs")
-        if m.kind == NNB_MAMBA1 and counter != position:
-            raise Error("generation: checkpoint Mamba profile/position differs")
-        if m.kind == NNB_MAMBA2 and counter != position % 256:
-            raise Error("generation: checkpoint Mamba2 buffered length differs")
-        _counter_put(m.kind, s.state.layers[i], counter)
+            var count = len(s.state.layers[i].pieces[k])
+            if count > 0:
+                unsafe_memcpy(dest=s.state.layers[i].pieces[k].unsafe_ptr(),
+                              src=_F32P(unsafe_from_address=given.address), count=count)
+        if m.kind == NNB_TRANSFORMER:
+            if f.integer(at + "cached_tokens") != position:
+                raise Error("generation: checkpoint layer cache position differs")
+            s.state.layers[i].cached = position
+        elif m.kind == NNB_MAMBA1:
+            if f.integer(at + "profile_id") != 1 or f.integer(at + "absolute_position") != position:
+                raise Error("generation: checkpoint Mamba profile/position differs")
+            s.state.layers[i].position = position
+        else:
+            var buffered = f.integer(at + "buffered_tokens")
+            if buffered != position % 256:
+                raise Error("generation: checkpoint Mamba2 buffered length differs")
+            s.state.layers[i].buffered = buffered
+    if f.has(String("pending_bytes")):
+        ref pend = f.arrays[f.at(String("pending_bytes"))]
+        s.pending = _ck_bytes(pend.address, _count(pend.shape) if len(pend.shape) > 0 else 0)
     if is_text:
         s.tokenizer = tokenizer
-        s.tokenizer_fingerprint = tokenizer_fingerprint
+        s.tokenizer_fingerprint = tokenizer_text.copy()
     return s^
+
+
+def _typestr(dtype: Int) -> String:
+    """The Array typestr of a MEMBER dtype code (str(Array.dtype))."""
+    var code = dtype & MEMBER_DTYPE_MASK
+    if code == MEMBER_F32:
+        return String("<f4")
+    if code == MEMBER_I64:
+        return String("<i8")
+    if code == MEMBER_I32:
+        return String("<i4")
+    if code == MEMBER_U8:
+        return String("<u1")
+    return String("<f8")
+
+
+def _fields_hash_input(f: _CkFields, schema: String, policy: String, model: String) raises -> CausalCheckpointHashInput:
+    """The checksum's input from the fields as given (the door's `_snapshot_hash` over its dict): each scalar's
+    Python str(), the pending / prompt / current bytes, and per layer its keys (arrays: str(shape), the typestr, the
+    bytes; integers: str(value))."""
+    var w = CausalCheckpointHashInput()
+    var oo = CausalOptions()
+    _parse_options(f.text(String("options")), oo)
+    var greedy = oo.greedy
+    w.scalars.append(schema.copy())
+    w.scalars.append(model.copy())
+    w.scalars.append(causal_py_options(greedy, oo.seed, Float32(oo.temperature), oo.top_k, oo.top_p, oo.eos, oo.pad))
+    w.scalars.append(String(f.integer(String("maximum"))))
+    w.scalars.append(String(f.integer(String("produced"))))
+    w.scalars.append(String(f.integer(String("positions"))))
+    w.scalars.append(causal_py_ints(f.ints(String("lengths"))))
+    w.scalars.append(causal_py_bools(f.flags(String("finished"))))
+    w.scalars.append(causal_py_bool(f.flag(String("text"))))
+    w.scalars.append(f.text(String("tokenizer")) if f.has(String("tokenizer")) else String("None"))
+    w.policy = policy.copy()
+    if f.has(String("pending_bytes")):
+        ref pend = f.arrays[f.at(String("pending_bytes"))]
+        w.pending_address = pend.address
+        w.pending_count = _count(pend.shape) if len(pend.shape) > 0 else 0
+    ref pa = f.arrays[f.at(String("prompt"))]
+    w.prompt_address = pa.address
+    w.prompt_nbytes = _count(pa.shape) * member_dtype_bytes(pa.dtype & MEMBER_DTYPE_MASK)
+    ref ca = f.arrays[f.at(String("current"))]
+    w.current_address = ca.address
+    w.current_nbytes = _count(ca.shape) * member_dtype_bytes(ca.dtype & MEMBER_DTYPE_MASK)
+    var layer = 0
+    while True:  # driver-loop: over the checkpoint's layers (its "layers.<i>." keys)
+        var prefix = String("layers.") + String(layer) + "."
+        var items = List[CausalCheckpointItem]()
+        for j in range(len(f.arrays)):  # small-loop(the checkpoint's keys)
+            ref a = f.arrays[j]
+            if not a.name.startswith(prefix):
+                continue
+            var key = String(StringSlice(unsafe_from_utf8=a.name.as_bytes()[prefix.byte_length():]))
+            var code = a.dtype & MEMBER_DTYPE_MASK
+            if len(a.shape) == 0 and (code == MEMBER_I64 or code == MEMBER_I32):
+                var v = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=a.address)[0])
+                items.append(CausalCheckpointItem(key^, String(v)))
+            else:
+                items.append(CausalCheckpointItem(key^, causal_py_shape(a.shape), _typestr(a.dtype), a.address,
+                                                  _count(a.shape) * member_dtype_bytes(code)))
+        if len(items) == 0:
+            break
+        w.layers.append(items^)
+        layer += 1
+    return w^
 
 
 # ---------------------------------------------------------------- repr

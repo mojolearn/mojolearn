@@ -421,11 +421,10 @@ struct LmCall(Movable):
     def array_key(self, i: Int) raises -> String:
         """Array i's caller name (a NUL-ended UTF-8 C string; once per array, once per construction)."""
         if self.array_keys == 0 or i >= self.array_count:
-            raise Error("TypeError: CausalLMState: its layers are named arrays ('<layer>.<attribute>'): the call gave "
-                        + "no names")
+            raise Error("TypeError: this method takes named arrays (its dict's keys): the call gave no names")
         var at = _IntP(unsafe_from_address=self.array_keys)[i]
         if at == 0:
-            raise Error("TypeError: CausalLMState: a layer array has no name")
+            raise Error("TypeError: this method takes named arrays (its dict's keys): an array has no name")
         var p = _U8P(unsafe_from_address=at)
         var raw = List[UInt8]()
         var k = 0
@@ -1326,21 +1325,20 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         v.put(_json_field(String("text"), _replace_decode(out)))
         return
     if query == LM_M_RESUME:
-        var data_view = v.array_view(0, "checkpoint")
-        if (data_view.dtype & MEMBER_DTYPE_MASK) != MEMBER_U8:
-            raise Error("TypeError: resume_generation: checkpoint must be the bytes GenerationStream.state_dict() returned")
-        var n = data_view.rows * data_view.cols
-        var data = List[UInt8](unsafe_uninit_length=max(n, 1))
-        if n > 0:
-            unsafe_memcpy(dest=data.unsafe_ptr(), src=_U8P(unsafe_from_address=data_view.data), count=n)
-        data.resize(n, UInt8(0))
+        # lane lm3c: the checkpoint in the Python form, its keys a named array block (views: read in place)
+        var fields = List[CausalNamedArray](capacity=v.array_count)
+        for i in range(v.array_count):  # small-loop(the checkpoint's keys, once per call)
+            if not v.array_given(i):
+                continue
+            var view = v.array_view(i, String("checkpoint"))
+            fields.append(CausalNamedArray(v.array_key(i), view.data, v.array_shape(i), view.dtype))
         var tok_handle = 0
         var fingerprint = String()
         if v.given(0):
             var tok = _tokenizer_of(v, 0)
             tok_handle = _handle_of(v, 0)
             fingerprint = hf_tok_fingerprint(tok[])
-        _mint_stream(call, causal_stream_resume(m[], data, tok_handle, fingerprint))
+        _mint_stream(call, causal_stream_resume(m[], fields^, tok_handle, fingerprint))
         return
     if query == LM_M_STATE_DICT or query == LM_M_PARAMETERS or query == LM_M_NAMED_PARAMETERS:
         _named_fields(v, causal_core_state_dict(m[]))
@@ -1422,9 +1420,23 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         v.put(_json_field(String("text"), _replace_decode(out)))
         return
     if query == LM_S_STATE_DICT:
-        var blob = causal_stream_snapshot(m[], s[])
-        var shape: List[Int] = [len(blob)]
-        v.put(_words_field(String("checkpoint"), MEMBER_U8, shape^, Int(blob.unsafe_ptr()), len(blob)))
+        # lane lm3c: the Python form, one RESULT field per key of the door's dict (the bytes move into the field)
+        var fields = causal_stream_snapshot(m[], s[])
+        for i in range(len(fields)):  # small-loop(the checkpoint's keys, once per call)
+            var data = List[UInt8]()
+            swap(data, fields[i].data)
+            var shape = fields[i].shape.copy()
+            var rank = len(shape)
+            var rows = shape[0] if rank > 0 else 1
+            var cols = 0
+            if rank > 1:
+                cols = 1
+                for k in range(1, rank):  # small-loop(the field's axes)
+                    cols *= shape[k]
+            var field = ResultArray(fields[i].name.copy(), fields[i].dtype, rank, rows, cols, data^)
+            if rank > 2:
+                field.shape = shape^
+            v.put(field^)
         return
     member_unsupported("GenerationStream", MEMBER_OP_TRANSFORM)
 

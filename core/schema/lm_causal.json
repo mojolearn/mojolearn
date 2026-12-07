@@ -94,10 +94,10 @@
          ],
          "outputs": [{"name": "stream", "kind": "state", "family": "LM_CAUSAL", "kind_name": "GenerationStream", "holds": "self", "doc": "A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8 text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's \"keep\")."}]},
         {"name": "resume_generation", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 8, "inputs": [],
-         "arrays": [{"name": "checkpoint", "dtypes": ["U8"], "rank": 1}],
+         "arrays": [{"name": "checkpoint", "dtypes": ["U8", "I32", "I64", "F32"], "rank": [0, 4], "variadic": true}], "named": true,
          "params": [{"name": "tokenizer", "type": "estimator", "fitted": "keep", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["Tokenizer"], "default": null, "kind_texts": ["TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", ""], "stage": "call", "value": "estimator|None", "doc": "The tokenizer of a text checkpoint."}],
          "outputs": [{"name": "stream", "kind": "state", "family": "LM_CAUSAL", "kind_name": "GenerationStream", "holds": "self", "doc": "The resumed continuation (a new state the caller frees; it holds its model, and a text checkpoint's tokenizer)."}],
-         "note": "The checkpoint is the bytes GenerationStream.state_dict() returned through the C library (its C form: one self-describing record with its checksum and the model fingerprint)."},
+         "note": "lane lm3c: the checkpoint in the PYTHON FORM, its keys a named array block (GenerationStream.state_dict()'s fields: schema, sampling_policy (v2), model, maximum, produced, positions, prompt, current, lengths, finished, text, tokenizer, pending_bytes, options (JSON text), layers.<i>.<attribute>, checksum): a checkpoint made by the Python door resumes here and the reverse (one checksum body: transformer/causal_checkpoint_hash.mojo)."},
         {"name": "state_dict", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 9, "inputs": [], "params": [],
          "outputs": [{"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The checkpoint names in order; then one F32 field per tensor, named by its checkpoint name (copies)."}]},
         {"name": "parameters", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 10, "inputs": [], "params": [],
@@ -197,7 +197,7 @@
         {"name": "info", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [], "params": [],
          "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "{done, generated_tokens, lengths, usable}."}]},
         {"name": "state_dict", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 2, "inputs": [], "params": [],
-         "outputs": [{"name": "checkpoint", "kind": "data", "dtype": "U8", "rank": [1, 1], "doc": "Independent checkpoint bytes: the sampling options, the rows, the model fingerprint, the layer states and a checksum (CausalLM.resume_generation takes them)."}]}
+         "outputs": [{"name": "checkpoint", "kind": "data", "dtype": "entry", "rank": "any", "named": true, "doc": "The checkpoint in the Python form, one RESULT field per key of the Python dict (lane lm3c): 'schema', 'sampling_policy' (a v2 checkpoint only), 'model', 'tokenizer' (a text stream only), 'options' (the list as JSON text) and 'checksum' UTF-8 text; 'maximum', 'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths' int64 (B,); 'finished' (B,) and 'text' bytes holding 0 / 1; 'pending_bytes' bytes; and per layer 'layers.<i>.<attribute>' (float32 arrays of the Python shapes, int64 scalar counters). Independent copies; CausalLM.resume_generation takes them back, and so does the Python door (the same values and checksum)."}]}
       ],
       "attributes": []
     },
