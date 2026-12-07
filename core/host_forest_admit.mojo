@@ -18,6 +18,7 @@ The C library's construction by name reaches `host_forest_new_named` through cor
 imports the archive load tail); no state of its own. Cost: once per construction, one copy of each array into its
 block (the import copies it once more, as a loaded file's blocks are); nothing per row."""
 from core.member_host_door import MemberNamed
+from core.member_families import MEMBER_FAMILY_EXTRA_TREES
 from core.member_schema import schema_check_on
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -33,8 +34,10 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def host_forest_serves(e: SchemaEstimator) -> Bool:
-    """The construction this file makes: HostForest (one compare per construction by name)."""
-    return e.name == "HostForest"
+    """The construction this file makes: HostForest (core/schema/trees_extra.json: ExtraTrees family 15, kind 2).
+    Lane audit-wire: two integer compares per construction by name; the name is compared only for that family and kind
+    (was a string compare at EVERY construction by name)."""
+    return e.family == MEMBER_FAMILY_EXTRA_TREES and e.kind == 2 and e.name == "HostForest"
 
 
 def _value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:

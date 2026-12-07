@@ -301,7 +301,10 @@ struct SparseCsr32(Movable):
         self.idx = List[Int32]()
         self.val = List[Float32]()
         self.pos = List[Int32]()
-        self.block = List[Int](length=SPARSE_BLOCK_WORDS, fill=0)
+        # lane audit-wire: empty until `sparse_admit_csr32` sizes it. The host door makes one blank holder per fit,
+        # apply and score of EVERY state (core/member_host_sparse.mojo MemberSparseHeld); a sized block here was a
+        # heap allocation per dense call that the old path never paid
+        self.block = List[Int]()
 
     def positions(self) -> Bool:
         """The entries are not in the caller's order (a transposed CSC): `pos` maps them back."""
@@ -315,6 +318,7 @@ def sparse_admit_csr32(d: SparseDesc, est: String, values: Bool, positions: Bool
     grouped with repeated (row, col) entries summed, as a COO always is (the graph doors' rule); else a CSC keeps
     them in stored order. Once per public call."""
     var held = SparseCsr32()
+    held.block = List[Int](length=SPARSE_BLOCK_WORDS, fill=0)  # the member's words (blank holders carry none)
     held.rows = d.rows
     held.cols = d.cols
     held.nnz = d.nnz
@@ -419,7 +423,9 @@ struct SparseCoo32(Movable):
         self.rows_l = List[Int32]()
         self.cols_l = List[Int32]()
         self.vals_l = List[Float32]()
-        self.block = List[Int](length=4, fill=0)
+        # lane audit-wire: empty until `sparse_coo_triples` sizes it (a blank holder per dense call allocated nothing
+        # before the sparse lane; it must not now)
+        self.block = List[Int]()
 
 
 def sparse_coo_triples(d: SparseDesc, est: String) raises -> SparseCoo32:
@@ -428,6 +434,7 @@ def sparse_coo_triples(d: SparseDesc, est: String) raises -> SparseCoo32:
     cores), a COO's indices checked against the shape, the values float32 (borrowed, the pattern's ones, or cast
     once). Once per public call."""
     var held = SparseCoo32()
+    held.block = List[Int](length=4, fill=0)  # the member's four words (blank holders carry none)
     if d.nnz > _I32_MAX or d.rows > _I32_MAX - 1 or d.cols > _I32_MAX - 1:
         raise Error(_bound_text(est))
     var shift = d.shift()

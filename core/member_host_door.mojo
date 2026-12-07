@@ -720,6 +720,50 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
 
 
+def _stage_checks(record: MemberSchemaRecord, e: SchemaEstimator, named_read: SchemaGiven, fit_e: SchemaEstimator,
+                  fit_read: SchemaGiven, keywords: Bool, stage: Int, at: SchemaAt) raises:
+    """ONE FIT STAGE'S PARAMETER CHECKS (lane audit-wire: the one body of `_fit_steps` and `member_host_fit_checks`):
+    the constructor's named values (a state made by name), then the fit keywords' (`keywords`), then a META's nested
+    estimators, each against what the stage knows of the data (`at`). Once per stage per fit."""
+    if record.index >= 0:
+        schema_check_given(e, named_read, stage, True, at)
+    if keywords:
+        schema_check_given(fit_e, fit_read, stage, True, at)
+    _nested_stage(record, stage, at)
+
+
+def _pending_fit_refuse(record: MemberSchemaRecord, operation: Int, fit_output: Int) raises:
+    """A fit method the C path does not serve yet (spec C27), told apart by its fit_output (a partial_fit by its
+    operation), refused in its words before anything is read. One length test for every other state."""
+    var partial = operation == MEMBER_OP_PARTIAL_FIT
+    for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
+        if record.pending_ops[k] == operation and (partial or record.pending_queries[k] == fit_output):
+            raise Error(record.pending_texts[k])
+
+
+def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
+    """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
+    core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of
+    an X-less, y-less call (`_fit_steps`, the forecaster's own data) checks of the parameters before the member's FIT,
+    in its order and words: the pending refusal, then the FIT, FIT_X, FIT_XY and FIT_DATA stages of the named values
+    and the nested estimators (`_stage_checks`, the plain fit's own body). No data read, no admission, no member call.
+    Once per such fit, on the caller's state."""
+    _pending_fit_refuse(record, operation, 0)
+    if record.index < 0:
+        return
+    ref e = schema_estimator_ref(record.index)[]
+    var named_read = schema_given(e, record.keys, record.values)
+    var no_keywords = SchemaGiven()
+    var at = SchemaAt()
+    at.input_y = False
+    at.partial = operation == MEMBER_OP_PARTIAL_FIT
+    at.n_samples = 0
+    at.n_features = 0
+    var stages: List[Int] = [SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA]
+    for s in range(len(stages)):  # small-loop(the four fit stages)
+        _stage_checks(record, e, named_read, e, no_keywords, False, stages[s], at)
+
+
 def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
     rows: X is then a square matrix). A default of 'precomputed' is read too."""
@@ -824,8 +868,9 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
                 if not named[c]:
                     listed += (", " if shown > 0 else "") + _cw_class_repr(table, c, coded)
                     shown += 1
-            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's: no class word in the text)
-            raise Error(class_weight_absent_words(listed + "]"))
+            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
+            # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
+            raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
         var all_one = True
         for c in range(count):  # small-loop(the fit's classes)
             all_one = all_one and weights[c] == 1.0
@@ -924,9 +969,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     ref settings = record.words
     # a fit method the C path does not serve yet (spec C27), told apart by its fit_output (a partial_fit by its
     # operation), before anything is read
-    for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
-        if record.pending_ops[k] == operation and (partial or record.pending_queries[k] == call.fit_output):
-            raise Error(record.pending_texts[k])
+    _pending_fit_refuse(record, operation, call.fit_output)
     # the fit method's keyword view, kept once per binary and read in place (lane LOOP-SPINE: it copied the method's
     # params and every cond per fit given keywords); none without keywords (a blank, never read: `keywords` tests)
     var fit_blank = SchemaEstimator(String(""), plan.family, 0, 0)
@@ -968,11 +1011,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var named_read = SchemaGiven()
     if named >= 0:
         named_read = schema_given(e, keys, values)  # read once per fit (lane LOOP-SPINE: was per stage)
-        schema_check_given(e, named_read, SCHEMA_STAGE_FIT, True, at)
-    if keywords:
-        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)  # the reading made at the names check
-    # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
-    _nested_stage(record, SCHEMA_STAGE_FIT, at)
+    # each stage: the named values, the keywords (the reading made at the names check), then a META's nested
+    # estimators (lane RECONCILE; one length test otherwise): `_stage_checks`, the body `member_host_fit_checks` runs
+    _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT, at)
     if forgets and record.forget_at == MEMBER_FORGET_AFTER_PARAMS:
         _forget_mark(record, kept)  # decision (p): StandardScaler forgets after its parameter checks, before X
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
@@ -1065,11 +1106,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         member_host_admit_shape(plan.family, kind, MEMBER_OP_FIT, call.x, est)
     at.n_samples = call.x.rows if call.x.rows > 0 else 0
     at.n_features = call.x.cols if call.x.cols > 0 else 0
-    if named >= 0:
-        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_X, True, at)
-    if keywords:
-        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_X, True, at)
-    _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
+    _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT_X, at)
     if forgets and record.forget_at == MEMBER_FORGET_AFTER_X_SHAPE:
         # decision (p): the trees and GradientBoosting forget after X's shape and their parameter checks, before the
         # finite scan, the targets and the classes
@@ -1166,11 +1203,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # record again), read in place (lane LOOP-SPINE: was a String compare walk of the parameters per fit)
     member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
                                plan.route.mode, -1)
-    if named >= 0:
-        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_XY, True, at)
-    if keywords:
-        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_XY, True, at)
-    _nested_stage(record, SCHEMA_STAGE_FIT_XY, at)
+    _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
@@ -1178,19 +1211,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     member_host_admit_weights(plan.family, kind, call.weights, call.x.rows)
     if call.classes > 0:
         at.classes = call.classes
-    if named >= 0:
-        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
+    # X's width (a max_features count), the keywords, the nested estimators (`_stage_checks`)
+    _stage_checks(record, e, named_read, fit_e, fit_read, keywords, SCHEMA_STAGE_FIT_DATA, at)
     # the fit's flags (C19): the estimator's own and a union form's (packed at construction), and KernelRidge's
     # y-tested bit when its admission scanned y (spec C30)
     call.flags |= record.fit_flags  # 0 for a state not made by name
     call.flags |= kernel_family_fit_flags(plan.family)
     var options = List[Float64]()
     if keywords:
-        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_DATA, True, at)
         # the one reading (lane LOOP-SPINE), packed as the C path checked it (lane SFIX-BIO: a text_read str)
         var fit_packed = schema_words_read(fit_e, fit_read, True)
         swap(options, fit_packed.words)  # moved out, not copied
-    _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
         # the constructor's fit_option words (C21) merged with the keywords': the generator gives the two disjoint
         # option indexes (it refuses an index both use) and each list is 0 where the other writes, so the merge is
