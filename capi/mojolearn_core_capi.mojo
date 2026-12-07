@@ -202,6 +202,14 @@ def _y_view(y: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> MemberMatrix:
     return MemberMatrix(y, 0, y_cols, y_dtype)
 
 
+def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:
+    """A call's X (lane sfix-geo): as `_y_view`, a non-NULL X of 0 rows keeps its WIDTH (given() stays false, so
+    every "no X" test is unchanged), so an empty X is refused in Python's words with its shape: numpy's (0, 3), as
+    the doors print it (`admitted_rows_shape`, HDBSCAN's `hdbscan_query_empty`: "points_to_predict is empty, shape
+    (0, 3)"); `_view` dropped the width and every such refusal read (0, 0). One compare per call."""
+    return _y_view(x, rows, cols, x_dtype)
+
+
 #: The largest element count of a caller's matrix (2^59: its byte count, at most 16 bytes an element, fits an int64);
 #: the header's COUNTS rule (lane AUDIT-W2-CAPI). The most named values one call takes (the largest array value).
 comptime _ELEMENTS_MAX = 576460752303423488
@@ -491,7 +499,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         var call = MemberCall(plan.route, made)
         # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
-        call.x = _view(x, rows, cols, x_dtype)
+        call.x = _x_view(x, rows, cols, x_dtype)
         call.x.steps = steps  # a rank-3 X's T (the members read cols = T * F); 0: a matrix
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
@@ -597,7 +605,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         var entry = _entry(family, state)
         ref plan = entry[].plan
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
@@ -756,7 +764,7 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         if named.refusal.byte_length() > 0:
             return _arguments(named.refusal)
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _view(weights, weights_len, 1, weights_dtype)

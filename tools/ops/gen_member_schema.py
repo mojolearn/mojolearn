@@ -4228,9 +4228,9 @@ def fixtures():
     "counts": 12 rows x 3 small counts, class 1 = class 0 + 3 (the count-data estimators: MultinomialNB,
     ComplementNB, CategoricalNB, QDA). Lane cfix-shared: "positive_y": the shared X with y + 1 (every target > 0:
     GammaRegressor's loss); "one_feature": the shared X's first column (IsotonicRegression: X of one feature);
-    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry y 1, 2, 3 and codes 0, 0, 1,
-    never read); "series": the shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of
-    12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
+    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry codes 0, 0, 1 and y the same
+    codes as floats, PAGA's group of each node, numbered from 0; no other square estimator reads y); "series": the
+    shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of 12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
     multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32).
     Lane AUDIT-CFIX: "class_y": the shared X with y the row's group as a float (0.0 x 6, 1.0 x 6), for an estimator
     whose fit reads a FLOAT y as class labels (SelectKBest's default f_classif, C41): on the shared y (the row
@@ -4249,7 +4249,11 @@ def fixtures():
             "counts": dict(common, x=counts),
             "positive_y": dict(common, x=shared, y=[float(r) + 1.0 for r in range(rows)]),
             "one_feature": dict(common, cols=1, x=[shared[i * cols] for i in range(rows)]),
-            "square": {"rows": 3, "cols": 3, "x": square, "y": [1.0, 2.0, 3.0], "y_codes": [0, 0, 1], "classes": 2},
+            # lane sfix-geo: y is the codes as floats, group labels numbered from 0 (PAGA's fit reads its float y as
+            # each node's group, never re-coded: 1, 2, 3 made 4 groups on 3 nodes and its fit was refused, "group
+            # labels must be numbered from 0", neighbors/graph_fit_run.mojo `paga_run`); no other square estimator
+            # reads y
+            "square": {"rows": 3, "cols": 3, "x": square, "y": [0.0, 0.0, 1.0], "y_codes": [0, 0, 1], "classes": 2},
             "series": dict(common, x=shared, y=series),
             "class_y": dict(common, x=shared, y=[float(r // group) for r in range(rows)]),
             # W2-GEN: audit-p3-n-geo S-D: the shared X's first two columns with the shared y (the two-dimensional

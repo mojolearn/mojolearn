@@ -470,6 +470,9 @@ def test_fixtures():
     det = (sq[0] * (sq[4] * sq[8] - sq[5] * sq[7]) - sq[1] * (sq[3] * sq[8] - sq[5] * sq[6])
            + sq[2] * (sq[3] * sq[7] - sq[4] * sq[6]))
     assert sq[0] > 0 and minor2 > 0 and det > 0
+    # PAGA (fixture "square") reads its float y as each node's group, numbered from 0, at most one group per node
+    assert fx["square"]["y"] == [float(c) for c in fx["square"]["y_codes"]]
+    assert max(fx["square"]["y"]) < fx["square"]["rows"]
     s = fx["series"]["y"]                                                  # forecasters: positive, not a line
     steps = {round(b - a, 6) for a, b in zip(s, s[1:])}
     assert all(v > 0 for v in s) and len(steps) > 1 and min(s) != max(s)
