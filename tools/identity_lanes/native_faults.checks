@@ -567,3 +567,19 @@ core/tests/core_member_smoke.mojo	core/sabotage/sparse_index_shift.patch
 # instead of adding it (both columns: host densify); caught by sparse_admit_suite densify_case (5 summed) and by
 # smoke_sparse.h's PCA(whiten=True) COO case (components_ of a matrix whose (5, 3) is 3, not 5)
 core/tests/core_member_smoke.mojo	core/sabotage/sparse_densify_overwrite.patch
+# ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
+# core/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
+# the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)
+# faults-p1a-rbf-block-end: core/parallel_classical_plan.mojo:44 pc_rbf_block_plan ends each row block one row early (both
+# columns build it; the GPU column's transform_rbf_sampler uses it: the last row of each block is never written)
+# caught by test_rbf_blocks_follow_shard_bounds (word 1 is 2, expected 3). C smoke: none (the estimator cases of
+# capi/tests/function_estimator_cases_p1a.json catch it on a GPU library once replayed: rows 2 and 5 differ)
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_end.patch
+# faults-p1a-rbf-block-slot: core/parallel_classical_plan.mojo:45 pc_rbf_block_plan sends block r to slot r + 1 (both
+# columns build it); caught by test_rbf_blocks_follow_shard_bounds (word 2 is 1, expected 0). Placement only: the
+# output bits do not move by design (each row a function of its own row), so no smoke catches it
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_slot.patch
+# faults-p1a-devices-fraction: core/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
+# of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
+# C smoke: none (the reader's element_text refuses a fraction first on the C path)
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch

@@ -1,0 +1,12 @@
+diff --git a/core/parallel_classical_plan.mojo b/core/parallel_classical_plan.mojo
+--- a/core/parallel_classical_plan.mojo
++++ b/core/parallel_classical_plan.mojo
+@@ -42,7 +42,7 @@
+     while lo < rows:  # driver-loop: over the row blocks (rows_per_shard rows each)
+         plan.append(lo)
+         plan.append(min(lo + width, rows))
+-        plan.append(r % slots)
++        plan.append((r + 1) % slots)  # SABOTAGE faults-p1a-rbf-block-slot (lane P1a, 2026-12-07): block r goes to device slot r + 1, not the pool's r mod k (transform_rbf_sampler, GPU column)
+         lo += width
+         r += 1
+     return plan^
