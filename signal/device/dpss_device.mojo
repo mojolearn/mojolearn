@@ -7,15 +7,18 @@ host column is signal/host/dpss_host.mojo (the same units, the same words).
   dpss_vec_kernel        one thread per taper (inverse iteration; its workspace a device buffer the launch sizes,
                          never the thread's frame: AGENTS.md part 6)
   dpss_lag_kernel        one thread per (taper, lag) word; dpss_ratio_kernel one per taper
-  dpss_max_kernel,
-  dpss_corr_kernel       one thread (the max of every word; the correction's ascending sum)
+  dpss_max_kernel        one block (the max of every word: strided, then a shared-memory tree; exact in any order)
+  dpss_corr_kernel       one thread (the correction's ascending sum of the M / 2 + 1 terms)
   dpss_term_kernel       one thread per 'subsample' term
   dpss_out_kernel        one thread per output word
 `dpss_device_into` leaves the tapers (and ratios) in device buffers for the multitaper estimators (no download);
 `dpss_run_device` downloads them for get_window / windows.dpss. No module state beyond the caller's context."""
+from std.memory import stack_allocation
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.d64_words import D64, D64_ONE
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from core.d64_words import D64, D64_ONE, dgt
 from signal.design_words import DW
 from signal.dpss import (
     DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_eig_unit, dpss_vec_unit,
@@ -23,6 +26,8 @@ from signal.dpss import (
 )
 
 comptime _TPB = 256
+#: dpss_max_kernel's one block (a power of two: the tree halves it)
+comptime _MAX_TPB = 256
 
 
 @always_inline
@@ -63,9 +68,28 @@ def dpss_ratio_kernel(kmax: Int32, m: Int32, nw: UInt64, lags: DW, ratios: DW):
 
 
 def dpss_max_kernel(kmax: Int32, m: Int32, tap: DW, scal: DW):
-    """One thread: scal[0] = the largest word."""
-    if _tid() == 0:
-        scal[0] = dpss_max_unit(tap, Int(kmax), Int(m))
+    """ONE BLOCK of _MAX_TPB threads: scal[0] = the largest word, dpss_max_unit's answer (a max is exact in any
+    order: the same word as the host's scan). Each thread strides over the words, then a tree over the block in
+    shared memory (care-signal: was one thread scanning every kmax x M word)."""
+    var tid = Int(thread_idx.x)
+    var total = Int(kmax) * Int(m)
+    var best = tap[0]
+    var i = tid
+    while i < total:  # this thread's words
+        if dgt(tap[i], best):
+            best = tap[i]
+        i += _MAX_TPB
+    var sh = stack_allocation[_MAX_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
+    sh[tid] = best
+    barrier()
+    var half = _MAX_TPB // 2
+    while half > 0:  # the tree, every thread passing each barrier
+        if tid < half and dgt(sh[tid + half], sh[tid]):
+            sh[tid] = sh[tid + half]
+        barrier()
+        half //= 2
+    if tid == 0:
+        scal[0] = sh[0]
 
 
 def dpss_term_kernel(nterm: Int32, m: Int32, tap: DW, scal: DW, terms: DW):
@@ -132,7 +156,7 @@ def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: 
                                                 block_dim=_TPB)
         hold.append(lags^)
     if norm != DPSS_NORM_L2:
-        ctx.enqueue_function[dpss_max_kernel](Int32(kmax), Int32(m), tp, sp, grid_dim=1, block_dim=1)
+        ctx.enqueue_function[dpss_max_kernel](Int32(kmax), Int32(m), tp, sp, grid_dim=1, block_dim=_MAX_TPB)
         if norm == DPSS_NORM_SUBSAMPLE and m % 2 == 0:
             ctx.enqueue_function[dpss_term_kernel](Int32(nterm), Int32(m), tp, sp, qp, grid_dim=_grid(nterm),
                                                    block_dim=_TPB)

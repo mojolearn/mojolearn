@@ -215,6 +215,13 @@ def _put(mut blocks: List[List[Float64]], mut rows: List[Int], mut cols: List[In
     cols.append(c)
 
 
+def _take(mut src: List[Float64]) -> List[Float64]:
+    """`src`'s words, moved out by a swap (`src` left empty, its aggregate destructible): no copy."""
+    var out = List[Float64]()
+    swap(out, src)
+    return out^
+
+
 def _as_f64(view: MemberMatrix) -> List[Float64]:
     """A dense host float32 view's words as float64, across the host cores (the one cast of a member call)."""
     var count = view.rows * view.cols
@@ -292,7 +299,7 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _tv_blocks(slot, fit)
 
 
-def _tv_blocks(slot: _SlotPtr, fit: CoxTvFit):
+def _tv_blocks(slot: _SlotPtr, mut fit: CoxTvFit):
     """The fitted blocks of kind 0 (EXPORT order):
       SCALARS (1 x 16): p, k, rows, subjects, log_likelihood_, the null log-likelihood, events, iterations_,
         converged_, concordance_index_, AIC_partial_, the likelihood-ratio statistic and p-value, the baseline's
@@ -312,28 +319,31 @@ def _tv_blocks(slot: _SlotPtr, fit: CoxTvFit):
                             fit.concordance, fit.aic_partial, fit.lr_stat, fit.lr_p, Float64(kept),
                             slot[].params[1], slot[].params[2]]
     _put(blocks, rows, cols, s^, 1, 16)
-    _put(blocks, rows, cols, fit.summary.params.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.hr.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.se.copy(), 1, p)
-    _put(blocks, rows, cols, fit.variance.copy(), p, p)
-    _put(blocks, rows, cols, fit.summary.ci.copy(), p, 2)
-    _put(blocks, rows, cols, fit.summary.z.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.pv.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.nlp.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.elo.copy(), 1, p)
-    _put(blocks, rows, cols, fit.summary.ehi.copy(), 1, p)
-    _put(blocks, rows, cols, fit.times.copy(), kept, 1)
-    _put(blocks, rows, cols, fit.cumulative.copy(), kept, fit.k)
-    _put(blocks, rows, cols, fit.survival.copy(), kept, fit.k)
-    _put(blocks, rows, cols, fit.hazard.copy(), kept, fit.k)
-    _put(blocks, rows, cols, fit.mean.copy(), 1, p)
-    _put(blocks, rows, cols, fit.std.copy(), 1, p)
-    _put(blocks, rows, cols, fit.score.copy(), 1, p)
+    # the fit's lists are TAKEN (swapped out, `fit` stays destructible), never copied (care-signal: a copy of every
+    # block a fit, the baseline's t x k tables included)
+    _put(blocks, rows, cols, _take(fit.summary.params), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.hr), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.se), 1, p)
+    _put(blocks, rows, cols, _take(fit.variance), p, p)
+    _put(blocks, rows, cols, _take(fit.summary.ci), p, 2)
+    _put(blocks, rows, cols, _take(fit.summary.z), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.pv), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.nlp), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.elo), 1, p)
+    _put(blocks, rows, cols, _take(fit.summary.ehi), 1, p)
+    _put(blocks, rows, cols, _take(fit.times), kept, 1)
+    _put(blocks, rows, cols, _take(fit.cumulative), kept, fit.k)
+    _put(blocks, rows, cols, _take(fit.survival), kept, fit.k)
+    _put(blocks, rows, cols, _take(fit.hazard), kept, fit.k)
+    _put(blocks, rows, cols, _take(fit.mean), 1, p)
+    _put(blocks, rows, cols, _take(fit.std), 1, p)
+    _put(blocks, rows, cols, _take(fit.score), 1, p)
     var cov = List[Float64](length=max(p, 1), fill=0.0)
     for j in range(p):  # small-loop(p: the covariate columns)
         cov[j] = Float64(fit.covariates[j])
     _put(blocks, rows, cols, cov^, 1, p)
-    _put(blocks, rows, cols, fit.strata_labels.copy(), 1, len(fit.strata_labels))
+    var strata_count = len(fit.strata_labels)
+    _put(blocks, rows, cols, _take(fit.strata_labels), 1, strata_count)
     slot[].blocks = blocks^
     slot[].rows = rows^
     slot[].cols = cols^
@@ -413,7 +423,7 @@ def _combat_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _combat_transform_into(slot, call)
 
 
-def _combat_blocks(slot: _SlotPtr, model: CombatModel):
+def _combat_blocks(slot: _SlotPtr, mut model: CombatModel):
     """The fitted blocks of kind 1 (neuroCombat's estimates dictionary; EXPORT order):
       SCALARS (1 x COMBAT_SCALAR_WORDS): combat/combat.mojo CombatModel.scalars (features, batches, design columns,
         categorical levels, continuous count, the fit's rows, the reference batch's index or -1, eb, parametric,
@@ -429,23 +439,29 @@ def _combat_blocks(slot: _SlotPtr, model: CombatModel):
     var cols = List[Int]()
     var d = model.d
     var b = model.b
-    _put(blocks, rows, cols, model.scalars.copy(), 1, COMBAT_SCALAR_WORDS)
-    _put(blocks, rows, cols, model.batches.copy(), 1, b)
-    _put(blocks, rows, cols, model.var_pooled.copy(), 1, d)
-    _put(blocks, rows, cols, model.grand_mean.copy(), 1, d)
-    _put(blocks, rows, cols, model.b_hat.copy(), model.q, d)
-    _put(blocks, rows, cols, model.gamma_star.copy(), b, d)
-    _put(blocks, rows, cols, model.delta_star.copy(), b, d)
-    _put(blocks, rows, cols, model.gamma_hat.copy(), b, d)
-    _put(blocks, rows, cols, model.delta_hat.copy(), b, d)
-    _put(blocks, rows, cols, model.gamma_bar.copy(), 1, b)
-    _put(blocks, rows, cols, model.t2.copy(), 1, b)
-    _put(blocks, rows, cols, model.a_prior.copy(), 1, b)
-    _put(blocks, rows, cols, model.b_prior.copy(), 1, b)
-    _put(blocks, rows, cols, model.features.copy(), 1, d)
-    _put(blocks, rows, cols, model.levels.copy(), 1, len(model.levels))
-    _put(blocks, rows, cols, model.level_counts.copy(), 1, len(model.level_counts))
-    _put(blocks, rows, cols, model.mod_mean.copy(), model.n, d)
+    # the model's lists are TAKEN (swapped out), never copied (care-signal: a copy of every block a fit, the training
+    # rows' n x d mod.mean included); the caller reads nothing of `model` after
+    var n_levels = len(model.levels)
+    var n_counts = len(model.level_counts)
+    var q = model.q
+    var n = model.n
+    _put(blocks, rows, cols, _take(model.scalars), 1, COMBAT_SCALAR_WORDS)
+    _put(blocks, rows, cols, _take(model.batches), 1, b)
+    _put(blocks, rows, cols, _take(model.var_pooled), 1, d)
+    _put(blocks, rows, cols, _take(model.grand_mean), 1, d)
+    _put(blocks, rows, cols, _take(model.b_hat), q, d)
+    _put(blocks, rows, cols, _take(model.gamma_star), b, d)
+    _put(blocks, rows, cols, _take(model.delta_star), b, d)
+    _put(blocks, rows, cols, _take(model.gamma_hat), b, d)
+    _put(blocks, rows, cols, _take(model.delta_hat), b, d)
+    _put(blocks, rows, cols, _take(model.gamma_bar), 1, b)
+    _put(blocks, rows, cols, _take(model.t2), 1, b)
+    _put(blocks, rows, cols, _take(model.a_prior), 1, b)
+    _put(blocks, rows, cols, _take(model.b_prior), 1, b)
+    _put(blocks, rows, cols, _take(model.features), 1, d)
+    _put(blocks, rows, cols, _take(model.levels), 1, n_levels)
+    _put(blocks, rows, cols, _take(model.level_counts), 1, n_counts)
+    _put(blocks, rows, cols, _take(model.mod_mean), n, d)
     slot[].blocks = blocks^
     slot[].rows = rows^
     slot[].cols = cols^
@@ -514,10 +530,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in (float64, the export's shape); MEMBER_IMPORT_DONE completes the state."""
     var index = 0 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY + 1
     var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
-    if call[].x.rows * call[].x.cols > 0 or not done:
+    # a bare completion (DONE, no words, no data block named) only completes; an EMPTY data block that carries DONE is
+    # still a block (care-signal: the RESTORE walk imports its last block with DONE, and CoxTimeVaryingFitter's last
+    # block, the strata labels, is 1 x 0 without strata: it was skipped and the state refused "needs its 20 blocks")
+    var bare = done and call[].x.rows * call[].x.cols == 0 and (index < 1 or index > 64)
+    if not bare:
         if index < 0 or index > 64:
             raise Error("member ABI: a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
-        if not call[].x.dense_host(MEMBER_F64):
+        if call[].x.rows * call[].x.cols > 0 and not call[].x.dense_host(MEMBER_F64):
+            # an empty block has no words to read (its address may be NULL): its shape is all it carries
             raise Error("member ABI: a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
         slot[].fitted = False
         while len(slot[].blocks) <= index:  # small-loop(the block list up to this index: at most 64)

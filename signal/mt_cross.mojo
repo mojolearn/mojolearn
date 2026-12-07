@@ -34,6 +34,7 @@ same bodies on the host column and every device.
 from core.d64_words import D64, D64_ZERO, dw, dv, dadd, dsub, dmul, ddiv, dsqrt
 from core.d64_math import dsinpi, dcospi
 from core.soft_f64 import sf64_to_f32
+from core.host_parallel import host_parallelize
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf, expf
 from signal.design_words import DW
@@ -261,7 +262,8 @@ def tfr_wavelet_length(sfreq: Float64, freq: Float64, n_cycles: Float64) -> Int:
 def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], time_bandwidth: Float64,
                  zero_mean: Bool, n_times: Int, use_fft: Bool) raises -> TfrWavelets:
     """MNE `_make_dpss` (module note) in its order and words: the refusals, then every (taper, frequency) wavelet.
-    Serial by nature: a plan of M F small designs, once per call, no data word."""
+    Once per call, no data word: the frequencies' tapers one design after another (each split across the host cores
+    by dpss_host), then the M F wavelets as independent units across the host cores."""
     for i in range(len(freqs)):  # small-loop(the frequencies)
         if not (freqs[i] > 0.0):
             raise Error("ValueError: all frequencies in 'freqs' must be greater than 0.")
@@ -277,7 +279,18 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
     w.length = List[Float32](length=nf, fill=Float32(0))
     var half_nbw = time_bandwidth / 2.0
     var short = -1
-    for f in range(nf):  # small-loop(the frequencies): one design each
+    # PHASE 1, per frequency: its length, its tapers (dpss_host splits each design across the host cores) and the
+    # places of its wavelets' words (frequency-major, then the tapers: the order they were appended in before).
+    # PHASE 2: every (frequency, taper) wavelet is an independent unit across the host cores (care-signal: was a
+    # serial loop over them; the same words, each unit's arithmetic unchanged).
+    var held = List[List[UInt64]]()          # each kept frequency's tapers (n_taps x length words)
+    var tap_addr = List[Int](length=max(nf, 1), fill=0)
+    var lengths = List[Int](length=max(nf, 1), fill=0)
+    var t_wins = List[D64](length=max(nf, 1), fill=D64_ZERO)
+    var two_fs = List[D64](length=max(nf, 1), fill=D64_ZERO)
+    var unit_at = List[Int](length=max(n_taps * nf, 1), fill=-1)   # unit f n_taps + m: its first word, -1 none
+    var total = 0
+    for f in range(nf):  # driver-loop: over the frequencies (one design each, split across the cores inside)
         var nc = n_cycles[f] if len(n_cycles) > 1 else n_cycles[0]
         var length = tfr_wavelet_length(sfreq, freqs[f], nc)
         w.length[f] = Float32(length)
@@ -305,39 +318,72 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
             if short < 0 or len(kept) < short:
                 short = len(kept)
             continue
-        var t_win = dw(nc / freqs[f])
-        var step = dw(1.0 / sfreq)
-        var two_f = dw(2.0 * freqs[f])
-        var half_win = ddiv(t_win, dw(2.0))
-        for m in range(n_taps):  # small-loop(the tapers)
-            var re = List[D64](length=max(length, 1), fill=D64_ZERO)
-            var im = List[D64](length=max(length, 1), fill=D64_ZERO)
-            var sr = D64_ZERO
-            var si = D64_ZERO
-            for k in range(length):  # the taps (once per call)
-                var tk = dmul(dw(Float64(k)), step)
-                var u = dmul(two_f, dsub(tk, half_win))  # 2 f (t - t_win / 2): the angle over pi
-                var tap = taps[kept[m] * length + k]
-                re[k] = dmul(dcospi(u), tap)
-                im[k] = dmul(dsinpi(u), tap)
-                sr = dadd(sr, re[k])
-                si = dadd(si, im[k])
-            if zero_mean and length > 0:
-                var mr = ddiv(sr, dw(Float64(length)))
-                var mi = ddiv(si, dw(Float64(length)))
-                for k in range(length):  # the taps
-                    re[k] = dsub(re[k], mr)
-                    im[k] = dsub(im[k], mi)
-            var nn = D64_ZERO
-            for k in range(length):  # the taps: |W|^2
-                nn = dadd(nn, dadd(dmul(re[k], re[k]), dmul(im[k], im[k])))
-            var scale = dmul(dsqrt(dw(0.5)), dsqrt(nn))
-            w.offset[m * nf + f] = Float32(len(w.words))
-            for k in range(length):  # the taps, narrowed once
-                w.words.append(sf64_to_f32(ddiv(re[k], scale)))
-                w.words.append(sf64_to_f32(ddiv(im[k], scale)))
+        # every taper kept: kept[m] == m, taper m's words at m length
+        lengths[f] = length
+        t_wins[f] = dw(nc / freqs[f])
+        two_fs[f] = dw(2.0 * freqs[f])
+        held.append(taps^)
+        tap_addr[f] = Int(held[len(held) - 1].unsafe_ptr())  # the list's words do not move with the outer list
+        for m in range(n_taps):  # small-loop(the tapers): each wavelet's place
+            w.offset[m * nf + f] = Float32(total)
+            unit_at[f * n_taps + m] = total
+            total += 2 * length
     if short >= 0:
         raise Error("IndexError: index " + String(short) + " is out of bounds for axis 0 with size " + String(short))
+    w.words = List[Float32](length=total, fill=Float32(0))
+    var wp = FP(unsafe_from_address=Int(w.words.unsafe_ptr()))
+    var tap_p = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(tap_addr.unsafe_ptr()))
+    var len_p = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(lengths.unsafe_ptr()))
+    var at_p = MutPointer[Int, MutAnyOrigin](unsafe_from_address=Int(unit_at.unsafe_ptr()))
+    var tw_p = DW(unsafe_from_address=Int(t_wins.unsafe_ptr()))
+    var tf_p = DW(unsafe_from_address=Int(two_fs.unsafe_ptr()))
+    var step = dw(1.0 / sfreq)
+
+    def wavelet(u: Int) {imm wp, imm tap_p, imm len_p, imm at_p, imm tw_p, imm tf_p, imm step, imm n_taps,
+                         imm zero_mean}:
+        var at = at_p[u]
+        var f = u // n_taps
+        var length = len_p[f]
+        if at < 0 or length <= 0:
+            return  # no wavelet (a zero-length one writes no word)
+        var m = u - f * n_taps
+        var taps = DW(unsafe_from_address=tap_p[f])
+        var two_f = tf_p[f]
+        var half_win = ddiv(tw_p[f], dw(2.0))
+        var re = List[D64](length=length, fill=D64_ZERO)   # this unit's own words
+        var im = List[D64](length=length, fill=D64_ZERO)
+        var sr = D64_ZERO
+        var si = D64_ZERO
+        for k in range(length):  # the taps
+            var tk = dmul(dw(Float64(k)), step)
+            var ang = dmul(two_f, dsub(tk, half_win))  # 2 f (t - t_win / 2): the angle over pi
+            var tap = taps[m * length + k]
+            re[k] = dmul(dcospi(ang), tap)
+            im[k] = dmul(dsinpi(ang), tap)
+            sr = dadd(sr, re[k])
+            si = dadd(si, im[k])
+        if zero_mean:
+            var mr = ddiv(sr, dw(Float64(length)))
+            var mi = ddiv(si, dw(Float64(length)))
+            for k in range(length):  # the taps
+                re[k] = dsub(re[k], mr)
+                im[k] = dsub(im[k], mi)
+        var nn = D64_ZERO
+        for k in range(length):  # the taps: |W|^2
+            nn = dadd(nn, dadd(dmul(re[k], re[k]), dmul(im[k], im[k])))
+        var scale = dmul(dsqrt(dw(0.5)), dsqrt(nn))
+        for k in range(length):  # the taps, narrowed once
+            wp[at + 2 * k] = sf64_to_f32(ddiv(re[k], scale))
+            wp[at + 2 * k + 1] = sf64_to_f32(ddiv(im[k], scale))
+
+    if total > 0:
+        host_parallelize(wavelet, n_taps * nf)
+    _ = len(held)  # the tapers are read through their addresses above
+    _ = len(tap_addr)
+    _ = len(lengths)
+    _ = len(unit_at)
+    _ = len(t_wins)
+    _ = len(two_fs)
     # MNE `_compute_tfr`: the FIRST frequency's wavelet against the signal (its words); then `_get_nfft`: any longer
     # wavelet is only a UserWarning with use_fft (the FFT convolution's 'same' centre of the full convolution, which
     # `tfr_conv` computes for any length), a refusal without it. AUDIT FIX (audit-new-csp): refused every long

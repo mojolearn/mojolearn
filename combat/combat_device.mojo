@@ -206,6 +206,16 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], count: Int, mut d
     _ = view^
 
 
+def _down_queued(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], count: Int, mut dst: List[UInt64]) raises:
+    """`_down` without the wait: the caller waits once after its last download (`buf` and `dst` alive past it)."""
+    if count <= 0:
+        return
+    var view = buf.create_sub_buffer[DType.uint64](0, count)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(dst.unsafe_ptr())),
+                     src_buf=view)
+    _ = view^
+
+
 def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], count: Int, mut dst: List[Int32]) raises:
     if count <= 0:
         return
@@ -349,19 +359,33 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     if spec.has_ref:  # every form (combat/combat.mojo `_host_fit`)
         ctx.enqueue_function[k_cb_ref](gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(ref_i), Int32(d),
                                        grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
-    # the fitted words down once
-    _down(ctx, b_hat, q * d, work.b_hat)
-    _down(ctx, grand, d, work.grand)
-    _down(ctx, mod_mean, n * d, work.mod_mean)
-    _down(ctx, s, n * d, work.s)
-    _down(ctx, gamma_hat, b * d, work.gamma_hat)
-    _down(ctx, delta_hat, b * d, work.delta_hat)
-    _down(ctx, gamma_bar, b, work.gamma_bar)
-    _down(ctx, t2, b, work.t2)
-    _down(ctx, a_prior, b, work.a_prior)
-    _down(ctx, b_prior, b, work.b_prior)
-    _down(ctx, gamma_star, b * d, work.gamma_star)
-    _down(ctx, delta_star, b * d, work.delta_star)
+    # the fitted words down once, ONE wait after the last (care-signal: was a wait per block, twelve a fit). The
+    # standardized data `s` (n x d) stays on the device: combat/combat.mojo `combat_fit` keeps no `s` in the model
+    # (a transform standardizes its own table), so its n d words came down for nothing
+    _down_queued(ctx, b_hat, q * d, work.b_hat)
+    _down_queued(ctx, grand, d, work.grand)
+    _down_queued(ctx, mod_mean, n * d, work.mod_mean)
+    _down_queued(ctx, gamma_hat, b * d, work.gamma_hat)
+    _down_queued(ctx, delta_hat, b * d, work.delta_hat)
+    _down_queued(ctx, gamma_bar, b, work.gamma_bar)
+    _down_queued(ctx, t2, b, work.t2)
+    _down_queued(ctx, a_prior, b, work.a_prior)
+    _down_queued(ctx, b_prior, b, work.b_prior)
+    _down_queued(ctx, gamma_star, b * d, work.gamma_star)
+    _down_queued(ctx, delta_star, b * d, work.delta_star)
+    ctx.synchronize()
+    _ = b_hat^
+    _ = grand^
+    _ = mod_mean^
+    _ = s^
+    _ = gamma_hat^
+    _ = delta_hat^
+    _ = gamma_bar^
+    _ = t2^
+    _ = a_prior^
+    _ = b_prior^
+    _ = gamma_star^
+    _ = delta_star^
     _ = design^
     _ = y^
     _ = order^

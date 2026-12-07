@@ -30,7 +30,7 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import trsm_lower, trsm_upper
 from x_decomp.eigh_ops import eigh_op_dense
 from x_prep.common import FP
-from x_prep.prims import sub, div, sqrtf
+from x_prep.prims import sub
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
     csp_row_mean, csp_corr_entry,
@@ -38,6 +38,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    csp_col_rscale_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
     csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
@@ -246,10 +247,10 @@ def csp_col_dot_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, a: Int32, 
         f[Int(dst) + w] = csp_col_dot_cell(f, w, Int(rows), Int(cols), Int(a), Int(a_bs), Int(b), Int(b_bs))
 
 
-def csp_col_rscale_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
+def csp_col_rscale_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = div(f[Int(src) + w], sqrtf(f[Int(sq) + w % Int(cols)]))
+        f[Int(dst) + w] = csp_col_rscale_cell(f, w, Int(rows), Int(cols), Int(src), Int(sq))
 
 
 def csp_mi_kernel(f: FP, kk: Int32, r: Int32, tmp: Int32, probs: Int32, dst: Int32):
@@ -338,6 +339,10 @@ struct CspDevice(CspColumn):
     var x_words: Int
     var codes: Int
     var n_codes: Int
+    #: `copy2d`'s stage, kept for the run (care-signal: was a buffer created, and a wait, per copy: the Xdawn class
+    #: loop made seven a class); it grows to the largest copy, waiting once before the old one is released
+    var stage: DeviceBuffer[DType.float32]
+    var stage_words: Int
 
     def __init__(out self, ctx: DeviceContext, x: Int, x_words: Int, codes: Int, n_codes: Int) raises:
         self.ctx = ctx
@@ -348,6 +353,8 @@ struct CspDevice(CspColumn):
         self.x_words = x_words
         self.codes = codes
         self.n_codes = n_codes
+        self.stage = ctx.enqueue_create_buffer[DType.float32](1)
+        self.stage_words = 1
 
     @always_inline
     def _f(self) -> FP:
@@ -488,15 +495,19 @@ struct CspDevice(CspColumn):
 
     def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
                ) raises:
+        # the two launches in stream order over the kept stage: no wait (the next copy's first launch follows this
+        # one's second on the stream)
         var cells = batch * rows * cols
-        var stage = self.ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
-        self.ctx.enqueue_function[csp_copy_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(rows),
+        if cells > self.stage_words:
+            self.ctx.synchronize()  # queued copies may still read the old stage
+            self.stage = self.ctx.enqueue_create_buffer[DType.float32](cells)
+            self.stage_words = cells
+        var sp = FP(unsafe_from_address=Int(self.stage.unsafe_ptr()))
+        self.ctx.enqueue_function[csp_copy_kernel](self._f(), sp, Int32(cells), Int32(rows),
                                                    Int32(cols), Int32(src), Int32(s_bs), Int32(s_rs), Int32(s_cs),
                                                    grid_dim=_grid(cells), block_dim=_TPB)
-        self.ctx.enqueue_function[csp_stage_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(dst),
+        self.ctx.enqueue_function[csp_stage_kernel](self._f(), sp, Int32(cells), Int32(dst),
                                                     grid_dim=_grid(cells), block_dim=_TPB)
-        self.ctx.synchronize()
-        _ = stage^
 
     def gather_rows(mut self, rows: Int, cols: Int, src: Int, perm: Int, dst: Int) raises:
         var cells = rows * cols
@@ -540,10 +551,11 @@ struct CspDevice(CspColumn):
                                                       Int32(a_bs), Int32(b), Int32(b_bs), Int32(dst),
                                                       grid_dim=_grid(cells), block_dim=_TPB)
 
-    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
-        var cells = rows * cols
-        self.ctx.enqueue_function[csp_col_rscale_kernel](self._f(), Int32(cells), Int32(cols), Int32(src), Int32(sq),
-                                                         Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+    def col_rscale(mut self, batch: Int, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+        var cells = batch * rows * cols
+        self.ctx.enqueue_function[csp_col_rscale_kernel](self._f(), Int32(cells), Int32(rows), Int32(cols),
+                                                         Int32(src), Int32(sq), Int32(dst), grid_dim=_grid(cells),
+                                                         block_dim=_TPB)
 
     def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
         self.ctx.enqueue_function[csp_mi_kernel](self._f(), Int32(kk), Int32(r), Int32(tmp), Int32(probs), Int32(dst),
@@ -604,7 +616,8 @@ struct CspDevice(CspColumn):
             trsm_upper(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.upper")
         else:
             trsm_lower(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.lower")
-        self.ctx.synchronize()
+        # no wait (care-signal: was one a solve): both are views of the arena, which the column keeps for the run, and
+        # every later stage follows on the stream (trsm's contract: the caller keeps the buffers past its own wait)
         _ = lb^
         _ = bb^
 
