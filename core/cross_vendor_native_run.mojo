@@ -793,12 +793,9 @@ def _cross_prefix(w: CrossWorkerState) raises -> Int:
 
 def cross_worker_host_fold(mut w: CrossWorkerState) raises:
     """The chained fold on the host (a trainer without a device fold): the
-    received prefix, then the held shard gradients in order."""
-    var prefix = _cross_prefix(w)
-    var held = Int(w.held.unsafe_ptr())
-    cross_fold_into(w.fold_mode, w.fold_vendor, Int(w.total.unsafe_ptr()), prefix if prefix != 0 else held,
-                    held, 0 if prefix != 0 else 1, w.held_count, w.n)
-    _cross_fold_reply(w)
+    received prefix, then the held shard gradients in order. (audit-par: the door's form resolves the published
+    table and runs the one body, `cross_worker_host_fold_with`; was a second copy of it)"""
+    cross_worker_host_fold_with(w, parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(w.fold_mode, w.fold_vendor)))
 
 
 def cross_worker_host_fold_with(mut w: CrossWorkerState, entry: EntryRef) raises:

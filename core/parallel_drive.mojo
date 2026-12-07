@@ -449,6 +449,12 @@ def par_twin_sweep() raises:
         _ = keep.pop(oldest)
     cache[].entries = keep^
     shared_slot_unlock(lock)
+    _twins_release(gone)
+
+
+def _twins_release(gone: List[_CachedTwin]):
+    """Free released cache entries' twins, each on a thread bound to its device (the calling thread binds each in
+    turn: a rare, short release)."""
     for i in range(len(gone)):  # driver-loop: over the released twins (each on its own device)
         try:
             par_unit_enter(gone[i].device)
@@ -456,6 +462,37 @@ def par_twin_sweep() raises:
             par_unit_exit()
         except:
             pass  # a release has nothing to report: the call's own outcome stands
+
+
+def par_twin_release_handle(handle: Int):
+    """THE RELEASE AT FREE (audit-par; lane p1b2's doubt: "copies of a freed state keep GPU memory until the next
+    parallel call"): every cached twin of the table state `handle` that no call is using leaves the cache and is
+    freed on its device, called once by the state's free (core/member_state_ops.mojo `member_state_free`). A twin in
+    use (a misuse: a free racing a parallel call on the same state) stays for that call's give and the next sweep.
+    Cost per free: one lock and a scan of at most PAR_TWIN_CACHE_LIMIT entries; nothing when no twin of it exists."""
+    var gone = List[_CachedTwin]()
+    try:
+        var cache = _TWIN_CACHE.get_or_create_ptr()
+        var lock = _cache_lock(cache)
+        shared_slot_lock(lock)
+        var found = False
+        for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+            if cache[].entries[i].handle == handle and not cache[].entries[i].busy:
+                found = True
+                break
+        if found:
+            var keep = List[_CachedTwin](capacity=len(cache[].entries))
+            for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+                ref c = cache[].entries[i]
+                if c.handle == handle and not c.busy:
+                    gone.append(c.copy())
+                else:
+                    keep.append(c.copy())
+            cache[].entries = keep^
+        shared_slot_unlock(lock)
+    except:
+        return  # no cache slot: nothing was cached
+    _twins_release(gone)
 
 
 def par_twin_cached_all(handle: Int, epoch: Int, devices: List[Int], tag: Int, lo: Int, hi: Int) raises -> Bool:

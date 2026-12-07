@@ -824,7 +824,9 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
     elif query == PT_Q_EXPORT_GRADIENTS:
         var rank = _final_int(call, 0, "rank", 0, 2147483647)
         var targets = _export_into(c, call, rank, True)
-        if _dst(call, 0, n, False) == 0:
+        # (audit-par) the kept buffer was the target exactly when no dst was given: one admission of the dst (was a
+        # second `_dst` check after the export)
+        if targets[0] == Int(c[].gradient.unsafe_ptr()):
             _put(call, "gradients", MemberMatrix(targets[0], 1, n, MEMBER_F32), 1)
     elif query == PT_Q_SHARD_GRADIENT or query == PT_Q_SHARD_GRADIENT_FOLD:
         var fold = query == PT_Q_SHARD_GRADIENT_FOLD
@@ -833,15 +835,17 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
         cross_trainer_open(c)
         parallel_session_require_split(c[].session, "shard_gradient_fold" if fold else "shard_gradient")
         var target = 0
+        var kept = False  # (audit-par) the dst admitted once (was a second `_dst` check after the step)
         if not fold:
             target = _dst(call, 1, n, False)
             if target == 0:
                 if len(c[].gradient) != n:
                     c[].gradient = List[Float32](length=n, fill=0.0)
                 target = Int(c[].gradient.unsafe_ptr())
+                kept = True
         var loss = parallel_session_shard_gradient(c[].session, ids, target, fold)
         _put_f64(call, "loss", loss)
-        if not fold and _dst(call, 1, n, False) == 0:
+        if kept:
             _put(call, "gradient", MemberMatrix(target, 1, n, MEMBER_F32), 1)
     elif query == PT_Q_APPLY_GRADIENT:
         var dims: List[Int] = [n]

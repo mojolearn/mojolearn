@@ -80,6 +80,7 @@ from core.member_host_door import member_host_fit
 from core.member_schema_state import MemberFitKept
 from core.parallel_drive import (
     par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
+    par_twin_free,
 )
 from core.parallel_fn_entry import _Blocks, _export_all
 from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
@@ -586,12 +587,8 @@ def _apply_kernel_method(a: _IP, q: _IP, devices: List[Int]) raises -> Int:
 # ---- the shard drivers
 
 
-def _twin_free(twin: MemberNamed):
-    var free = MemberCall(twin.plan.route, twin.state)
-    try:
-        _ = member_call(twin.plan.member, MEMBER_OP_FREE, free)
-    except:
-        pass  # a twin's release has nothing to report on: the call's own outcome stands
+# (audit-par) a twin is released by core/parallel_drive.mojo `par_twin_free`, the one body (was a second copy here,
+# `_twin_free`, the same member FREE)
 
 
 def _transform_rbf(a: _IP, q: _IP, devices: List[Int]) raises -> Int:
@@ -737,7 +734,7 @@ def _fit_arima_split(entry: MemberStatePtr, y: MemberMatrix, devices: List[Int],
                         if r == 0:
                             swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
                     finally:
-                        _twin_free(twin)
+                        par_twin_free(twin)
             finally:
                 par_unit_exit()
         except error:
@@ -823,6 +820,9 @@ def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
             var b = _IP(unsafe_from_address=ranges_at)
             par_unit_enter(_IP(unsafe_from_address=devices_at)[u])
             try:
+                # (audit-par) the five block names once per unit, not rebuilt per series range
+                var names: List[Int] = [MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, FX_BLOCK_HW_COMPS,
+                                        FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS]
                 for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
                     var lo = b[2 * r]
                     var hi = b[2 * r + 1]
@@ -834,8 +834,6 @@ def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
                         call.fit_output = 0
                         _ = member_call(twin.plan.member, MEMBER_OP_FIT, call)
                         var blocks = _Blocks()
-                        var names: List[Int] = [MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, FX_BLOCK_HW_COMPS,
-                                                FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS]
                         for i in range(len(names)):  # small-loop(the five blocks of a series import)
                             var ask = MemberCall(twin.plan.route, twin.state)
                             ask.block = names[i]
@@ -853,7 +851,7 @@ def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
                             blocks.data.append(held^)
                         (MutPointer[_Blocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = blocks^
                     finally:
-                        _twin_free(twin)
+                        par_twin_free(twin)
             finally:
                 par_unit_exit()
         except error:
@@ -884,6 +882,11 @@ def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
     for i in range(parts[0].cols[0]):  # small-loop(the scalar words)
         words[i] = sw[i]
     words[1] = Float64(batch)
+    # (audit-par) the imports below replace the fit: the fit epoch moves, so a device's cached SERIES TWIN of the old
+    # fit (core/parallel_fn_entry.mojo `_forecast_run`, keyed by the epoch) is never reused after this refit. Was: no
+    # bump on this path (the ARIMA split and every other publish call `forget_fit`), so predict_/forecast_exponential_
+    # smoothing answered from the previous fit's twins after a multi-device refit.
+    entry[].record.fit_epoch += 1
     _import_to(entry, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_F64), False)
     _import_to(entry, MEMBER_BLOCK_FAMILY, MemberMatrix(Int(series.unsafe_ptr()), batch, n_obs, MEMBER_F32), False)
     _import_to(entry, FX_BLOCK_HW_COMPS, MemberMatrix(Int(comps.unsafe_ptr()), steps3, batch, MEMBER_F32), False)
