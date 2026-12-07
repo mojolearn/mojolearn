@@ -555,6 +555,20 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   never which runs agreed.
 - A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
 
+### One release carries every improvement in progress (Andrew, 2026-12-07)
+
+- "We should make all improvements that we are working on in a release and not do piecemeal solutions." Every
+  improvement under way goes into the release being prepared. Nothing in progress is split off into a later release
+  to ship sooner, and no agent proposes doing so.
+- For the release after 0.9.1 this means EVERYTHING is behind the C interface before it ships: every public
+  operation is Mojo code in the core, exposed through the C interface, then generated into each adapter. That
+  includes the neural networks and their composition (the session, programs, layers, blocks, optimizers,
+  schedules), the language models and tokenizers, the multi-GPU and cross-vendor operations, sparse input, every
+  method, attribute and argument the old Python surface has, the core verify, and a fault injection for each
+  operation. The list and its state: `docs/plans/EVERYTHING_BEHIND_C_2026-12-07.md`.
+- Work that can run in parallel runs in parallel. Every lane exercises Care ("No refactor adds cost on a hot
+  path"): no unnecessary call, lookup, allocation or copy inside a loop or a repeated call.
+
 ### Fix everything before a release (Andrew, 2026-11-08)
 
 - We fix everything we can before a release. We do not release while there is more work to incorporate: known
