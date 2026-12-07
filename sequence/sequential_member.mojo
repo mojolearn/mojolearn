@@ -2402,6 +2402,9 @@ def _probe_report(
     graph layers, else none; Python's `_graph_words`) whose edge count, when given, must be the ring's. Else the one
     array of `given`. The report's text is autograd/model_verify_report.mojo `verify_report_text` (the save writes the
     seeded input's id range, as the door's `_sidecar` did; a verifier's report is Python's `_report`, without it)."""
+    # the kept program of the fitted model (the save's `_checkpoint` built it already: one compare of the cache; a
+    # loaded file's is built here once, as its predict would build it)
+    _fitted_program(slot)
     var table = model_float_words(slot[].prog_scal)
     var spec = parse_model(slot[].prog, table)
     var seeded = given.count() == 0
