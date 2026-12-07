@@ -97,6 +97,8 @@ from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.opt_entry_abi import (
     SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
 )
+from training.param_group_spec import ParamGroupSpec, param_group_read
+from autograd.nn_pg import pg_admit_key, pg_check_membership
 from sequence.opt_entry_host import seq_opt_host_v1
 from sequence.opt_entry_device import seq_opt_device_v1
 
@@ -869,7 +871,7 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
                     raise Error("ValueError: " + gw + " has no 'params'")
                 var g = TorchGroup()
                 g.hyper = base
-                spec.apply_torch(slot[].kind, gi, g.hyper, g.betas_given)
+                _apply_torch(spec, slot[].kind, gi, g.hyper, g.betas_given)
                 g.first = at
                 g.count = spec.count
                 var ids = List[Int]()
@@ -882,8 +884,9 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             if at != J:
                 raise Error("ValueError: mojolearn." + name + ": the groups name " + String(at) + " parameters and "
                     + String(J) + " arrays were given")
-            # autograd/nn_pg.mojo pg_check_membership's rule over array addresses: a parameter in one group
-            _membership(members)
+            # autograd/nn_pg.mojo pg_check_membership (the door's call), over the arrays' addresses: a parameter in one
+            # group, no group empty
+            _ = pg_check_membership(members)
         for gi in range(len(groups)):  # driver-loop: over parameter groups (construction, once)
             _registry(groups[gi], arr, name)
         slot[].groups = groups^
@@ -973,22 +976,6 @@ def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
     g.handle = -1
     g.pristine = True
     g.host_fresh = True
-
-
-def _membership(members: List[List[Int]]) raises:
-    """A parameter belongs to one group (autograd/nn_pg.mojo pg_check_membership's words)."""
-    for g in range(len(members)):  # driver-loop: over parameter groups (construction, once)
-        if len(members[g]) == 0:
-            raise Error("ValueError: param_groups[" + String(g) + "] has no parameters")
-        for k in range(len(members[g])):  # driver-loop: over one group's parameters (construction, once)
-            for h in range(g + 1):  # driver-loop: over the groups so far (construction, once)
-                var stop = k if h == g else len(members[h])
-                for m in range(stop):  # driver-loop: over their parameters (construction, once)
-                    if members[h][m] == members[g][k]:
-                        if h == g:
-                            raise Error("ValueError: param_groups[" + String(g) + "] lists a parameter twice")
-                        raise Error("ValueError: a parameter is in param_groups[" + String(h) + "] and param_groups["
-                            + String(g) + "]")
 
 
 def _close(slot: _SlotPtr):
@@ -1943,103 +1930,35 @@ def optim_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
 # ---------------------------------------------------------------- the ParamGroup spec value, read by its receivers
 
 
-struct ParamGroupSpec(Movable):
-    """One `nn.ParamGroup`'s given keys and values, in the caller's order (the state's record: core/member_state_table
-    entry.record.keys / .values). `count` the number of arrays its `params` names for a torch-style optimizer (an INT
-    or the length of a list; -1 no `params`); `ids` its tensor ids (Session); `names` its parameter names and `layers`
-    its layer indices (Sequential.compile)."""
-    var keys: List[String]
-    var values: List[SchemaValue]
-    var count: Int
-    var has_params: Bool
-    var has_layers: Bool
-    var ids: List[Int]
-    var names: List[String]
-    var layers: List[Int]
-
-    def __init__(out self):
-        self.keys = List[String]()
-        self.values = List[SchemaValue]()
-        self.count = -1
-        self.has_params = False
-        self.has_layers = False
-        self.ids = List[Int]()
-        self.names = List[String]()
-        self.layers = List[Int]()
-
-    def apply_torch(self, kind: Int, gi: Int, mut h: OptHyper, mut betas_given: Bool) raises:
-        """pg_training_construct's keys over the constructor's: lr, betas, eps, weight_decay, momentum, dampening,
-        nesterov; `beta1` / `beta2` and another kind's keys refused in its words."""
-        var gw = "mojolearn." + optim_kind_name(kind) + ": param_groups[" + String(gi) + "]"
-        for k in range(len(self.keys)):  # driver-loop: over one group's keys (construction, once)
-            var key = self.keys[k]
-            ref v = self.values[k]
-            if key == "params" or key == "layers":
-                continue
-            if key == "beta1" or key == "beta2":
-                raise Error("ValueError: " + gw + ": give 'betas' as a pair (beta1, beta2)")
-            if kind == OPTIM_SGD and (key == "betas" or key == "eps"):
-                raise Error("ValueError: param_groups[" + String(gi) + "]: '" + key + "' is not an option of sgd")
-            if kind != OPTIM_SGD and (key == "momentum" or key == "dampening" or key == "nesterov"):
-                raise Error("ValueError: param_groups[" + String(gi) + "]: '" + key + "' is not an option of "
-                    + ("adam" if kind == OPTIM_ADAM else "adamw"))
-            if key == "lr":
-                h.lr = v.number
-            elif key == "weight_decay":
-                h.weight_decay = v.number
-            elif key == "momentum":
-                h.momentum = v.number
-            elif key == "dampening":
-                h.dampening = v.number
-            elif key == "nesterov":
-                h.nesterov = 1 if v.number != 0.0 else 0
-            elif key == "eps":
-                h.eps = v.number
-            elif key == "betas":
-                if len(v.numbers) != 2:
-                    raise Error("ValueError: betas must be a pair (beta1, beta2)")
-                h.beta1 = v.numbers[0]
-                h.beta2 = v.numbers[1]
-                betas_given = True
-            else:
-                raise Error("ValueError: param_groups[" + String(gi) + "]: unknown parameter group key '" + key + "'")
+def _apply_torch(spec: ParamGroupSpec, kind: Int, gi: Int, mut h: OptHyper, mut betas_given: Bool) raises:
+    """pg_training_construct's keys over the constructor's (bindings/optimizer_native_router_door.mojo :978-999): a
+    `beta1` / `beta2` key refused first, then autograd/nn_pg.mojo `pg_admit_key` (the training kinds 0 / 1 / 2 are
+    its OPT_SGD / OPT_ADAM / OPT_ADAMW codes: an unknown key, another kind's key, an optimizer-wide key in its
+    words), then lr, betas, eps, weight_decay, momentum, dampening, nesterov put in."""
+    var gw = "mojolearn." + optim_kind_name(kind) + ": param_groups[" + String(gi) + "]"
+    for k in range(len(spec.keys)):  # driver-loop: over one group's keys (construction, once)
+        var key = spec.keys[k].copy()
+        ref v = spec.values[k]
+        if key == "beta1" or key == "beta2":
+            raise Error("ValueError: " + gw + ": give 'betas' as a pair (beta1, beta2)")
+        pg_admit_key(kind, key, gi)
+        if key == "lr":
+            h.lr = v.number
+        elif key == "weight_decay":
+            h.weight_decay = v.number
+        elif key == "momentum":
+            h.momentum = v.number
+        elif key == "dampening":
+            h.dampening = v.number
+        elif key == "nesterov":
+            h.nesterov = 1 if v.number != 0.0 else 0
+        elif key == "eps":
+            h.eps = v.number
+        elif key == "betas":
+            if len(v.numbers) != 2:
+                raise Error("ValueError: betas must be a pair (beta1, beta2)")
+            h.beta1 = v.numbers[0]
+            h.beta2 = v.numbers[1]
+            betas_given = True
 
 
-def param_group_read(handle: Int) raises -> ParamGroupSpec:
-    """The ParamGroup a C handle names (refused in words for another state), read ONCE by its receiver at that
-    receiver's construction or compile (never per step)."""
-    var entry = member_state_find(handle)
-    if entry[].family != MEMBER_FAMILY_NN_OPTIM or entry[].record.kind != OPTIM_PARAM_GROUP:
-        raise Error("TypeError: param_groups must be a list of dicts (nn.ParamGroup)")
-    var spec = ParamGroupSpec()
-    ref rec = entry[].record
-    for k in range(len(rec.keys)):  # driver-loop: over the group's given keys (once per receiver)
-        if rec.values[k].kind == SCHEMA_VALUE_NONE:
-            continue
-        spec.keys.append(rec.keys[k].copy())
-        spec.values.append(rec.values[k].copy())
-        ref v = rec.values[k]
-        if rec.keys[k] == "params":
-            spec.has_params = True
-            if v.kind == SCHEMA_VALUE_INT:
-                spec.count = Int(v.integer)
-                spec.ids.append(Int(v.integer))
-            elif v.kind == SCHEMA_VALUE_TEXT:
-                for j in range(len(v.texts)):  # driver-loop: over the group's names
-                    spec.names.append(v.texts[j].copy())
-                if len(v.texts) == 0:
-                    spec.names.append(v.text.copy())
-                spec.count = len(spec.names)
-            else:
-                var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
-                for j in range(n):  # driver-loop: over the group's tensor ids
-                    spec.ids.append(Int(v.exact[j]) if len(v.exact) > 0 else Int(v.numbers[j]))
-                spec.count = n
-        elif rec.keys[k] == "layers":
-            spec.has_layers = True
-            var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
-            if v.kind == SCHEMA_VALUE_INT:
-                spec.layers.append(Int(v.integer))
-            for j in range(n):  # driver-loop: over the group's layers
-                spec.layers.append(Int(v.exact[j]) if len(v.exact) > 0 else Int(v.numbers[j]))
-    return spec^

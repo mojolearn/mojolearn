@@ -126,7 +126,7 @@ from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, s
 # lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
 from autograd.nn_pg import pg_admit_key
 from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
-from training.optim_member import ParamGroupSpec, param_group_read
+from training.param_group_spec import ParamGroupSpec, param_group_read
 from core.member_schema_types import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST,
