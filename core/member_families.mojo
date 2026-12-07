@@ -98,16 +98,15 @@ comptime MEMBER_FAMILY_FFT = 61
 # 62 .. 72 are the neural / LM surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8). Lane wire-core (2026-12-07,
 # interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A1) assigns them by that table: the wave-1 lanes' families
 # get their constant and route row now. Lane wire-core2 (wave 2): 63, 64 and 69 are routed (lanes nn2a / nn2a2,
-# nn-cnn, nn-graph, nn-scvi; 64 by KIND: nn-cnn kinds 0-11, nn-graph 12, 13, 15, 16, nn2a the rest). 66 keeps its
-# constant and name only: no merged lane has written its member (the optimizers are lane nn2b2's, not yet run), so
-# its construction is refused in the resolver's words naming the routed families.
+# nn-cnn, nn-graph, nn-scvi; 64 by KIND: nn-cnn kinds 0-11, nn-graph 12, 13, 15, 16, nn2a the rest). Lane integ2
+# (the second wave): 66 is routed (lane nn2b2's member training/optim_member.mojo, rows core/member_route_rows_nn2b.mojo).
 # These families are the C library's alone: their route rows name the member entry directly, so they have no
 # `member_table` slots (no image publishes them).
 comptime MEMBER_FAMILY_NN_SESSION = 62      # lane NN1: ops.Session, BatchSource, ImportedProgram, GraphIR, Program
 comptime MEMBER_FAMILY_NN_SEQUENTIAL = 63   # lane NN2a: Sequential (UNet, LanguageModel, from_checkpoint construct it)
 comptime MEMBER_FAMILY_NN_LAYER = 64        # lanes nn-cnn (kinds 0-11), nn-graph (12, 13, 15, 16), NN2a (14, 17-21)
 comptime MEMBER_FAMILY_NN_BLOCK = 65        # lane NN3: the Mamba / Transformer blocks, decode sessions, states
-comptime MEMBER_FAMILY_NN_OPTIM = 66        # lane NN2b2 (no member yet): the torch-style optimizers, nn.ParamGroup
+comptime MEMBER_FAMILY_NN_OPTIM = 66        # lane NN2b2: the torch-style optimizers, nn.ParamGroup
 comptime MEMBER_FAMILY_NN_SCHEDULE = 67     # lane NN2b: the six learning-rate schedules
 comptime MEMBER_FAMILY_NN_GENERATOR = 68    # lane NN2b: training.Generator
 comptime MEMBER_FAMILY_NN_SCVI = 69         # lane nn-scvi: SCVI

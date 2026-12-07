@@ -47,6 +47,11 @@ from core.parallel_member import parallel_member_attach, parallel_member_v1
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from autograd.scvi_member import scvi_member_v2
+# lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
+# fit and query nested states through the host door)
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
+from core.conformal_member import conformal_member_v1
+from core.explain_member import explain_member_v1
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from tokenizer.corpus_entry import tok_state_mint
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
@@ -123,6 +128,10 @@ def member_state_publish_late(family: Int):
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
     elif family == MEMBER_FAMILY_NN_SCVI:
         member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
+    elif family == MEMBER_FAMILY_CONFORMAL:
+        member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+    elif family == MEMBER_FAMILY_EXPLAIN:
+        member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
 
 
 def _own_nested(e: SchemaEstimator, handle: Int) raises:
@@ -167,8 +176,9 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     copies it now (a ParticleFilter's model, a GP kernel) is marked, so its later set_params is refused in words
     (audit-p3-n-seqss SN2 (c)). Once per construction."""
     ref e = schema_estimator_ref(index)[]
-    if e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI:
-        member_state_publish_late(e.family)  # lane wire-core2: two compares for every other construction
+    if (e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL
+            or e.family == MEMBER_FAMILY_EXPLAIN):
+        member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
     var made = member_host_named_state(index, keys, values)
     var handle = member_state_mint_made(made^)
     if e.family == MEMBER_FAMILY_PARALLEL:

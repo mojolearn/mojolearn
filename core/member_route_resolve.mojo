@@ -182,7 +182,9 @@ from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_re
 # lane causal: Causal (54)
 from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 # lane misc-a: Explain (56; ImportedTreeModel)
-from core.member_route_rows_explain import explain_route_serves, explain_route
+from core.member_route_rows_explain import explain_route_serves, explain_route_kind
+# the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
+from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 # lane P1b: Parallel (76)
 from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
@@ -199,7 +201,7 @@ from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nns
 #: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
 #: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69)"
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -278,6 +280,8 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return parallel_route_refusal(family, device, mode, vendor)
     if p1c_route_serves(family):
         return p1c_route_refusal(family, device, mode, vendor)
+    if conformal_route_serves(family):
+        return conformal_route_refusal(family, device, mode, vendor)
     # wave 2 (lane wire-core2)
     if family == MEMBER_FAMILY_NN_LAYER:
         return _nn_layer_refusal(kind, device, mode, vendor)  # the kind rule: three rows files by kind
@@ -333,7 +337,7 @@ def _wave1_serves(family: Int) -> Bool:
     return (nn1_route_serves(family) or nn3_route_serves(family) or nn2b_route_serves(family)
             or lm1_route_serves(family) or lm2_route_serves(family) or lm3_route_serves(family)
             or causal_route_serves(family) or explain_route_serves(family) or parallel_route_serves(family)
-            or p1c_route_serves(family))
+            or p1c_route_serves(family) or conformal_route_serves(family))
 
 
 def _second_batch_serves(family: Int) -> Bool:
@@ -463,7 +467,10 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
     if causal_route_serves(family):
         return _with_kind(causal_route(family, device, mode, vendor), kind)
     if explain_route_serves(family):
-        return _with_kind(explain_route(family, device, mode, vendor), kind)
+        # misc-a2 W-ROUTE-3: the explainers' rows by kind (ImportedTreeModel and the three explainers)
+        return _with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
+    if conformal_route_serves(family):
+        return _with_kind(conformal_route(family, device, mode, vendor), kind)
     if parallel_route_serves(family):
         return _with_kind(parallel_route(family, device, mode, vendor), kind)
     if p1c_route_serves(family):
