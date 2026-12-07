@@ -12,18 +12,13 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
+from core.py_str_repr import py_str_repr
 
 
 def schema_repr_text(text: String) -> String:
-    """Python's repr of a str: single quotes, or double quotes when it holds a single quote and no double one; a
-    backslash and the chosen quote escaped."""
-    var quote = String("'")
-    if text.find("'") >= 0 and text.find('"') < 0:
-        quote = String('"')
-    var body = text.replace("\\", "\\\\")
-    if quote == "'":
-        body = body.replace("'", "\\'")
-    return quote + body + quote
+    """Python's repr of a str: the core's one helper (core/py_str_repr.mojo; lane lm1b: this was a partial copy that
+    escaped only a backslash and the quote, so a newline or a control character in a refused text was printed raw)."""
+    return py_str_repr(text)
 
 
 # ---- C38: exact decimal <-> binary64 conversion, integer arithmetic only (lane CFIX-2, 2026-12-06)
@@ -554,7 +549,7 @@ def schema_text_repr(value: SchemaValue) -> String:
     if value.kind == SCHEMA_VALUE_BOOL:
         return String("True") if value.number != 0.0 else String("False")
     if value.kind == SCHEMA_VALUE_TEXT:
-        return "'" + value.text + "'"
+        return py_str_repr(value.text)  # lane lm1b: the core's one repr(str) (was quoted, never escaped)
     if value.kind == SCHEMA_VALUE_NUMBERS:
         # Python's repr of a tuple of floats: (0.0, 1.0); one element (0.5,)
         var shown = String("(")

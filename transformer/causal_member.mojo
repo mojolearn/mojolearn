@@ -82,7 +82,8 @@ from core.native_json_value import (
 from core.result_store import ResultArray
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.os.path import isdir, isfile, getsize
-from transformer.hf_config_plan import hf_str_repr, hf_plan_for, causal_layer_weights
+from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
+from core.py_str_repr import py_str_repr
 from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
     st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
@@ -965,7 +966,7 @@ def _config_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if node < 0:
             if query == LM_Q_GETITEM:
                 # the door's words: "KeyError: " + repr(key) (bindings/causal_model_config_door.mojo:309)
-                raise Error("KeyError: " + hf_str_repr(key))
+                raise Error("KeyError: " + py_str_repr(key))
             v.put(_json_field(String("value"), _value_json(v.at(1))))
             return
         var out = List[UInt8]()

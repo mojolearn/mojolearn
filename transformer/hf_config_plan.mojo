@@ -44,6 +44,7 @@ from core.native_json_value import (
     json_push, json_put, json_write,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
+from core.py_str_repr import py_str_repr
 from core.import_formats_table import (
     IMPORT_VALUE_ABSENT, IMPORT_VALUE_NONE, IMPORT_VALUE_BOOL, IMPORT_VALUE_INT, IMPORT_VALUE_FLOAT,
     IMPORT_VALUE_TEXT, IMPORT_HF_OPTION_ROWS, IMPORT_HF_LAYER_TABLES, IMPORT_BYTE_LM_FORMAT,
@@ -847,42 +848,8 @@ def hf_plan_request(src: HfPlanSource, tables: CausalConfigTables) raises -> Cau
 # ---------------------------------------------------------------- Python's repr of a JSON value (the refusal words)
 
 
-def _hf_hex2(code: Int) -> String:
-    var digits = String("0123456789abcdef")
-    var b = digits.as_bytes()
-    return chr(Int(b[(code >> 4) & 15])) + chr(Int(b[code & 15]))
-
-
-def hf_str_repr(s: String) -> String:
-    """Python's repr(str): single quotes unless the text holds a ' and no ", the escapes \\\\ \\n \\r \\t, \\xNN for
-    the other control characters (and DEL and U+0080 .. U+00A0, U+00AD, which Python does not print), other
-    characters as they are."""
-    var b = s.as_bytes()
-    var has_single = False
-    var has_double = False
-    for i in range(len(b)):  # small-loop(the bytes of one config string)
-        if b[i] == 39:
-            has_single = True
-        elif b[i] == 34:
-            has_double = True
-    var quote = 34 if has_single and not has_double else 39
-    var out = chr(quote)
-    for cp in s.codepoints():  # small-loop(the characters of one config string)
-        var c = Int(cp)
-        if c == quote or c == 92:
-            out += "\\" + chr(c)
-        elif c == 10:
-            out += "\\n"
-        elif c == 13:
-            out += "\\r"
-        elif c == 9:
-            out += "\\t"
-        elif c < 32 or c == 127 or (c >= 128 and c <= 160) or c == 173:
-            out += "\\x" + _hf_hex2(c)
-        else:
-            out += chr(c)
-    out += chr(quote)
-    return out^
+# lane lm1b (2026-12-07): `hf_str_repr` and its `_hf_hex2` (a partial copy of repr(str): Latin-1 controls only) are
+# the core's ONE helper now, core/py_str_repr.mojo `py_str_repr` (every non-printable code point as CPython escapes it)
 
 
 def hf_py_repr(doc: JsonDoc, node: Int) -> String:
@@ -905,13 +872,13 @@ def hf_py_repr(doc: JsonDoc, node: Int) -> String:
         except:
             return token.copy()
     if kind == JSON_STRING:
-        return hf_str_repr(doc.text[node])
+        return py_str_repr(doc.text[node])
     var out = String("[") if kind == JSON_ARRAY else String("{")
     for k in range(json_count(doc, node)):  # small-loop(the items of one config value)
         if k > 0:
             out += ", "
         if kind == JSON_OBJECT:
-            out += hf_str_repr(doc.names[node][k]) + ": "
+            out += py_str_repr(doc.names[node][k]) + ": "
         out += hf_py_repr(doc, json_item(doc, node, k))
     out += "]" if kind == JSON_ARRAY else "}"
     return out^
