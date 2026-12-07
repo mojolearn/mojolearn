@@ -61,6 +61,22 @@ RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest
 MODEL_FILE_METHODS = {"save", "load", "save_bytes", "load_bytes"}
 # lane M-DIGEST: training_digest_ is the core's training digest (mojolearn_member_training_digest)
 RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
+RUNTIME = REPO / "python_capi" / "mojolearn_capi" / "_runtime.py"
+
+
+def runtime_estimator_methods():
+    """The public methods the generated runtime's `_Estimator` defines (python_capi/mojolearn_capi/_runtime.py, read
+    with ast once, never imported; lane misc-b): a method the runtime gives every estimator (`check` once the runtime
+    drives the core's check, core/schema/functions/runtime.json) is not a lack of any class. Never optimistic: a name
+    counts only when the runtime file defines it."""
+    try:
+        tree = ast.parse(RUNTIME.read_text())
+    except (OSError, SyntaxError):
+        return set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == "_Estimator":
+            return {f.name for f in node.body if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")}
+    return set()
 
 
 # ---- the public module layout of the existing package (read, never imported). Lane W2-GEN moved it here from the
@@ -543,6 +559,29 @@ def describe(rows, manifest, source, lanes):
     modules |= {m for m, names in layout.items() if set(names) & set(by_offered)}
     # lane W2-GEN: the maker functions (the manifest's "python_def"), by their bare name, served with their class
     defs = {e["py_def"]: e["name"] for e in offered if e.get("py_def")}
+    # lane misc-b (spec Q13: "Results are the fitted state's attributes; function results are RESULT handles read by
+    # name"): a Python result class is served by what stands for it in the manifest, and compared against THAT:
+    #   - an estimator's "results_class" (GEEResults, UnobservedComponentsResults): the offered estimator itself (its
+    #     fit returns it), its methods and attributes;
+    #   - a function's "result_class" (BootstrapResult, PortfolioResult): the function's visible outputs;
+    #   - an attribute's "compose" class (hmmlearn's ConvergenceMonitor): the composed object's fields and parameters.
+    # A result class is made by its estimator's fit or its function, never by the caller: its constructor is not
+    # compared (stated in the generated file's limits).
+    results_of = {e["results_class"]: e["name"] for e in offered if e.get("results_class")}
+    fn_result_of = {f["result_class"]: f for f in functions if f.get("result_class") and f.get("result_object")}
+    compose_of = {}
+    for e in offered:
+        for a in e["offered_attributes"]:
+            comp = a.get("compose")
+            if comp and comp.get("class"):
+                compose_of.setdefault(comp["class"], set()).update(
+                    set((comp.get("fields") or {}).keys()) | set((comp.get("params") or {}).keys()))
+    # a nested public module of the generated layout (mixedmodels.families: the manifest's dotted "modules"), and the
+    # names the generated runtime itself defines over the C library (python_template.RUNTIME_NAMES: __version__ from
+    # mojolearn_core_version, NotFittedError from the core's refusal class word, Array over the core's buffers)
+    nested = {m: names for m, names in layout.items() if "." in m}
+    runtime_names = set(python_template.RUNTIME_NAMES)
+    runtime_methods_all = RUNTIME_METHODS | ({"check"} & runtime_estimator_methods())
     reasons = {}
     for est, member, why in left:
         reasons.setdefault(est, []).append((member, why))
@@ -569,6 +608,16 @@ def describe(rows, manifest, source, lanes):
             served = "yes"
         elif name.rsplit(".", 1)[-1] in defs:
             served = "yes"  # a maker function (make_scorer): the generated def returns its class's estimator
+        elif kind in CLASS_KINDS and est in results_of:
+            served = "yes (the fitted %s: spec Q13)" % results_of[est]
+        elif kind in CLASS_KINDS and est in fn_result_of:
+            served = "yes (the result of %s: spec Q13)" % fn_result_of[est]["path"]
+        elif kind in CLASS_KINDS and est in compose_of:
+            served = "yes (a composed attribute's object)"
+        elif kind in CLASS_KINDS and name in nested:
+            served = "yes (module %s)" % name
+        elif kind in ("AO", "CONST") and (name in runtime_names or name.rsplit(".", 1)[-1] in runtime_names):
+            served = "yes (the generated runtime's, over the C library)"
         elif kind == "MOD":
             served = "yes (module)" if name in modules else "namespace: each adapter lays out its own; nothing in it " \
                                                             "is served yet"
@@ -600,9 +649,28 @@ def describe(rows, manifest, source, lanes):
         is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?")
         if is_class:
             params, methods, attrs, unread, method_args, defaults = class_surface(source, path, node)
-            e = by_offered.get(est) or by_manifest.get(est)
-            if e is not None:
-                offered_e = by_offered.get(est)
+            # lane misc-b: a result class is compared against what stands for it (results_of: the estimator; see above)
+            stand_in = results_of.get(est) if est not in by_offered and est not in by_manifest else None
+            if stand_in is not None:
+                params, defaults = [], {}  # made by the estimator's fit, never by the caller
+            e = by_offered.get(est) or by_manifest.get(est) or (by_offered.get(stand_in) if stand_in else None)
+            if e is None and kind in CLASS_KINDS and (est in fn_result_of or est in compose_of or name in nested):
+                # a function's result object, a composed attribute's object, a nested module: their old attributes (and
+                # a namespace's members, which class_surface reads as its methods) against what the manifest gives
+                if est in fn_result_of:
+                    have = {o["name"] for o in fn_result_of[est]["outputs"] if not o.get("hidden")}
+                elif est in compose_of:
+                    have = compose_of[est]
+                else:
+                    have = set(nested[name]) & set(by_offered)
+                a_lack = sorted(a for a in attrs if a not in have and a not in RUNTIME_ATTRIBUTES)
+                m_lack = sorted(m for m in methods if m not in have)
+                if m_lack:
+                    lacks.append("methods: %s" % ", ".join(m_lack))
+                if a_lack:
+                    lacks.append("attributes: %s" % ", ".join(a_lack))
+            elif e is not None:
+                offered_e = by_offered.get(est) or (by_offered.get(stand_in) if stand_in else None)
                 new_params = {p["name"] for p in e["params"]}
                 # lane W2-GEN: each offered method by its PUBLIC name (python_name: MCMC's run; a protocol's dunder);
                 # RESULT and NAMES methods are offered (ABI 11) and so counted; a class whose constructor fits
@@ -615,13 +683,14 @@ def describe(rows, manifest, source, lanes):
                 new_methods |= {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])
                                 if a.get("python_method")}
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
-                why_of = {m: w for m, w in reasons.get(est, []) if m is not None}
+                why_of = {m: w for m, w in reasons.get(stand_in or est, []) if m is not None}
 
                 def named(m):
                     return "%s (%s)" % (m, why_of[m]) if m in why_of else m
 
                 p_lack = [p for p in params if p not in new_params]
-                runtime_methods = RUNTIME_METHODS if e.get("model_file") else RUNTIME_METHODS - MODEL_FILE_METHODS
+                runtime_methods = (runtime_methods_all if e.get("model_file")
+                                   else runtime_methods_all - MODEL_FILE_METHODS)
                 if not offered_e:
                     runtime_methods = set()  # an estimator not offered has none of the runtime's methods either
                 m_lack = [named(m) if m not in MODEL_FILE_METHODS or e.get("model_file") else
@@ -747,7 +816,9 @@ def render(rows):
            "located is never shown with an empty last column.", "",
            "Limits: an attribute set only by native code or by a helper outside the class (not a `self.<name>_` "
            "assignment in its methods) and not listed in its docstring is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a name whose "
-           "definition line is not a class or def statement gets its served status only.", "",
+           "definition line is not a class or def statement gets its served status only. A result class (spec Q13: an "
+           "estimator's fitted state, a function's RESULT, a composed attribute's object) is made by its fit or its "
+           "function, never by the caller: its constructor is not compared.", "",
            "## Counts", "",
            "%d public names; %d served with nothing lacking; %d served with something lacking." % (total, yes,
                                                                                                     yes_lacking), "",

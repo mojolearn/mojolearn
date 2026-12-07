@@ -532,3 +532,11 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- misc-b (lane misc-b, 2026-12-07: digest served through C, check and recipe in core)
+# faults-misc-b-digest-rank: core/runtime_fn_entry.mojo:209 runtime_digest_array hashes a (n,) array as (n, 1) (both columns); digest
+# C smoke: function_conformance_misc_b.json digest cases succeed either way (no stored digest); the native check catches it
+checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_digest_rank.patch
+# faults-misc-b-verdict-shape: core/runtime_fn_entry.mojo:432 runtime_outputs_digest leaves the shape out (both columns); check, check_verdict
+# C smoke: smoke_misc_b.h's check compares one shape on both sides, so it does not catch it; the native check does
+checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_verdict_shape.patch
