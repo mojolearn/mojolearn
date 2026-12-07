@@ -188,7 +188,10 @@ METHOD_NAMES_KEYS = {"attribute", "axis", "prefix",
                      # package's numbers; lack-a's "rule" folded into it): the rule, the member export block a rule
                      # reads (lack-b2: SELECT's support mask), the NEW word a rule reads (a PREFIXED count from a
                      # parameter, AdditiveChi2Sampler's sample_steps), names answered before any fit (SparseCoder)
-                     "kind", "block", "word", "unfitted"}
+                     "kind", "block", "word", "unfitted",
+                     # leftovers2 (audit-lack W-A, W-LO5): Python's names never read input_features (KernelPCA,
+                     # SkewedChi2Sampler): SchemaMethod.names_ignores_input, read by core/member_names.mojo
+                     "ignores_input"}
 #: the names rules (SchemaMethod.names_kind), numbered as the old package's kinds (bindings/mojolearn/_feature_names.py,
 #: bindings/feature_names_pack.mojo NAMES_*; core/member_names_rules.mojo NAMES_KIND_*): one table for lanes lack-a and
 #: lack-b (wire-gen)
@@ -2719,6 +2722,8 @@ def check_names_method(e, m, w):
             problem(w, "names word is a NEW word below the estimator's words")
         if "unfitted" in spec and spec["unfitted"] is not True:
             problem(w, "names unfitted takes true")
+        if "ignores_input" in spec and spec["ignores_input"] is not True:
+            problem(w, "names ignores_input takes true")
     if "c_pending" in m:
         check_text(m["c_pending"], w + " c_pending", e)
     params = m.get("params", [])
@@ -3556,7 +3561,9 @@ def load_all():
     LOADED["estimators"] = estimators
     LOADED["function_paths"] = frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict))
     check_estimator_refs(estimators, functions)
-    check_conformance_verify(estimators)  # lane VERIFY-COVER: the core verify's lanes need every estimator read
+    # lane VERIFY-COVER: the core verify's lanes need every estimator read (genfix2, W-LO6: and the functions, whose
+    # state a make may be)
+    check_conformance_verify(estimators, functions)
     constants = load_constants()
     if not _PROBLEMS:
         for e in estimators:
@@ -4795,6 +4802,9 @@ def wave1_method_lines(e, m, k, texts):
             out.append("    m%d.names_word = %d" % (k, spec["word"]))
         if spec.get("unfitted"):
             out.append("    m%d.names_unfitted = True" % k)
+        # leftovers2 (audit-lack W-A, W-LO5): Python's names never read input_features (KernelPCA, SkewedChi2Sampler)
+        if spec.get("ignores_input"):
+            out.append("    m%d.names_ignores_input = True" % k)
     return out
 
 
@@ -5561,9 +5571,17 @@ def old_layout():
             atree = ast.parse(apath.read_text())
         except (OSError, SyntaxError):
             continue
+        # (genfix2, as lane parity29's python_adapter_parity `_is_self_module`: `signal = _sys.modules[__name__]`
+        # (bindings/mojolearn/_signal_api.py:1087) binds the module to its own name; it defines no name `signal`, so
+        # the routed file is still the module mojolearn.signal and Pelt / WaveletPacket are laid out there)
+        def self_module(value):
+            return (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
+                    and value.value.attr == "modules" and isinstance(value.slice, ast.Name)
+                    and value.slice.id == "__name__")
+
         defined = any((isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in (name, "__getattr__"))
                       or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (name, "_EXPORTS")
-                                                            for t in n.targets))
+                                                            for t in n.targets) and not self_module(n.value))
                       or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names))
                       for n in atree.body)
         if not defined:
@@ -6380,11 +6398,20 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fit trains; the digest is then the fitted state's)
                "gpu_only", "calls_first",
                # lane integ2 (nn1b W3): the core verify's light batch-shard fixture as the lane's path
-               "shards"}
+               "shards",
+               # genfix2 (leftovers2 W-LO6): the construct values are estimator X's own conformance_verify "construct"
+               # (TrainedBpeVocabulary's 258 token bytes), so a lane need not repeat a large construct
+               "construct_of"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
-                    "arrays", "call_make", "fit"}
+                    "arrays", "call_make", "fit",
+                    # genfix2 (leftovers2 W-LO6): "construct_of" as the lane's; "function": the make is the STATE a
+                    # FUNCTION answers (its public path; core VerifyMake.on_function, core/core_verify.mojo
+                    # `_function_state`: lm_corpus.prepare's TokenizedCorpus), its "construct" the function's values and
+                    # its "refs" its estimator values; "state": the schema class of that state (the class whose methods
+                    # the lane's calls on the make run; the function's output says only "a handle")
+                    "construct_of", "function", "state"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
 VERIFY_CALL_KEYS = {"method", "keywords", "input",
                     # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
@@ -6392,7 +6419,10 @@ VERIFY_CALL_KEYS = {"method", "keywords", "input",
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
-VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note",
+                     # genfix2 (leftovers2 W-LO6): k: the call runs on its make right BEFORE make k is made (it writes a
+                     # file make k reads); core VerifyCall.before_make, `_calls_before`; never digested
+                     "before_make"}
 
 
 def _verify_fill(t, fill, where):
@@ -6428,28 +6458,50 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where, first=False):
+def _verify_calls(t, calls, n_made, where, first=False, make_classes=None):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
     arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
-    `first` (nn2a W8 "calls_first"): the calls build the state before its fit, none is digested."""
+    `first` (nn2a W8 "calls_first"): the calls build the state before its fit, none is digested.
+    genfix2 (leftovers2 W-LO6): `make_classes[k]` is make k's schema class when known (an estimator make, a function
+    make's "state"): a call on make k must name a served method of it, and a "$name" call's maker is read in the
+    class its own call ran on; "before_make": k runs the call (on an earlier make, not digested) before make k."""
     if not isinstance(calls, list) or not calls:
         problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
         return None
-    methods = {m.get("name") for m in t.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
-    by_method = {m.get("name"): m for m in t.get("methods", []) if isinstance(m, dict)}
+    make_classes = make_classes or []
+
+    def served(cls):
+        return {m.get("name") for m in cls.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
+
+    methods = served(t)
     seen, digests = set(), 0
     as_index = {}
+    ran_on = []  # the class each call ran on (None: not known here)
     for k, c in enumerate(calls):
         w = "%s calls[%d]" % (where, k)
         if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
             return None
-        if c.get("on", -1) == -1 and c.get("method") not in methods:
+        on = c.get("on", -1)
+        cls = t if on == -1 else (make_classes[on] if _is_int(on) and 0 <= on < len(make_classes) else None)
+        ran_on.append(cls)
+        if on == -1 and c.get("method") not in methods:
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
+        elif cls is not None and on != -1 and c.get("method") not in served(cls):
+            problem(w, "method %r is no served method of %s (make %d)" % (c.get("method"), cls.get("name"), on))
+        if "before_make" in c:
+            # genfix2 (W-LO6): on an EARLIER make, before a later one; it writes what that make reads
+            bm = c["before_make"]
+            if (not _is_int(bm) or not 1 <= bm < max(n_made, 1) or not _is_int(on) or not 0 <= on < bm
+                    or c.get("digest") or "as" in c):
+                problem(w, "before_make is a make index k >= 1 below the makes' count, on a make below k; such a call "
+                           "is neither digested nor named (\"as\")")
         if isinstance(c.get("on"), str):
             # lane integ2 (nn1b W2): "on": "$name", the STATE an earlier call (its "as") made (a captured Program's
             # run): that call's method has a state output; the method is the state class's (core VerifyCall.on_call)
             made_by = as_index.get(c["on"])
+            owner = (ran_on[made_by] or t) if made_by is not None else t
+            by_method = {m.get("name"): m for m in owner.get("methods", []) if isinstance(m, dict)}
             maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
             if maker is None or not any(isinstance(o, dict) and o.get("kind") == "state"
                                         for o in maker.get("outputs") or []):
@@ -6568,10 +6620,23 @@ def _fit_method_of(e):
     return (named or fits or [None])[0]
 
 
-def check_conformance_verify(estimators):
+def _construct_of(by_name, name, w):
+    """genfix2 (leftovers2 W-LO6): estimator `name`'s own conformance_verify "construct" ({param: value}), the values a
+    make or a lane copies by "construct_of" instead of repeating them; None (a problem) when it has none."""
+    t = by_name.get(name)
+    cv = (t or {}).get("conformance_verify")
+    if not isinstance(name, str) or not isinstance(cv, dict) or not isinstance(cv.get("construct"), dict):
+        problem(w, "construct_of names an estimator whose conformance_verify has a \"construct\" ({param: value})")
+        return None
+    return dict(cv["construct"])
+
+
+def check_conformance_verify(estimators, functions=()):
     """Rule zero of every `conformance_verify` (module note above), resolved into `e["_verify"]` (or the one sentence
-    into `e["_verify_none"]`) for `conformance_entry`. Once per load, after every estimator is read."""
+    into `e["_verify_none"]`) for `conformance_entry`. Once per load, after every estimator is read (and the function
+    schemas: genfix2, a make that is a function's state, W-LO6)."""
     by_name = {e.get("name"): e for e in estimators}
+    by_path = {str(f.get("_path")): f for f in functions if isinstance(f, dict)}
     for e in estimators:
         cv = e.get("conformance_verify")
         if cv is None:
@@ -6600,9 +6665,36 @@ def check_conformance_verify(estimators):
             return t
 
         makes = []
+        make_classes = []  # genfix2 (W-LO6): each make's schema class when known (its calls' methods are checked)
+
+        def class_of(t):
+            # a C56 named constructor makes a state of the class it constructs
+            return by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
+
         for k, mk in enumerate(cv.get("make", [])):
             w = "%s make %d" % (where, k)
             if not _keys(mk, VERIFY_MAKE_KEYS, w):
+                continue
+            if "function" in mk:
+                # genfix2 (leftovers2 W-LO6): the STATE function `function` answers (core VerifyMake.on_function)
+                f = by_path.get(str(mk["function"]))
+                if f is None or set(mk) - {"function", "state", "construct", "refs"} \
+                        or not isinstance(mk.get("construct", {}), dict):
+                    problem(w, "a function make is {\"function\": a function's public path, \"state\": the schema class "
+                               "of the state it answers, \"construct\": {param: value}, \"refs\": {param: REF}}")
+                    continue
+                st = by_name.get(mk.get("state"))
+                if st is None or "c_pending" in st or not any(
+                        isinstance(o, dict) and (o.get("kind") == "state" or (o.get("result") and o.get("dtype") == "I64"))
+                        for o in f.get("outputs", [])):
+                    problem(w, "state %r: a schema class the C path serves, made by %s's state output (a state, or a "
+                               "result object's int64 handle)" % (mk.get("state"), mk["function"]))
+                    continue
+                makes.append({"estimator": "", "function": f["_path"],
+                              "construct": _verify_values(f["_path"], mk.get("construct", {}), w + " construct",
+                                                          f.get("params", [])),
+                              "refs": _verify_refs(f, mk.get("refs", {}), k, w + " refs")})
+                make_classes.append(st)
                 continue
             name = mk.get("estimator", e["name"])
             t = target_of(name, w)
@@ -6613,8 +6705,17 @@ def check_conformance_verify(estimators):
                 cm = _verify_call_make(by_name, mk["call_make"], k, w + " call_make")
                 if cm is not None:
                     makes.append({"estimator": name, "construct": [], "refs": [], "call_make": cm})
+                    make_classes.append(None)
                 continue
-            construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
+            if "state" in mk:
+                problem(w, "state goes with a function make")
+            if "construct_of" in mk:
+                # genfix2 (W-LO6): another estimator's own verify construct, copied
+                if "construct" in mk:
+                    problem(w, "construct_of replaces construct")
+                construct = _construct_of(by_name, mk["construct_of"], w) or {}
+            else:
+                construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
             item = {"estimator": name, "construct": _verify_values(name, construct, w + " construct", t["params"]),
                     "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
             if "arrays" in mk:
@@ -6625,11 +6726,15 @@ def check_conformance_verify(estimators):
                     problem(w, "fit takes true, on a make whose estimator has a FIT method")
                 item["fit"] = True
             makes.append(item)
+            make_classes.append(class_of(t))
         name = cv.get("estimator", e["name"])
         t = target_of(name, where)
         if t is None:
             continue
         construct = dict(t.get("conformance_construct") or {})
+        if "construct_of" in cv:
+            # genfix2 (W-LO6): another estimator's own verify construct, then this lane's "construct" over it
+            construct.update(_construct_of(by_name, cv["construct_of"], where) or {})
         if not isinstance(cv.get("construct", {}), dict):
             problem(where + " construct", "is {param: value}")
         else:
@@ -6697,7 +6802,8 @@ def check_conformance_verify(estimators):
                             call["then_digest"] = c["then_digest"]
         calls = None
         if "calls" in cv:
-            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True)
+            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True,
+                                  make_classes=make_classes)
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:

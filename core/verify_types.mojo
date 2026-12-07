@@ -161,9 +161,13 @@ struct VerifyCall(Copyable, Movable):
     # lane nn1b (W9 follow-up): >= 0: the call runs on the STATE call `on_call` made (a captured Program's run, a
     # loaded Program's save); -1: `on` says the target. A state product passed by `ref_calls` is an ESTIMATOR value.
     var on_call: Int
+    # genfix2 (leftovers2 W-LO6): k >= 1: the call runs on its make `on` right BEFORE make k is made (it writes a file
+    # make k reads: TrainedBpeVocabulary.write_ranks before lm_corpus.prepare), never digested; -1: in the lane's order
+    var before_make: Int
 
     def __init__(out self, var method: String):
         self.method = method^
+        self.before_make = -1
         self.on = VERIFY_ON_LANE
         self.keys = List[String]()
         self.values = List[SchemaValue]()
