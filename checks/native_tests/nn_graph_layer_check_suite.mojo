@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+"""GCNConv, SAGEConv, MoEBlock and Embedding built in core (lane nn-graph, 2026-12-07): the construction of
+sequence/nn_graph_layer_member.mojo against the doors' draws and copies, recomputed here from the core functions the
+doors call (bindings/xcnn_graph_native_door.mojo `_graph_init` / `_linear_init`, bindings/sequence_moe_native_door.mojo
+`_initialize`, bindings/embedding_layer_native_door.mojo `_initialize`; file:line beside each check). No kernel run:
+the words a state holds after NEW, which every forward, backward and digest reads.
+
+  * GCNConv(3, 2, random_state=5): weight_ is uniform_init_f32 at counter 0 of seed 5, bound sqrt(6 / (d + f))
+    (`_graph_init` :1092-1094); bias_ zeros (:1096).
+  * SAGEConv(3, 2, random_state=5): lin_l.weight_ is the child stream (splitmix of seed 5, counter 0) at counter 0,
+    bound 1 / sqrt(d) (`_graph_init` :1105, `_linear_init` :989-993); weight_r_ the seed's stream at counter 1 (:1109-1111).
+  * MoEBlock(3, 4, 4, 2, random_state=5): router is normal_init_f32(0, 0.02) at counter 0 (`_initialize` :300-306).
+  * Embedding(4, 3, padding_idx=-1, weight=table): the table's float32 words in order; padding_idx -1 is row 3
+    (`_initialize` :734-739).
+"""
+from std.math import sqrt
+from checks.native_tests.testsuite_cases import require
+from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
+from sequence.xseq_native_common_run import xseq_stream_child_seed
+from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _words(values: List[Float64]) -> _F64P:
+    return _F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _same(got: List[Float32], want: List[Float32], count: Int, what: String) raises:
+    require(len(got) >= count, what + ": too few words")
+    for i in range(count):  # small-loop(a check's few words)
+        require(got[i] == want[i], what + ": word " + String(i) + " differs")
+
+
+def _gcn() raises:
+    # [12, d, f, improved, add_self_loops, normalize, bias, seed lo, seed hi, None flag, cached]
+    var w: List[Float64] = [12.0, 3.0, 2.0, 0.0, 1.0, 1.0, 1.0, 5.0, 0.0, 0.0, 0.0]
+    var slot = nn_graph_new(_words(w), len(w), False)
+    var want = List[Float32](length=6, fill=0)
+    var bound = sqrt(6.0 / 5.0)
+    _ = uniform_init_f32(Int(want.unsafe_ptr()), 6, -bound, bound, UInt64(5), UInt64(0))
+    _same(slot.w, want, 6, "GCNConv weight_")
+    for j in range(2):  # small-loop(f)
+        require(slot.b[j] == 0, "GCNConv bias_ is zeros")
+    _ = w^
+
+
+def _sage() raises:
+    # [13, d, f, aggr, normalize, root_weight, bias, project, seed lo, seed hi, None flag, cached]
+    var w: List[Float64] = [13.0, 3.0, 2.0, 1.0, 0.0, 1.0, 1.0, 0.0, 5.0, 0.0, 0.0, 0.0]
+    var slot = nn_graph_new(_words(w), len(w), True)
+    var bound = 1.0 / sqrt(3.0)
+    var child = xseq_stream_child_seed(UInt64(5), 0)
+    var want = List[Float32](length=6, fill=0)
+    _ = uniform_init_f32(Int(want.unsafe_ptr()), 6, -bound, bound, child, UInt64(0))
+    _same(slot.w, want, 6, "SAGEConv lin_l.weight_")
+    var want_r = List[Float32](length=6, fill=0)
+    _ = uniform_init_f32(Int(want_r.unsafe_ptr()), 6, -bound, bound, UInt64(5), UInt64(1))
+    _same(slot.wr, want_r, 6, "SAGEConv weight_r_")
+    _ = w^
+
+
+def _moe() raises:
+    # [15, D, F, E, k, norm, act, seed lo, seed hi, None flag]
+    var w: List[Float64] = [15.0, 3.0, 4.0, 4.0, 2.0, 1.0, 0.0, 5.0, 0.0, 0.0]
+    var slot = nn_moe_new(_words(w), len(w))
+    var want = List[Float32](length=12, fill=0)
+    _ = normal_init_f32(Int(want.unsafe_ptr()), 12, 0.0, 0.02, UInt64(5), UInt64(0))
+    _same(slot.router, want, 12, "MoEBlock router")
+    _ = w^
+
+
+def _embedding() raises:
+    # [16, V, d, pad given, pad, plan, table given, rows, cols, then the table]
+    var w: List[Float64] = [16.0, 4.0, 3.0, 1.0, -1.0, 2.0, 1.0, 4.0, 3.0,
+                            0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+    var slot = nn_embedding_new(_words(w), len(w))
+    require(slot.e_pad == 3, "Embedding padding_idx -1 is row V - 1")
+    for i in range(12):  # small-loop(the table's words)
+        require(slot.table[i] == Float32(w[9 + i]), "Embedding weight word " + String(i) + " differs")
+    _ = w^
+
+
+def run_checks() raises:
+    _gcn()
+    _sage()
+    _moe()
+    _embedding()

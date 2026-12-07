@@ -23,8 +23,8 @@ elementwise_affine.
 METHODS (TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
   query 0 forward(x): X float32 rows x cols (x.steps > 1: rows x steps x (cols / steps)), its trailing shape the
     normalized shape (a C matrix whose whole row is the normalized shape is taken as that shape); dst float32 rows x
-    cols. The input is KEPT for backward (a copy: the C caller's buffer is borrowed for the call only, where Python
-    keeps the array object; the one cost the C form adds, once a forward, Care row in the lane's RESULT).
+    cols. The input's VIEW is held for backward, as the Python layer holds the array object (lane nn-graph: no
+    copy); the caller keeps x alive and unchanged until the next backward (the adapter holds the object).
   query 1 backward(dy): dy rows x cols of the kept input's shape; dst dx; the parameter gradients kept as
     weight_grad / bias_grad.
 
@@ -76,7 +76,7 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var bias: List[Float32]
     var has_weight: Bool
     var has_bias: Bool
-    var x: List[Float32]
+    var x_data: Int
     var x_rows: Int
     var x_cols: Int
     var has_x: Bool
@@ -96,7 +96,7 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.bias = List[Float32]()
         self.has_weight = False
         self.has_bias = False
-        self.x = List[Float32]()
+        self.x_data = 0
         self.x_rows = 0
         self.x_cols = 0
         self.has_x = False
@@ -267,10 +267,8 @@ def _ln_forward(slot: _SlotP, call: _CallP) raises:
     _ln_call(slot, call, x.data, 0, dst.data, False, m, Int(dw.unsafe_ptr()), Int(db.unsafe_ptr()))
     _ = dw.unsafe_ptr()
     _ = db.unsafe_ptr()
-    # the input kept for backward (module note: the one copy of the C form)
-    var kept = List[Float32](length=count, fill=Float32(0))
-    unsafe_memcpy(dest=kept.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=count)
-    slot[].x = kept^
+    # the input's view held for backward (module note; lane nn-graph removed the O(n) copy the door never made)
+    slot[].x_data = x.data
     slot[].x_rows = x.rows
     slot[].x_cols = x.cols
     slot[].has_x = True
@@ -290,9 +288,8 @@ def _ln_backward(slot: _SlotP, call: _CallP) raises:
     var m = (dy.rows * dy.cols) // slot[].d
     var dw = List[Float32](length=slot[].d, fill=Float32(0))
     var db = List[Float32](length=slot[].d, fill=Float32(0))
-    _ln_call(slot, call, Int(slot[].x.unsafe_ptr()), dy.data, dst.data, True, m, Int(dw.unsafe_ptr()),
+    _ln_call(slot, call, slot[].x_data, dy.data, dst.data, True, m, Int(dw.unsafe_ptr()),
              Int(db.unsafe_ptr()))
-    _ = slot[].x.unsafe_ptr()
     slot[].weight_grad = dw^
     slot[].bias_grad = db^
     slot[].has_grad = True
