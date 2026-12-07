@@ -132,6 +132,7 @@ from core.member_host_surface import (
 from core.kernel_family_admit import (
     kernel_family_fit_flags, kernel_svm_fingerprint, kernel_svm_fp_admit_fit, kernel_svm_fp_admit_shape,
 )
+from core.member_families import MEMBER_FAMILY_LM_CAUSAL  # lane integ2 (lm1b W-NEW)
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
@@ -2930,7 +2931,17 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         # member whose Python door checks them at construction (STL's endog n < 1, VAR's neqs); only aux_lent estimators
         # reach here. Borrowed by pointer: `aux` lives past the NEW call below (it is swapped into the record after)
         _aux_view(aux, aux_parts, e.role, e.aux_eval_x, call)
+    # lm1b W-NEW (wired by lane integ2): an LM_CAUSAL constructor reads its finals at NEW (the C59 delivery: CausalLM,
+    # HFConfig, models.Tokenizer(tokens, merges) as BYTES, CausalLMState): read once here. One compare otherwise
+    var new_read = SchemaGiven()
+    if e.family == MEMBER_FAMILY_LM_CAUSAL:
+        new_read = schema_given(e, keys, values)
+        call.values = Int(new_read.finals.unsafe_ptr())
+        call.value_count = len(new_read.finals)
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
+    _ = len(new_read.finals)  # read by NEW through call.values: alive past it
+    call.values = 0
+    call.value_count = 0
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
     var record: MemberSchemaRecord
     if e.constructs >= 0:
