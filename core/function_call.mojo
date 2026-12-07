@@ -998,6 +998,13 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
         if len(items[i]) == 0:
             continue
         ref spec = lay.arrays[i]
+        # lane fnfix2: a list of ANY-RANK items (`any_rank`, or the "[...]" shape) is a list of independent tensors (a
+        # dict of weights, a network's layers, a graph record's columns, wavelet levels): its items share no row axis,
+        # so `same_rows` (default True) binds nothing for it. The binding refused valid calls in the core's words before
+        # the entry's own checks ran (mpnn "Found input variables with inconsistent numbers of samples: [2, 2, 2, 2,
+        # 2, 1, 1, 1]" on a well-formed graph; waverec on its own levels and instead of "coefficient shape mismatch").
+        # A list whose items share a row axis ("[n] or [n,d]": resample's and model_selection's arrays) keeps it.
+        var bind_rows = spec.same_rows and not spec.any_rank and spec.rank != FUNCTION_RANK_ANY
         var first_rows = -1
         var same = True
         for j in range(len(items[i])):  # small-loop(the list's items)
@@ -1015,7 +1022,7 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
                 first_rows = v.rows
             elif v.rows != first_rows:
                 same = False
-        if spec.same_rows and not same:
+        if bind_rows and not same:
             var listed = String("[")
             for j in range(len(items[i])):  # small-loop(the items' rows, refusal words only)
                 listed += (", " if j > 0 else "") + String(arrays[items[i][j]].rows)
@@ -1023,7 +1030,7 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
             var text = spec.mismatch_text.copy() if spec.mismatch_text.byte_length() > 0 else (
                 "ValueError: Found input variables with inconsistent numbers of samples: {lengths}")
             raise Error(_fill(text, lay.name, spec.name).replace("{lengths}", listed))
-        if spec.same_rows and spec.dim0 >= 0 and first_rows >= 0:
+        if bind_rows and spec.dim0 >= 0 and first_rows >= 0:
             if dims[spec.dim0] < 0:
                 dims[spec.dim0] = first_rows
             elif dims[spec.dim0] != first_rows:
