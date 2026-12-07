@@ -662,10 +662,12 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
         w.raw(first, nbytes)
         return
     w.word(nbytes)
+    # the file grown ONCE by the block's bytes (lane care-members: was one resize per row), then one copy of each row
+    var base = len(w.bytes)
+    w.bytes.resize(base + nbytes, UInt8(0))
+    var into = Int(w.bytes.unsafe_ptr()) + base
     for r in range(rows):  # driver-loop: over the rows of a strided block (one copy of each row)
-        var at = len(w.bytes)
-        w.bytes.resize(at + cols * eb, UInt8(0))
-        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=Int(w.bytes.unsafe_ptr()) + at),
+        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=into + r * cols * eb),
                       src=_BytePtr(unsafe_from_address=first + r * block.stride * eb), count=cols * eb)
     w.pad()
 
