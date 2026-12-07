@@ -549,6 +549,9 @@ ELEMENT_RANGE_KEYS = {"min", "max", "nondecreasing", "nan_refused", "text", "tex
 REQUIRES_RANGE_KEYS = {"param", "open_min", "open_max", "increasing", "text"}
 METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params", "query", "score", "c_pending",
                "output_key", "note",
+               # genfix (round 3): the method's own user documentation (Session.load_partitioned, Program.partition,
+               # GraphIR.data_bytes), carried into the manifest as the method's doc for every adapter
+               "doc",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -5083,7 +5086,7 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star"):
+                "python_property_setter", "python_attribute_setters", "python_star", "doc"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5191,7 +5194,7 @@ def manifest_admit_method(m, inputs):
            "query": m.get("query"),
            "params": [manifest_param(q, bool(q.get("keyword_only"))) for q in m.get("params", [])],
            "outputs": [manifest_output(o) for o in m.get("outputs", [])]}
-    for key in ("python_name", "c_pending",
+    for key in ("python_name", "c_pending", "doc",
                 # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
                 "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
                 "python_required", "none_positional",
