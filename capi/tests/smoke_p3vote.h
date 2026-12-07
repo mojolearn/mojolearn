@@ -245,7 +245,14 @@ static void pv_vote_case(void) {
                    MOJOLEARN_DTYPE_F64));
         OK(mojolearn_member_free(family, state));
     }
-    pv_rows_sum_one(p1, PV_N, 2, "soft vote");
+    /* lane sfix-meta: the members' probabilities are float32 rows (LogisticRegression's and GaussianNB's predict_proba),
+     * each summing to one only within float32 rounding, so their weighted average does too (scikit-learn's
+     * np.average of the members' rows; the run answered sums within 2e-8 of one): four float32 ulps, not 1e-9 */
+    for (int64_t i = 0; i < PV_N; i++) {
+        double s = p1[i * 2] + p1[i * 2 + 1];
+        CHECK(fabs(s - 1.0) <= 4.0 * 1.1920928955078125e-07, "soft vote: probability row %lld sums to %.17g",
+              (long long)i, s);
+    }
     pv_argmax_is(p1, PV_N, 2, PV_Y, "soft vote");
     CHECK(memcmp(p1, p2, sizeof p1) == 0, "soft vote: two fits of the same data give different probabilities");
 }
