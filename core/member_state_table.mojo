@@ -338,6 +338,23 @@ def _entry_address(handle: Int) raises -> Int:
     return address
 
 
+def member_state_keep_owned(handle: Int, held: Int) raises:
+    """State `handle` holds AND OWNS state `held` (lane wire-core2: a CAUSAL state's own copies of its nested models):
+    `member_state_keep`, then `held` is marked free-pending while it stays live, so the holder's release (the last
+    holder) frees it, and until then its handle resolves (a clone of the holder copies it again). Once per owned
+    state, at the holder's construction."""
+    member_state_keep(handle, held)
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var address = _entry_address(held)
+        if address != 0:
+            MemberStatePtr(unsafe_from_address=address)[].free_pending = True
+    finally:
+        shared_slot_unlock(lock)
+
+
 def member_state_hold(handle: Int) raises:
     """One more state keeps `handle` alive (a live state of any family; refused in words otherwise). Once per holder,
     at its construction."""

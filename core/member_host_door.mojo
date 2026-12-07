@@ -2797,7 +2797,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             for d in range(len(dropped)):  # small-loop(the dropped params: one)
                 if keys[k] == dropped[d]:
                     drop = True
-            if drop:
+            if drop and values[k].lent_data != 0:
+                # lane wire-core2 (wire-core's doubt 1): a LENT value is a view of the caller's words (three words, the
+                # caller keeps them alive for the state's life: core/member_lent.mojo), so the record keeps it: a
+                # set_params / clone rebuild reads the same parameters, nothing big held or copied
+                record.values.append(values[k].copy())
+            elif drop:
                 record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
             else:
                 record.values.append(values[k].copy())
