@@ -15,7 +15,8 @@ A, B at risk, both larger: 2 pairs, 0 concordant; t = 5 (A, eta 2): B (1 < 2, co
 t = 8 (D, eta 3): B (stop 8, censored, at risk; 1 < 3): 1 pair, 1. C = 2 / 5.
 THE LONG TABLE: base (id 7, start 0, stop 10, event 1, age 50); changes x = 1 at 3, x = 1 at 6 (redundant), x = 2 at
 8, x = 5 at 10 (at the stop: dropped) -> (0, 3] x NaN, (3, 8] x 1, (8, 10] x 2 with the event on the last row only.
-With cumulative_sum the redundant change counts: (0, 3] 0, (3, 6] 1, (6, 8] 2, (8, 10] 4.
+With cumulative_sum the redundant change counts: (0, 3] 0, (3, 6] 1, (6, 8] 2, (8, 10] 4. to_long_format of durations
+(5, 2.5, 9, 0.5): the rows (0, 5], (0, 2.5], (0, 9], (0, 0.5] (lifelines: start 0, stop the duration).
 SURVIVAL ALONG A PATH: params 0.5, mean 0, baseline cumulative hazard 0.1 at t = 2 and 0.3 at t = 5. A constant
 path x = 1 on (0, 10]: H(5) = 0.3 e^0.5. A path x = 0 on (0, 3], x = 1 on (3, 10]: H(5) = 0.1 + 0.2 e^0.5.
 COMBAT with eb=False and no covariates: the design is the batch indicators, so gamma_hat_j is batch j's mean of the
@@ -36,7 +37,7 @@ from survival.cox_tv import (
     cox_tv_concordance_host,
 )
 from survival.run import run_host
-from survival.cox_tv_long import covariate_timeline
+from survival.cox_tv_long import covariate_timeline, to_long_format_columns
 from survival.cox_tv_diag import tv_path_bounds, tv_path_host
 from survival.cox_path import CoxPathSpec, cox_path_host, cox_path_factor
 from combat.combat_work import CombatSpec, COMBAT_CONFOUNDED_TEXT
@@ -216,6 +217,18 @@ def check_timeline() raises:
     var want_sum: List[Float64] = [0.0, 1.0, 2.0, 4.0]
     for r in range(4):  # small-loop(the four intervals)
         require(cs.covariates[r] == want_sum[r], "the running sum on interval " + String(r))
+
+
+def check_long_format() raises:
+    """lifelines `to_long_format`: every row's one interval (0, duration]: start 0, stop the duration (lane faults r2:
+    survival/sabotage/tv_long_stop.patch writes stop = 2 x duration)."""
+    var duration: List[Float64] = [5.0, 2.5, 9.0, 0.5]
+    var start = List[Float64](length=4, fill=-1.0)
+    var stop = List[Float64](length=4, fill=-1.0)
+    to_long_format_columns(_p(duration), 4, _p(start), _p(stop))
+    for i in range(4):  # small-loop(the four rows)
+        require(start[i] == 0.0 and stop[i] == duration[i],
+                "long format row " + String(i) + ": (" + String(start[i]) + ", " + String(stop[i]) + "]")
 
 
 def check_path_survival() raises:
@@ -870,6 +883,7 @@ def run_checks() raises:
     check_tv_robust_cluster_split()
     check_tv_concordance()
     check_timeline()
+    check_long_format()
     check_path_survival()
     check_combat_least_squares()
     check_combat_refusals()

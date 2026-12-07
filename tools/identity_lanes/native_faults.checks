@@ -449,3 +449,21 @@ checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse
 # faults-decomp-sparse-lasso-alpha-gpu: x_decomp/device.mojo:1155 lasso_rows_kernel alpha doubled; names: sparse_encode (lasso) device; GPU column
 # C smoke: not caught (threshold cases only)
 checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_sparse_lasso_alpha_gpu.patch
+
+# ---- r2-held (round 2, 2026-12-07: checks changed so these arms are caught; report faults-parts/r2-held.md)
+# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:59 to_long_format_columns stop = 2 x duration (both columns;
+# to_long_format). Caught by biomed_check_suite check_long_format (stops 5, 2.5, 9, 0.5 -> 10, 5, 18, 1); this
+# replaces the "NO NATIVE DRIVER" note of the g1 section above.
+# C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) also catches.
+checks/native_tests/biomed_check.mojo	survival/sabotage/tv_long_stop.patch
+# coverage-portfolio-qp-budget-cpu (also coverage_sabotage.tsv): portfolio/qp_form.mojo:157 u[0] = budget + 1e-3, CPU
+# column only; min_variance, mean_variance. Caught by portfolio_suite check_mean_variance_budget_upper (mu (0.9, 0.7),
+# cov I: the upper budget bound binds; 1'w 1.001 against 1 within 2.5e-4).
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/qp_budget_cpu.patch	# column: cpu
+# coverage-portfolio-rp-start-cpu (also coverage_sabotage.tsv): portfolio/rp_body.mojo:92 start x = b, CPU column only;
+# risk_parity. Caught by portfolio_suite check_risk_parity_one_sweep (max_iter 1: w0 0.6507 against 0.6724 within 1e-5).
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/rp_start_cpu.patch	# column: cpu
+# faults-portfolio-cvar-eps-gpu: portfolio/device.mojo:219 PDLP eps_abs x 10 on the device only; min_cvar,
+# cvar_efficient_* (GPU column). Caught on a GPU build by portfolio_suite check_cvar_columns (device words == host
+# words, the info row's iteration count included).
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/cvar_eps_gpu.patch	# column: gpu
