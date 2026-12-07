@@ -815,8 +815,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if item % 2 == 0:
             var bytes = slot[].seasons[i].name.as_bytes()
             slot[].name_bytes = List[UInt8](capacity=len(bytes) + 1)
-            for b in range(len(bytes)):  # small-loop(the bytes of one seasonality name, once per export)
-                slot[].name_bytes.append(bytes[b])
+            for ci in range(len(bytes)):  # small-loop(the bytes of one seasonality name, once per export)
+                slot[].name_bytes.append(bytes[ci])  # (care-series: was `b`, the batch's name above)
             slot[].name_bytes.append(UInt8(0))
             call[].dst = MemberMatrix(Int(slot[].name_bytes.unsafe_ptr()), 1, len(slot[].name_bytes),
                                       SCHEMA_DTYPE_TEXT)
