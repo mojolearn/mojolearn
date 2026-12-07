@@ -196,7 +196,11 @@
         {"name": "n_outputs_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of outputs (classes for a multiclass model, else 1)."},
         {"name": "n_trees_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
         {"name": "n_iterations_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of boosting iterations."},
-        {"name": "n_classes_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of classes of a classifier objective (0: a regressor)."}
+        {"name": "n_classes_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of classes of a classifier objective (0: a regressor)."},
+        {"name": "objective_", "block": "FAMILY+1", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The objective the model was trained with, as the source library names it.", "note": "lane parity-classic2: xtrees/import_member.mojo IMPORT_BLOCK_OBJECTIVE, by name: the glue's XT_IMPORT_TEXTS objective name kept at NEW (the door's bindings/trees_import_door.mojo `_construct` :140-149)"},
+        {"name": "format_", "block": "FAMILY+2", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The model's format: 'xgboost' or 'lightgbm'.", "note": "lane parity-classic2: xtrees/import_member.mojo IMPORT_BLOCK_FORMAT, by name: the resolved format word (meta IMP_META_FORMAT) as the door names it (:161)"},
+        {"name": "feature_names", "block": "FAMILY+3", "text_block": true, "shape": "[d]", "dtype": "text", "doc": "The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).", "note": "lane parity-classic2: xtrees/import_member.mojo IMPORT_BLOCK_FEATURE_NAMES, by name: the glue's XT_IMPORT_TEXTS names kept at NEW, each NUL-ended; 0 x 0 (Python's None) when the file stores none (the door's PACK :170-179)"},
+        {"name": "classes_", "block": "FAMILY+4", "shape": "[c]", "dtype": "I64", "doc": "The class labels 0 .. n_classes_ - 1, for a classifier objective only.", "note": "lane parity-classic2: xtrees/import_member.mojo IMPORT_BLOCK_CLASSES, by name: int64 0 .. n - 1 as XGBClassifier and LGBMClassifier set them (the door :180-186); a regressor objective refuses it as Python's missing attribute (the door pops it)"}
       ]
     }
   ]

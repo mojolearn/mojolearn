@@ -100,12 +100,11 @@ from x_cnn.nn_cnn_layers import (
 )
 # lane nn-graph2: device tensors through C are session tensor ids
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-from x_cnn.pool_run import pool_run_download
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from autograd.session_tensor_io import (
-    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new, session_tensor_ready,
+    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
 )
 
 #: The bit every state handle of this module carries (module note).
@@ -755,8 +754,9 @@ def _backward(slot: _SlotP, call: _CallP, cls: String) raises:
 # OUT") run the same `_m` entries with the input's and the output's residency bits set and answer a DeviceTensor.
 # Through C a device tensor is a tensor id of an ops.Session state (the one mechanism, autograd/session_tensor_io.mojo):
 # `forward_tensor(x, session=)` / `backward_tensor(grad_out, session=)` read the session tensor's words in place and
-# answer a new tensor id of the same session. ORDER (GPU column): the session's queue is drained before the layer's
-# context reads its words, and the layer's queue is drained (`_xcnn_drain`) before the session reads the output.
+# answer a new tensor id of the same session. ORDER (GPU column): the layer's kernels run on the session's own queue
+# (x_cnn `cnn_ctx` is the image's one sequence context, sequence/seq_context.mojo): nothing is drained per call, as
+# Python's DeviceTensor path (leftovers 2026-12-07; was a session sync before and a one-word read-back after).
 
 
 comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
@@ -787,15 +787,6 @@ def _put_id(call: _CallP, var name: String, id: Int) raises:
     _put_int(call, name^, id)
 
 
-def _xcnn_drain(entry: EntryRef, h: Int) raises:
-    """The layer's context drained (GPU column): a one-word read of the output it wrote waits for every queued run
-    of the in-order context (x_cnn/device.mojo `res_download`), so the session reads finished words."""
-    comptime if NN_CNN_DEVICE:
-        var one = List[Float32](length=1, fill=Float32(0))
-        pool_run_download(entry, h, nn_addr(one), 1)
-        _ = one^
-
-
 def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, h: Int,
                                                   backward: Bool) raises -> Int:
     var s = session_at[E](sess)
@@ -819,12 +810,10 @@ def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, 
         shape = _forward_shape(slot, dims)
     var made = session_tensor_new[E](s, shape)
     try:
-        session_tensor_ready[E](s)
         if backward:
             slot[].conv.backward_ext(entry, src, four, made[1])
         else:
             slot[].conv.forward_ext(entry, src, four, made[1])
-        _xcnn_drain(entry, made[1])
     except error:
         s[].free(made[0])
         raise error^

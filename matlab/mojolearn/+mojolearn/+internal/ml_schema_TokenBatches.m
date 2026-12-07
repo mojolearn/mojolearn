@@ -38,8 +38,8 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'ids', 'prefetch', 'describe', 'data_schedule'};
 s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'step_index'}}, 'param_types', {{'int|float'}}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'steps', 'batches'}}, 'param_names', {{'start_step', 'steps', 'depth'}}, 'param_types', {{'int', 'int', 'int'}}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'step_index'}}, 'param_types', {{'int|float'}}, 'positional', {{'step_index'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'steps', 'batches'}}, 'param_names', {{'start_step', 'steps', 'depth'}}, 'param_types', {{'int', 'int', 'int'}}, 'positional', {{'start_step', 'steps'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'extra'}}, 'param_types', {{'dict|None'}}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

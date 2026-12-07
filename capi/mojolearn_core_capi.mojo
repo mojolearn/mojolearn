@@ -124,8 +124,9 @@ from core.member_route_rule import (
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
 from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL,
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
 )
+from core.conformal_held_result import conformal_held_result, conformal_held_names
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
@@ -2281,6 +2282,17 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
         var which = schema_attribute_find(e, wanted)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        if e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted):
+            # leftovers (misc-a2 W-META-ATTR): a conformal class's held estimator_ / estimators_ as fitted copies the
+            # caller owns (core/conformal_held_result.mojo); one compare for every other family
+            var held_arrays = conformal_held_result(entry[].plan, entry[].state, wanted)
+            var held_made = _result_states(held_arrays, wanted)
+            try:
+                _put(result, result_mint(-1, held_arrays^))
+            except error:
+                _free_states(held_made)
+                raise error^
+            return CAPI_OK
         if e.attributes[which].source != SCHEMA_ATTR_STATE:
             raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
                 + "attribute: read it with mojolearn_estimator_attribute")

@@ -42,7 +42,10 @@ def host_trainer_step(mut owner: ByteHostSession, a: List[Int], cfg: ByteConfig,
     var full = a[7] != 0
     if full and not train:
         raise Error("byte LM trainer: an evaluation returns no gradient")
-    if len(a) != (8 + cfg.n_tensors() if full else 8):
+    # The named per-tensor outputs are optional, as in the stateless entry
+    # (`host_trainer_run`): a call that asks only for the flat gradient
+    # (a[7]) pays no per-tensor scatter copy.
+    if len(a) != 8 and (not full or len(a) != 8 + cfg.n_tensors()):
         raise Error("byte LM trainer: expected one named gradient output per parameter tensor")
     if train and completed + n_steps > 999999:
         raise Error("byte LM: completed step outside admitted bound")
@@ -64,10 +67,11 @@ def host_trainer_step(mut owner: ByteHostSession, a: List[Int], cfg: ByteConfig,
                 raise Error("byte LM: successful result has wrong completed step")
             if full:
                 _ = owner.export_gradients(a[7], cfg)
-                var named = List[Int]()
-                for i in range(8, len(a)):  # driver-loop: over named gradient output descriptors
-                    named.append(a[i])
-                host_scatter(a[7], named, cfg)
+                if len(a) > 8:
+                    var named = List[Int]()
+                    for i in range(8, len(a)):  # driver-loop: over named gradient output descriptors
+                        named.append(a[i])
+                    host_scatter(a[7], named, cfg)
         else:
             step = owner.evaluate([a[0], a[1], a[5]], cfg, opt, completed)
             if step != completed:

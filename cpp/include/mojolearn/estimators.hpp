@@ -5,11 +5,10 @@
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
-//   HostGBDT.model_sha256: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
 //   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
-//   LayerNorm: no fit method
+//   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+//   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
 //   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
@@ -216,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 995219513754005484LL;
+inline constexpr std::int64_t schema_hash = 748386632036770567LL;
 inline constexpr std::int64_t abi_version = 13;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -226,7 +225,6 @@ static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,
               "estimators.hpp was generated for another C API version than capi/mojolearn_core.h");
 } // namespace generated
 
-// LEFT: Checkpoint.open: its class Checkpoint has no C++ class in this file
 /// Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -3894,7 +3892,7 @@ public:
         std::optional<Value> shards;
         /// estimator, required: The same logical batches on every worker.
         std::optional<Value> batches;
-        /// str, required: The coordinator's 'host:port'.
+        /// tuple of numbers or str, required: The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port'.
         std::optional<Value> address;
         /// str or None, default None: The worker's name; None or '': the host name.
         std::optional<Value> name;
@@ -3918,7 +3916,7 @@ public:
         std::optional<Value> checkpoint_dir;
         /// list of numbers, default (): The committed steps after which a checkpoint is written (positive).
         std::optional<Value> checkpoint_steps;
-        /// str or None, default None: The JSON text of a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
+        /// list of numbers or tuple of numbers or str or None, default None: Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
         std::optional<Value> expected_commits;
         /// bool, default False: Keep each applied summed gradient in its event (total_bytes).
         std::optional<Value> retain_gradients;
@@ -8186,11 +8184,15 @@ public:
     /// A model of a state the core made for the caller (clone<AutoTheta>(), mojolearn::load<AutoTheta>), of this class.
     explicit AutoTheta(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: AutoTheta.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    AutoTheta &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: AutoTheta.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: AutoTheta.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: AutoTheta.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8256,11 +8258,15 @@ public:
     /// A model of a state the core made for the caller (clone<Theta>(), mojolearn::load<Theta>), of this class.
     explicit Theta(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: Theta.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    Theta &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: Theta.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: Theta.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: Theta.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8326,11 +8332,15 @@ public:
     /// A model of a state the core made for the caller (clone<OptimizedTheta>(), mojolearn::load<OptimizedTheta>), of this class.
     explicit OptimizedTheta(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: OptimizedTheta.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    OptimizedTheta &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: OptimizedTheta.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: OptimizedTheta.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: OptimizedTheta.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8396,11 +8406,15 @@ public:
     /// A model of a state the core made for the caller (clone<DynamicTheta>(), mojolearn::load<DynamicTheta>), of this class.
     explicit DynamicTheta(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: DynamicTheta.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    DynamicTheta &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: DynamicTheta.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: DynamicTheta.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: DynamicTheta.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8466,11 +8480,15 @@ public:
     /// A model of a state the core made for the caller (clone<DynamicOptimizedTheta>(), mojolearn::load<DynamicOptimizedTheta>), of this class.
     explicit DynamicOptimizedTheta(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: DynamicOptimizedTheta.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    DynamicOptimizedTheta &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: DynamicOptimizedTheta.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: DynamicOptimizedTheta.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: DynamicOptimizedTheta.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8539,11 +8557,15 @@ public:
     /// A model of a state the core made for the caller (clone<ETS>(), mojolearn::load<ETS>), of this class.
     explicit ETS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: ETS.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    ETS &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: ETS.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: ETS.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: ETS.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary.
     template <class T = float>
@@ -8607,11 +8629,15 @@ public:
     /// A model of a state the core made for the caller (clone<DampedETS>(), mojolearn::load<DampedETS>), of this class.
     explicit DampedETS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: DampedETS.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    DampedETS &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: DampedETS.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: DampedETS.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: DampedETS.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// info_: Per-series fit summary.
     template <class T = float>
@@ -8660,11 +8686,15 @@ public:
     /// A model of a state the core made for the caller (clone<CrostonClassic>(), mojolearn::load<CrostonClassic>), of this class.
     explicit CrostonClassic(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: CrostonClassic.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    CrostonClassic &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: CrostonClassic.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: CrostonClassic.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: CrostonClassic.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// mean_: The fitted demand rate of each series; the point forecast.
     template <class T = float>
@@ -8709,11 +8739,15 @@ public:
     /// A model of a state the core made for the caller (clone<CrostonOptimized>(), mojolearn::load<CrostonOptimized>), of this class.
     explicit CrostonOptimized(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: CrostonOptimized.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    CrostonOptimized &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: CrostonOptimized.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: CrostonOptimized.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: CrostonOptimized.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// mean_: The fitted demand rate of each series; the point forecast.
     template <class T = float>
@@ -8758,11 +8792,15 @@ public:
     /// A model of a state the core made for the caller (clone<CrostonSBA>(), mojolearn::load<CrostonSBA>), of this class.
     explicit CrostonSBA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    // LEFT: CrostonSBA.fit: cpp_template: method fit's positional order ['X'] leaves out its input(s) y
+    /// fit(y, X, y, X): fits the model in place and returns it.
+    CrostonSBA &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"y", &y_}, {"X", &X_}});
+        return *this;
+    }
 
     // LEFT: CrostonSBA.predict: cpp_template: predict's positional argument h has no C++ form
 
-    // LEFT: CrostonSBA.forecast: cpp_template: method forecast's positional order ['h', 'X', 'X_future', 'level', 'fitted'] leaves out its input(s) y
+    // LEFT: CrostonSBA.forecast: cpp_template: forecast's positional argument h has no C++ form
 
     /// mean_: The fitted demand rate of each series; the point forecast.
     template <class T = float>
@@ -9995,11 +10033,7 @@ public:
     /// A model of a state the core made for the caller (clone<GradientBoostingClassifier>(), mojolearn::load<GradientBoostingClassifier>), of this class.
     explicit GradientBoostingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    GradientBoostingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: GradientBoostingClassifier.fit: cpp_template: fit's positional argument eval_set has no C++ form
 
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
@@ -10233,11 +10267,7 @@ public:
     /// A model of a state the core made for the caller (clone<GradientBoostingRegressor>(), mojolearn::load<GradientBoostingRegressor>), of this class.
     explicit GradientBoostingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it.
-    GradientBoostingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: GradientBoostingRegressor.fit: cpp_template: fit's positional argument eval_set has no C++ form
 
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
@@ -10417,6 +10447,9 @@ public:
     /// test_loss_curve_: None: the text fit keeps no held-out curve.
     /// Always Python's None (no core read).
     none_t test_loss_curve_() const noexcept { return none; }
+
+    /// model_: The fitted model text.
+    std::string model_() { return text_attribute("model_"); }
 };
 
 /// One-tree, depth-two RMSE model over a combination of categorical source columns.
@@ -10543,6 +10576,9 @@ public:
     /// test_loss_curve_: None: the text fit keeps no held-out curve.
     /// Always Python's None (no core read).
     none_t test_loss_curve_() const noexcept { return none; }
+
+    /// model_: The fitted model text.
+    std::string model_() { return text_attribute("model_"); }
 };
 
 /// CPU inference for a saved gradient-boosting model.
@@ -10639,6 +10675,9 @@ public:
 
     /// n_trees: Number of trees in the model.
     std::int64_t n_trees() { return integer_attribute("n_trees"); }
+
+    /// model_sha256: The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.
+    std::string model_sha256() { return text_attribute("model_sha256"); }
 
     /// inference_engine: Name of the prediction engine, 'sequential'.
     std::string inference_engine() { return text_attribute("inference_engine"); }
@@ -14063,11 +14102,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
-    /// export_gradients(): answers, every output by name, in the outputs' order (Outputs: flat_gradients F32).
-    /// Keywords (by name): named (bool, default True): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)..
-    Outputs export_gradients(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: SmallByteLanguageModelTrainer.export_gradients: cpp_template: export_gradients's positional argument named has no C++ form
 
     /// export_state(): answers, every output by name, in the outputs' order (Outputs: state U8, parameters F32, m F32, v F32, flags I32).
     Outputs export_state(const Keywords &keywords = Keywords()) {
@@ -14842,6 +14877,88 @@ public:
     }
 };
 
+/// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Checkpoint : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str, required: The shard paths, already resolved: the JSON text of the list (Python's list).
+        std::optional<Value> files;
+        /// str, required: Each tensor name's shard path: the JSON text of the dict (Python's dict).
+        std::optional<Value> weight_map;
+        /// str, required: The checkpoint directory.
+        std::optional<Value> root;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(3);
+            if (files) pack_values.add("files", *files);
+            if (weight_map) pack_values.add("weight_map", *weight_map);
+            if (root) pack_values.add("root", *root);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Checkpoint(const Params &params) : Model("Checkpoint", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Checkpoint>(path)).
+    static constexpr const char *python_class = "Checkpoint";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<Checkpoint>(), mojolearn::load<Checkpoint>), of this class.
+    explicit Checkpoint(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// Python's Checkpoint.open(...): Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards. Its keywords (Python's names; the core checks them): path.
+    static Checkpoint open(const Keywords &keywords = Keywords()) {
+        return Checkpoint(detail::made_by_name("Checkpoint.open", keywords));
+    }
+
+    /// names: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: names (data).
+    Outputs names(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "names");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// info: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: info (state TensorInfo).
+    mojolearn::Estimator info(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "info");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    // LEFT: Checkpoint.contains: cpp_template: method contains has protocol 'contains', which the C++ template does not know
+
+    /// read: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tensor (data).
+    Outputs read(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "read");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Checkpoint &close(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "close");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// root: The directory the checkpoint's files are in.
+    std::string root() { return text_attribute("root"); }
+};
+
 /// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -15454,45 +15571,25 @@ public:
         return BpeTokenizer(detail::made_by_name("BpeTokenizer.from_token_bytes", keywords));
     }
 
-    /// encode_bytes(X): answers, every output by name, in the outputs' order (Outputs: ids I32).
-    /// Keywords (by name): allow_endoftext (bool, default False): Recognize <|endoftext|> as the special token..
-    Outputs encode_bytes(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: BpeTokenizer.encode_bytes: cpp_template: encode_bytes's positional argument allow_endoftext has no C++ form
 
-    /// encode(X): answers, every output by name, in the outputs' order (Outputs: ids I32).
-    /// Keywords (by name): allow_endoftext (bool, default False): Recognize <|endoftext|> as the special token..
-    Outputs encode(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: BpeTokenizer.encode: cpp_template: encode's positional argument allow_endoftext has no C++ form
 
-    /// encode_batch(X, y): answers, every output by name, in the outputs' order (Outputs: ids I32, counts I64).
-    /// Keywords (by name): allow_endoftext (bool, default False): Recognize <|endoftext|> as the special token..
-    Outputs encode_batch(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
-    }
+    // LEFT: BpeTokenizer.encode_batch: cpp_template: method encode_batch's positional order ['X', 'allow_endoftext'] leaves out its input(s) y
 
     /// decode_bytes(X): answers, every output by name, in the outputs' order (Outputs: bytes U8).
     Outputs decode_bytes(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
-    /// decode(X): answers, every output by name, in the outputs' order (Outputs: text U8).
-    /// Keywords (by name): errors (str, default 'replace'): The UTF-8 error handler, as bytes.decode takes it..
-    Outputs decode(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: BpeTokenizer.decode: cpp_template: decode's positional argument errors has no C++ form
 
     /// decode_bytes_batch(X, y): answers, every output by name, in the outputs' order (Outputs: bytes U8, lengths I64).
     Outputs decode_bytes_batch(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
     }
 
-    /// decode_batch(X, y): answers, every output by name, in the outputs' order (Outputs: text U8, lengths I64).
-    /// Keywords (by name): errors (str, default 'replace'): The UTF-8 error handler, as bytes.decode takes it..
-    Outputs decode_batch(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
-    }
+    // LEFT: BpeTokenizer.decode_batch: cpp_template: method decode_batch's positional order ['X', 'errors'] leaves out its input(s) y
 
     /// n_vocab: Number of ids: the ranks plus <|endoftext|>.
     std::int64_t n_vocab() { return integer_attribute("n_vocab"); }
@@ -15621,17 +15718,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// write_ranks(): answers, every output by name, in the outputs' order (Outputs: path U8).
-    /// Keywords (by name): path (str, required): Where to write..
-    Outputs write_ranks(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TrainedBpeVocabulary.write_ranks: cpp_template: write_ranks's positional argument path has no C++ form
 
-    /// write_tokenizer_json(): answers, every output by name, in the outputs' order (Outputs: path U8).
-    /// Keywords (by name): path (str, required): Where to write..
-    Outputs write_tokenizer_json(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TrainedBpeVocabulary.write_tokenizer_json: cpp_template: write_tokenizer_json's positional argument path has no C++ form
 
     /// tokenizer(): answers, every output by name, in the outputs' order (Outputs: tokenizer I64).
     /// Keywords (by name): device (str or None, default None): As for the BpeTokenizer constructor..
@@ -15710,11 +15799,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// batches(): answers, every output by name, in the outputs' order (Outputs: batches I64).
-    /// Keywords (by name): batch (int, required): Rows per batch.; length (int, required): Tokens per row (each row holds length + 1 ids)..
-    Outputs batches(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TokenizedCorpus.batches: cpp_template: batches's positional argument batch has no C++ form
 
     /// n_vocab: Number of token ids in the vocabulary, <|endoftext|> included.
     std::int64_t n_vocab() { return integer_attribute("n_vocab"); }
@@ -15781,17 +15866,9 @@ public:
     /// A model of a state the core made for the caller (clone<TokenBatches>(), mojolearn::load<TokenBatches>), of this class.
     explicit TokenBatches(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// ids(): answers, every output by name, in the outputs' order (Outputs: batch I32).
-    /// Keywords (by name): step_index (int or float, required): The training step; its row base is int(step_index * batch * length)..
-    Outputs ids(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TokenBatches.ids: cpp_template: ids's positional argument step_index has no C++ form
 
-    /// prefetch(): answers, every output by name, in the outputs' order (Outputs: steps I64, batches I32).
-    /// Keywords (by name): start_step (int, required): First step, at least 0.; steps (int, required): Number of steps, at least 0.; depth (int, default 2): Maximum number of batches alive at once in Python's iterator; at least 1..
-    Outputs prefetch(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TokenBatches.prefetch: cpp_template: prefetch's positional argument start_step has no C++ form
 
     /// describe(): answers, every output by name, in the outputs' order (Outputs: description U8).
     Outputs describe(const Keywords &keywords = Keywords()) {
@@ -19245,25 +19322,9 @@ public:
         call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
     }
 
-    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator or None, default None): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state..
-    template <class T = float>
-    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba1Block.forward: cpp_template: forward's positional argument state has no C++ form
 
-    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator, required): The state, updated in place..
-    template <class T = float>
-    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba1Block.step: cpp_template: step's positional argument state has no C++ form
 
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, x_proj.weight F32, dt_proj.weight F32, dt_proj.bias F32, A_log F32, D F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -19285,17 +19346,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
-    /// Keywords (by name): batch_size (int, required): Number of sequences B..
-    Outputs allocate_state(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba1Block.allocate_state: cpp_template: allocate_state's positional argument batch_size has no C++ form
 
-    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
-    /// Keywords (by name): state (estimator, required): The state to decode from; held by the session until it closes..
-    Outputs decode_session(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba1Block.decode_session: cpp_template: decode_session's positional argument state has no C++ form
 
     /// d_model: Model dimension, read from norm.weight.
     std::int64_t d_model() { return integer_attribute("d_model"); }
@@ -19359,25 +19412,9 @@ public:
         call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
     }
 
-    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba2State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
-    template <class T = float>
-    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba2Block.forward: cpp_template: forward's positional argument state has no C++ form
 
-    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator, required): The state, updated in place..
-    template <class T = float>
-    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba2Block.step: cpp_template: step's positional argument state has no C++ form
 
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, dt_bias F32, A_log F32, D F32, norm.weight F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -19399,17 +19436,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
-    /// Keywords (by name): batch_size (int, required): Number of sequences B..
-    Outputs allocate_state(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba2Block.allocate_state: cpp_template: allocate_state's positional argument batch_size has no C++ form
 
-    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
-    /// Keywords (by name): state (estimator, required): The state to decode from..
-    Outputs decode_session(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba2Block.decode_session: cpp_template: decode_session's positional argument state has no C++ form
 
     /// d_model: Model dimension, read from block_norm.weight.
     std::int64_t d_model() { return integer_attribute("d_model"); }
@@ -19468,25 +19497,9 @@ public:
         call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
     }
 
-    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba3State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
-    template <class T = float>
-    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba3Block.forward: cpp_template: forward's positional argument state has no C++ form
 
-    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator, required): The state, updated in place..
-    template <class T = float>
-    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Mamba3Block.step: cpp_template: step's positional argument state has no C++ form
 
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, dt_bias F32, B_norm.weight F32, C_norm.weight F32, B_bias F32, C_bias F32, D F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -19508,17 +19521,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
-    /// Keywords (by name): batch_size (int, required): Number of sequences B..
-    Outputs allocate_state(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba3Block.allocate_state: cpp_template: allocate_state's positional argument batch_size has no C++ form
 
-    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
-    /// Keywords (by name): state (estimator, required): The state to decode from..
-    Outputs decode_session(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Mamba3Block.decode_session: cpp_template: decode_session's positional argument state has no C++ form
 
     /// session_info(): answers, every output by name, in the outputs' order (Outputs: weight_uploads I64, weight_recopies I64, weight_reuses I64, backward_reuses I64, backward_recomputes I64, stages_held I64).
     Outputs session_info(const Keywords &keywords = Keywords()) {
@@ -19648,25 +19653,9 @@ public:
         call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
     }
 
-    /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator or None, default None): None: a fresh prefill; a TransformerState's cache is read and updated.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
-    template <class T = float>
-    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: TransformerBlock.forward: cpp_template: forward's positional argument state has no C++ form
 
-    /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): state (estimator, required): The state, updated in place..
-    template <class T = float>
-    Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void step(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: TransformerBlock.step: cpp_template: step's positional argument state has no C++ form
 
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -19688,17 +19677,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// allocate_state(): answers, every output by name, in the outputs' order (Outputs: state I64).
-    /// Keywords (by name): batch_size (int, required): Number of sequences.; max_tokens (int, required): Maximum total positions per sequence..
-    Outputs allocate_state(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TransformerBlock.allocate_state: cpp_template: allocate_state's positional argument batch_size has no C++ form
 
-    /// decode_session(): answers, every output by name, in the outputs' order (Outputs: session I64).
-    /// Keywords (by name): state (estimator, required): The state to decode..
-    Outputs decode_session(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: TransformerBlock.decode_session: cpp_template: decode_session's positional argument state has no C++ form
 
     /// d_model: Model dimension.
     std::int64_t d_model() { return integer_attribute("d_model"); }
@@ -21604,6 +21585,10 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
+
+    /// indices_: None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).
+    /// Always Python's None (no core read).
+    none_t indices_() const noexcept { return none; }
 };
 
 /// Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.
@@ -21905,64 +21890,28 @@ public:
     /// A model of a state the core made for the caller (clone<Generator>(), mojolearn::load<Generator>), of this class.
     explicit Generator(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// uniform(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape; every dimension positive.; low (float, default 0.0): Lower bound.; high (float, default 1.0): Upper bound; at least low..
-    Outputs uniform(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.uniform: cpp_template: uniform's positional argument shape has no C++ form
 
-    /// normal(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape.; mean (float, default 0.0): Mean.; std (float, default 1.0): Standard deviation; at least 0..
-    Outputs normal(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.normal: cpp_template: normal's positional argument shape has no C++ form
 
-    /// kaiming_uniform(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape.; fan_in (int, required): Fan-in of the layer.; a (float or None, default None): Negative slope; None means sqrt(5) (the bound 1 / sqrt(fan_in))..
-    Outputs kaiming_uniform(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.kaiming_uniform: cpp_template: kaiming_uniform's positional argument shape has no C++ form
 
-    /// xavier_uniform(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape.; fan_in (int, required): Fan-in.; fan_out (int, required): Fan-out.; gain (float, default 1.0): Gain: the bound is gain * sqrt(6 / (fan_in + fan_out))..
-    Outputs xavier_uniform(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.xavier_uniform: cpp_template: xavier_uniform's positional argument shape has no C++ form
 
-    /// kaiming_normal(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape.; fan_in (int, required): Fan-in.; gain (float or None, default None): Gain; None means sqrt(2): the deviation is gain / sqrt(fan_in)..
-    Outputs kaiming_normal(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.kaiming_normal: cpp_template: kaiming_normal's positional argument shape has no C++ form
 
-    /// xavier_normal(): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): shape (int or tuple of numbers, required): Output shape.; fan_in (int, required): Fan-in.; fan_out (int, required): Fan-out.; gain (float, default 1.0): Gain: the deviation is gain * sqrt(2 / (fan_in + fan_out))..
-    Outputs xavier_normal(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.xavier_normal: cpp_template: xavier_normal's positional argument shape has no C++ form
 
-    /// dropout(X): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64, seed I64, stream I64, offset I64, p F64, scale F64).
-    /// Keywords (by name): p (float, required): Drop probability in [0, 1).; offset (int, default 0): Element index of x[0] within the stream.; stream (int or None, default None): Stream id; None takes the next one..
-    Outputs dropout(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: Generator.dropout: cpp_template: dropout's positional argument p has no C++ form
 
-    /// dropout_backward(X): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
-    /// Keywords (by name): key (dict, required): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}..
-    Outputs dropout_backward(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: Generator.dropout_backward: cpp_template: dropout_backward's positional argument key has no C++ form
 
     /// state_dict(): answers, every output by name, in the outputs' order (Outputs: seed I64, counter I64).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
-    /// load_state_dict(): answers, every output by name, in the outputs' order (Outputs: counter I64).
-    /// Keywords (by name): state (dict or tuple of numbers, required): A state from state_dict: a dict {'seed', 'counter'}, or its two int64 words [seed, counter] (exact for every seed)..
-    Outputs load_state_dict(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 9, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: Generator.load_state_dict: cpp_template: load_state_dict's positional argument state has no C++ form
 
     /// next_stream(): answers, every output by name, in the outputs' order (Outputs: stream I64).
     Outputs next_stream(const Keywords &keywords = Keywords()) {
@@ -22820,6 +22769,94 @@ public:
     SavedModel save() { return Model::save(); }
     /// A model of a state the core made for the caller (clone<AFNO2D>(), mojolearn::load<AFNO2D>), of this class.
     explicit AFNO2D(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// Layer normalization layer, as torch.nn.LayerNorm.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LayerNorm : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int or bool or tuple of numbers or list of numbers or str, required: Trailing shape to normalize over; every dimension positive.
+        std::optional<Value> normalized_shape;
+        /// float, default 1e-05: Added to the variance inside the square root.
+        std::optional<Value> eps;
+        /// bool, default True: Learn a weight (and a bias when bias is True).
+        std::optional<Value> elementwise_affine;
+        /// bool, default True: Learn a bias; ignored when elementwise_affine is False.
+        std::optional<Value> bias;
+        /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(6);
+            if (normalized_shape) pack_values.add("normalized_shape", *normalized_shape);
+            if (eps) pack_values.add("eps", *eps);
+            if (elementwise_affine) pack_values.add("elementwise_affine", *elementwise_affine);
+            if (bias) pack_values.add("bias", *bias);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LayerNorm(const Params &params) : Model("LayerNorm", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LayerNorm>(path)).
+    static constexpr const char *python_class = "LayerNorm";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LayerNorm>(), mojolearn::load<LayerNorm>), of this class.
+    explicit LayerNorm(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// forward(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// backward(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> backward(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void backward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// weight: Elementwise scale; None without elementwise_affine.
+    template <class T = float>
+    Matrix<T> weight() { return attribute<T>("weight"); }
+
+    /// bias: Elementwise shift; None without a bias.
+    template <class T = float>
+    Matrix<T> bias() { return attribute<T>("bias"); }
+
+    /// weight_grad: Gradient of weight from the last backward; None before one.
+    template <class T = float>
+    Matrix<T> weight_grad() { return attribute<T>("weight_grad"); }
+
+    /// bias_grad: Gradient of bias from the last backward; None before one.
+    template <class T = float>
+    Matrix<T> bias_grad() { return attribute<T>("bias_grad"); }
+
+    /// eps: Added to the variance inside the square root.
+    double eps() { return scalar_attribute("eps"); }
 };
 
 /// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
@@ -24195,6 +24232,15 @@ public:
         return *this;
     }
 
+private:
+    /// state_items: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_items(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "state_items");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+public:
+
     /// t: Number of steps taken.
     std::int64_t t() { return integer_attribute("t"); }
 
@@ -24331,6 +24377,14 @@ public:
     /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     LAMB &set_t(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// set_flags: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    LAMB &set_flags(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_flags");
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
@@ -24756,29 +24810,13 @@ public:
     /// A model of a state the core made for the caller (clone<StepLR>(), mojolearn::load<StepLR>), of this class.
     explicit StepLR(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: StepLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: StepLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: StepLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
-    /// lrs(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lrs(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: StepLR.lrs: cpp_template: lrs's positional argument n has no C++ form
 
     /// base_lr: The rate of steps 1 .. step_size, as stored (float32-rounded).
     double base_lr() { return scalar_attribute("base_lr"); }
@@ -24835,29 +24873,13 @@ public:
     /// A model of a state the core made for the caller (clone<ExponentialLR>(), mojolearn::load<ExponentialLR>), of this class.
     explicit ExponentialLR(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
-    /// lrs(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lrs(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialLR.lrs: cpp_template: lrs's positional argument n has no C++ form
 
     /// base_lr: The rate of step 1, as stored (float32-rounded).
     double base_lr() { return scalar_attribute("base_lr"); }
@@ -24926,29 +24948,13 @@ public:
     /// A model of a state the core made for the caller (clone<OneCycleLR>(), mojolearn::load<OneCycleLR>), of this class.
     explicit OneCycleLR(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: OneCycleLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: OneCycleLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: OneCycleLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
-    /// lrs(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lrs(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: OneCycleLR.lrs: cpp_template: lrs's positional argument n has no C++ form
 
     /// max_lr: Peak rate, as stored.
     double max_lr() { return scalar_attribute("max_lr"); }
@@ -25028,23 +25034,11 @@ public:
         return ConstantLR(detail::made_by_name("ConstantLR.from_config", keywords));
     }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ConstantLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ConstantLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: ConstantLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
     /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
     Outputs config(const Keywords &keywords = Keywords()) {
@@ -25124,23 +25118,11 @@ public:
         return WarmupLinearLR(detail::made_by_name("WarmupLinearLR.from_config", keywords));
     }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupLinearLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupLinearLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupLinearLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
     /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
     Outputs config(const Keywords &keywords = Keywords()) {
@@ -25220,23 +25202,11 @@ public:
         return WarmupCosineLR(detail::made_by_name("WarmupCosineLR.from_config", keywords));
     }
 
-    /// lr_at(): answers, every output by name, in the outputs' order (Outputs: lr F64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs lr_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupCosineLR.lr_at: cpp_template: lr_at's positional argument t has no C++ form
 
-    /// lr_values(): answers, every output by name, in the outputs' order (Outputs: values F32).
-    /// Keywords (by name): n (int, required): Number of steps from 1..
-    Outputs lr_values(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupCosineLR.lr_values: cpp_template: lr_values's positional argument n has no C++ form
 
-    /// bits_at(): answers, every output by name, in the outputs' order (Outputs: bits I64).
-    /// Keywords (by name): t (int, required): One-based step..
-    Outputs bits_at(const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
-    }
+    // LEFT: WarmupCosineLR.bits_at: cpp_template: bits_at's positional argument t has no C++ form
 
     /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
     Outputs config(const Keywords &keywords = Keywords()) {
@@ -27750,6 +27720,21 @@ public:
         return *this;
     }
 
+private:
+    /// describe: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: info (data).
+    Outputs describe(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "describe");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+public:
+    /// The JSON document holding Python's attributes input_shapes, input_kinds, output_shapes, params (each a key of it).
+    std::string info_json() {
+        const Outputs doc_ = describe();
+        const std::vector<std::string> &t_ = doc_.texts("info");
+        return t_.empty() ? std::string() : t_[0];
+    }
+
     /// loss_curve_: The per-epoch losses of the last fit.
     template <class T = double>
     Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
@@ -28133,6 +28118,18 @@ public:
 
     /// n_batches: The batches of one epoch.
     std::int64_t n_batches() { return integer_attribute("n_batches"); }
+
+    /// n_features: F, the features of each step.
+    std::int64_t n_features() { return integer_attribute("n_features"); }
+
+    /// max_length: The longest record, in steps.
+    std::int64_t max_length() { return integer_attribute("max_length"); }
+
+    /// target_width: W, the words of each record's target row (0 without targets).
+    std::int64_t target_width() { return integer_attribute("target_width"); }
+
+    /// sealed: Whether index.txt records the shards' content digests.
+    bool sealed() { return flag_attribute("sealed"); }
 };
 
 /// An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
@@ -28458,32 +28455,13 @@ public:
     /// A model of a state the core made for the caller (clone<PLSRegression>(), mojolearn::load<PLSRegression>), of this class.
     explicit PLSRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y): fits the model in place and returns it.
-    PLSRegression &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
-        return *this;
-    }
+    // LEFT: PLSRegression.fit: cpp_template: fit's positional argument Y has no C++ form
 
-    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: PLSRegression.predict: cpp_template: predict's positional argument copy has no C++ form
 
-    /// transform(X, y): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    Outputs transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true);
-    }
+    // LEFT: PLSRegression.transform: cpp_template: transform's positional argument Y has no C++ form
 
-    /// inverse_transform(X, y): answers, every output by name, in the outputs' order (Outputs: x_reconstructed F32, y_reconstructed F32).
-    Outputs inverse_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
-    }
+    // LEFT: PLSRegression.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -28610,26 +28588,11 @@ public:
         return *this;
     }
 
-    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: PLSCanonical.predict: cpp_template: predict's positional argument copy has no C++ form
 
-    /// transform(X, y): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    Outputs transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true);
-    }
+    // LEFT: PLSCanonical.transform: cpp_template: transform's positional argument Y has no C++ form
 
-    /// inverse_transform(X, y): answers, every output by name, in the outputs' order (Outputs: x_reconstructed F32, y_reconstructed F32).
-    Outputs inverse_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
-    }
+    // LEFT: PLSCanonical.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -28745,26 +28708,11 @@ public:
         return *this;
     }
 
-    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: CCA.predict: cpp_template: predict's positional argument copy has no C++ form
 
-    /// transform(X, y): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned.
-    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
-    Outputs transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true);
-    }
+    // LEFT: CCA.transform: cpp_template: transform's positional argument Y has no C++ form
 
-    /// inverse_transform(X, y): answers, every output by name, in the outputs' order (Outputs: x_reconstructed F32, y_reconstructed F32).
-    Outputs inverse_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
-    }
+    // LEFT: CCA.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -32356,41 +32304,15 @@ public:
     /// A model of a state the core made for the caller (clone<LSTMRegressor>(), mojolearn::load<LSTMRegressor>), of this class.
     explicit LSTMRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    LSTMRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: LSTMRegressor.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    LSTMRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: LSTMRegressor.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: LSTMRegressor.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: LSTMRegressor.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LSTMRegressor.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: LSTMRegressor.step: cpp_template: step's positional argument state has no C++ form
 
@@ -32538,56 +32460,17 @@ public:
     /// A model of a state the core made for the caller (clone<LSTMClassifier>(), mojolearn::load<LSTMClassifier>), of this class.
     explicit LSTMClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    LSTMClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: LSTMClassifier.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    LSTMClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: LSTMClassifier.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = double>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
-    }
-    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
+    // LEFT: LSTMClassifier.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: LSTMClassifier.predict_proba: cpp_template: predict_proba's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: LSTMClassifier.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LSTMClassifier.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: LSTMClassifier.step: cpp_template: step's positional argument state has no C++ form
 
@@ -32739,41 +32622,15 @@ public:
     /// A model of a state the core made for the caller (clone<GRURegressor>(), mojolearn::load<GRURegressor>), of this class.
     explicit GRURegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    GRURegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: GRURegressor.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    GRURegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: GRURegressor.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: GRURegressor.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: GRURegressor.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: GRURegressor.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: GRURegressor.step: cpp_template: step's positional argument state has no C++ form
 
@@ -32921,56 +32778,17 @@ public:
     /// A model of a state the core made for the caller (clone<GRUClassifier>(), mojolearn::load<GRUClassifier>), of this class.
     explicit GRUClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    GRUClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: GRUClassifier.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    GRUClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: GRUClassifier.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = double>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
-    }
-    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
+    // LEFT: GRUClassifier.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: GRUClassifier.predict_proba: cpp_template: predict_proba's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: GRUClassifier.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: GRUClassifier.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: GRUClassifier.step: cpp_template: step's positional argument state has no C++ form
 
@@ -33122,41 +32940,15 @@ public:
     /// A model of a state the core made for the caller (clone<RNNRegressor>(), mojolearn::load<RNNRegressor>), of this class.
     explicit RNNRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    RNNRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: RNNRegressor.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    RNNRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: RNNRegressor.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: RNNRegressor.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: RNNRegressor.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: RNNRegressor.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: RNNRegressor.step: cpp_template: step's positional argument state has no C++ form
 
@@ -33304,56 +33096,17 @@ public:
     /// A model of a state the core made for the caller (clone<RNNClassifier>(), mojolearn::load<RNNClassifier>), of this class.
     explicit RNNClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
-    RNNClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
-        return *this;
-    }
+    // LEFT: RNNClassifier.fit: cpp_template: fit's positional argument lengths has no C++ form
 
-    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
-    RNNClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
-        return *this;
-    }
+    // LEFT: RNNClassifier.partial_fit: cpp_template: partial_fit's positional argument lengths has no C++ form
 
-    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = double>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
-    }
-    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
-    }
+    // LEFT: RNNClassifier.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
-    template <class T = float>
-    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: RNNClassifier.predict_proba: cpp_template: predict_proba's positional argument lengths has no C++ form
 
-    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
-    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
-    }
+    // LEFT: RNNClassifier.score: cpp_template: score's positional argument lengths has no C++ form
 
-    /// hidden_sequence(X): answers, every output by name, in the outputs' order (Outputs: hidden F32).
-    /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
-    Outputs hidden_sequence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: RNNClassifier.hidden_sequence: cpp_template: hidden_sequence's positional argument lengths has no C++ form
 
     // LEFT: RNNClassifier.step: cpp_template: step's positional argument state has no C++ form
 
@@ -36637,23 +36390,11 @@ public:
 
     // LEFT: WeibullAFTFitter.fit: cpp_template: fit's positional argument event_observed has no C++ form
 
-    /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
-    Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: WeibullAFTFitter.predict_survival_function: cpp_template: predict_survival_function's positional argument times has no C++ form
 
-    /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
-    Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: WeibullAFTFitter.predict_cumulative_hazard: cpp_template: predict_cumulative_hazard's positional argument times has no C++ form
 
-    /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
-    /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
-    Outputs predict_percentile(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: WeibullAFTFitter.predict_percentile: cpp_template: predict_percentile's positional argument p has no C++ form
 
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36781,23 +36522,11 @@ public:
 
     // LEFT: ExponentialAFTFitter.fit: cpp_template: fit's positional argument event_observed has no C++ form
 
-    /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialAFTFitter.predict_survival_function: cpp_template: predict_survival_function's positional argument times has no C++ form
 
-    /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialAFTFitter.predict_cumulative_hazard: cpp_template: predict_cumulative_hazard's positional argument times has no C++ form
 
-    /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
-    /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
-    Outputs predict_percentile(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: ExponentialAFTFitter.predict_percentile: cpp_template: predict_percentile's positional argument p has no C++ form
 
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36925,23 +36654,11 @@ public:
 
     // LEFT: LogNormalAFTFitter.fit: cpp_template: fit's positional argument event_observed has no C++ form
 
-    /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogNormalAFTFitter.predict_survival_function: cpp_template: predict_survival_function's positional argument times has no C++ form
 
-    /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogNormalAFTFitter.predict_cumulative_hazard: cpp_template: predict_cumulative_hazard's positional argument times has no C++ form
 
-    /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
-    /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
-    Outputs predict_percentile(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogNormalAFTFitter.predict_percentile: cpp_template: predict_percentile's positional argument p has no C++ form
 
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
@@ -37069,23 +36786,11 @@ public:
 
     // LEFT: LogLogisticAFTFitter.fit: cpp_template: fit's positional argument event_observed has no C++ form
 
-    /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogLogisticAFTFitter.predict_survival_function: cpp_template: predict_survival_function's positional argument times has no C++ form
 
-    /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
-    /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
-    Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogLogisticAFTFitter.predict_cumulative_hazard: cpp_template: predict_cumulative_hazard's positional argument times has no C++ form
 
-    /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
-    /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
-    Outputs predict_percentile(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
-    }
+    // LEFT: LogLogisticAFTFitter.predict_percentile: cpp_template: predict_percentile's positional argument p has no C++ form
 
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
@@ -37780,6 +37485,23 @@ public:
 
     /// n_features_in_: Number of features the model expects.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// classes_: Class labels (classifiers only).
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_classes_: Number of classes (classifiers only).
+    std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
+
+    // LEFT: HostForest.estimator: cpp_template: attribute estimator 'estimator' meets the runtime Model's member estimator of the same C++ name in class HostForest
+
+    /// device: The device recorded in the file.
+    /// The construction value (get_params()["device"]: the record, no fitted read).
+    Value device() { return param_attribute("device"); }
+
+    /// inference_engine: The inference engine the file named: 'sequential' or 'parallel_groves'.
+    /// The construction value (get_params()["inference_engine"]: the record, no fitted read).
+    Value inference_engine() { return param_attribute("inference_engine"); }
 };
 
 /// t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
@@ -40688,9 +40410,9 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -41855,15 +41577,7 @@ public:
         return *this;
     }
 
-    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): return_std (bool, default False): Also return the standard deviation of the posterior predictive distribution..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: BayesianRidge.predict: cpp_template: predict's positional argument return_std has no C++ form
 
     /// predict_std(X): two outputs by name (Outputs): y_std (F32 [n]), sized by the core for the call, and y_mean (F32 [n]), written straight into the arrays returned.
     Outputs predict_std(const Input &X, const Keywords &keywords = Keywords()) {

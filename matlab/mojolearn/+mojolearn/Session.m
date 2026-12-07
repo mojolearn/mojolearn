@@ -213,7 +213,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = take(obj, varargin)
-            %TAKE  The Python method take (keywords: x, indices, axis).
+            %TAKE  The Python method take (keywords: x, indices_tensor, axis).
             [varargout{1:max(nargout, 1)}] = obj.apply('take', varargin{:});
         end
 
@@ -533,7 +533,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = embedding(obj, varargin)
-            %EMBEDDING  The Python method embedding (keywords: table, ids, padding_idx).
+            %EMBEDDING  The Python method embedding (keywords: table, ids_tensor, padding_idx).
             [varargout{1:max(nargout, 1)}] = obj.apply('embedding', varargin{:});
         end
 

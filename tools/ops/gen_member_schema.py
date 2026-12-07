@@ -2320,10 +2320,13 @@ def check_method(e, m, where):
     if "python_block_keywords" in m:
         bk = m["python_block_keywords"]
         param_names = {q.get("name") for q in m.get("params", []) if isinstance(q, dict)}
+        # (genfix round 7, W-NN13's own words: "names not a param UNLESS named by flag / count": Program.fit's
+        # targets array keyword and its `targets` flag param share the name; each item may carry its "doc")
         ok = isinstance(bk, list) and bk and all(
-            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count"}
+            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count", "doc"}
             and isinstance(i.get("name"), str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", i["name"])
-            and i["name"] not in param_names
+            and (i["name"] not in param_names or i["name"] in (i.get("flag"), i.get("count")))
+            and isinstance(i.get("doc", ""), str)
             and all(i.get(k) is None or i.get(k) in param_names for k in ("flag", "count")) for i in bk)
         arrays_m = m.get("arrays") if isinstance(m.get("arrays"), list) else []
         if not ok or not arrays_m or not (isinstance(arrays_m[-1], dict) and arrays_m[-1].get("variadic")):
@@ -2607,8 +2610,12 @@ def check_wave1_method(e, m, w):
         problem(w, "ragged is {\"X\": \"y\"}: X the items back to back, y their lengths (lm1 G4)")
     if "core_answer" in m and not (isinstance(m["core_answer"], str) and re.match(r"^[a-z_]\w*$", m["core_answer"])):
         problem(w, "core_answer is the core function answering the method (documentation)")
-    if "python_dict_keyword" in m and (not isinstance(m["python_dict_keyword"], str) or not m.get("dict_keywords")):
-        problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords")
+    # (genfix round 7: also the dict argument of a NAMED array block, "named": true: python_template.dict_argument
+    # names it from this key (MoEBlock.load_state_dict(sd), CausalLM.resume_generation(checkpoint)), else state_dict)
+    if "python_dict_keyword" in m and (not isinstance(m["python_dict_keyword"], str)
+                                       or not (m.get("dict_keywords") or m.get("named") is True)):
+        problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords or a named "
+                   "array block")
     if "python_tuple_keyword" in m:
         pt = m["python_tuple_keyword"]
         # (lane wire-gen2, nn2a2: a tuple's items may be the method's C54 arrays too: fit(graph=(graph, weight)))
@@ -2974,7 +2981,9 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
                    "ABI 11); got %s" % sources)
-    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE")):
+    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE", "CONFORMAL")):
+        # (2026-12-07, lane leftovers W-LO4: the conformal classes' estimator_ / estimators_ are served by
+        # mojolearn_estimator_result too: its conformal branch)
         # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
         # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
         # block)
@@ -7213,9 +7222,18 @@ def signature_problems(estimators, function_paths=None):
         if "_alias" in e:
             if not e["_alias"]["fixed"]:
                 # genfix: a pure alias (fixed_params {}) is the module-level `Name = Parent` (resolve_aliases)
-                if not any(isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
-                           and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
-                           and s.value.id == e["_alias"]["of"] for s in tree.body):
+                # (2026-12-07: or a DEPRECATED alias the module's `__getattr__` serves from its module-level
+                # `_DEPRECATED_ALIASES = {"Name": "Parent"}` table: tokenizer.GPT2Tokenizer)
+                deprecated = any(
+                    isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                    and s.targets[0].id == "_DEPRECATED_ALIASES" and isinstance(s.value, ast.Dict)
+                    and any(isinstance(k, ast.Constant) and k.value == e["name"] and isinstance(v, ast.Constant)
+                            and v.value == e["_alias"]["of"] for k, v in zip(s.value.keys, s.value.values))
+                    for s in tree.body)
+                if not deprecated and not any(
+                        isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                        and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
+                        and s.value.id == e["_alias"]["of"] for s in tree.body):
                     problems.append("%s: a pure alias (fixed_params {}) is `%s = %s` at module level of %s" % (
                         e["name"], e["name"], e["_alias"]["of"], rel))
             elif cls is None:
@@ -7594,7 +7612,10 @@ def main():
         found = sorted(m for m, names in layout.items() if e["name"] in names)
         # (genfix round 4: a CORE-FIRST class, "python" its public path and no .py file (nn.ParamGroup, which Python
         # spells as a dict), is in no old module, so its "modules" are the record, as signature_problems treats it)
-        if layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py"):
+        # (2026-12-07: a deprecated alias the old module serves through its `__getattr__` (tokenizer.GPT2Tokenizer) is
+        # in no `__all__`, so the layout cannot list it; its alias check above reads the module's table)
+        if (layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py")
+                and not (e.get("deprecated_text") or e.get("public_alias"))):
             text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
             print("MODULES %s" % text)
             drift.append(text)

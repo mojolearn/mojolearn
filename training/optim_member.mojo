@@ -101,6 +101,11 @@ from training.param_group_spec import ParamGroupSpec, param_group_read
 from autograd.nn_pg import pg_admit_key, pg_check_membership
 from sequence.opt_entry_host import seq_opt_host_v1
 from sequence.opt_entry_device import seq_opt_device_v1
+# lane parity-nn2: param_device answers a tensor id of an ops.Session (the one device-tensor mechanism of the C
+# library, autograd/session_tensor_io.mojo)
+from sequence.exec_device import DeviceExec
+from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
+from training.optimizer_public import resident_param_copy_to
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
 comptime OPTIM_SGD = 0
@@ -135,6 +140,7 @@ comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step
 comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
+comptime Q_PARAM_DEVICE = 30      # param_device(j, session=): tensor j as a tensor id of the session (lane parity-nn2)
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -1942,6 +1948,91 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = B_COUNT
 
 
+# ---------------------------------------------------------------- param_device (lane parity-nn2)
+
+
+def _put_tensor_id(call: _CallPtr, var name: String, id: Int) raises:
+    """A tensor id output (C55 kind "tensor"): into dst 0 (int64, or float64 as Python's int read as a double), else
+    a rank-0 int64 RESULT field (sequence/nn_graph_layer_member.mojo `nn_put_id`'s form, the one form)."""
+    if call[].dsts != 0 and call[].dst_count > 0:
+        var at = _IP(unsafe_from_address=call[].dsts)[0]
+        if at != 0:
+            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[0]) & MEMBER_DTYPE_MASK
+                         if call[].dst_dtypes != 0 else MEMBER_I64)
+            if dtype == MEMBER_I64:
+                _I64P(unsafe_from_address=at)[0] = Int64(id)
+                return
+            if dtype == MEMBER_F64:
+                _F64P(unsafe_from_address=at)[0] = Float64(id)
+                return
+            raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
+                + "is MOJOLEARN_DTYPE_I64 or _F64")
+    _put_i64(call, name, id)
+
+
+def _param_device_torch(slot: _SlotPtr, call: _CallPtr) raises:
+    """`param_device(j, session=)`: parameter tensor j as a NEW tensor of `session` (an ops.Session), its id
+    answered (the C form of Python's TrainDeviceArray: autograd/session_tensor_io.mojo). The door's order and words
+    (bindings/optimizer_native_router_door.mojo OPTIMIZER_OPN_PARAM_DEVICE): params_to_device() first, j an
+    integer (negative from the end), in range; then one device-to-device copy of the tensor's floats from the
+    optimizer's resident parameter copy (`public_io` IO_PARAM_DEVICE's `resident_copy_dev`) into the new tensor,
+    queued on the session's own queue (no drain; nothing uploaded or downloaded). The CPU library refuses in the CPU
+    build's words: its params_to_device refuses, so `params_device` is never set and the first refusal is the
+    door's; the column arm repeats the host table's io words. Finals: [0] j, [1] session."""
+    _need_bound(slot)
+    if not slot[].groups[0].params_device:
+        raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
+    var v = _Vals(call[].values, call[].value_count)
+    var kind = v.kind(0)
+    var j: Int
+    if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
+        j = v.integer(0, "j")
+    elif kind == SCHEMA_VALUE_FLOAT:
+        j = Int(v.real(0, "j"))  # the door's PyNumber_Long (truncates)
+    else:
+        raise Error("TypeError: optimizer.param_device: j must be an integer")
+    var total = 0
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+        total += slot[].groups[gi].count
+    if j < 0:
+        j += total
+    if j < 0 or j >= total:
+        raise Error("ValueError: optimizer parameter index is out of range")
+    var gi = 0
+    while gi + 1 < len(slot[].groups) and j >= slot[].groups[gi].first + slot[].groups[gi].count:  # driver-loop: over parameter groups
+        gi += 1
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn optimizer: this build has no device-resident parameter "
+                    + "entries (a CPU-only install)")
+    else:
+        ref g = slot[].groups[gi]
+        if not g.params_device:
+            raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
+        var k = j - g.first
+        var off = Int(g.offsets[k])
+        var n = Int(g.offsets[k + 1]) - off
+        # the tensor's extents (the registry's shapes, back to back; a rank-0 parameter is one value)
+        var at = 0
+        for q in range(k):  # driver-loop: over the group's tensors before j (their ranks)
+            at += g.ranks[q]
+        var dims = List[Int]()
+        for axis in range(g.ranks[k]):  # small-loop(rank)
+            dims.append(g.shapes[at + axis])
+        if len(dims) == 0:
+            dims.append(1)
+        var given = v.handles(1)
+        var sess = session_address_of(given[0] if len(given) > 0 else 0,
+                                      optim_kind_name(slot[].kind) + ".param_device")
+        var s = session_at[DeviceExec](sess)
+        var made = session_tensor_new[DeviceExec](s, dims)
+        try:
+            resident_param_copy_to(s[].ex.ctx, g.handle, off, n, made[1])
+        except error:
+            s[].free(made[0])
+            raise error^
+        _put_tensor_id(call, "tensor", made[0])
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1971,6 +2062,8 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
             _load_torch(slot, call)
         elif query >= Q_PARAMS_RESIDENT and query <= Q_GRADS_TO_HOST:
             _io_torch(slot, call, query)
+        elif query == Q_PARAM_DEVICE:
+            _param_device_torch(slot, call)
         else:
             raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
         return

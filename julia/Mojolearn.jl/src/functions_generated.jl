@@ -7234,7 +7234,7 @@ Whether accumulation_steps microbatches over tokens tokens, combined by accumula
 
 Returns its output, or a NamedTuple of its outputs by name (aligned).
 """
-accumulation_is_aligned(; tokens, accumulation_steps, numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_accumulation_is_aligned, NamedTuple(), (tokens = tokens, accumulation_steps = accumulation_steps, numeric_mode = numeric_mode), kwargs)
+accumulation_is_aligned(; tokens, accumulation_steps, numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_training_accumulation_is_aligned, NamedTuple(), (tokens = tokens, accumulation_steps = accumulation_steps, numeric_mode = numeric_mode), kwargs); texts = Dict{String,String}("aligned" => "bool"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 """
     accumulate_grads(microbatch_grads; tokens, numeric_mode, device, kwargs...)

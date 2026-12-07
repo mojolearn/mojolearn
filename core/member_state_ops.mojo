@@ -39,7 +39,7 @@ from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
     member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
-from core.member_host_door import member_host_nested, member_host_adopt
+from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.parallel_member import parallel_member_attach, parallel_member_v1
@@ -49,7 +49,7 @@ from core.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
-from autograd.scvi_member import scvi_member_v2
+from autograd.scvi_member import scvi_member_v2, scvi_member_settings
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
@@ -190,6 +190,22 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
     var made = member_host_named_state(index, keys, values)
     var handle = member_state_mint_made(made^)
+    if e.constructs >= 0 and e.family == MEMBER_FAMILY_NN_SCVI:
+        # leftovers (FOLLOWUPS nn-scvi D2, audit-nn 12c): SCVI.load's state takes the saved settings as its record's
+        # named values, so a loaded state digests equal to the state that was saved (the core digest rule: the fitted
+        # state and the settings, never how it was made). One compare for every other construction
+        try:
+            var minted = member_state_at(e.family, handle)
+            var saved_keys = List[String]()
+            var saved_values = List[SchemaValue]()
+            scvi_member_settings(minted[].state, saved_keys, saved_values)
+            member_host_record_settings(minted[].record, saved_keys, saved_values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
     if e.family == MEMBER_FAMILY_PARALLEL:
         # lane P1b (W4; applied by lane wire-core): a PARALLEL holder reads its wrapped estimator's handle from the named
         # values once (core/parallel_member.mojo `parallel_member_attach`); a refusal frees the new state. One compare

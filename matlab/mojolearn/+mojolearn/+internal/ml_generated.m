@@ -28,12 +28,13 @@ function c = ml_generated()
 %   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
 %   ParallelCausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
 %   ParallelCausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
-%   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
+%   Checkpoint.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
 %   SafetensorsFile.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
 %   HFConfig.get: MATLAB: the name get is the runtime's; reach it with m.apply('get', ...)
 %   HFConfig.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
 %   TensorInfo.end: MATLAB: the attribute end is a MATLAB keyword; read it with m.attribute('end')
 %   TensorInfo.size: MATLAB: the name size is the runtime's; read it with m.attribute('size')
+%   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   TokenBatches.length: MATLAB: the name length is the runtime's; read it with m.attribute('length')
 %   UMAP._n_neighbors: MATLAB: the attribute '_n_neighbors' is not a MATLAB name; read it with m.attribute('_n_neighbors')
 %   Conv2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
@@ -76,7 +77,6 @@ function c = ml_generated()
 %   DecisionTreeRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   HostForest: no fit method
-%   Checkpoint.open: MATLAB: its class Checkpoint is not offered; make it with mojolearn.Model.construct_named('Checkpoint.open', ...)
 %   Embedding.from_pretrained: MATLAB: its class Embedding is not offered; make it with mojolearn.Model.construct_named('Embedding.from_pretrained', ...)
 %   LanguageModelInference.from_checkpoint: MATLAB: its class LanguageModelInference is not offered; make it with mojolearn.Model.construct_named('LanguageModelInference.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint', ...)
@@ -143,7 +143,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '995219513754005484';
+c.schema_hash = '748386632036770567';
 c.abi_version = 13;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);

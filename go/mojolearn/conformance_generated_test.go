@@ -32,7 +32,7 @@
 
 package mojolearn
 
-const conformanceSchemaHash int64 = 995219513754005484
+const conformanceSchemaHash int64 = 748386632036770567
 
 var conformanceFixtures = []conformanceFixture{
 	{name: "shared", rows: 12, cols: 3, x: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}, y: []float64{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}, yCodes: []int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}},
@@ -133,7 +133,7 @@ var conformanceSkipped = []conformanceSkip{
 	{"ParallelCausalLM.load", "own_smoke"},
 	{"CausalLMState", "own_smoke"},
 	{"GenerationStream", "spec"},
-	{"Checkpoint", "c_pending"},
+	{"Checkpoint", "own_smoke"},
 	{"Checkpoint.open", "own_smoke"},
 	{"SafetensorsFile", "own_smoke"},
 	{"Tokenizer", "own_smoke"},
@@ -143,6 +143,7 @@ var conformanceSkipped = []conformanceSkip{
 	{"ModelPlan", "spec"},
 	{"TensorInfo", "own_smoke"},
 	{"BpeTokenizer", "spec"},
+	{"GPT2Tokenizer", "spec"},
 	{"BpeTokenizer.from_ranks_file", "own_smoke"},
 	{"BpeTokenizer.from_files", "own_smoke"},
 	{"BpeTokenizer.from_token_bytes", "own_smoke"},

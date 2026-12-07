@@ -53,6 +53,7 @@ none.
 """
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
+from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK, SEED_TEXT_NOT_A_NUMBER
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, FnResult, fn_array, fn_table_call, fn_shape_text, fn_text, fn_own_addresses, fn_numbers, fn_word_int,
@@ -685,20 +686,14 @@ comptime _Q_SEED_TEXT = 48
 
 def _u64_decimal(text: String) raises -> Tuple[Int, Int]:
     """An unsigned 64-bit seed from its decimal text (Python's int(); an optional '+' and surrounding blanks): its
-    low and high 32-bit words. Out of [0, 2**64) or not a whole number: refused in `_rd_params`' words."""
-    var s = text.strip()
-    var bytes = s.as_bytes()
-    var start = 1 if len(bytes) > 0 and bytes[0] == 43 else 0
-    if len(bytes) <= start:
+    low and high 32-bit words. Out of [0, 2**64) or not a whole number: refused in `_rd_params`' words. The one parse
+    of the decimal-text seed form (core/seed_u64.mojo, leftovers 2026-12-07)."""
+    var code = SEED_TEXT_OK
+    var value = seed_u64_parse(text, code)
+    if code == SEED_TEXT_NOT_A_NUMBER:
+        raise Error("TypeError: seed must be an unsigned integer")
+    if code != SEED_TEXT_OK:
         raise Error("ValueError: seed is outside its unsigned integer range")
-    var value = UInt64(0)
-    for i in range(start, len(bytes)):  # small-loop(the seed's digits: at most 20)
-        var d = Int(bytes[i]) - 48
-        if d < 0 or d > 9:
-            raise Error("TypeError: seed must be an unsigned integer")
-        if value > (UInt64(18446744073709551615) - UInt64(d)) // UInt64(10):
-            raise Error("ValueError: seed is outside its unsigned integer range")
-        value = value * UInt64(10) + UInt64(d)
     return (Int(value & UInt64(4294967295)), Int(value >> UInt64(32)))
 
 

@@ -7,8 +7,7 @@
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 //   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
-//   LayerNorm: no fit method
+//   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   CoxTimeVaryingFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -95,9 +94,11 @@
 //   GradientBoostingClassifier.model_: no typed accessor for dtype text: read it with Attribute
 //   GradientBoostingRegressor.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   GradientBoostingRegressor.model_: no typed accessor for dtype text: read it with Attribute
-//   HostGBDT.model_sha256: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
+//   OrderedRMSE.model_: no typed accessor for dtype text: read it with Attribute
+//   ExperimentalTwoLevelFeatureFreq.model_: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.model_: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
+//   HostGBDT.model_sha256: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.inference_engine: no typed accessor for dtype text: read it with Attribute
 //   VariogramModel.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   SimpleKriging.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -134,6 +135,8 @@
 //   ParallelCausalLM.plan: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.unused_names: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.config: no typed accessor for dtype text: read it with Attribute
+//   Checkpoint.close: Go name Close meets the embedded *Model
+//   Checkpoint.root: no typed accessor for dtype text: read it with Attribute
 //   SafetensorsFile.close: Go name Close meets the embedded *Model
 //   SafetensorsFile.path: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.pattern: no typed accessor for dtype text: read it with Attribute
@@ -245,6 +248,7 @@
 //   Conv1d.backward_tensor: Go name Backward meets the method backward
 //   MoEBlock.forward_tensor: Go name Forward meets the method forward
 //   MoEBlock.backward_tensor: Go name Backward meets the method backward
+//   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
 //   SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //   SGD.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   SGD.packed_: no typed accessor for dtype BOOL: read it with Attribute
@@ -393,6 +397,7 @@
 //   DistributedProgram.close: Go name Close meets the embedded *Model
 //   PartitionedProgram.save: Go name Save meets the embedded *Model
 //   PartitionedProgram.close: Go name Close meets the embedded *Model
+//   BatchSource.sealed: no typed accessor for dtype BOOL: read it with Attribute
 //   RobustScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   MaxAbsScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   Binarizer.numeric_mode_: no typed accessor for dtype text: read it with Attribute
@@ -475,7 +480,7 @@ package mojolearn
 // built from others.
 const abiVersion = 13
 
-const schemaHash int64 = 995219513754005484
+const schemaHash int64 = 748386632036770567
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -6952,7 +6957,7 @@ func (e *ParallelByteLanguageModelTrainer) FoldAdd(gradient Array, opts ...CallO
 
 var parallelByteLanguageModelTrainerFoldExportMethod = &methodInfo{name: "fold_export", op: opPredict, fitOutput: 0, query: 51, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// FoldExport runs the Python method fold_export (a typed core admission: the values in Python's order, checked by the core); it returns total (data).
+// FoldExport runs the Python method fold_export (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ParallelByteLanguageModelTrainerFoldExportInto; it returns total (data).
 func (e *ParallelByteLanguageModelTrainer) FoldExport(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(parallelByteLanguageModelTrainerFoldExportMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -6963,6 +6968,16 @@ func (e *ParallelByteLanguageModelTrainer) FoldExport(opts ...CallOption) (Array
 		return o.Array, nil
 	}
 	return nil, nil
+}
+
+// ParallelByteLanguageModelTrainerFoldExportInto sets into: A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes (the call's dst). Default: None.
+func ParallelByteLanguageModelTrainerFoldExportInto(v *Matrix[float64]) CallOption {
+	return Keyword("into", MatrixValue(v))
+}
+
+// ParallelByteLanguageModelTrainerFoldExportIntoNone sets into to None.
+func ParallelByteLanguageModelTrainerFoldExportIntoNone() CallOption {
+	return Keyword("into", None())
 }
 
 var parallelByteLanguageModelTrainerOptimizerOwnershipMethod = &methodInfo{name: "optimizer_ownership", op: opPredict, fitOutput: 0, query: 52, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
@@ -7025,7 +7040,7 @@ func (e *Worker) base() *Model {
 }
 
 // NewWorker makes a Worker from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewWorker(shards []float64, batches Estimator, address string, opts ...Option) (*Worker, error) {
+func NewWorker(shards []float64, batches Estimator, address Value, opts ...Option) (*Worker, error) {
 	m_, err_ := newModel("Worker", append([]Option{WorkerShards(shards...), WorkerBatches(batches), WorkerAddress(address)}, opts...))
 	if err_ != nil {
 		return nil, err_
@@ -7073,9 +7088,9 @@ func WorkerBatches(v Estimator) Option {
 	return With("batches", Nested(v))
 }
 
-// WorkerAddress sets address: The coordinator's 'host:port'. Required.
-func WorkerAddress(v string) Option {
-	return With("address", Str(v))
+// WorkerAddress sets address (tuple|str: give a Value, such as Int, Float, Str, Dict or None): The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port'. Required.
+func WorkerAddress(v Value) Option {
+	return With("address", v)
 }
 
 // WorkerName sets name: The worker's name; None or "": the host name. Default: None.
@@ -7158,14 +7173,9 @@ func WorkerCheckpointSteps(v ...float64) Option {
 	return With("checkpoint_steps", Numbers(v...))
 }
 
-// WorkerExpectedCommits sets expected_commits: The JSON text of a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Default: None.
-func WorkerExpectedCommits(v string) Option {
-	return With("expected_commits", Str(v))
-}
-
-// WorkerExpectedCommitsNone sets expected_commits to None.
-func WorkerExpectedCommitsNone() Option {
-	return With("expected_commits", None())
+// WorkerExpectedCommits sets expected_commits (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Default: None.
+func WorkerExpectedCommits(v Value) Option {
+	return With("expected_commits", v)
 }
 
 // WorkerRetainGradients sets retain_gradients: Keep each applied summed gradient in its event (total_bytes). Default: False.
@@ -14576,9 +14586,9 @@ func AutoThetaDeviceNone() Option {
 
 var autoThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *AutoTheta) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(autoThetaFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *AutoTheta) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(autoThetaFitMethod, nil, y, opts)
 	return err
 }
 
@@ -14601,9 +14611,9 @@ func AutoThetaPredictLevel(v Value) CallOption {
 
 var autoThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: AutoThetaForecastH, AutoThetaForecastLevel, AutoThetaForecastFitted.
-func (e *AutoTheta) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(autoThetaForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: AutoThetaForecastH, AutoThetaForecastLevel, AutoThetaForecastFitted.
+func (e *AutoTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(autoThetaForecastMethod, nil, y, opts)
 }
 
 // AutoThetaForecastH sets h: Forecast horizon. Required.
@@ -14741,9 +14751,9 @@ func ThetaDeviceNone() Option {
 
 var thetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *Theta) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(thetaFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *Theta) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(thetaFitMethod, nil, y, opts)
 	return err
 }
 
@@ -14766,9 +14776,9 @@ func ThetaPredictLevel(v Value) CallOption {
 
 var thetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ThetaForecastH, ThetaForecastLevel, ThetaForecastFitted.
-func (e *Theta) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(thetaForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ThetaForecastH, ThetaForecastLevel, ThetaForecastFitted.
+func (e *Theta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(thetaForecastMethod, nil, y, opts)
 }
 
 // ThetaForecastH sets h: Forecast horizon. Required.
@@ -14906,9 +14916,9 @@ func OptimizedThetaDeviceNone() Option {
 
 var optimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *OptimizedTheta) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(optimizedThetaFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *OptimizedTheta) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(optimizedThetaFitMethod, nil, y, opts)
 	return err
 }
 
@@ -14931,9 +14941,9 @@ func OptimizedThetaPredictLevel(v Value) CallOption {
 
 var optimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: OptimizedThetaForecastH, OptimizedThetaForecastLevel, OptimizedThetaForecastFitted.
-func (e *OptimizedTheta) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(optimizedThetaForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: OptimizedThetaForecastH, OptimizedThetaForecastLevel, OptimizedThetaForecastFitted.
+func (e *OptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(optimizedThetaForecastMethod, nil, y, opts)
 }
 
 // OptimizedThetaForecastH sets h: Forecast horizon. Required.
@@ -15071,9 +15081,9 @@ func DynamicThetaDeviceNone() Option {
 
 var dynamicThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *DynamicTheta) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(dynamicThetaFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DynamicTheta) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(dynamicThetaFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15096,9 +15106,9 @@ func DynamicThetaPredictLevel(v Value) CallOption {
 
 var dynamicThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicThetaForecastH, DynamicThetaForecastLevel, DynamicThetaForecastFitted.
-func (e *DynamicTheta) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(dynamicThetaForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicThetaForecastH, DynamicThetaForecastLevel, DynamicThetaForecastFitted.
+func (e *DynamicTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dynamicThetaForecastMethod, nil, y, opts)
 }
 
 // DynamicThetaForecastH sets h: Forecast horizon. Required.
@@ -15236,9 +15246,9 @@ func DynamicOptimizedThetaDeviceNone() Option {
 
 var dynamicOptimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *DynamicOptimizedTheta) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(dynamicOptimizedThetaFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DynamicOptimizedTheta) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(dynamicOptimizedThetaFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15261,9 +15271,9 @@ func DynamicOptimizedThetaPredictLevel(v Value) CallOption {
 
 var dynamicOptimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicOptimizedThetaForecastH, DynamicOptimizedThetaForecastLevel, DynamicOptimizedThetaForecastFitted.
-func (e *DynamicOptimizedTheta) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(dynamicOptimizedThetaForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicOptimizedThetaForecastH, DynamicOptimizedThetaForecastLevel, DynamicOptimizedThetaForecastFitted.
+func (e *DynamicOptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dynamicOptimizedThetaForecastMethod, nil, y, opts)
 }
 
 // DynamicOptimizedThetaForecastH sets h: Forecast horizon. Required.
@@ -15406,9 +15416,9 @@ func ETSDeviceNone() Option {
 
 var eTSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *ETS) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(eTSFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *ETS) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(eTSFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15431,9 +15441,9 @@ func ETSPredictLevel(v Value) CallOption {
 
 var eTSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ETSForecastH, ETSForecastLevel, ETSForecastFitted.
-func (e *ETS) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(eTSForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ETSForecastH, ETSForecastLevel, ETSForecastFitted.
+func (e *ETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(eTSForecastMethod, nil, y, opts)
 }
 
 // ETSForecastH sets h: Forecast horizon. Required.
@@ -15566,9 +15576,9 @@ func DampedETSDeviceNone() Option {
 
 var dampedETSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *DampedETS) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(dampedETSFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DampedETS) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(dampedETSFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15591,9 +15601,9 @@ func DampedETSPredictLevel(v Value) CallOption {
 
 var dampedETSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DampedETSForecastH, DampedETSForecastLevel, DampedETSForecastFitted.
-func (e *DampedETS) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(dampedETSForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DampedETSForecastH, DampedETSForecastLevel, DampedETSForecastFitted.
+func (e *DampedETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dampedETSForecastMethod, nil, y, opts)
 }
 
 // DampedETSForecastH sets h: Forecast horizon. Required.
@@ -15686,9 +15696,9 @@ func CrostonClassicNumericModeNone() Option {
 
 var crostonClassicFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *CrostonClassic) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(crostonClassicFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonClassic) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(crostonClassicFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15711,9 +15721,9 @@ func CrostonClassicPredictLevel(v Value) CallOption {
 
 var crostonClassicForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonClassicForecastH, CrostonClassicForecastLevel, CrostonClassicForecastFitted.
-func (e *CrostonClassic) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(crostonClassicForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonClassicForecastH, CrostonClassicForecastLevel, CrostonClassicForecastFitted.
+func (e *CrostonClassic) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonClassicForecastMethod, nil, y, opts)
 }
 
 // CrostonClassicForecastH sets h: Forecast horizon. Required.
@@ -15801,9 +15811,9 @@ func CrostonOptimizedNumericModeNone() Option {
 
 var crostonOptimizedFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *CrostonOptimized) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(crostonOptimizedFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonOptimized) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(crostonOptimizedFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15826,9 +15836,9 @@ func CrostonOptimizedPredictLevel(v Value) CallOption {
 
 var crostonOptimizedForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonOptimizedForecastH, CrostonOptimizedForecastLevel, CrostonOptimizedForecastFitted.
-func (e *CrostonOptimized) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(crostonOptimizedForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonOptimizedForecastH, CrostonOptimizedForecastLevel, CrostonOptimizedForecastFitted.
+func (e *CrostonOptimized) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonOptimizedForecastMethod, nil, y, opts)
 }
 
 // CrostonOptimizedForecastH sets h: Forecast horizon. Required.
@@ -15916,9 +15926,9 @@ func CrostonSBANumericModeNone() Option {
 
 var crostonSBAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) (the Python method fit). y holds the targets (one column per target where the estimator takes several).
-func (e *CrostonSBA) Fit(opts ...CallOption) error {
-	_, err := e.base().fit(crostonSBAFitMethod, nil, nil, opts)
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonSBA) Fit(y Array, opts ...CallOption) error {
+	_, err := e.base().fit(crostonSBAFitMethod, nil, y, opts)
 	return err
 }
 
@@ -15941,9 +15951,9 @@ func CrostonSBAPredictLevel(v Value) CallOption {
 
 var crostonSBAForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
 
-// Forecast fits the model and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonSBAForecastH, CrostonSBAForecastLevel, CrostonSBAForecastFitted.
-func (e *CrostonSBA) Forecast(opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(crostonSBAForecastMethod, nil, nil, opts)
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonSBAForecastH, CrostonSBAForecastLevel, CrostonSBAForecastFitted.
+func (e *CrostonSBA) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonSBAForecastMethod, nil, y, opts)
 }
 
 // CrostonSBAForecastH sets h: Forecast horizon. Required.
@@ -18921,10 +18931,15 @@ func GradientBoostingClassifierDeviceNone() Option {
 
 var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GradientBoostingClassifierFitEvalSet.
 func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gradientBoostingClassifierFitMethod, x, y, opts)
 	return err
+}
+
+// GradientBoostingClassifierFitEvalSet sets eval_set (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels. Default: None.
+func GradientBoostingClassifierFitEvalSet(v Value) CallOption {
+	return Keyword("eval_set", v)
 }
 
 var gradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true, noX: false, result: false}
@@ -19419,10 +19434,15 @@ func GradientBoostingRegressorDeviceNone() Option {
 
 var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GradientBoostingRegressorFitEvalSet.
 func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gradientBoostingRegressorFitMethod, x, y, opts)
 	return err
+}
+
+// GradientBoostingRegressorFitEvalSet sets eval_set (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model. Default: None.
+func GradientBoostingRegressorFitEvalSet(v Value) CallOption {
+	return Keyword("eval_set", v)
 }
 
 var gradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true, noX: false, result: false}
@@ -19697,7 +19717,7 @@ func (e *OrderedRMSE) TestLossCurve() (Array, error) {
 	return nil, nil
 }
 
-var orderedRMSEInfo = &estimatorInfo{name: "OrderedRMSE", fit: orderedRMSEFitMethod, methods: []*methodInfo{orderedRMSEFitMethod, orderedRMSEPredictMethod, orderedRMSEPredictProbaMethod, orderedRMSEPredictClassesMethod, orderedRMSEGetTreeLeafCountsMethod, orderedRMSEGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "stopped_early_", "best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"}}
+var orderedRMSEInfo = &estimatorInfo{name: "OrderedRMSE", fit: orderedRMSEFitMethod, methods: []*methodInfo{orderedRMSEFitMethod, orderedRMSEPredictMethod, orderedRMSEPredictProbaMethod, orderedRMSEPredictClassesMethod, orderedRMSEGetTreeLeafCountsMethod, orderedRMSEGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "stopped_early_", "best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_", "model_"}}
 
 // ExperimentalTwoLevelFeatureFreq is One-tree, depth-two RMSE model over a combination of categorical source columns.
 //
@@ -19901,7 +19921,7 @@ func (e *ExperimentalTwoLevelFeatureFreq) TestLossCurve() (Array, error) {
 	return nil, nil
 }
 
-var experimentalTwoLevelFeatureFreqInfo = &estimatorInfo{name: "ExperimentalTwoLevelFeatureFreq", fit: experimentalTwoLevelFeatureFreqFitMethod, methods: []*methodInfo{experimentalTwoLevelFeatureFreqFitMethod, experimentalTwoLevelFeatureFreqPredictMethod, experimentalTwoLevelFeatureFreqPredictProbaMethod, experimentalTwoLevelFeatureFreqPredictClassesMethod, experimentalTwoLevelFeatureFreqGetTreeLeafCountsMethod, experimentalTwoLevelFeatureFreqGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_"}}
+var experimentalTwoLevelFeatureFreqInfo = &estimatorInfo{name: "ExperimentalTwoLevelFeatureFreq", fit: experimentalTwoLevelFeatureFreqFitMethod, methods: []*methodInfo{experimentalTwoLevelFeatureFreqFitMethod, experimentalTwoLevelFeatureFreqPredictMethod, experimentalTwoLevelFeatureFreqPredictProbaMethod, experimentalTwoLevelFeatureFreqPredictClassesMethod, experimentalTwoLevelFeatureFreqGetTreeLeafCountsMethod, experimentalTwoLevelFeatureFreqGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_", "model_"}}
 
 // HostGBDT is CPU inference for a saved gradient-boosting model.
 //
@@ -20051,7 +20071,7 @@ func (e *HostGBDT) NTrees() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_trees")
 }
 
-var hostGBDTInfo = &estimatorInfo{name: "HostGBDT", fit: nil, methods: []*methodInfo{hostGBDTPredictMethod, hostGBDTPredictProbaMethod}, attributes: []string{"n_features_in_", "approx_dim_", "n_classes_", "bias_", "model_", "feature_importances_", "n_trees", "inference_engine"}}
+var hostGBDTInfo = &estimatorInfo{name: "HostGBDT", fit: nil, methods: []*methodInfo{hostGBDTPredictMethod, hostGBDTPredictProbaMethod}, attributes: []string{"n_features_in_", "approx_dim_", "n_classes_", "bias_", "model_", "feature_importances_", "n_trees", "model_sha256", "inference_engine"}}
 
 // VariogramModel is A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 //
@@ -27543,6 +27563,138 @@ func (e *GenerationStream) StateDict(opts ...CallOption) (Array, error) {
 
 var generationStreamInfo = &estimatorInfo{name: "GenerationStream", fit: nil, methods: []*methodInfo{generationStreamReadMethod, generationStreamInfoMethod, generationStreamStateDictMethod}, attributes: []string{}}
 
+// Checkpoint is A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+//
+// Make it with NewCheckpoint; its options are the Checkpoint* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
+type Checkpoint struct{ *Model }
+
+func (e *Checkpoint) base() *Model {
+	if e == nil {
+		return nil
+	}
+	return e.Model
+}
+
+// NewCheckpoint makes a Checkpoint from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewCheckpoint(files string, weightMap string, root string, opts ...Option) (*Checkpoint, error) {
+	m_, err_ := newModel("Checkpoint", append([]Option{CheckpointFiles(files), CheckpointWeightMap(weightMap), CheckpointRoot(root)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return &Checkpoint{m_}, nil
+}
+
+// RestoreCheckpoint makes a Checkpoint again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreCheckpoint(s *SavedState) (*Checkpoint, error) {
+	m, err := restoreModel("Checkpoint", s)
+	if err != nil {
+		return nil, err
+	}
+	return &Checkpoint{m}, nil
+}
+
+// (No LoadCheckpoint: the model file does not serve Checkpoint; its MarshalBinary and WriteFile are refused in the core's words.)
+
+// Clone returns scikit-learn's clone of the model: a new unfitted Checkpoint of the same parameters, which the caller owns.
+func (e *Checkpoint) Clone() (*Checkpoint, error) {
+	m, err := e.base().clone()
+	if err != nil {
+		return nil, err
+	}
+	return &Checkpoint{m}, nil
+}
+
+// CheckpointFiles sets files: The shard paths, already resolved: the JSON text of the list (Python's list). Required.
+func CheckpointFiles(v string) Option {
+	return With("files", Str(v))
+}
+
+// CheckpointWeightMap sets weight_map: Each tensor name's shard path: the JSON text of the dict (Python's dict). Required.
+func CheckpointWeightMap(v string) Option {
+	return With("weight_map", Str(v))
+}
+
+// CheckpointRoot sets root: The checkpoint directory. Required.
+func CheckpointRoot(v string) Option {
+	return With("root", Str(v))
+}
+
+var checkpointNamesMethod = &methodInfo{name: "names", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// Names runs the Python method names (a typed core admission: the values in Python's order, checked by the core); it returns names (data).
+func (e *Checkpoint) Names(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(checkpointNamesMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("names"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var checkpointInfoMethod = &methodInfo{name: "info", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// Info runs the Python method info (a typed core admission: the values in Python's order, checked by the core). Its keyword options: CheckpointInfoName; it returns info (state).
+func (e *Checkpoint) Info(name string, opts ...CallOption) (Estimator, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(checkpointInfoMethod, arrs_, keys_, []admitOut{{kind: "state", class: "TensorInfo"}}, append([]CallOption{CheckpointInfoName(name)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	return r.States[0], nil
+}
+
+// CheckpointInfoName sets name: The tensor's name. Required.
+func CheckpointInfoName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+var checkpointContainsMethod = &methodInfo{name: "contains", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// Contains runs the Python method __contains__ (a typed core admission: the values in Python's order, checked by the core). Its keyword options: CheckpointContainsName; it returns found (int).
+func (e *Checkpoint) Contains(name string, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(checkpointContainsMethod, arrs_, keys_, []admitOut{{kind: "int"}}, append([]CallOption{CheckpointContainsName(name)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// CheckpointContainsName sets name: The tensor's name. Required.
+func CheckpointContainsName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+var checkpointReadMethod = &methodInfo{name: "read", op: opPredict, fitOutput: 0, query: 3, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// Read runs the Python method read (a typed core admission: the values in Python's order, checked by the core). Its keyword options: CheckpointReadName, CheckpointReadBf16; it returns tensor (data).
+func (e *Checkpoint) Read(name string, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(checkpointReadMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{CheckpointReadName(name)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("tensor"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// CheckpointReadName sets name: The tensor's name. Required.
+func CheckpointReadName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// CheckpointReadBf16 sets bf16: 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits'). Default: 'widen'.
+func CheckpointReadBf16(v string) CallOption {
+	return Keyword("bf16", Str(v))
+}
+
+var checkpointInfo = &estimatorInfo{name: "Checkpoint", fit: nil, methods: []*methodInfo{checkpointNamesMethod, checkpointInfoMethod, checkpointContainsMethod, checkpointReadMethod}, attributes: []string{"root"}}
+
 // SafetensorsFile is One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 //
 // Make it with NewSafetensorsFile; its options are the SafetensorsFile* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
@@ -28486,9 +28638,9 @@ func BpeTokenizerEncodeAllowEndoftext(v bool) CallOption {
 
 var bpeTokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opTransform, fitOutput: 0, query: 2, takesY: true, yLabels: false, outDType: Int32, outDefault: Int32, outVector: false, noX: false, result: true}
 
-// EncodeBatch returns the Python method encode_batch on X and y: its outputs by name (ids, counts), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerEncodeBatchAllowEndoftext.
-func (e *BpeTokenizer) EncodeBatch(x, y Array, opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(bpeTokenizerEncodeBatchMethod, x, y, opts)
+// EncodeBatch returns the Python method encode_batch on X: its outputs by name (ids, counts), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerEncodeBatchAllowEndoftext.
+func (e *BpeTokenizer) EncodeBatch(x Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(bpeTokenizerEncodeBatchMethod, x, nil, opts)
 }
 
 // BpeTokenizerEncodeBatchAllowEndoftext sets allow_endoftext: Recognize <|endoftext|> as the special token. Default: False.
@@ -28524,9 +28676,9 @@ func (e *BpeTokenizer) DecodeBytesBatch(x, y Array, opts ...CallOption) (Outputs
 
 var bpeTokenizerDecodeBatchMethod = &methodInfo{name: "decode_batch", op: opTransform, fitOutput: 0, query: 6, takesY: true, yLabels: false, outDType: Uint8, outDefault: Uint8, outVector: false, noX: false, result: true}
 
-// DecodeBatch returns the Python method decode_batch on X and y: its outputs by name (text, lengths), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerDecodeBatchErrors.
-func (e *BpeTokenizer) DecodeBatch(x, y Array, opts ...CallOption) (Outputs, error) {
-	return e.base().callResult(bpeTokenizerDecodeBatchMethod, x, y, opts)
+// DecodeBatch returns the Python method decode_batch on X: its outputs by name (text, lengths), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: BpeTokenizerDecodeBatchErrors.
+func (e *BpeTokenizer) DecodeBatch(x Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(bpeTokenizerDecodeBatchMethod, x, nil, opts)
 }
 
 // BpeTokenizerDecodeBatchErrors sets errors: The UTF-8 error handler, as bytes.decode takes it. Default: 'replace'.
@@ -38780,7 +38932,12 @@ func (e *AdaptiveAvgPool2d) Fit(x Array, y Array, opts ...CallOption) (*Adaptive
 	return e, nil
 }
 
-var adaptiveAvgPool2dInfo = &estimatorInfo{name: "AdaptiveAvgPool2d", fit: adaptiveAvgPool2dFitMethod, methods: []*methodInfo{adaptiveAvgPool2dForwardMethod, adaptiveAvgPool2dBackwardMethod, adaptiveAvgPool2dTransformMethod, adaptiveAvgPool2dFitMethod}, attributes: []string{}}
+// Indices returns the fitted attribute indices_: None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices). Always Python's None: nil.
+func (e *AdaptiveAvgPool2d) Indices() (Array, error) {
+	return nil, nil
+}
+
+var adaptiveAvgPool2dInfo = &estimatorInfo{name: "AdaptiveAvgPool2d", fit: adaptiveAvgPool2dFitMethod, methods: []*methodInfo{adaptiveAvgPool2dForwardMethod, adaptiveAvgPool2dBackwardMethod, adaptiveAvgPool2dTransformMethod, adaptiveAvgPool2dFitMethod}, attributes: []string{"indices_"}}
 
 // AdaptiveMaxPool2d is Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.
 //
@@ -40954,6 +41111,136 @@ func AFNO2DHiddenSizeFactor(v Value) Option {
 }
 
 var aFNO2DInfo = &estimatorInfo{name: "AFNO2D", fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// LayerNorm is Layer normalization layer, as torch.nn.LayerNorm.
+//
+// Make it with NewLayerNorm; its options are the LayerNorm* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
+type LayerNorm struct{ *Model }
+
+func (e *LayerNorm) base() *Model {
+	if e == nil {
+		return nil
+	}
+	return e.Model
+}
+
+// NewLayerNorm makes a LayerNorm from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewLayerNorm(normalizedShape Value, opts ...Option) (*LayerNorm, error) {
+	m_, err_ := newModel("LayerNorm", append([]Option{LayerNormNormalizedShape(normalizedShape)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return &LayerNorm{m_}, nil
+}
+
+// RestoreLayerNorm makes a LayerNorm again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLayerNorm(s *SavedState) (*LayerNorm, error) {
+	m, err := restoreModel("LayerNorm", s)
+	if err != nil {
+		return nil, err
+	}
+	return &LayerNorm{m}, nil
+}
+
+// (No LoadLayerNorm: the model file does not serve LayerNorm; its MarshalBinary and WriteFile are refused in the core's words.)
+
+// Clone returns scikit-learn's clone of the model: a new unfitted LayerNorm of the same parameters, which the caller owns.
+func (e *LayerNorm) Clone() (*LayerNorm, error) {
+	m, err := e.base().clone()
+	if err != nil {
+		return nil, err
+	}
+	return &LayerNorm{m}, nil
+}
+
+// LayerNormNormalizedShape sets normalized_shape (int|bool|tuple|list|str: give a Value, such as Int, Float, Str, Dict or None): Trailing shape to normalize over; every dimension positive. Required.
+func LayerNormNormalizedShape(v Value) Option {
+	return With("normalized_shape", v)
+}
+
+// LayerNormEps sets eps: Added to the variance inside the square root. Default: 1e-05.
+func LayerNormEps(v float64) Option {
+	return With("eps", Float(v))
+}
+
+// LayerNormElementwiseAffine sets elementwise_affine: Learn a weight (and a bias when bias is True). Default: True.
+func LayerNormElementwiseAffine(v bool) Option {
+	return With("elementwise_affine", Bool(v))
+}
+
+// LayerNormBias sets bias: Learn a bias; ignored when elementwise_affine is False. Default: True.
+func LayerNormBias(v bool) Option {
+	return With("bias", Bool(v))
+}
+
+// LayerNormNumericMode sets numeric_mode: Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
+func LayerNormNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// LayerNormNumericModeNone sets numeric_mode to None.
+func LayerNormNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// LayerNormDevice sets device: Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+func LayerNormDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// LayerNormDeviceNone sets device to None.
+func LayerNormDeviceNone() Option {
+	return With("device", None())
+}
+
+var layerNormForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: false, result: false}
+
+// Forward returns the Python method forward's output on X, one row per row of X.
+func (e *LayerNorm) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().call(layerNormForwardMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var layerNormBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: false, result: false}
+
+// Backward returns the Python method backward's output on X, one row per row of X.
+func (e *LayerNorm) Backward(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().call(layerNormBackwardMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+// Weight returns the fitted attribute weight: Elementwise scale; None without elementwise_affine.
+func (e *LayerNorm) Weight() ([]float32, error) {
+	return attributeVector[float32](e.base(), "weight")
+}
+
+// Bias returns the fitted attribute bias: Elementwise shift; None without a bias.
+func (e *LayerNorm) Bias() ([]float32, error) {
+	return attributeVector[float32](e.base(), "bias")
+}
+
+// WeightGrad returns the fitted attribute weight_grad: Gradient of weight from the last backward; None before one.
+func (e *LayerNorm) WeightGrad() ([]float32, error) {
+	return attributeVector[float32](e.base(), "weight_grad")
+}
+
+// BiasGrad returns the fitted attribute bias_grad: Gradient of bias from the last backward; None before one.
+func (e *LayerNorm) BiasGrad() ([]float32, error) {
+	return attributeVector[float32](e.base(), "bias_grad")
+}
+
+// Eps returns the fitted attribute eps: Added to the variance inside the square root.
+func (e *LayerNorm) Eps() (float64, error) {
+	return attributeScalar[float64](e.base(), "eps")
+}
+
+var layerNormInfo = &estimatorInfo{name: "LayerNorm", fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormBackwardMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
 // SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 //
@@ -43200,6 +43487,21 @@ func (e *Adafactor) StateDict(opts ...CallOption) error {
 	return err
 }
 
+var adafactorStateItemsMethod = &methodInfo{name: "state_items", op: opPredict, fitOutput: 0, query: 17, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// stateItems runs the Python method state_items (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
+func (e *Adafactor) stateItems(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adafactorStateItemsMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("state"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adafactor) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -43215,7 +43517,7 @@ func (e *Adafactor) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 //
@@ -43430,6 +43732,20 @@ func LAMBSetTValue(v int64) CallOption {
 	return Keyword("value", Int(v))
 }
 
+var lAMBSetFlagsMethod = &methodInfo{name: "set_flags", op: opPredict, fitOutput: 0, query: 16, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// SetFlags runs the Python method set_flags (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LAMBSetFlagsValue.
+func (e *LAMB) SetFlags(value int64, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(lAMBSetFlagsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{LAMBSetFlagsValue(value)}, opts...))
+	return err
+}
+
+// LAMBSetFlagsValue sets value: Required.
+func LAMBSetFlagsValue(v int64) CallOption {
+	return Keyword("value", Int(v))
+}
+
 var lAMBSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // SetState runs the Python method set_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LAMBSetStateWhich.
@@ -43464,7 +43780,7 @@ func (e *LAMB) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetStateMethod}, attributes: []string{"t", "lr", "resident_", "flags", "state", "lr_schedule"}}
+var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod}, attributes: []string{"t", "lr", "resident_", "flags", "state", "lr_schedule"}}
 
 // Adamax is Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 //
@@ -47166,7 +47482,7 @@ func SessionSplitAxis(v int64) CallOption {
 
 var sessionTakeMethod = &methodInfo{name: "take", op: opPredict, fitOutput: 0, query: 97, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Take runs the Python method take (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionTakeX, SessionTakeIndices, SessionTakeAxis; it returns result (tensor).
+// Take runs the Python method take (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionTakeX, SessionTakeIndicesTensor, SessionTakeAxis; it returns result (tensor).
 func (e *Session) Take(indices Array, x int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{indices}, []string(nil)
 	r, err := e.base().callAdmit(sessionTakeMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{SessionTakeX(x)}, opts...))
@@ -47181,14 +47497,14 @@ func SessionTakeX(id int64) CallOption {
 	return Keyword("x", Int(id))
 }
 
-// SessionTakeIndices sets indices: a session tensor id. The slices of `x` at `indices` along `axis`. Default: None.
-func SessionTakeIndices(id int64) CallOption {
-	return Keyword("indices", Int(id))
+// SessionTakeIndicesTensor sets indices_tensor: a session tensor id. Python's indices given as an ids() tensor of this session (lane parity-nn: one Python argument, two C forms, as MoEBlock's dy_tensor). Default: None.
+func SessionTakeIndicesTensor(id int64) CallOption {
+	return Keyword("indices_tensor", Int(id))
 }
 
-// SessionTakeIndicesNone sets indices to None.
-func SessionTakeIndicesNone() CallOption {
-	return Keyword("indices", None())
+// SessionTakeIndicesTensorNone sets indices_tensor to None.
+func SessionTakeIndicesTensorNone() CallOption {
+	return Keyword("indices_tensor", None())
 }
 
 // SessionTakeAxis sets axis: The slices of `x` at `indices` along `axis`. Default: 0.
@@ -49113,7 +49429,7 @@ func SessionGatherRowsCountNone() CallOption {
 
 var sessionEmbeddingMethod = &methodInfo{name: "embedding", op: opPredict, fitOutput: 0, query: 96, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Embedding runs the Python method embedding (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionEmbeddingTable, SessionEmbeddingIds, SessionEmbeddingPaddingIdx; it returns result (tensor).
+// Embedding runs the Python method embedding (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionEmbeddingTable, SessionEmbeddingIdsTensor, SessionEmbeddingPaddingIdx; it returns result (tensor).
 func (e *Session) Embedding(ids Array, table int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{ids}, []string(nil)
 	r, err := e.base().callAdmit(sessionEmbeddingMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{SessionEmbeddingTable(table)}, opts...))
@@ -49128,14 +49444,14 @@ func SessionEmbeddingTable(id int64) CallOption {
 	return Keyword("table", Int(id))
 }
 
-// SessionEmbeddingIds sets ids: a session tensor id. Rows of `table` picked by integer `ids`: `table[ids]`. Default: None.
-func SessionEmbeddingIds(id int64) CallOption {
-	return Keyword("ids", Int(id))
+// SessionEmbeddingIdsTensor sets ids_tensor: a session tensor id. Python's ids given as an ids() tensor of this session (lane parity-nn: one Python argument, two C forms, as MoEBlock's dy_tensor). Default: None.
+func SessionEmbeddingIdsTensor(id int64) CallOption {
+	return Keyword("ids_tensor", Int(id))
 }
 
-// SessionEmbeddingIdsNone sets ids to None.
-func SessionEmbeddingIdsNone() CallOption {
-	return Keyword("ids", None())
+// SessionEmbeddingIdsTensorNone sets ids_tensor to None.
+func SessionEmbeddingIdsTensorNone() CallOption {
+	return Keyword("ids_tensor", None())
 }
 
 // SessionEmbeddingPaddingIdx sets padding_idx: In a recording session the gradient of `table` sums, for each row, the gradients of every position that picked it, in ascending position order, and row `padding_idx` gets a zero gradient. Default: None.
@@ -54749,6 +55065,21 @@ func (e *Program) Free(opts ...CallOption) error {
 	return err
 }
 
+var programDescribeMethod = &methodInfo{name: "describe", op: opPredict, fitOutput: 0, query: 2021, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// describe runs the Python method describe (a typed core admission: the values in Python's order, checked by the core); it returns info (data).
+func (e *Program) describe(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(programDescribeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("info"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // LossCurve returns the fitted attribute loss_curve_: The per-epoch losses of the last fit.
 func (e *Program) LossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "loss_curve_")
@@ -54759,7 +55090,7 @@ func (e *Program) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-var programInfo = &estimatorInfo{name: "Program", fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
+var programInfo = &estimatorInfo{name: "Program", fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -55292,7 +55623,22 @@ func (e *BatchSource) NBatches() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_batches")
 }
 
-var batchSourceInfo = &estimatorInfo{name: "BatchSource", fit: nil, methods: []*methodInfo{batchSourceStateDictMethod, batchSourceLoadStateDictMethod, batchSourceNextRecordsMethod}, attributes: []string{"n_records", "n_batches"}}
+// NFeatures returns the fitted attribute n_features: F, the features of each step.
+func (e *BatchSource) NFeatures() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features")
+}
+
+// MaxLength returns the fitted attribute max_length: The longest record, in steps.
+func (e *BatchSource) MaxLength() (int64, error) {
+	return attributeScalar[int64](e.base(), "max_length")
+}
+
+// TargetWidth returns the fitted attribute target_width: W, the words of each record's target row (0 without targets).
+func (e *BatchSource) TargetWidth() (int64, error) {
+	return attributeScalar[int64](e.base(), "target_width")
+}
+
+var batchSourceInfo = &estimatorInfo{name: "BatchSource", fit: nil, methods: []*methodInfo{batchSourceStateDictMethod, batchSourceLoadStateDictMethod, batchSourceNextRecordsMethod}, attributes: []string{"n_records", "n_batches", "n_features", "max_length", "target_width", "sealed"}}
 
 // UserObjective is An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
 //
@@ -73027,7 +73373,32 @@ func (e *HostForest) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var hostForestInfo = &estimatorInfo{name: "HostForest", fit: nil, methods: []*methodInfo{hostForestPredictMethod}, attributes: []string{"n_features_in_"}}
+// Classes returns the fitted attribute classes_: Class labels (classifiers only). Its dtype is the labels' the fit took (Labels for a fit on text).
+func (e *HostForest) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
+}
+
+// NClasses returns the fitted attribute n_classes_: Number of classes (classifiers only).
+func (e *HostForest) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
+}
+
+// Estimator returns the fitted attribute estimator: Name of the estimator class that saved the model. The construction value (the record; no fitted read).
+func (e *HostForest) Estimator() (any, error) {
+	return e.base().Param("estimator")
+}
+
+// Device returns the fitted attribute device: The device recorded in the file. The construction value (the record; no fitted read).
+func (e *HostForest) Device() (any, error) {
+	return e.base().Param("device")
+}
+
+// InferenceEngine returns the fitted attribute inference_engine: The inference engine the file named: 'sequential' or 'parallel_groves'. The construction value (the record; no fitted read).
+func (e *HostForest) InferenceEngine() (any, error) {
+	return e.base().Param("inference_engine")
+}
+
+var hostForestInfo = &estimatorInfo{name: "HostForest", fit: nil, methods: []*methodInfo{hostForestPredictMethod}, attributes: []string{"n_features_in_", "classes_", "n_classes_", "estimator", "device", "inference_engine"}}
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
@@ -78041,7 +78412,7 @@ func (e *EllipticEnvelope) ScoreSamples(x Array, opts ...CallOption) (*Matrix[fl
 
 var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *EllipticEnvelope) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ellipticEnvelopeScoreMethod, x, y, opts)
 }
@@ -84091,7 +84462,19 @@ func ParallelCausalLMLoadNumericProfileNone() Option {
 	return With("numeric_profile", None())
 }
 
-// LEFT: Checkpoint.open: its class Checkpoint has no Go type in this file
+// NewCheckpointOpen is Python's Checkpoint.open(...): Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.
+func NewCheckpointOpen(path string, opts ...Option) (*Checkpoint, error) {
+	m_, err_ := newModel("Checkpoint.open", append([]Option{CheckpointOpenPath(path)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return &Checkpoint{m_}, nil
+}
+
+// CheckpointOpenPath sets path: The checkpoint file or directory. Required.
+func CheckpointOpenPath(v string) Option {
+	return With("path", Str(v))
+}
 
 // NewTokenizerFromPretrained is Python's Tokenizer.from_pretrained(...): Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.
 func NewTokenizerFromPretrained(path string, opts ...Option) (*Tokenizer, error) {
@@ -84959,6 +85342,7 @@ var estimatorInfos = []*estimatorInfo{
 	parallelCausalLMInfo,
 	causalLMStateInfo,
 	generationStreamInfo,
+	checkpointInfo,
 	safetensorsFileInfo,
 	tokenizerInfo,
 	hFConfigInfo,
@@ -85031,6 +85415,7 @@ var estimatorInfos = []*estimatorInfo{
 	convTranspose3dInfo,
 	upsampleInfo,
 	aFNO2DInfo,
+	layerNormInfo,
 	sGDInfo,
 	adamInfo,
 	adamWInfo,
@@ -85507,6 +85892,8 @@ func estimatorWrapper(class string, m *Model) Estimator {
 		return &CausalLMState{m}
 	case "GenerationStream":
 		return &GenerationStream{m}
+	case "Checkpoint":
+		return &Checkpoint{m}
 	case "SafetensorsFile":
 		return &SafetensorsFile{m}
 	case "Tokenizer":
@@ -85651,6 +86038,8 @@ func estimatorWrapper(class string, m *Model) Estimator {
 		return &Upsample{m}
 	case "AFNO2D":
 		return &AFNO2D{m}
+	case "LayerNorm":
+		return &LayerNorm{m}
 	case "SGD":
 		return &SGD{m}
 	case "Adam":

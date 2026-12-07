@@ -2820,6 +2820,10 @@ def signature_problems(gen, functions):
         for a in f["arrays"]:
             if isinstance(a.get("python_tuple"), dict):
                 folded[a["name"]] = a["python_tuple"]["param"]
+        for p in f["params"]:
+            # (genfix round 7: parity-classic W8, a PARAM that is an item of a Python tuple too: minimize's args_2)
+            if isinstance(p, dict) and isinstance(p.get("python_tuple"), dict):
+                folded[p["name"]] = p["python_tuple"]["param"]
         if folded:
             seen, regrouped = set(), []
             for n in expected:
@@ -2871,6 +2875,8 @@ def signature_problems(gen, functions):
         for p in f["params"]:
             if p.get("adapter_filled"):
                 continue  # (lane misc-b2 W-DIGEST: a value the ADAPTER fills from another argument; Python has no such name)
+            if p["name"] in folded:
+                continue  # (genfix round 7: an item of a Python tuple argument (W8): its default is that argument's)
             node = defaults.get(p["name"])
             if node is None:
                 if not p.get("required"):

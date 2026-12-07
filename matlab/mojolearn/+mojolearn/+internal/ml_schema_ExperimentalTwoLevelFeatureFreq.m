@@ -12,7 +12,7 @@ s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'num
 s.param_types = {'array|tuple', 'float', 'float', 'int', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'boosting_type_', ...
-    'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_'};
+    'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.nones = {'boosting_type_', 'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_'};

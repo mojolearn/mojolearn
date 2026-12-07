@@ -414,6 +414,59 @@ def _none_value() -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def _put(mut keys: List[String], mut values: List[SchemaValue], name: String, var value: SchemaValue):
+    keys.append(name.copy())
+    values.append(value^)
+
+
+def scvi_settings_named(w: List[Float64], mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """SCVI's settings words (a saved file's, or a loaded state's) as the named values of a construction of SCVI, in
+    signature order: ONE definition for the bytes form (`scvi_archive_load`) and SCVI.load's record (leftovers
+    2026-12-07: a state SCVI.load made digests and answers get_params as the model that was saved, the core digest
+    rule: the fitted state and the settings, never how it was made). Once per load."""
+    _put(keys, values, "n_hidden", _int_value(Int(w[SCVI_W_HIDDEN])))
+    _put(keys, values, "n_latent", _int_value(Int(w[SCVI_W_LATENT])))
+    _put(keys, values, "n_layers", _int_value(Int(w[SCVI_W_LAYERS])))
+    _put(keys, values, "dropout_rate", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_DROPOUT], String("")))
+    _put(keys, values, "dispersion",
+         SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_dispersion_names()[Int(w[SCVI_W_DISPERSION])]))
+    _put(keys, values, "gene_likelihood",
+         SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_likelihood_names()[Int(w[SCVI_W_LIKELIHOOD])]))
+    _put(keys, values, "latent_distribution",
+         SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_latent_names()[Int(w[SCVI_W_LATENT_DIST])]))
+    _put(keys, values, "use_observed_lib_size", _bool_value(w[SCVI_W_OBSERVED_LIB] != 0.0))
+    _put(keys, values, "encode_covariates", _bool_value(w[SCVI_W_ENCODE_COV] != 0.0))
+    _put(keys, values, "deeply_inject_covariates", _bool_value(w[SCVI_W_DEEP_INJECT] != 0.0))
+    _put(keys, values, "use_batch_norm",
+         SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_BATCH_NORM])]))
+    _put(keys, values, "use_layer_norm",
+         SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_LAYER_NORM])]))
+    _put(keys, values, "max_epochs",
+         _none_value() if w[SCVI_W_MAX_EPOCHS] == 0.0 else _int_value(Int(w[SCVI_W_MAX_EPOCHS])))
+    _put(keys, values, "batch_size", _int_value(Int(w[SCVI_W_BATCH_SIZE])))
+    _put(keys, values, "train_size", _none_value() if w[SCVI_W_TRAIN_SIZE] < 0.0
+         else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_TRAIN_SIZE], String("")))
+    _put(keys, values, "validation_size", _none_value() if w[SCVI_W_VALIDATION_SIZE] < 0.0
+         else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_VALIDATION_SIZE], String("")))
+    _put(keys, values, "shuffle_set_split", _bool_value(w[SCVI_W_SHUFFLE] != 0.0))
+    _put(keys, values, "early_stopping", _bool_value(w[SCVI_W_EARLY] != 0.0))
+    _put(keys, values, "early_stopping_patience", _int_value(Int(w[SCVI_W_PATIENCE])))
+    _put(keys, values, "early_stopping_min_delta", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_DELTA], String("")))
+    _put(keys, values, "check_val_every_n_epoch", _none_value() if w[SCVI_W_CHECK_VAL] == 0.0
+         else _int_value(Int(w[SCVI_W_CHECK_VAL])))
+    _put(keys, values, "lr", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_LR], String("")))
+    _put(keys, values, "weight_decay", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_WEIGHT_DECAY], String("")))
+    _put(keys, values, "eps", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_EPS], String("")))
+    _put(keys, values, "n_epochs_kl_warmup", _none_value() if w[SCVI_W_KL_EPOCHS] < 0.0
+         else _int_value(Int(w[SCVI_W_KL_EPOCHS])))
+    _put(keys, values, "n_steps_kl_warmup", _none_value() if w[SCVI_W_KL_STEPS] < 0.0
+         else _int_value(Int(w[SCVI_W_KL_STEPS])))
+    _put(keys, values, "max_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MAX_KL], String("")))
+    _put(keys, values, "min_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_KL], String("")))
+    _put(keys, values, "warm_start", _bool_value(w[SCVI_W_WARM] != 0.0))
+    _put(keys, values, "random_state", _int_value(_seed_of(w)))
+
+
 def _f32_block(block: Int, values: List[Float32]) -> ArchiveBlock:
     """An owned float32 import block (1 x n; rows 0 for an empty one)."""
     var bytes = List[UInt8](unsafe_uninit_length=len(values) * 4)
@@ -431,44 +484,7 @@ def scvi_archive_load(bytes: Int, length: Int, family_block: Int) raises -> Arch
     `family_block` + 1 the loss curve, + 2 the validation curve, rows 0 without one). Once per load."""
     var saved = scvi_file_read(bytes, length, String("the model bytes"))
     var load = ArchiveLoad(String("SCVI"))
-    ref w = saved.words
-    load.put("n_hidden", _int_value(Int(w[SCVI_W_HIDDEN])))
-    load.put("n_latent", _int_value(Int(w[SCVI_W_LATENT])))
-    load.put("n_layers", _int_value(Int(w[SCVI_W_LAYERS])))
-    load.put("dropout_rate", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_DROPOUT], String("")))
-    load.put("dispersion", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_dispersion_names()[Int(w[SCVI_W_DISPERSION])]))
-    load.put("gene_likelihood", SchemaValue(SCHEMA_VALUE_TEXT, 0.0,
-                                            scvi_likelihood_names()[Int(w[SCVI_W_LIKELIHOOD])]))
-    load.put("latent_distribution", SchemaValue(SCHEMA_VALUE_TEXT, 0.0,
-                                                scvi_latent_names()[Int(w[SCVI_W_LATENT_DIST])]))
-    load.put("use_observed_lib_size", _bool_value(w[SCVI_W_OBSERVED_LIB] != 0.0))
-    load.put("encode_covariates", _bool_value(w[SCVI_W_ENCODE_COV] != 0.0))
-    load.put("deeply_inject_covariates", _bool_value(w[SCVI_W_DEEP_INJECT] != 0.0))
-    load.put("use_batch_norm", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_BATCH_NORM])]))
-    load.put("use_layer_norm", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_LAYER_NORM])]))
-    load.put("max_epochs", _none_value() if w[SCVI_W_MAX_EPOCHS] == 0.0 else _int_value(Int(w[SCVI_W_MAX_EPOCHS])))
-    load.put("batch_size", _int_value(Int(w[SCVI_W_BATCH_SIZE])))
-    load.put("train_size", _none_value() if w[SCVI_W_TRAIN_SIZE] < 0.0
-             else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_TRAIN_SIZE], String("")))
-    load.put("validation_size", _none_value() if w[SCVI_W_VALIDATION_SIZE] < 0.0
-             else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_VALIDATION_SIZE], String("")))
-    load.put("shuffle_set_split", _bool_value(w[SCVI_W_SHUFFLE] != 0.0))
-    load.put("early_stopping", _bool_value(w[SCVI_W_EARLY] != 0.0))
-    load.put("early_stopping_patience", _int_value(Int(w[SCVI_W_PATIENCE])))
-    load.put("early_stopping_min_delta", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_DELTA], String("")))
-    load.put("check_val_every_n_epoch", _none_value() if w[SCVI_W_CHECK_VAL] == 0.0
-             else _int_value(Int(w[SCVI_W_CHECK_VAL])))
-    load.put("lr", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_LR], String("")))
-    load.put("weight_decay", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_WEIGHT_DECAY], String("")))
-    load.put("eps", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_EPS], String("")))
-    load.put("n_epochs_kl_warmup", _none_value() if w[SCVI_W_KL_EPOCHS] < 0.0
-             else _int_value(Int(w[SCVI_W_KL_EPOCHS])))
-    load.put("n_steps_kl_warmup", _none_value() if w[SCVI_W_KL_STEPS] < 0.0
-             else _int_value(Int(w[SCVI_W_KL_STEPS])))
-    load.put("max_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MAX_KL], String("")))
-    load.put("min_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_KL], String("")))
-    load.put("warm_start", _bool_value(w[SCVI_W_WARM] != 0.0))
-    load.put("random_state", _int_value(_seed_of(w)))
+    scvi_settings_named(saved.words, load.keys, load.values)
     var counts: List[Float64] = [Float64(saved.genes), Float64(saved.batches), Float64(saved.labels),
                                  Float64(saved.epochs)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, counts))

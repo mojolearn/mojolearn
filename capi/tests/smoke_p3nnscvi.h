@@ -217,6 +217,12 @@ static void nnscvi_save_load_case(void) {
     if (loaded) {
         CHECK(nnscvi_latent(lf, loaded, after) == 0, "latent of the loaded model: %s", last_error());
         CHECK(memcmp(before, after, sizeof after) == 0, "the loaded model's latent representation differs");
+        /* leftovers (nn-scvi D2): the loaded state digests equal to the state that was saved */
+        char saved_digest[80] = {0}, loaded_digest[80] = {0};
+        nnscvi_digest(f, e, saved_digest, sizeof saved_digest);
+        nnscvi_digest(lf, loaded, loaded_digest, sizeof loaded_digest);
+        CHECK(saved_digest[0] != '\0' && strcmp(saved_digest, loaded_digest) == 0,
+              "SCVI.load's digest %s differs from the saved model's %s", loaded_digest, saved_digest);
         mojolearn_member_free(lf, loaded);
     }
     {

@@ -46,12 +46,11 @@
 //!   RealSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   RealVectorSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   ProphetForecaster: fit takes X of shape [o]: the header passes a matrix or a rank-3 batch
-//!   HostGBDT.model_sha256: Rust: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
 //!   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 //!   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   SmallByteLanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//!   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
+//!   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   TrainedBpeVocabulary.tokens: a list of byte strings split by a lengths block the manifest names no reader of: read its bytes through as_estimator()
 //!   Mamba1Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba1Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
@@ -75,7 +74,7 @@
 //!   TransformerDecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   TransformerDecodeSession.discard: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba3State.set_input_states: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   LayerNorm: no fit method
+//!   LayerNorm.to_device: Rust: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
 //!   SGD.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //!   Adam.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
 //!   AdamW.param_device: Rust: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
@@ -207,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 995219513754005484;
+pub const SCHEMA_HASH: i64 = 748386632036770567;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -10147,9 +10146,9 @@ impl WorkerBuilder {
         self
     }
 
-    /// The coordinator's 'host:port'. Python default: `None`; required.
-    pub fn address(mut self, value: &str) -> Self {
-        self.params.put_static(c"address", Value::Text(value.to_owned()));
+    /// The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port'. Python default: `None`; required.
+    pub fn address(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"address", value.into());
         self
     }
 
@@ -10213,9 +10212,9 @@ impl WorkerBuilder {
         self
     }
 
-    /// The JSON text of a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Python default: `None`.
-    pub fn expected_commits(mut self, value: Option<&str>) -> Self {
-        self.params.put_static(c"expected_commits", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    /// Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Python default: `None`.
+    pub fn expected_commits(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"expected_commits", value.into());
         self
     }
 
@@ -20777,7 +20776,17 @@ impl AutoTheta {
         AutoThetaBuilder::default()
     }
 
-    // LEFT: AutoTheta.fit: AutoTheta.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_AUTOTHETA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_AUTOTHETA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -20795,7 +20804,22 @@ impl AutoTheta {
         self.inner.call_result(M_AUTOTHETA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: AutoTheta.forecast: AutoTheta.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_AUTOTHETA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_AUTOTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -20986,7 +21010,17 @@ impl Theta {
         ThetaBuilder::default()
     }
 
-    // LEFT: Theta.fit: Theta.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_THETA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_THETA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -21004,7 +21038,22 @@ impl Theta {
         self.inner.call_result(M_THETA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: Theta.forecast: Theta.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_THETA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_THETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -21195,7 +21244,17 @@ impl OptimizedTheta {
         OptimizedThetaBuilder::default()
     }
 
-    // LEFT: OptimizedTheta.fit: OptimizedTheta.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_OPTIMIZEDTHETA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_OPTIMIZEDTHETA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -21213,7 +21272,22 @@ impl OptimizedTheta {
         self.inner.call_result(M_OPTIMIZEDTHETA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: OptimizedTheta.forecast: OptimizedTheta.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_OPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_OPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -21404,7 +21478,17 @@ impl DynamicTheta {
         DynamicThetaBuilder::default()
     }
 
-    // LEFT: DynamicTheta.fit: DynamicTheta.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_DYNAMICTHETA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_DYNAMICTHETA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -21422,7 +21506,22 @@ impl DynamicTheta {
         self.inner.call_result(M_DYNAMICTHETA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: DynamicTheta.forecast: DynamicTheta.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_DYNAMICTHETA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_DYNAMICTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -21613,7 +21712,17 @@ impl DynamicOptimizedTheta {
         DynamicOptimizedThetaBuilder::default()
     }
 
-    // LEFT: DynamicOptimizedTheta.fit: DynamicOptimizedTheta.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_DYNAMICOPTIMIZEDTHETA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_DYNAMICOPTIMIZEDTHETA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -21631,7 +21740,22 @@ impl DynamicOptimizedTheta {
         self.inner.call_result(M_DYNAMICOPTIMIZEDTHETA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: DynamicOptimizedTheta.forecast: DynamicOptimizedTheta.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_DYNAMICOPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_DYNAMICOPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -21828,7 +21952,17 @@ impl ETS {
         ETSBuilder::default()
     }
 
-    // LEFT: ETS.fit: ETS.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_ETS__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_ETS__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -21846,7 +21980,22 @@ impl ETS {
         self.inner.call_result(M_ETS__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: ETS.forecast: ETS.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary (`[s,10]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -22031,7 +22180,17 @@ impl DampedETS {
         DampedETSBuilder::default()
     }
 
-    // LEFT: DampedETS.fit: DampedETS.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -22049,7 +22208,22 @@ impl DampedETS {
         self.inner.call_result(M_DAMPEDETS__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: DampedETS.forecast: DampedETS.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// Per-series fit summary (`[s,10]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
@@ -22204,7 +22378,17 @@ impl CrostonClassic {
         CrostonClassicBuilder::default()
     }
 
-    // LEFT: CrostonClassic.fit: CrostonClassic.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONCLASSIC__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONCLASSIC__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -22222,7 +22406,22 @@ impl CrostonClassic {
         self.inner.call_result(M_CROSTONCLASSIC__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: CrostonClassic.forecast: CrostonClassic.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONCLASSIC__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONCLASSIC__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// The fitted demand rate of each series; the point forecast (`[s]`, F32).
     pub fn mean_(&self) -> Result<Matrix<f32>> {
@@ -22372,7 +22571,17 @@ impl CrostonOptimized {
         CrostonOptimizedBuilder::default()
     }
 
-    // LEFT: CrostonOptimized.fit: CrostonOptimized.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONOPTIMIZED__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONOPTIMIZED__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -22390,7 +22599,22 @@ impl CrostonOptimized {
         self.inner.call_result(M_CROSTONOPTIMIZED__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: CrostonOptimized.forecast: CrostonOptimized.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONOPTIMIZED__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONOPTIMIZED__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// The fitted demand rate of each series; the point forecast (`[s]`, F32).
     pub fn mean_(&self) -> Result<Matrix<f32>> {
@@ -22540,7 +22764,17 @@ impl CrostonSBA {
         CrostonSBABuilder::default()
     }
 
-    // LEFT: CrostonSBA.fit: CrostonSBA.fit: positional ['X'] does not name every argument the Rust method takes (y)
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONSBA__FIT.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`].
+    ///
+    /// With [`Options`]: `y` by name, `X` by name.
+    pub fn fit_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_CROSTONSBA__FIT.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
@@ -22558,7 +22792,22 @@ impl CrostonSBA {
         self.inner.call_result(M_CROSTONSBA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
-    // LEFT: CrostonSBA.forecast: CrostonSBA.forecast: positional ['h', 'X', 'X_future', 'level', 'fitted'] does not name every argument the Rust method takes (y)
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    pub fn forecast<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONSBA__FORECAST.get()?, View::none(), Some(y.into()), None)
+    }
+
+    /// `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `h` (int, default `None`): Forecast horizon.
+    /// - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.
+    /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
+    pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.fit_result(M_CROSTONSBA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
 
     /// The fitted demand rate of each series; the point forecast (`[s]`, F32).
     pub fn mean_(&self) -> Result<Matrix<f32>> {
@@ -25700,14 +25949,17 @@ impl GradientBoostingClassifier {
         GradientBoostingClassifierBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights.
+    /// With [`Options`]: the sample weights, the method's keywords, `eval_set` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `eval_set` (tuple|list|None, default `None`): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels.
     pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
@@ -26219,14 +26471,17 @@ impl GradientBoostingRegressor {
         GradientBoostingRegressorBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights.
+    /// With [`Options`]: the sample weights, the method's keywords, `eval_set` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `eval_set` (tuple|list|None, default `None`): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model.
     pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
@@ -26629,6 +26884,11 @@ impl OrderedRMSE {
         Value::None
     }
 
+    /// The fitted model text (`scalar`, text).
+    pub fn model_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"model_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -26941,6 +27201,11 @@ impl ExperimentalTwoLevelFeatureFreq {
         Value::None
     }
 
+    /// The fitted model text (`scalar`, text).
+    pub fn model_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"model_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -27200,6 +27465,11 @@ impl HostGBDT {
     /// Number of trees in the model (`scalar`, I64).
     pub fn n_trees(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_trees")
+    }
+
+    /// The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (`scalar`, text).
+    pub fn model_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"model_sha256")
     }
 
     /// Name of the prediction engine, 'sequential' (`scalar`, text).
@@ -35889,14 +36159,14 @@ impl SmallByteLanguageModelTrainer {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, Some(options))
     }
 
-    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`).
+    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`].
     pub fn export_gradients(&self) -> Result<Outputs> {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, None)
     }
 
-    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`).
+    /// `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `named` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets).
@@ -37431,6 +37701,196 @@ impl From<&GenerationStream> for Value {
     }
 }
 
+/// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+///
+/// Made by [`Checkpoint::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Checkpoint {
+    inner: Estimator,
+}
+
+/// The builder of [`Checkpoint`]: one setter per parameter of the Python class `Checkpoint`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct CheckpointBuilder {
+    params: Params,
+}
+
+impl CheckpointBuilder {
+    /// The shard paths, already resolved: the JSON text of the list (Python's list). Python default: `None`; required.
+    pub fn files(mut self, value: &str) -> Self {
+        self.params.put_static(c"files", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Each tensor name's shard path: the JSON text of the dict (Python's dict). Python default: `None`; required.
+    pub fn weight_map(mut self, value: &str) -> Self {
+        self.params.put_static(c"weight_map", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// The checkpoint directory. Python default: `None`; required.
+    pub fn root(mut self, value: &str) -> Self {
+        self.params.put_static(c"root", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<Checkpoint> {
+        Ok(Checkpoint { inner: Estimator::make_static(c"Checkpoint", self.params)? })
+    }
+}
+
+static M_CHECKPOINT__NAMES: MethodCell = MethodCell::new(c"Checkpoint", c"names");
+static M_CHECKPOINT__INFO: MethodCell = MethodCell::new(c"Checkpoint", c"info");
+static M_CHECKPOINT__CONTAINS: MethodCell = MethodCell::new(c"Checkpoint", c"contains");
+static M_CHECKPOINT__READ: MethodCell = MethodCell::new(c"Checkpoint", c"read");
+static M_CHECKPOINT__CLOSE: MethodCell = MethodCell::new(c"Checkpoint", c"close");
+
+impl Checkpoint {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> CheckpointBuilder {
+        CheckpointBuilder::default()
+    }
+
+    /// `names` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn names(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CHECKPOINT__NAMES.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `info` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn info(&self, options: &Options<'_>) -> Result<TensorInfo> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(TensorInfo { inner: self.inner.call_admit(M_CHECKPOINT__INFO.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// `__contains__` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn __contains__(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CHECKPOINT__CONTAINS.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    /// `read` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn read(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CHECKPOINT__READ.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    // LEFT: Checkpoint.close: Checkpoint: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+
+    /// The directory the checkpoint's files are in (`scalar`, text).
+    pub fn root(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"root")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `Checkpoint` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(Checkpoint { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Checkpoint` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Checkpoint" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Checkpoint", saved.estimator())));
+        }
+        Ok(Checkpoint { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Checkpoint> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Checkpoint) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
 /// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 ///
 /// Made by [`SafetensorsFile::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -38736,14 +39196,14 @@ impl BpeTokenizer {
         BpeTokenizerBuilder::default()
     }
 
-    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`).
+    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
     pub fn encode_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_BPETOKENIZER__ENCODE_BYTES.get()?, x.into(), None, None)
     }
 
-    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`).
+    /// `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `allow_endoftext` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
@@ -38751,14 +39211,14 @@ impl BpeTokenizer {
         self.inner.call_result(M_BPETOKENIZER__ENCODE_BYTES.get()?, x.into(), None, Some(options))
     }
 
-    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`).
+    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
     pub fn encode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_BPETOKENIZER__ENCODE.get()?, x.into(), None, None)
     }
 
-    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`).
+    /// `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `allow_endoftext` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
@@ -38766,34 +39226,21 @@ impl BpeTokenizer {
         self.inner.call_result(M_BPETOKENIZER__ENCODE.get()?, x.into(), None, Some(options))
     }
 
-    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`).
-    pub fn encode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
-        self.inner.call_result(M_BPETOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), None)
-    }
-
-    /// `encode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `ids`, `counts`).
-    ///
-    /// With [`Options`]: the method's keywords.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `allow_endoftext` (bool, default `False`): Recognize <|endoftext|> as the special token.
-    pub fn encode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
-        self.inner.call_result(M_BPETOKENIZER__ENCODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
-    }
+    // LEFT: BpeTokenizer.encode_batch: BpeTokenizer.encode_batch: positional ['X', 'allow_endoftext'] does not name every argument the Rust method takes (X, y)
 
     /// `decode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `bytes`).
     pub fn decode_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_BPETOKENIZER__DECODE_BYTES.get()?, x.into(), None, None)
     }
 
-    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`).
+    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`].
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_BPETOKENIZER__DECODE.get()?, x.into(), None, None)
     }
 
-    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`).
+    /// `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `errors` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it.
@@ -38806,20 +39253,7 @@ impl BpeTokenizer {
         self.inner.call_result(M_BPETOKENIZER__DECODE_BYTES_BATCH.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`).
-    pub fn decode_batch<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
-        self.inner.call_result(M_BPETOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), None)
-    }
-
-    /// `decode_batch` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `text`, `lengths`).
-    ///
-    /// With [`Options`]: the method's keywords.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it.
-    pub fn decode_batch_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
-        self.inner.call_result(M_BPETOKENIZER__DECODE_BATCH.get()?, x.into(), Some(y.into()), Some(options))
-    }
+    // LEFT: BpeTokenizer.decode_batch: BpeTokenizer.decode_batch: positional ['X', 'errors'] does not name every argument the Rust method takes (X, y)
 
     /// Number of ids: the ranks plus <|endoftext|> (`scalar`, I64).
     pub fn n_vocab(&self) -> Result<i64> {
@@ -39178,14 +39612,14 @@ impl TrainedBpeVocabulary {
         self.inner.call_result(M_TRAINEDBPEVOCABULARY__RENDER_TOKENIZER_JSON.get()?, View::none(), None, None)
     }
 
-    /// `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`).
+    /// `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`].
     pub fn write_ranks(&self) -> Result<Outputs> {
         self.inner.call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, None)
     }
 
-    /// `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`).
+    /// `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `path` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `path` (str, default `None`): Where to write.
@@ -39193,14 +39627,14 @@ impl TrainedBpeVocabulary {
         self.inner.call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, Some(options))
     }
 
-    /// `write_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `path`).
+    /// `write_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`].
     pub fn write_tokenizer_json(&self) -> Result<Outputs> {
         self.inner.call_result(M_TRAINEDBPEVOCABULARY__WRITE_TOKENIZER_JSON.get()?, View::none(), None, None)
     }
 
-    /// `write_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `path`).
+    /// `write_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `path` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `path` (str, default `None`): Where to write.
@@ -39406,14 +39840,14 @@ impl TokenizedCorpus {
         self.inner.call_result(M_TOKENIZEDCORPUS__TOKENIZER.get()?, View::none(), None, None)
     }
 
-    /// `batches` of the Python class: no input -> its named outputs ([`Outputs`]: `batches`).
+    /// `batches` of the Python class: no input -> its named outputs ([`Outputs`]: `batches`). `batch`, `length` by name in [`Options`].
     pub fn batches(&self) -> Result<Outputs> {
         self.inner.call_result(M_TOKENIZEDCORPUS__BATCHES.get()?, View::none(), None, None)
     }
 
-    /// `batches` of the Python class: no input -> its named outputs ([`Outputs`]: `batches`).
+    /// `batches` of the Python class: no input -> its named outputs ([`Outputs`]: `batches`). `batch`, `length` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `batch` by name, `length` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `batch` (int, default `None`): Rows per batch.
@@ -39603,14 +40037,14 @@ impl TokenBatches {
         TokenBatchesBuilder::default()
     }
 
-    /// `ids` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`).
+    /// `ids` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`). `step_index` by name in [`Options`].
     pub fn ids(&self) -> Result<Outputs> {
         self.inner.call_result(M_TOKENBATCHES__IDS.get()?, View::none(), None, None)
     }
 
-    /// `ids` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`).
+    /// `ids` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`). `step_index` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `step_index` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `step_index` (int|float, default `None`): The training step; its row base is int(step_index * batch * length).
@@ -39618,14 +40052,14 @@ impl TokenBatches {
         self.inner.call_result(M_TOKENBATCHES__IDS.get()?, View::none(), None, Some(options))
     }
 
-    /// `prefetch` of the Python class: no input -> its named outputs ([`Outputs`]: `steps`, `batches`).
+    /// `prefetch` of the Python class: no input -> its named outputs ([`Outputs`]: `steps`, `batches`). `start_step`, `steps` by name in [`Options`].
     pub fn prefetch(&self) -> Result<Outputs> {
         self.inner.call_result(M_TOKENBATCHES__PREFETCH.get()?, View::none(), None, None)
     }
 
-    /// `prefetch` of the Python class: no input -> its named outputs ([`Outputs`]: `steps`, `batches`).
+    /// `prefetch` of the Python class: no input -> its named outputs ([`Outputs`]: `steps`, `batches`). `start_step`, `steps` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `start_step` by name, `steps` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `start_step` (int, default `None`): First step, at least 0.
@@ -52083,6 +52517,13 @@ impl AdaptiveAvgPool2d {
         Ok(())
     }
 
+    /// None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices) (`scalar`, I32).
+    ///
+    /// Always Python's None.
+    pub fn indices_(&self) -> Value {
+        Value::None
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -52749,14 +53190,14 @@ impl Generator {
         GeneratorBuilder::default()
     }
 
-    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `low`, `high` by name in [`Options`].
     pub fn uniform(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__UNIFORM.get()?, View::none(), None, None)
     }
 
-    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `low`, `high` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `low` by name, `high` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape; every dimension positive.
@@ -52766,14 +53207,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__UNIFORM.get()?, View::none(), None, Some(options))
     }
 
-    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `mean`, `std` by name in [`Options`].
     pub fn normal(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__NORMAL.get()?, View::none(), None, None)
     }
 
-    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `mean`, `std` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `mean` by name, `std` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape.
@@ -52783,14 +53224,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `kaiming_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `kaiming_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `a` by name in [`Options`].
     pub fn kaiming_uniform(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__KAIMING_UNIFORM.get()?, View::none(), None, None)
     }
 
-    /// `kaiming_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `kaiming_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `a` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `a` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape.
@@ -52800,14 +53241,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__KAIMING_UNIFORM.get()?, View::none(), None, Some(options))
     }
 
-    /// `xavier_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `xavier_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`].
     pub fn xavier_uniform(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__XAVIER_UNIFORM.get()?, View::none(), None, None)
     }
 
-    /// `xavier_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `xavier_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `fan_out` by name, `gain` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape.
@@ -52818,14 +53259,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__XAVIER_UNIFORM.get()?, View::none(), None, Some(options))
     }
 
-    /// `kaiming_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `kaiming_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `gain` by name in [`Options`].
     pub fn kaiming_normal(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__KAIMING_NORMAL.get()?, View::none(), None, None)
     }
 
-    /// `kaiming_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `kaiming_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `gain` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `gain` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape.
@@ -52835,14 +53276,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__KAIMING_NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `xavier_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `xavier_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`].
     pub fn xavier_normal(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, None)
     }
 
-    /// `xavier_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `xavier_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `fan_out` by name, `gain` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `shape` (int|tuple, default `None`): Output shape.
@@ -52853,14 +53294,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`).
+    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
     pub fn dropout<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, None)
     }
 
-    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`).
+    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `p` by name, `offset` by name, `stream` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `p` (float, default `None`): Drop probability in [0, 1).
@@ -52870,14 +53311,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, Some(options))
     }
 
-    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`). `key` by name in [`Options`].
     pub fn dropout_backward<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT_BACKWARD.get()?, x.into(), None, None)
     }
 
-    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`).
+    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`). `key` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `key` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `key` (dict, default `None`): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}.
@@ -52890,14 +53331,14 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__STATE_DICT.get()?, View::none(), None, None)
     }
 
-    /// `load_state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `counter`).
+    /// `load_state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `counter`). `state` by name in [`Options`].
     pub fn load_state_dict(&self) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__LOAD_STATE_DICT.get()?, View::none(), None, None)
     }
 
-    /// `load_state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `counter`).
+    /// `load_state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `counter`). `state` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `state` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `state` (dict|tuple, default `None`): A state from state_dict: a dict {'seed', 'counter'}, or its two int64 words [seed, counter] (exact for every seed).
@@ -55026,6 +55467,223 @@ impl AFNO2D {
 impl From<&AFNO2D> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &AFNO2D) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Layer normalization layer, as torch.nn.LayerNorm.
+///
+/// Made by [`LayerNorm::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LayerNorm {
+    inner: Estimator,
+}
+
+/// The builder of [`LayerNorm`]: one setter per parameter of the Python class `LayerNorm`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LayerNormBuilder {
+    params: Params,
+}
+
+impl LayerNormBuilder {
+    /// Trailing shape to normalize over; every dimension positive. Python default: `None`; required.
+    pub fn normalized_shape(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"normalized_shape", value.into());
+        self
+    }
+
+    /// Added to the variance inside the square root. Python default: `1e-05`.
+    pub fn eps(mut self, value: f64) -> Self {
+        self.params.put_static(c"eps", Value::Float(value));
+        self
+    }
+
+    /// Learn a weight (and a bias when bias is True). Python default: `True`.
+    pub fn elementwise_affine(mut self, value: bool) -> Self {
+        self.params.put_static(c"elementwise_affine", Value::Bool(value));
+        self
+    }
+
+    /// Learn a bias; ignored when elementwise_affine is False. Python default: `True`.
+    pub fn bias(mut self, value: bool) -> Self {
+        self.params.put_static(c"bias", Value::Bool(value));
+        self
+    }
+
+    /// Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<LayerNorm> {
+        Ok(LayerNorm { inner: Estimator::make_static(c"LayerNorm", self.params)? })
+    }
+}
+
+static M_LAYERNORM__FORWARD: MethodCell = MethodCell::new(c"LayerNorm", c"forward");
+static M_LAYERNORM__BACKWARD: MethodCell = MethodCell::new(c"LayerNorm", c"backward");
+
+impl LayerNorm {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LayerNormBuilder {
+        LayerNormBuilder::default()
+    }
+
+    /// `forward` of the Python class: `X` -> `F32[n,d]`.
+    pub fn forward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LAYERNORM__FORWARD.get()?, x.into(), None)
+    }
+
+    /// `forward` of the Python class: `X` -> `F32[n,d]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn forward_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LAYERNORM__FORWARD.get()?, x.into(), dst, None)
+    }
+
+    /// `backward` of the Python class: `X` -> `F32[n,d]`.
+    pub fn backward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LAYERNORM__BACKWARD.get()?, x.into(), None)
+    }
+
+    /// `backward` of the Python class: `X` -> `F32[n,d]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn backward_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LAYERNORM__BACKWARD.get()?, x.into(), dst, None)
+    }
+
+    /// Elementwise scale; None without elementwise_affine (`[d]`, F32).
+    pub fn weight(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"weight")
+    }
+
+    /// Elementwise shift; None without a bias (`[d]`, F32).
+    pub fn bias(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bias")
+    }
+
+    /// Gradient of weight from the last backward; None before one (`[d]`, F32).
+    pub fn weight_grad(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"weight_grad")
+    }
+
+    /// Gradient of bias from the last backward; None before one (`[d]`, F32).
+    pub fn bias_grad(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bias_grad")
+    }
+
+    /// Added to the variance inside the square root (`scalar`, F64).
+    pub fn eps(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"eps")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `LayerNorm` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(LayerNorm { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LayerNorm` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LayerNorm" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LayerNorm", saved.estimator())));
+        }
+        Ok(LayerNorm { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LayerNorm> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LayerNorm) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -57451,6 +58109,7 @@ static M_ADAFACTOR__SET_LR: MethodCell = MethodCell::new(c"Adafactor", c"set_lr"
 static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", c"set_lr_schedule");
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
+static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
 
 impl<'p> Adafactor<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -57514,6 +58173,15 @@ impl<'p> Adafactor<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAFACTOR__STATE_DICT.get()?, &arrays_, None, &[], Some(options))?;
         Ok(())
+    }
+
+    #[allow(dead_code)]
+    /// `state_items` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    fn state_items(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAFACTOR__STATE_ITEMS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -57742,6 +58410,7 @@ static M_LAMB__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LAMB", c"load_sta
 static M_LAMB__SET_LR: MethodCell = MethodCell::new(c"LAMB", c"set_lr");
 static M_LAMB__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"LAMB", c"set_lr_schedule");
 static M_LAMB__SET_T: MethodCell = MethodCell::new(c"LAMB", c"set_t");
+static M_LAMB__SET_FLAGS: MethodCell = MethodCell::new(c"LAMB", c"set_flags");
 static M_LAMB__SET_STATE: MethodCell = MethodCell::new(c"LAMB", c"set_state");
 
 impl<'p> LAMB<'p> {
@@ -57813,6 +58482,15 @@ impl<'p> LAMB<'p> {
     pub fn set_t(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_LAMB__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_flags` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_flags(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LAMB__SET_FLAGS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -58798,14 +59476,14 @@ impl StepLR {
         StepLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_STEPLR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -58813,14 +59491,14 @@ impl StepLR {
         self.inner.call_result(M_STEPLR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_STEPLR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -58828,14 +59506,14 @@ impl StepLR {
         self.inner.call_result(M_STEPLR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_STEPLR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -58843,14 +59521,14 @@ impl StepLR {
         self.inner.call_result(M_STEPLR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     pub fn lrs(&self) -> Result<Outputs> {
         self.inner.call_result(M_STEPLR__LRS.get()?, View::none(), None, None)
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59030,14 +59708,14 @@ impl ExponentialLR {
         ExponentialLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALLR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59045,14 +59723,14 @@ impl ExponentialLR {
         self.inner.call_result(M_EXPONENTIALLR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALLR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59060,14 +59738,14 @@ impl ExponentialLR {
         self.inner.call_result(M_EXPONENTIALLR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALLR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59075,14 +59753,14 @@ impl ExponentialLR {
         self.inner.call_result(M_EXPONENTIALLR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     pub fn lrs(&self) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALLR__LRS.get()?, View::none(), None, None)
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59287,14 +59965,14 @@ impl OneCycleLR {
         OneCycleLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_ONECYCLELR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59302,14 +59980,14 @@ impl OneCycleLR {
         self.inner.call_result(M_ONECYCLELR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_ONECYCLELR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59317,14 +59995,14 @@ impl OneCycleLR {
         self.inner.call_result(M_ONECYCLELR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_ONECYCLELR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59332,14 +60010,14 @@ impl OneCycleLR {
         self.inner.call_result(M_ONECYCLELR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     pub fn lrs(&self) -> Result<Outputs> {
         self.inner.call_result(M_ONECYCLELR__LRS.get()?, View::none(), None, None)
     }
 
-    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`).
+    /// `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59551,14 +60229,14 @@ impl ConstantLR {
         ConstantLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_CONSTANTLR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59566,14 +60244,14 @@ impl ConstantLR {
         self.inner.call_result(M_CONSTANTLR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_CONSTANTLR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59581,14 +60259,14 @@ impl ConstantLR {
         self.inner.call_result(M_CONSTANTLR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_CONSTANTLR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59797,14 +60475,14 @@ impl WarmupLinearLR {
         WarmupLinearLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPLINEARLR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -59812,14 +60490,14 @@ impl WarmupLinearLR {
         self.inner.call_result(M_WARMUPLINEARLR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPLINEARLR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -59827,14 +60505,14 @@ impl WarmupLinearLR {
         self.inner.call_result(M_WARMUPLINEARLR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPLINEARLR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -60043,14 +60721,14 @@ impl WarmupCosineLR {
         WarmupCosineLRBuilder::default()
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     pub fn lr_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPCOSINELR__LR_AT.get()?, View::none(), None, None)
     }
 
-    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`).
+    /// `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -60058,14 +60736,14 @@ impl WarmupCosineLR {
         self.inner.call_result(M_WARMUPCOSINELR__LR_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     pub fn lr_values(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPCOSINELR__LR_VALUES.get()?, View::none(), None, None)
     }
 
-    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`).
+    /// `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `n` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `n` (int, default `None`): Number of steps from 1.
@@ -60073,14 +60751,14 @@ impl WarmupCosineLR {
         self.inner.call_result(M_WARMUPCOSINELR__LR_VALUES.get()?, View::none(), None, Some(options))
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     pub fn bits_at(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPCOSINELR__BITS_AT.get()?, View::none(), None, None)
     }
 
-    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`).
+    /// `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `t` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `t` (int, default `None`): One-based step.
@@ -63559,6 +64237,7 @@ static M_PROGRAM__SAVE_CONTROL: MethodCell = MethodCell::new(c"Program", c"save_
 static M_PROGRAM__SAVE_TRAINING: MethodCell = MethodCell::new(c"Program", c"save_training");
 static M_PROGRAM__SAVE: MethodCell = MethodCell::new(c"Program", c"save");
 static M_PROGRAM__FREE: MethodCell = MethodCell::new(c"Program", c"free");
+static M_PROGRAM__DESCRIBE: MethodCell = MethodCell::new(c"Program", c"describe");
 
 impl Program {
     /// A builder with every parameter at the Python class's default.
@@ -63705,6 +64384,15 @@ impl Program {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_PROGRAM__FREE.get()?, &arrays_, None, &[], Some(options))?;
         Ok(())
+    }
+
+    #[allow(dead_code)]
+    /// `describe` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    fn describe(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_PROGRAM__DESCRIBE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// The per-epoch losses of the last fit (`[n]`, F64).
@@ -64616,6 +65304,26 @@ impl BatchSource {
     /// The batches of one epoch (`scalar`, I64).
     pub fn n_batches(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_batches")
+    }
+
+    /// F, the features of each step (`scalar`, I64).
+    pub fn n_features(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features")
+    }
+
+    /// The longest record, in steps (`scalar`, I64).
+    pub fn max_length(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"max_length")
+    }
+
+    /// W, the words of each record's target row (0 without targets) (`scalar`, I64).
+    pub fn target_width(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"target_width")
+    }
+
+    /// Whether index.txt records the shards' content digests (`scalar`, BOOL).
+    pub fn sealed(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"sealed")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -65622,19 +66330,26 @@ impl PLSRegression {
         PLSRegressionBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `X`, `y`, `Y` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), y, None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `X`, `y`, `Y` by name in [`Options`].
+    ///
+    /// With [`Options`]: `X` by name, `y` by name, `Y` by name.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), y, Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PLSREGRESSION__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -65642,7 +66357,7 @@ impl PLSRegression {
         self.inner.call_rows(M_PLSREGRESSION__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -65650,14 +66365,14 @@ impl PLSRegression {
         self.inner.call_into(M_PLSREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), y, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `X` by name, `y` by name, `Y` by name, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -65665,9 +66380,16 @@ impl PLSRegression {
         self.inner.call_result(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
-    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), y, None)
+    }
+
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
+    ///
+    /// With [`Options`]: `X` by name, `y` by name, `Y` by name.
+    pub fn inverse_transform_with<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -65939,14 +66661,14 @@ impl PLSCanonical {
         self.inner.fit_spec(M_PLSCANONICAL__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PLSCANONICAL__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -65954,7 +66676,7 @@ impl PLSCanonical {
         self.inner.call_rows(M_PLSCANONICAL__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -65962,14 +66684,14 @@ impl PLSCanonical {
         self.inner.call_into(M_PLSCANONICAL__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), y, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `X` by name, `y` by name, `Y` by name, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -65977,9 +66699,16 @@ impl PLSCanonical {
         self.inner.call_result(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
-    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), y, None)
+    }
+
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
+    ///
+    /// With [`Options`]: `X` by name, `y` by name, `Y` by name.
+    pub fn inverse_transform_with<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -66235,14 +66964,14 @@ impl CCA {
         self.inner.fit_spec(M_CCA__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CCA__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -66250,7 +66979,7 @@ impl CCA {
         self.inner.call_rows(M_CCA__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -66258,14 +66987,14 @@ impl CCA {
         self.inner.call_into(M_CCA__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CCA__TRANSFORM.get()?, x.into(), y, None)
     }
 
-    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `X` by name, `y` by name, `Y` by name, `copy` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
@@ -66273,9 +67002,16 @@ impl CCA {
         self.inner.call_result(M_CCA__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
-    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), y, None)
+    }
+
+    /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
+    ///
+    /// With [`Options`]: `X` by name, `y` by name, `Y` by name.
+    pub fn inverse_transform_with<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -75227,14 +75963,14 @@ impl LSTMRegressor {
         LSTMRegressorBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -75243,14 +75979,14 @@ impl LSTMRegressor {
         self.inner.fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -75259,14 +75995,14 @@ impl LSTMRegressor {
         self.inner.fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -75276,7 +76012,7 @@ impl LSTMRegressor {
         self.inner.call_rows(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -75284,14 +76020,14 @@ impl LSTMRegressor {
         self.inner.call_into(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LSTMREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -75299,14 +76035,14 @@ impl LSTMRegressor {
         self.inner.call_scalar(M_LSTMREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -75669,14 +76405,14 @@ impl LSTMClassifier {
         LSTMClassifierBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -75685,14 +76421,14 @@ impl LSTMClassifier {
         self.inner.fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -75701,14 +76437,14 @@ impl LSTMClassifier {
         self.inner.fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -75718,14 +76454,14 @@ impl LSTMClassifier {
         self.inner.call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -75735,7 +76471,7 @@ impl LSTMClassifier {
         self.inner.call_rows(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -75743,14 +76479,14 @@ impl LSTMClassifier {
         self.inner.call_into(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LSTMCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -75758,14 +76494,14 @@ impl LSTMClassifier {
         self.inner.call_scalar(M_LSTMCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -76132,14 +76868,14 @@ impl GRURegressor {
         GRURegressorBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -76148,14 +76884,14 @@ impl GRURegressor {
         self.inner.fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -76164,14 +76900,14 @@ impl GRURegressor {
         self.inner.fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRUREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -76181,7 +76917,7 @@ impl GRURegressor {
         self.inner.call_rows(M_GRUREGRESSOR__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -76189,14 +76925,14 @@ impl GRURegressor {
         self.inner.call_into(M_GRUREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRUREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -76204,14 +76940,14 @@ impl GRURegressor {
         self.inner.call_scalar(M_GRUREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -76574,14 +77310,14 @@ impl GRUClassifier {
         GRUClassifierBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -76590,14 +77326,14 @@ impl GRUClassifier {
         self.inner.fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -76606,14 +77342,14 @@ impl GRUClassifier {
         self.inner.fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -76623,14 +77359,14 @@ impl GRUClassifier {
         self.inner.call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -76640,7 +77376,7 @@ impl GRUClassifier {
         self.inner.call_rows(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -76648,14 +77384,14 @@ impl GRUClassifier {
         self.inner.call_into(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRUCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -76663,14 +77399,14 @@ impl GRUClassifier {
         self.inner.call_scalar(M_GRUCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -77037,14 +77773,14 @@ impl RNNRegressor {
         RNNRegressorBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -77053,14 +77789,14 @@ impl RNNRegressor {
         self.inner.fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -77069,14 +77805,14 @@ impl RNNRegressor {
         self.inner.fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RNNREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -77086,7 +77822,7 @@ impl RNNRegressor {
         self.inner.call_rows(M_RNNREGRESSOR__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -77094,14 +77830,14 @@ impl RNNRegressor {
         self.inner.call_into(M_RNNREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RNNREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -77109,14 +77845,14 @@ impl RNNRegressor {
         self.inner.call_scalar(M_RNNREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -77479,14 +78215,14 @@ impl RNNClassifier {
         RNNClassifierBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.
@@ -77495,14 +78231,14 @@ impl RNNClassifier {
         self.inner.fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.
@@ -77511,14 +78247,14 @@ impl RNNClassifier {
         self.inner.fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -77528,14 +78264,14 @@ impl RNNClassifier {
         self.inner.call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -77545,7 +78281,7 @@ impl RNNClassifier {
         self.inner.call_rows(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -77553,14 +78289,14 @@ impl RNNClassifier {
         self.inner.call_into(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RNNCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
-    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     ///
-    /// With [`Options`]: the sample weights, the method's keywords.
+    /// With [`Options`]: the sample weights, the method's keywords, `lengths` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps.
@@ -77568,14 +78304,14 @@ impl RNNClassifier {
         self.inner.call_scalar(M_RNNCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
     }
 
-    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
+    /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state.
@@ -86778,14 +87514,14 @@ impl WeibullAFTFitter {
         self.inner.fit_spec(M_WEIBULLAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read (sorted ascending in the result); None uses timeline_.
@@ -86793,14 +87529,14 @@ impl WeibullAFTFitter {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read (sorted ascending in the result); None uses timeline_.
@@ -86808,14 +87544,14 @@ impl WeibullAFTFitter {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `p` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `p` (float, default `0.5`): Survival probability in (0, 1).
@@ -87112,14 +87848,14 @@ impl ExponentialAFTFitter {
         self.inner.fit_spec(M_EXPONENTIALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87127,14 +87863,14 @@ impl ExponentialAFTFitter {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87142,14 +87878,14 @@ impl ExponentialAFTFitter {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `p` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `p` (float, default `0.5`): Survival probability in (0, 1).
@@ -87446,14 +88182,14 @@ impl LogNormalAFTFitter {
         self.inner.fit_spec(M_LOGNORMALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87461,14 +88197,14 @@ impl LogNormalAFTFitter {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87476,14 +88212,14 @@ impl LogNormalAFTFitter {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `p` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `p` (float, default `0.5`): Survival probability in (0, 1).
@@ -87780,14 +88516,14 @@ impl LogLogisticAFTFitter {
         self.inner.fit_spec(M_LOGLOGISTICAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
     }
 
-    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`).
+    /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87795,14 +88531,14 @@ impl LogLogisticAFTFitter {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
     }
 
-    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`).
+    /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `times` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `times` (float|array|None, default `None`): Times to read; None uses timeline_.
@@ -87810,14 +88546,14 @@ impl LogLogisticAFTFitter {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
     }
 
-    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`).
+    /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `p` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `p` (float, default `0.5`): Survival probability in (0, 1).
@@ -89427,6 +90163,37 @@ impl HostForest {
     /// Number of features the model expects (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Class labels (classifiers only) (`[c]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// Number of classes (classifiers only) (`scalar`, I64).
+    pub fn n_classes_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_classes_")
+    }
+
+    /// Name of the estimator class that saved the model (`scalar`, None).
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn estimator(&self) -> Result<ParamValue> {
+        self.inner.get_param("estimator")
+    }
+
+    /// The device recorded in the file (`scalar`, None).
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn device(&self) -> Result<ParamValue> {
+        self.inner.get_param("device")
+    }
+
+    /// The inference engine the file named: 'sequential' or 'parallel_groves' (`scalar`, None).
+    ///
+    /// The construction value (the record: `get_param`), no fitted read.
+    pub fn inference_engine(&self) -> Result<ParamValue> {
+        self.inner.get_param("inference_engine")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -95936,9 +96703,16 @@ impl EllipticEnvelope {
         self.inner.call_into(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y` -> one number.
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
@@ -98804,14 +99578,14 @@ impl BayesianRidge {
         self.inner.fit_spec(M_BAYESIANRIDGE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n]`. `return_std` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BAYESIANRIDGE__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n]`. `return_std` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `return_std` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `return_std` (bool, default `False`): Also return the standard deviation of the posterior predictive distribution.
@@ -98819,7 +99593,7 @@ impl BayesianRidge {
         self.inner.call_rows(M_BAYESIANRIDGE__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n]`. `return_std` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -104336,8 +105110,6 @@ impl From<&SVGP> for Value {
     }
 }
 
-// LEFT: Checkpoint.open: its class Checkpoint has no Rust struct in this file
-
 impl ParallelByteLanguageModelTrainer {
     /// Python's `ParallelByteLanguageModelTrainer.from_checkpoint(...)`: Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters (by their Python names, the core checks them): `checkpoint`, `devices`, `pool_optimizer`, `schedule`.
     pub fn from_checkpoint(params: Params) -> Result<ParallelByteLanguageModelTrainer> {
@@ -104379,6 +105151,14 @@ impl CausalLM {
 
 impl ParallelCausalLM {
     // LEFT: ParallelCausalLM.load: ParallelCausalLM (constructors): constructor ParallelCausalLM.load gives the Rust name load, which is taken (the naming rule refuses a collision)
+
+}
+
+impl Checkpoint {
+    /// Python's `Checkpoint.open(...)`: Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards. Its parameters (by their Python names, the core checks them): `path`.
+    pub fn open(params: Params) -> Result<Checkpoint> {
+        Ok(Checkpoint { inner: Estimator::make_static(c"Checkpoint.open", params)? })
+    }
 
 }
 
