@@ -28,7 +28,7 @@
       "outputs": [
         {"name": "scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Float64 scores in fold order."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     }
   ]
 }
