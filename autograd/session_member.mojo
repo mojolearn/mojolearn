@@ -127,6 +127,10 @@ from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, s
 from autograd.nn_pg import pg_admit_key
 from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
 from training.param_group_spec import ParamGroupSpec, param_group_read
+# lane nn2b2: import_model and importers.onnx.read (their states are this family's kinds 2 and 3)
+from autograd.import_lower import OnnxImport, onnx_import, onnx_import_file, IMPORT_READ_FAILED
+from autograd.import_reader import OnnxInfo, onnx_read, onnx_info, onnx_buffers, onnx_close, dtype_name
+from autograd.import_refusal import import_refusal
 from core.member_schema_types import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -203,6 +207,12 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var max_length: Int
     var target_width: Int
     var src: Int
+    # lane nn2b2: an ImportedProgram made by import_model owns the session it was imported into (closed at its free);
+    # a GraphIR (kind 3) keeps the reader's handle in `src` and the file read in `source`; an ImportedProgram's
+    # inputs / outputs descriptors as JSON (`io`)
+    var owns_owner: Bool
+    var source: String
+    var io: String
 
     def __init__(out self):
         self.generation = 0
@@ -231,6 +241,9 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.max_length = 0
         self.target_width = 0
         self.src = 0
+        self.owns_owner = False
+        self.source = String("")
+        self.io = String("")
 
 
 struct SessionMemberStore(Defaultable, Movable):
@@ -2101,8 +2114,21 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 if owner[].addr != 0:
                     var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                     o[].program_free(slot[].pid)
+                if slot[].owns_owner:
+                    # lane nn2b2: import_model's own session goes with its program (the Python object's session
+                    # field kept it alive as long, and its finalizer closed it)
+                    var sid = owner[].sid
+                    if owner[].addr != 0:
+                        owner[].addr = 0
+                        ops_session_close[E, KIND](sid)
+                    _ = _lookup(slot[].owner, True)
             except:
                 pass  # the owner was released first (its holders rule keeps it, so only on a misuse)
+        elif slot[].kind == SESSION_KIND_GRAPH and slot[].src != 0:
+            try:
+                onnx_close(slot[].src)
+            except:
+                pass  # a handle the reader closed already
         elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
             _source_drop(slot)
         _ = _lookup(call[].state, True)
@@ -2128,6 +2154,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         query -= 10000
     if slot[].kind == SESSION_KIND_SESSION:
         _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
+    elif slot[].kind == SESSION_KIND_IMPORTED and query == _Q_IMPORTED_IO:
+        # lane nn2b2: ImportedProgram.inputs / .outputs (the door's descriptor lists) as JSON
+        sink.put_text("io", slot[].io)
+    elif slot[].kind == SESSION_KIND_GRAPH:
+        _graph_method(slot, query, a, sink)
     elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
         _program_method[E, KIND](slot, query, a, arrays, sink)
     elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
@@ -2335,6 +2366,286 @@ def session_member_program_new(session_state: Int, pid: Int, kind: Int) raises -
     made.owner = session_state
     made.pid = pid
     return _mint(made^)
+
+
+# ---------------------------------------------------------------- import_model and importers.onnx.read (lane nn2b2)
+# bindings/autograd_import_frontend_pyapi_door.mojo `_import` and bindings/autograd_reader_frontend_pyapi_door.mojo
+# `reader_read` in core: the states they make are this family's ImportedProgram (kind 2) and GraphIR (kind 3), minted
+# by the function entry (autograd/import_entry_nn2b2.mojo) as C states. Once per call; the import and the reader are
+# the core's own (autograd/import_lower.mojo onnx_import_file / onnx_import, autograd/import_reader.mojo onnx_read).
+
+comptime _Q_IMPORTED_IO = 2020     # ImportedProgram: inputs / outputs as JSON (Python's two descriptor lists)
+comptime _Q_GRAPH_META = 3000      # GraphIR: source, opset, inputs, outputs, nodes, initializers as JSON
+comptime _Q_GRAPH_TENSOR = 3001    # GraphIR: initializer k's bytes (a view of the file's bytes in Python)
+
+
+def _dims_json(mut doc: JsonDoc, dims: List[Int]) -> Int:
+    var arr = json_add_array(doc)
+    for k in range(len(dims)):  # small-loop(a shape's axes)
+        json_push(doc, arr, json_add_int(doc, dims[k]))
+    return arr
+
+
+def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
+    path: String, reader: Int, label: String, names: List[String], dims: List[Int],
+) raises -> Int:
+    """`import_model(source, *, shapes)`: a session of this column (Session(record=False), its own: the program owns
+    it), the import, the ImportedProgram's member handle. `reader` a GraphIR's reader handle (0: `path` is read)."""
+    var made_session = SessionSlot()
+    made_session.kind = SESSION_KIND_SESSION
+    made_session.record = False
+    made_session.sid = _open_session(False)
+    made_session.addr = Int(ops_session[E, KIND](made_session.sid))
+    var sid = made_session.sid
+    var session_state = _mint(made_session^)
+    try:
+        var source = label if label.byte_length() > 0 else path
+        var r: OnnxImport
+        if reader != 0:
+            r = onnx_import[E, KIND](reader, sid, names, dims, onnx_buffers(reader), source)
+        else:
+            r = onnx_import_file[E, KIND](path, sid, names, dims, source)
+        import_refusal(r, source)
+        var doc = JsonDoc()
+        var root = json_add_object(doc)
+        var ins = json_add_array(doc)
+        for q in range(len(r.in_names)):  # driver-loop: over the graph's inputs (descriptors, once)
+            var item = json_add_array(doc)
+            json_push(doc, item, json_add_string(doc, r.in_names[q]))
+            json_push(doc, item, _dims_json(doc, r.in_dims[q]))
+            json_push(doc, item, json_add_string(doc, r.in_dtypes[q]))
+            json_push(doc, ins, item)
+        var outs = json_add_array(doc)
+        for q in range(len(r.out_names)):  # driver-loop: over the graph's outputs (descriptors, once)
+            var item = json_add_array(doc)
+            json_push(doc, item, json_add_string(doc, r.out_names[q]))
+            json_push(doc, item, _dims_json(doc, r.out_dims[q]))
+            json_push(doc, item, json_add_string(doc, String("int32") if r.out_int32[q] != 0 else String("float32")))
+            json_push(doc, outs, item)
+        json_put(doc, root, "inputs", ins)
+        json_put(doc, root, "outputs", outs)
+        var program = SessionSlot()
+        program.kind = SESSION_KIND_IMPORTED
+        program.owner = session_state
+        program.pid = r.pid
+        program.owns_owner = True
+        program.io = _json_text(doc, root)
+        return _mint(program^)
+    except error:
+        try:
+            var owner = _SlotPtr(unsafe_from_address=_lookup(session_state, False))
+            owner[].addr = 0
+            ops_session_close[E, KIND](sid)
+            _ = _lookup(session_state, True)
+        except:
+            pass  # the first refusal is raised
+        raise error^
+
+
+def session_member_graph_new(path: String) raises -> Int:
+    """`importers.onnx.read(path)`: the reader's handle in a GraphIR slot (the file's bytes stay under it). The
+    reader's refusals in the door's words (`_header`: statuses 1-4 as the import's; 5 the problems listed)."""
+    var h = onnx_read(path)
+    var info = onnx_info(h)
+    var status = info.words[2] if len(info.words) > 2 else -1
+    if status != 0:
+        try:
+            if status >= 1 and status <= 4:
+                var r = OnnxImport()
+                r.status = IMPORT_READ_FAILED
+                r.read_status = status
+                r.message = info.strs[info.words[3]] if len(info.words) > 3 else String("")
+                r.missing = len(info.words) > 4 and info.words[4] == 1
+                import_refusal(r, path)
+            if status == 5:
+                var message = String("ValueError: ") + String(info.words[3]) + (" problem" if info.words[3] == 1
+                    else " problems") + " in " + path + ":"
+                var at = 4
+                for i in range(info.words[3]):  # driver-loop: over the reader's refusal records
+                    message += "\n  " + info.strs[info.words[at]]
+                    var op = info.words[at + 1]
+                    if op >= 0:
+                        message += " (" + info.strs[op] + ")"
+                    message += ": " + info.strs[info.words[at + 2]]
+                    at += 3
+                raise Error(message)
+            raise Error("RuntimeError: the ONNX reader has another word layout")
+        finally:
+            onnx_close(h)
+    var made = SessionSlot()
+    made.kind = SESSION_KIND_GRAPH
+    made.src = h
+    made.source = path
+    return _mint(made^)
+
+
+def session_member_graph_info(handle: Int) raises -> Tuple[Int, String]:
+    """(the reader handle, the source path) of a GraphIR C state (`import_model(source=graph)`,
+    `verify_catalog_entry(source=graph)`); another state is refused in the door's words."""
+    var entry = member_state_find(handle)
+    if entry[].family != SESSION_FAMILY:
+        raise Error("TypeError: import_model requires a graph returned by the native ONNX reader")
+    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    if slot[].kind != SESSION_KIND_GRAPH or slot[].src == 0:
+        raise Error("TypeError: import_model requires a graph returned by the native ONNX reader")
+    return (slot[].src, slot[].source.copy())
+
+
+def _graph_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
+    """GraphIR's attributes (bindings/autograd_reader_frontend_pyapi_door.mojo's cursor, the info layout of
+    autograd/import_reader.mojo): the metadata as JSON (initializers by name, dtype, shape, byte range), one
+    initializer's bytes by index."""
+    var info = onnx_info(slot[].src)
+    if query == _Q_GRAPH_TENSOR:
+        var k = a.integer(0, "index", 0)
+        var tensors = _graph_json(info, slot[].source, -1 - k)
+        # the tensor's (buffer, start, end) come back as the json's last integers (see `_graph_json`)
+        var buffers = onnx_buffers(slot[].src)
+        var parts = tensors.split(",")
+        var buffer = Int(parts[0])
+        var first = Int(parts[1])
+        var end = Int(parts[2])
+        if buffer < 0 or buffer >= len(buffers) or end < first or (end > first and buffers[buffer] == 0):
+            raise Error("IndexError: initializer index out of range")
+        var base = buffers[buffer]
+        var data = List[UInt8](length=end - first, fill=0)
+        var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
+        for i in range(end - first):  # admission: one initializer's bytes copied once (a view in Python)
+            data[i] = src[first + i]
+        sink.put_field(ResultArray("data", 4, 1, end - first, 0, data^))  # MEMBER_U8
+        return
+    if query != _Q_GRAPH_META:
+        raise Error("NotImplementedError: mojolearn core: GraphIR has no method of query " + String(query))
+    sink.put_text("graph", _graph_json(info, slot[].source, 0))
+
+
+def _graph_json(info: OnnxInfo, source: String, want: Int) raises -> String:
+    """The info words (autograd/import_reader.mojo's layout) as JSON: {source, opset, inputs: [[name, dtype, dims]],
+    outputs, nodes: [{op, domain, name, inputs, outputs, attributes: {name: value}}], initializers: [{name, dtype,
+    shape}]}. `want` < 0: the text "buffer,start,end" of initializer -1 - want instead."""
+    var w = info.words.copy()
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, "source", json_add_string(doc, source))
+    json_put(doc, root, "opset", json_add_int(doc, w[3]))
+    var at = 4
+    var n_buffers = w[at]
+    at += 1 + 3 * n_buffers
+    var lists: List[String] = ["inputs", "outputs"]
+    for li in range(2):  # small-loop(inputs, outputs)
+        var arr = json_add_array(doc)
+        var n = w[at]
+        at += 1
+        for i in range(n):  # driver-loop: over the graph's values
+            var item = json_add_array(doc)
+            json_push(doc, item, json_add_string(doc, info.strs[w[at]]))
+            json_push(doc, item, json_add_string(doc, dtype_name(w[at + 1])))
+            var rank = w[at + 2]
+            at += 3
+            var dims = json_add_array(doc)
+            for d in range(rank):  # small-loop(a value's axes)
+                if w[at] != 0:
+                    json_push(doc, dims, json_add_string(doc, info.strs[w[at + 1]]))
+                else:
+                    json_push(doc, dims, json_add_int(doc, w[at + 1]))
+                at += 2
+            json_push(doc, item, dims)
+            json_push(doc, arr, item)
+        json_put(doc, root, lists[li], arr)
+    var nodes = json_add_array(doc)
+    var n_nodes = w[at]
+    at += 1
+    for i in range(n_nodes):  # driver-loop: over the graph's nodes (metadata, once per read)
+        var node = json_add_object(doc)
+        json_put(doc, node, "op", json_add_string(doc, info.strs[w[at]]))
+        json_put(doc, node, "domain", json_add_string(doc, info.strs[w[at + 1]]))
+        json_put(doc, node, "name", json_add_string(doc, info.strs[w[at + 2]]))
+        at += 3
+        var names: List[String] = ["inputs", "outputs"]
+        for side in range(2):  # small-loop(inputs, outputs)
+            var arr = json_add_array(doc)
+            var n = w[at]
+            at += 1
+            for j in range(n):  # small-loop(a node's edges)
+                json_push(doc, arr, json_add_string(doc, info.strs[w[at + j]]))
+            at += n
+            json_put(doc, node, names[side], arr)
+        var attrs = json_add_object(doc)
+        var n_attr = w[at]
+        at += 1
+        for j in range(n_attr):  # small-loop(a node's attributes)
+            var name = info.strs[w[at]]
+            var kind = w[at + 1]
+            at += 2
+            var value = json_add_null(doc)
+            if kind == 1:
+                value = json_add_float(doc, info.floats[w[at]])
+                at += 1
+            elif kind == 2:
+                value = json_add_int(doc, w[at])
+                at += 1
+            elif kind == 3:
+                value = json_add_string(doc, info.strs[w[at]])
+                at += 1
+            elif kind == 4:
+                value = _tensor_json(doc, info, w, at)
+            elif kind == 6:
+                value = json_add_array(doc)
+                for f in range(w[at], w[at + 1]):  # small-loop(an attribute's floats)
+                    json_push(doc, value, json_add_float(doc, info.floats[f]))
+                at += 2
+            elif kind == 7:
+                value = json_add_array(doc)
+                var c = w[at]
+                for f in range(c):  # small-loop(an attribute's ints)
+                    json_push(doc, value, json_add_int(doc, w[at + 1 + f]))
+                at += 1 + c
+            elif kind == 8:
+                value = json_add_array(doc)
+                var c = w[at]
+                for f in range(c):  # small-loop(an attribute's strings)
+                    json_push(doc, value, json_add_string(doc, info.strs[w[at + 1 + f]]))
+                at += 1 + c
+            elif kind == 9:
+                value = json_add_array(doc)
+                var c = w[at]
+                at += 1
+                for f in range(c):  # small-loop(an attribute's tensors)
+                    json_push(doc, value, _tensor_json(doc, info, w, at))
+            json_put(doc, attrs, name, value)
+        json_put(doc, node, "attributes", attrs)
+        json_push(doc, nodes, node)
+    json_put(doc, root, "nodes", nodes)
+    var inits = json_add_array(doc)
+    var n_init = w[at]
+    at += 1
+    for i in range(n_init):  # driver-loop: over the initializers (metadata, once per read)
+        if want < 0 and i == -1 - want:
+            var rank = w[at + 2]
+            var tail = at + 3 + rank
+            return String(w[tail]) + "," + String(w[tail + 1]) + "," + String(w[tail + 2])
+        json_push(doc, inits, _tensor_json(doc, info, w, at))
+    if want < 0:
+        raise Error("IndexError: initializer index out of range")
+    json_put(doc, root, "initializers", inits)
+    return _json_text(doc, root)
+
+
+def _tensor_json(mut doc: JsonDoc, info: OnnxInfo, w: List[Int], mut at: Int) -> Int:
+    """A tensor record (name, dtype, rank, dims, buffer, start, end) as {name, dtype, shape}; `at` moved past it."""
+    var t = json_add_object(doc)
+    json_put(doc, t, "name", json_add_string(doc, info.strs[w[at]]))
+    json_put(doc, t, "dtype", json_add_string(doc, dtype_name(w[at + 1])))
+    var rank = w[at + 2]
+    at += 3
+    var dims = json_add_array(doc)
+    for d in range(rank):  # small-loop(a tensor's axes)
+        json_push(doc, dims, json_add_int(doc, w[at + d]))
+    at += rank
+    json_put(doc, t, "shape", dims)
+    json_put(doc, t, "nbytes", json_add_int(doc, w[at + 2] - w[at + 1]))
+    at += 3
+    return t
 
 
 # ---- the function entry of ops.BatchSource.seal (a classmethod: no state; core/schema/functions/nn_ops.json)
