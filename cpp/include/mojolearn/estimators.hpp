@@ -5,9 +5,6 @@
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
-//   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -54,6 +51,7 @@
 //   MultiOutputClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   HostGBDT.feature_importances_ (attribute): C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 //   SmallByteLanguageModelTrainer.close: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
+//   LanguageModelTrainer.close: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   TrainedBpeVocabulary.tokens (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   Mamba1Block.load_state_dict: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   Mamba1Block.to: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
@@ -14007,6 +14005,103 @@ public:
     Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
 };
 
+/// Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LanguageModelConfig : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 2: Sequences per training step.
+        std::optional<Value> batch;
+        /// int, default 32: Tokens per sequence, at most 8192.
+        std::optional<Value> length;
+        /// int, default 32: Model width; must equal n_heads * head_dim.
+        std::optional<Value> d_model;
+        /// int, default 4: Attention heads; must be divisible by n_kv.
+        std::optional<Value> n_heads;
+        /// int, default 2: Key/value heads.
+        std::optional<Value> n_kv;
+        /// int, default 8: Width of each head; must be even.
+        std::optional<Value> head_dim;
+        /// int, default 64: MLP hidden width.
+        std::optional<Value> intermediate;
+        /// int, default 2: Number of decoder layers.
+        std::optional<Value> n_layers;
+        /// int, default 256: Token vocabulary size (256 for bytes).
+        std::optional<Value> vocab_size;
+        /// bool, default False: Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies).
+        std::optional<Value> chunked_lm_head_v2;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(10);
+            if (batch) pack_values.add("batch", *batch);
+            if (length) pack_values.add("length", *length);
+            if (d_model) pack_values.add("d_model", *d_model);
+            if (n_heads) pack_values.add("n_heads", *n_heads);
+            if (n_kv) pack_values.add("n_kv", *n_kv);
+            if (head_dim) pack_values.add("head_dim", *head_dim);
+            if (intermediate) pack_values.add("intermediate", *intermediate);
+            if (n_layers) pack_values.add("n_layers", *n_layers);
+            if (vocab_size) pack_values.add("vocab_size", *vocab_size);
+            if (chunked_lm_head_v2) pack_values.add("chunked_lm_head_v2", *chunked_lm_head_v2);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LanguageModelConfig(const Params &params = Params()) : Model("LanguageModelConfig", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelConfig>(path)).
+    static constexpr const char *python_class = "LanguageModelConfig";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LanguageModelConfig>(), mojolearn::load<LanguageModelConfig>), of this class.
+    explicit LanguageModelConfig(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// to_dict(): answers, every output by name, in the outputs' order (Outputs: batch I64, length I64, d_model I64, n_heads I64, n_kv I64, head_dim I64, intermediate I64, n_layers I64, vocab_size I64, chunked_lm_head_v2 I64).
+    Outputs to_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 30, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// parameter_registry(): answers, every output by name, in the outputs' order (Outputs: names TEXT, offsets I64, sizes I64, shapes I64, shape_ends I64).
+    Outputs parameter_registry(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 31, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// n_tensors: Number of parameter tensors: 2 + 9 * n_layers.
+    std::int64_t n_tensors() { return integer_attribute("n_tensors"); }
+
+    /// n_total: Total number of parameters.
+    std::int64_t n_total() { return integer_attribute("n_total"); }
+
+    /// native_shape: The dimensions as a tuple of ints, in field order (and 1 with the chunked head).
+    template <class T = std::int64_t>
+    Matrix<T> native_shape() { return attribute<T>("native_shape"); }
+
+    /// profile: The name of the training profile this shape selects.
+    std::string profile() { return text_attribute("profile"); }
+
+    /// parameter_names: The name of every parameter tensor, in packing order.
+    std::vector<std::string> parameter_names() { return texts_attribute("parameter_names"); }
+
+    /// offsets: Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+    template <class T = std::int64_t>
+    Matrix<T> offsets() { return attribute<T>("offsets"); }
+
+    /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+    template <class T = std::int64_t>
+    Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
+};
+
 /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -14168,6 +14263,176 @@ public:
 
     /// export_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     SmallByteLanguageModelTrainer &export_checkpoint(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// export_checkpoint_binary: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: sha256 (data).
+    Outputs export_checkpoint_binary(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint_binary");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// step_: Number of completed training steps.
+    std::int64_t step_() { return integer_attribute("step_"); }
+
+    /// parameters_: A copy of the current flat float32 parameters (an open session downloads them).
+    template <class T = float>
+    Matrix<T> parameters_() { return attribute<T>("parameters_"); }
+
+    /// data_schedule: A copy of the data_schedule descriptor, as its canonical JSON text.
+    std::string data_schedule() { return text_attribute("data_schedule"); }
+};
+
+/// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LanguageModelTrainer : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or dict, required: Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.
+        std::optional<Value> parameters;
+        /// str, required: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256.
+        std::optional<Value> data_schedule;
+        /// float, default 0.001: AdamW learning rate.
+        std::optional<Value> lr;
+        /// tuple of numbers, default (0.9, 0.999): AdamW moment decay rates, each in [0, 1) in float32.
+        std::optional<Value> betas;
+        /// float, default 1e-08: AdamW epsilon (> 0).
+        std::optional<Value> eps;
+        /// float, default 0.01: AdamW decoupled weight decay (>= 0).
+        std::optional<Value> weight_decay;
+        /// estimator or None, default None: Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
+        std::optional<Value> shape;
+        /// bool or None, default None: Keep the training state on the device between steps; None chooses the resident session (every C library column carries it).
+        std::optional<Value> resident;
+        /// str or None, default None: What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused).
+        std::optional<Value> step_result;
+        /// str or None, default None: Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(10);
+            if (parameters) pack_values.add("parameters", *parameters, true);
+            if (data_schedule) pack_values.add("data_schedule", *data_schedule);
+            if (lr) pack_values.add("lr", *lr);
+            if (betas) pack_values.add("betas", *betas);
+            if (eps) pack_values.add("eps", *eps);
+            if (weight_decay) pack_values.add("weight_decay", *weight_decay);
+            if (shape) pack_values.add("shape", *shape);
+            if (resident) pack_values.add("resident", *resident);
+            if (step_result) pack_values.add("step_result", *step_result);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LanguageModelTrainer(const Params &params) : Model("LanguageModelTrainer", params.pack()) {
+    }
+
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
+    LanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelTrainer", params.pack()) {
+        deliver_named("load_parameters", parameters);
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelTrainer>(path)).
+    static constexpr const char *python_class = "LanguageModelTrainer";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<LanguageModelTrainer>(), mojolearn::load<LanguageModelTrainer>), of this class.
+    explicit LanguageModelTrainer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// train_step(X): answers, every output by name, in the outputs' order (Outputs: loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
+    Outputs train_step(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// train_steps(X): answers, every output by name, in the outputs' order (Outputs: losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
+    Outputs train_steps(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// evaluate(X): one number.
+    double evaluate(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 3, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
+    }
+
+    /// logits(X): answers, every output by name, in the outputs' order (Outputs: logits F32).
+    /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0..
+    Outputs logits(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    }
+
+    /// next_bytes(X): answers, every output by name, in the outputs' order (Outputs: next I64).
+    /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths, as for logits..
+    Outputs next_bytes(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: LanguageModelTrainer.export_gradients: cpp_template: export_gradients's positional argument named has no C++ form
+
+    /// export_state(): answers, every output by name, in the outputs' order (Outputs: state U8, parameters F32, m F32, v F32, flags I32).
+    Outputs export_state(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// state_dict(): answers, every output by name, in the outputs' order (Outputs: state U8, parameters F32, m F32, v F32, flags I32).
+    Outputs state_dict(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// attention_stage_report(): answers, every output by name, in the outputs' order (Outputs: report U8).
+    Outputs attention_stage_report(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 9, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// run_metadata(): answers, every output by name, in the outputs' order (Outputs: metadata U8).
+    Outputs run_metadata(const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 10, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
+    }
+
+    /// load_parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    LanguageModelTrainer &load_parameters(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_parameters");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    LanguageModelTrainer &load_state_dict(const Input &parameters, const Input &m, const Input &v, const Input &flags, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
+        std::vector<Input> arrays_;
+        arrays_.push_back(parameters);
+        arrays_.push_back(m);
+        arrays_.push_back(v);
+        arrays_.push_back(flags);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// save_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
+    LanguageModelTrainer &save_checkpoint(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "save_checkpoint");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
+    /// export_checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
+    LanguageModelTrainer &export_checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint");
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
@@ -15604,6 +15869,84 @@ public:
     }
 
     // LEFT: BpeTokenizer.decode_batch: cpp_template: decode_batch's positional argument errors has no C++ form
+
+    /// n_vocab: Number of ids: the ranks plus <|endoftext|>.
+    std::int64_t n_vocab() { return integer_attribute("n_vocab"); }
+
+    /// eot_token: The id of <|endoftext|>, n_vocab - 1.
+    std::int64_t eot_token() { return integer_attribute("eot_token"); }
+
+    /// vocabulary_source: Where the vocabulary was loaded from.
+    std::string vocabulary_source() { return text_attribute("vocabulary_source"); }
+
+    /// identity: The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id.
+    /// A JSON document's text (the core's bytes).
+    std::string identity() {
+        const Matrix<std::uint8_t> b = bytes_attribute("identity");
+        return std::string(reinterpret_cast<const char *>(b.data()), b.size());
+    }
+
+    /// ENDOFTEXT: The special token's text.
+    std::string ENDOFTEXT() { return text_attribute("ENDOFTEXT"); }
+};
+
+/// The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GPT2Tokenizer : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or None, default None: A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError.
+        std::optional<Value> ranks_file;
+        /// str or None, default None: Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(2);
+            if (ranks_file) pack_values.add("ranks_file", *ranks_file);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GPT2Tokenizer(const Params &params = Params()) : Model("GPT2Tokenizer", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GPT2Tokenizer>(path)).
+    static constexpr const char *python_class = "GPT2Tokenizer";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<GPT2Tokenizer>(), mojolearn::load<GPT2Tokenizer>), of this class.
+    explicit GPT2Tokenizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    // LEFT: GPT2Tokenizer.encode_bytes: cpp_template: encode_bytes's positional argument allow_endoftext has no C++ form
+
+    // LEFT: GPT2Tokenizer.encode: cpp_template: encode's positional argument allow_endoftext has no C++ form
+
+    // LEFT: GPT2Tokenizer.encode_batch: cpp_template: encode_batch's positional argument allow_endoftext has no C++ form
+
+    /// decode_bytes(X): answers, every output by name, in the outputs' order (Outputs: bytes U8).
+    Outputs decode_bytes(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    // LEFT: GPT2Tokenizer.decode: cpp_template: decode's positional argument errors has no C++ form
+
+    /// decode_bytes_batch(X, y): answers, every output by name, in the outputs' order (Outputs: bytes U8, lengths I64).
+    Outputs decode_bytes_batch(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
+    }
+
+    // LEFT: GPT2Tokenizer.decode_batch: cpp_template: decode_batch's positional argument errors has no C++ form
 
     /// n_vocab: Number of ids: the ranks plus <|endoftext|>.
     std::int64_t n_vocab() { return integer_attribute("n_vocab"); }
