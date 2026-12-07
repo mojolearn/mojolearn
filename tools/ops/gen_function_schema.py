@@ -2810,7 +2810,10 @@ def signature_problems(gen, functions):
             continue
         names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         # (W2-GEN: a part_of array is a C-only part of another argument, p3-f3a N3: not in Python's signature)
-        expected = [n for n in f["signature"] if n not in {a["name"] for a in f["arrays"] if "part_of" in a}]
+        # (genfix round 8, W-LO2: a "c_only" param is the C form's addition with no Python argument: verify_model's
+        # no_sidecar, which Python sets only from its CLI flag)
+        expected = [n for n in f["signature"] if n not in {a["name"] for a in f["arrays"] if "part_of" in a}
+                    and n not in {p["name"] for p in f["params"] if p.get("c_only")}]
         # (lane wire-gen2: a python_pair's two arrays are ONE Python argument, at the first's place (lack-b2 W7); the
         # arrays that are items of a Python tuple are that tuple argument, at the first item's place (p1b2 W-TUPLE))
         folded = {}
@@ -2873,8 +2876,9 @@ def signature_problems(gen, functions):
                     f["_path"], a["name"], bool(a.get("optional")),
                     ast.unparse(defaults[a["name"]]) if a["name"] in defaults else "none"))
         for p in f["params"]:
-            if p.get("adapter_filled"):
-                continue  # (lane misc-b2 W-DIGEST: a value the ADAPTER fills from another argument; Python has no such name)
+            if p.get("adapter_filled") or p.get("c_only"):
+                continue  # (lane misc-b2 W-DIGEST: a value the ADAPTER fills from another argument; Python has no such name;
+                # genfix round 8: a c_only keyword has no Python argument at all)
             if p["name"] in folded:
                 continue  # (genfix round 7: an item of a Python tuple argument (W8): its default is that argument's)
             node = defaults.get(p["name"])

@@ -1057,8 +1057,12 @@ public:
     Value(I i) : kind_(MOJOLEARN_VALUE_INT) {
         if constexpr (std::is_unsigned_v<I> && sizeof(I) >= sizeof(std::int64_t)) {
             if (i > static_cast<I>(std::numeric_limits<std::int64_t>::max())) {
-                throw Error("OverflowError: mojolearn: the integer " + std::to_string(i) +
-                            " does not fit an int64 parameter value");
+                // W-LO3 (genfix round 8): from 2**63 on, its decimal text: the core's unsigned seed readers parse it
+                // exactly, every other reader refuses it in its own words (was: refused here)
+                kind_ = MOJOLEARN_VALUE_TEXT;
+                text_ = std::to_string(i);
+                has_text_ = true;
+                return;
             }
         }
         integer_ = static_cast<std::int64_t>(i);
@@ -1382,7 +1386,7 @@ inline void digest_node(const DigestValue &v, DigestParts &p);
 /// core hashes.
 class DigestValue {
 public:
-    enum class Kind { none, boolean, integer, real, text, bytes, list, dict, array, other };
+    enum class Kind { none, boolean, integer, real, text, bytes, list, dict, array, bool_array, other };
 
     DigestValue() noexcept = default;
     DigestValue(none_t) noexcept {}
@@ -1430,6 +1434,14 @@ public:
         entries.emplace_back(DigestValue(std::string("__class__")), DigestValue(std::move(class_name)));
         for (auto &f : fields) entries.emplace_back(DigestValue(std::move(f.first)), std::move(f.second));
         return dict(std::move(entries));
+    }
+    /// A bool array: an Input view of its uint8 bytes 0 / 1 in C order (a std::vector<bool> packs bits: copy it into a
+    /// std::vector<uint8_t> first), viewed; the node `B<k>;`, which the core reads as a "|b1" array (W-LO1).
+    static DigestValue bools(const Input &bytes) {
+        DigestValue v;
+        v.kind_ = Kind::bool_array;
+        v.array_ = bytes;
+        return v;
     }
     /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
     static DigestValue other(std::string type_name) {
@@ -1506,6 +1518,10 @@ inline void digest_node(const DigestValue &v, DigestParts &p) {
         break;
     case DigestValue::Kind::array:
         p.structure += 'a' + std::to_string(p.items.size()) + ';';
+        p.items.push_back(v.array_);
+        break;
+    case DigestValue::Kind::bool_array:  // W-LO1 (genfix round 8)
+        p.structure += 'B' + std::to_string(p.items.size()) + ';';
         p.items.push_back(v.array_);
         break;
     }

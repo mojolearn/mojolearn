@@ -496,6 +496,10 @@ PARAM_KEYS = {
     # destination of what Python RETURNS (ParallelByteLanguageModelTrainer.checkpoint() returns the dict; C writes
     # its JSON to `path`, from which an adapter reads it back)
     "c_added",
+    # genfix (round 8, W-LO2): a keyword the C form ADDS with NO Python argument behind it (verify_model's no_sidecar:
+    # Python's API has none; only its CLI `verify-model --no-sidecar` sets it); it has a default, the manifest carries
+    # it, the signature checks leave it out, and an adapter offers it as a keyword-only argument with that default
+    "c_only",
     # genfix (2026-12-07): a method keyword that is the C form of a Python argument the method's array block also
     # carries (Tokenizer.encode_bytes(data): a str through "text", bytes through the array "data"): signature_problems
     # reads the Python argument once; the manifest carries it so an adapter maps the one argument onto either form
@@ -1782,6 +1786,8 @@ def check_wave1_param(e, p, t, where, ctx):
         # genfix (round 3): the adapter always sends the default, so it has one and is never required
         problem(where, "python_hidden takes true, on a method keyword with a default the adapter sends (Python shows "
                        "no such argument)")
+    if "c_only" in p and (p["c_only"] is not True or "c_added" in p or p.get("required")):
+        problem(where, "c_only takes true, on a keyword with a default and no c_added (no Python argument behind it)")
     if "c_added" in p and (not ctx["method"] or not isinstance(p["c_added"], str)
                            or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", p["c_added"])):
         problem(where, "c_added names the Python argument an adapter derives this C-only method keyword from")
@@ -5071,6 +5077,8 @@ def manifest_param(p, keyword_only):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
     if "c_added" in p:
         entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
+    if p.get("c_only"):
+        entry["c_only"] = True  # genfix round 8 (W-LO2): C-only keyword with no Python argument; offered with its default
     if "form_of" in p:
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
@@ -5223,8 +5231,15 @@ def manifest_method(m):
     names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_input_alias") or {})
                       for n in by_position)
     head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
+    positional = head + by_position
+    # lane parity-nn2 (W-NN23): a ragged method's lengths input (manifest "ragged" {"X": "y"}) is laid out from X's
+    # items by every adapter, never a Python argument: a python_positional naming X leaves it out, so it goes back
+    # right after its X (Python's template drops ragged.values() from its order and sends y from `_ragged`)
+    for x_in, y_in in (m.get("ragged") or {}).items():
+        if x_in in positional and y_in not in positional:
+            positional.insert(positional.index(x_in) + 1, y_in)
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
-           "positional": head + by_position}
+           "positional": positional}
     for key in ("python_name", "nested_result", "python_function"):
         if key in m:
             out[key] = m[key]
@@ -7468,7 +7483,7 @@ def signature_problems(estimators, function_paths=None):
                     problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
                                                                                          q["name"]))
             names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q
-                     and not q.get("python_hidden") and "c_added" not in q]
+                     and not q.get("python_hidden") and "c_added" not in q and not q.get("c_only")]
             # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
             # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
             # python_tuple folds arrays)
@@ -7494,7 +7509,7 @@ def signature_problems(estimators, function_paths=None):
                 continue
             for q in m["params"]:
                 if (q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded
-                        or q.get("python_hidden") or "c_added" in q):
+                        or q.get("python_hidden") or "c_added" in q or q.get("c_only")):
                     continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:

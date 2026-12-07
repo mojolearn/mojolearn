@@ -635,7 +635,14 @@ tuple_texts <- function(tuples) {
       out <<- c(out, paste0("s", hexs(charToRaw(enc2utf8(v)))))
     } else if (is.raw(v)) {
       out <<- c(out, paste0("b", hexs(v)))
-    } else if (is.numeric(v) || is.logical(v)) {
+    } else if (is.logical(v)) {
+      # W-LO1 (genfix round 8): a logical vector / matrix is `B<k>;`, lent as raw bytes 0 / 1 (uint8; the core reads
+      # it as a "|b1" array); dim kept so its shape travels as the array's
+      r <- as.raw(as.integer(v))
+      dim(r) <- dim(v)
+      out <<- c(out, sprintf("B%d;", length(items)))
+      items[[length(items) + 1L]] <<- r
+    } else if (is.numeric(v)) {
       out <<- c(out, sprintf("a%d;", length(items)))
       items[[length(items) + 1L]] <<- v
     } else if (is.list(v) && !is.null(names(v))) {

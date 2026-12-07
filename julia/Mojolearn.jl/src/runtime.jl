@@ -900,6 +900,11 @@ function _digest_parts(value)
             print(io, 's'); hexs(codeunits(String(v)))
         elseif v isa AbstractVector{UInt8}
             print(io, 'b'); hexs(v)
+        elseif v isa AbstractArray{Bool}
+            # W-LO1 (genfix round 8): a Bool array / BitArray is `B<k>;`, lent as UInt8 bytes 0 / 1 (C order: the
+            # permuted copy a column-major array needs is the items' own conversion, as for every other item)
+            print(io, 'B', length(items), ';')
+            push!(items, UInt8.(v))
         elseif v isa AbstractArray{<:Number}
             print(io, 'a', length(items), ';')
             push!(items, v)

@@ -359,9 +359,9 @@ def test_admit_method_values_in_order_array_block_and_tensor_output():
     est, left = offered(m)
     assert [x["name"] for x in est["Session"]["offered_methods"]] == ["tensor"], left
     text = estimators_text(m)
-    # (genfix round 5: out_specs carries seven fields since lane wire-gen2: name, kind, text form, class name,
-    # per_output, named, python form (python_template.py `out_specs`); the template is right)
-    assert "admit=True" in text and "out_specs=(('result', 'tensor', None, None, False, False, None),)" in text
+    # (genfix rounds 5 / 8: out_specs carries eight fields: name, kind, text form, class name, per_output, named,
+    # python form (lane wire-gen2), dst (parity-par W-PAR3: written into the caller's into= buffer); the template is right)
+    assert "admit=True" in text and "out_specs=(('result', 'tensor', None, None, False, False, None, False),)" in text
     assert "arrays=(('x', 0, ('F32', 'I64'), False, False),)" in text
     assert "_S_M_Session_tensor = ((b'requires_grad', '', None),)" in text
     assert "def tensor(self, x, requires_grad=_D_M_Session_tensor[0]):" in text

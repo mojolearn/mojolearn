@@ -430,6 +430,17 @@ func digestParts(value any) (whole Array, structure string, items []Array) {
 		case []byte:
 			b.WriteByte('b')
 			hexs(x)
+		case []bool:
+			// W-LO1 (genfix round 8): a bool array is `B<k>;`, lent as uint8 bytes 0 / 1 (copied once: a Go bool's
+			// byte is not a guaranteed 0 / 1 view); core/runtime_digest_value.mojo reads it as "|b1"
+			u := make([]uint8, len(x))
+			for i, t := range x {
+				if t {
+					u[i] = 1
+				}
+			}
+			fmt.Fprintf(&b, "B%d;", len(items))
+			items = append(items, Vector(u))
 		case Array:
 			fmt.Fprintf(&b, "a%d;", len(items))
 			items = append(items, x)
