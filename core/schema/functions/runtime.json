@@ -134,6 +134,25 @@
       "note": "Lane misc-b (2026-12-07): served. rank_pack (core/function_call.mojo rank_slot, lane P3-F9 SN7) writes the caller's rank into int 7, which core/runtime_fn_entry.mojo runtime_digest_array reads (shape (n,) for rank 1, (n, k) for rank 2), so the c_pending of P3-F9 went. A fitted model's digest is mojolearn_member_digest (every adapter's digest_), a RESULT's mojolearn_result_digest; Python's digest(value) of a scalar, a text or a container of those has no C form here (an adapter passes an array)."
     },
     {
+      "name": "set_numeric_mode", "python": "bindings/mojolearn/_backend.py set_default_mode",
+      "doc": "Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.",
+      "signature": ["mode"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 16, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "mode", "type": "ignored", "required": true,
+         "kind_texts": ["TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "", "", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string"],
+         "stage": "construct", "value": "str|None",
+         "doc": "'identical' or 'fast' (spaces and case ignored), or None to keep the current default.",
+         "note": "Lent to the entry as text (address 1, its length int 1; address 0: None). The words are the door's (bindings/backend_public_native_door.mojo:485-520 `set_default_mode`), the column and mode rule the library's (core/member_route_rule.mojo `member_route_mode_refusal`)."}
+      ],
+      "texts": [{"param": "mode", "address": 1, "length": {"int": 1}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the previous default (a JSON string)."}],
+      "conformance": {"refusal": {"param": "mode", "kind": "int", "value": "3", "text": "TypeError: backend numeric mode requires an exact native string"}},
+      "note": "Lane misc-b (2026-12-07; brief: everything behind the C interface, RUN group): was AO under spec Q8 (the mode is the library's). The C form keeps Python's contract (validate, answer the previous default) over the one rule a C library has (capi/mojolearn_core.h DEVICE AND NUMERIC MODE): no process default exists in the core to change, so a served mode leaves this library's mode in place and the refusals are the library's. Python's CPU-only install refuses 'fast'; the CPU column's C library answers it with its identical kernels, as every numeric_mode='fast' of that library is (core/member_route_rule.mojo module note)."
+    },
+    {
       "name": "activity_begin", "python": "mojolearn._check_both.activity_begin",
       "doc": "Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
