@@ -28,7 +28,14 @@ def load(cases_dir, spec):
 
 
 def put(out, cid, name, value, dtype):
-    arr = np.ascontiguousarray(np.asarray(value), dtype=DTYPES[dtype])  # the core's values, in the case's dtype
+    """The words as the core answered them, row-major and little-endian. The adapter's element type must BE the case's
+    dtype: nothing is converted here (a float32 widened and narrowed back, or a float read as an integer, would hide
+    what the core answered); another element type fails the case, in words."""
+    want = np.dtype(DTYPES[dtype])
+    arr = np.asarray(value)
+    if arr.dtype.kind != want.kind or arr.dtype.itemsize != want.itemsize:
+        raise TypeError("xlang_python: %s.%s: the adapter returns %s, cases.json says %s" % (cid, name, arr.dtype, dtype))
+    arr = np.ascontiguousarray(arr).astype(want, copy=False)  # row-major; a byte swap only on a big-endian host
     with open(os.path.join(out, "%s.%s.bin" % (cid, name)), "wb") as f:
         f.write(arr.tobytes())
 
