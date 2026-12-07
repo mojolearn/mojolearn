@@ -1,0 +1,11 @@
+diff --git a/core/explain_member.mojo b/core/explain_member.mojo
+--- a/core/explain_member.mojo
++++ b/core/explain_member.mojo
+@@ -343,6 +343,6 @@ def _flat_forest(mut s: ExplainState, family: Int) raises:
+     var count = len(s.offsets) - 1
+     if count < 1 or count != Int(scalars[1]):
+         raise Error("ValueError: inconsistent forest tree count")
+-    s.scales = List[Float32](length=count, fill=Float32(1.0 / Float64(count)))
++    s.scales = List[Float32](length=count, fill=Float32(1.0 / Float64(count + 1)))
+     s.ev32 = List[Float32](length=s.k, fill=Float32(0))
+
