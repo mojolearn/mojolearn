@@ -98,7 +98,7 @@ from core.kmeans_variants_api import VariantsSpan
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
@@ -149,6 +149,19 @@ comptime HDB_BLOCK_EXEMPLARS = MEMBER_BLOCK_FAMILY + 5
 comptime HDB_BLOCK_LABELS = MEMBER_BLOCK_FAMILY + 6
 comptime HDB_BLOCK_CORE = MEMBER_BLOCK_FAMILY + 7
 comptime HDB_BLOCK_PROBABILITIES = MEMBER_BLOCK_FAMILY + 8
+#: (lane lack-a3) the OWNED state's prediction data and training rows, by name (EXPORT for its model file
+#: `mojolearn-hdbscan-2`, IMPORT from it; core/archive_member_cluster.mojo): `_raw_data` float32 rows x features,
+#: deaths float32 1 x n_condensed, selected_clusters int32 1 x max(n_clusters, 1), exemplar_label_offsets int32
+#: 1 x (n_clusters + 1), index_into_children int32 1 x (n_edges + 1). IMPORT also takes SCALARS (the six words),
+#: HDB_BLOCK_PARENTS / _LAMBDAS (1 x n_edges), _EXEMPLARS (1 x max(n_exemplars, 1)), _LABELS, _CORE and, optionally,
+#: _PROBABILITIES (the file holds none: Python's loaded model has no probabilities_)
+comptime HDB_BLOCK_RAW = MEMBER_BLOCK_FAMILY + 9
+comptime HDB_BLOCK_DEATHS = MEMBER_BLOCK_FAMILY + 10
+comptime HDB_BLOCK_SELECTED = MEMBER_BLOCK_FAMILY + 11
+comptime HDB_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 12
+comptime HDB_BLOCK_INDEX_INTO = MEMBER_BLOCK_FAMILY + 13
+#: (lane lack-a3) the scalars in their IMPORT form, EXPORT by name: the six SCALARS words, then n_exemplars
+comptime HDB_BLOCK_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
 #: NEW words of THE C FORM: the door's ten and [10], the constructor's `device` was given (1) or None (0).
 comptime HDBSCAN_MEMBER_WORDS_C = 11
 #: A query's default batch_size (the public functions' `batch_size=4096`, bindings/mojolearn/hdbscan.py:366, :421).
@@ -516,14 +529,42 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(Int(slot[].probs.unsafe_ptr()), 1, slot[].rows, MEMBER_F32)
         call[].block = block
         return
+    if block >= HDB_BLOCK_RAW and block <= HDB_BLOCK_INDEX_INTO:
+        # (lane lack-a3) the owned state's prediction data and training rows (its model file's members)
+        if not slot[].owned or len(slot[].prediction_plan) == 0:
+            raise Error("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "
+                + "HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)")
+        if block == HDB_BLOCK_RAW:
+            call[].dst = MemberMatrix(Int(slot[].raw.unsafe_ptr()), slot[].rows, slot[].features, MEMBER_F32)
+        elif block == HDB_BLOCK_DEATHS:
+            call[].dst = MemberMatrix(Int(slot[].deaths.unsafe_ptr()), 1, len(slot[].deaths), MEMBER_F32)
+        elif block == HDB_BLOCK_SELECTED:
+            call[].dst = MemberMatrix(Int(slot[].selected.unsafe_ptr()), 1, len(slot[].selected), MEMBER_I32)
+        elif block == HDB_BLOCK_OFFSETS:
+            call[].dst = MemberMatrix(Int(slot[].offsets.unsafe_ptr()), 1, len(slot[].offsets), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].index_into.unsafe_ptr()), 1, len(slot[].index_into), MEMBER_I32)
+        call[].block = block
+        return
     var n_edges = _info(slot, 4)
-    if block == MEMBER_BLOCK_SCALARS:
-        # [n_clusters, info[0..4]] as float64 words, in the state's own word list.
-        slot[].scalars = List[Float64](length=6, fill=0.0)
+    if (block == HDB_BLOCK_CHILDREN or block == HDB_BLOCK_SIZES) and len(
+            slot[].fit_plan[0].storage[0].tree_children) < n_edges:
+        # (lane lack-a3) a state loaded from its model file holds no children / sizes (the file does not): never a
+        # view past the empty lists; one length compare for these two blocks only
+        raise Error("member ABI: an HDBSCAN state loaded from its model file holds no condensed-tree children / sizes")
+    if block == HDB_BLOCK_INVERSE and len(slot[].fit_plan[0].storage[0].inverse) < max(slot[].clusters, 1):
+        raise Error("member ABI: an HDBSCAN state loaded from its model file holds no inverse label map")
+    if block == MEMBER_BLOCK_SCALARS or block == HDB_BLOCK_SAVED_SCALARS:
+        # [n_clusters, info[0..4]] as float64 words, in the state's own word list; (lane lack-a3) the saved form
+        # HDB_BLOCK_SAVED_SCALARS adds n_exemplars (one compare for the existing SCALARS read)
+        var words = 6 if block == MEMBER_BLOCK_SCALARS else 7
+        slot[].scalars = List[Float64](length=words, fill=0.0)
         slot[].scalars[0] = Float64(slot[].clusters)
         for i in range(5):  # small-loop(the fit's five info words)
             slot[].scalars[1 + i] = Float64(_info(slot, i))
-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 6, MEMBER_F64)
+        if words == 7:
+            slot[].scalars[6] = Float64(slot[].exemplars)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, words, MEMBER_F64)
     elif block == HDB_BLOCK_PARENTS:
         call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].tree_parents.unsafe_ptr()), 1, n_edges, MEMBER_I32)
     elif block == HDB_BLOCK_CHILDREN:
@@ -894,6 +935,111 @@ def _prediction_owned(slot: _Slot, call: _Call) raises:
     slot[].exemplars = n_exemplars
 
 
+def _take_i32(call: _Call, count: Int, what: String) raises -> List[Int32]:
+    var n = call[].x.rows * call[].x.cols
+    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_I32)):
+        raise Error("member ABI: an HDBSCAN state's " + what + " block is " + String(count) + " dense host int32 values")
+    var words = List[Int32](length=count, fill=0)
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
+            unsafe_from_address=call[].x.data), count=count)
+    return words^
+
+
+def _take_f32(call: _Call, count: Int, what: String) raises -> List[Float32]:
+    var n = call[].x.rows * call[].x.cols
+    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_F32)):
+        raise Error("member ABI: an HDBSCAN state's " + what + " block is " + String(count)
+            + " dense host float32 values")
+    if count == 0:
+        return List[Float32]()
+    return read_f32(call[].x.data, count)
+
+
+def _import(slot: _Slot, call: _Call) raises:
+    """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-2`, core/archive_member_cluster
+    .mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of the fit, its kernels or its
+    defaults runs. SCALARS first (n_clusters_ and the five info words: the state's earlier fit, snapshot and query
+    words are dropped), then the blocks by name; MEMBER_IMPORT_DONE checks the state complete (its prediction data
+    included) and marks it fitted and owned: every query of it is `_query_owned`'s, over the imported words. One copy
+    of each block; once per load."""
+    var block = call[].block
+    if block == MEMBER_BLOCK_SCALARS:
+        # the export's six words, then (import only) n_exemplars: the saved exemplar head holds max(n_exemplars, 1)
+        # words, so its length does not say the count
+        if call[].x.rows * call[].x.cols != 7 or not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: an HDBSCAN state imports its scalars as seven dense host float64 words (the six "
+                + "it exports, then n_exemplars)")
+        var w = _Words(unsafe_from_address=call[].x.data)
+        var n_exemplars = Int(w[6])
+        _release_owned(slot, call)
+        _release(slot, call)
+        slot[].clear()
+        var info = List[Int32](length=5, fill=0)
+        for i in range(5):  # small-loop(the fit's five info words)
+            info[i] = Int32(Int(w[1 + i]))
+        var fit = HdbscanFitPlan(True)
+        fit.restore_saved(info^, List[Int32](), List[Float32]())
+        slot[].fit_plan.append(fit^)
+        slot[].clusters = Int(w[0])
+        slot[].exemplars = n_exemplars if n_exemplars > 0 else 0
+        slot[].scalars = List[Float64]()
+        return  # never the completing block
+    if len(slot[].fit_plan) == 0:
+        raise Error("member ABI: an HDBSCAN state imports its scalars block first")
+    var n_edges = _info(slot, 4)
+    var n_cond = _info(slot, 3)
+    var sel = slot[].clusters
+    if block == HDB_BLOCK_RAW:
+        if call[].x.rows < 2 or call[].x.cols < 1:
+            raise Error("member ABI: an HDBSCAN state's training rows block is rows x features")
+        slot[].rows = call[].x.rows
+        slot[].features = call[].x.cols
+        slot[].raw = _take_f32(call, slot[].rows * slot[].features, "_raw_data")
+    elif slot[].rows < 1:
+        raise Error("member ABI: an HDBSCAN state imports its training rows block second")
+    elif block == HDB_BLOCK_LABELS:
+        slot[].labels = _take_i32(call, slot[].rows, "labels_")
+    elif block == HDB_BLOCK_CORE:
+        slot[].core = _take_f32(call, slot[].rows, "core_distances_")
+    elif block == HDB_BLOCK_PROBABILITIES:
+        slot[].probs = _take_f32(call, slot[].rows, "probabilities_")
+    elif block == HDB_BLOCK_PARENTS:
+        slot[].fit_plan[0].storage[0].tree_parents = _take_i32(call, n_edges, "parents")
+    elif block == HDB_BLOCK_LAMBDAS:
+        slot[].fit_plan[0].storage[0].tree_lambdas = _take_f32(call, n_edges, "lambdas")
+    elif block == HDB_BLOCK_DEATHS:
+        slot[].deaths = _take_f32(call, n_cond, "deaths")
+    elif block == HDB_BLOCK_SELECTED:
+        slot[].selected = _take_i32(call, max(sel, 1), "selected_clusters")
+    elif block == HDB_BLOCK_OFFSETS:
+        slot[].offsets = _take_i32(call, sel + 1, "exemplar_label_offsets")
+    elif block == HDB_BLOCK_INDEX_INTO:
+        slot[].index_into = _take_i32(call, n_edges + 1, "index_into_children")
+    elif block == HDB_BLOCK_EXEMPLARS:
+        var count = call[].x.rows * call[].x.cols
+        var plan = HdbscanPredictionPlan(0)
+        plan.storage[0].exemplars = _take_i32(call, count, "exemplar_idx")
+        slot[].prediction_plan = List[HdbscanPredictionPlan]()
+        slot[].prediction_plan.append(plan^)
+    else:
+        raise Error("member ABI: an HDBSCAN member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var n = slot[].rows
+    ref fs = slot[].fit_plan[0].storage[0]
+    if (n < 2 or len(slot[].raw) != n * slot[].features or len(slot[].labels) != n or len(slot[].core) != n
+            or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges or len(slot[].deaths) != n_cond
+            or len(slot[].selected) != max(sel, 1) or len(slot[].offsets) != sel + 1
+            or len(slot[].index_into) != n_edges + 1 or len(slot[].prediction_plan) == 0):
+        raise Error("member ABI: a loaded HDBSCAN state needs its scalars, training rows, labels_, core_distances_ and "
+            + "every prediction-data block")
+    if len(slot[].prediction_plan[0].storage[0].exemplars) != max(slot[].exemplars, 1):
+        raise Error("member ABI: a loaded HDBSCAN state's exemplar_idx block does not hold its n_exemplars")
+    slot[].owned = True
+    slot[].fitted = True
+
+
 def _release(slot: _Slot, call: _Call):
     """A query state's snapshot, released at FREE (the door's record `__del__`; quiet)."""
     if slot[].handle != 0:
@@ -910,7 +1056,9 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_CAN_NOTICES (lane M-HDB): an owned state keeps approximate_predict's warning (THE C FORM); a door
         # state answers MEMBER_BLOCK_NOTICES with no rows (no family door publishes HDBSCAN as a member yet:
         # bindings/member_hdbscan_boundary_door.mojo, so no caller of today pays the extra export)
-        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+        # MEMBER_CAN_IMPORT (lane lack-a3): `_import`, the model file's read into an owned state
+        return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+                | MEMBER_CAN_IMPORT)
     if operation == MEMBER_OP_NEW:
         # the door's ten words, or THE C FORM's eleven (the schema's derived word 10: the constructor's device given)
         var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
@@ -973,6 +1121,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         _query(slot, call, HDBSCAN_QUERY_ALL_POINTS)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
     else:
         member_unsupported(_EST, operation)
     return 0

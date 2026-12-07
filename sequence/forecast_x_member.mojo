@@ -53,7 +53,9 @@ THE C FORMS (core/schema/forecast_x.json):
     audit-p3-n-fcst SHARED NEED C): STL's `n < 1` is then refused at construction, as Python's `_stl_initialize`,
     and VAR's neqs (set by Python's `_var_initialize`) is read before a fit. Without it both wait for the fit.
 
-FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series; no IMPORT: save / load is lane S1's):
+FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series; IMPORT: `_import`, the check hand-over's walk
+and, for ExponentialSmoothing, its model file `mojolearn-holtwinters-1` (lane lack-a3: FX_BLOCK_HW_COMPONENTS FAMILY+10
+the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no endog, no refit, as Python's `load`)):
   MEMBER_BLOCK_SCALARS  float64 x 7: [kind, series (VAR: neqs), observations, w3, w4, w5, w6]
                         (VAR: w3 k_ar, w4 k_trend, w5 nobs, w6 df_resid; ExponentialSmoothing: w3 seasonal_periods;
                         GARCH: w3 p, w4 o, w5 q, w6 the density)
@@ -130,6 +132,10 @@ comptime FX_QUERY_HW_SCORE = 2
 comptime FX_QUERY_HW_LEVEL = 3
 comptime FX_QUERY_HW_TREND = 4
 comptime FX_QUERY_HW_SEASON = 5
+# ExponentialSmoothing's packed time-major components (3 x cl float32, the fit's `b1`, the `components` member of its
+# model file `mojolearn-holtwinters-1`): EXPORT by name and IMPORT (lane lack-a3: the model file's save and load,
+# core/archive_member_forecast.mojo). Not a public attribute (level_ / trend_ / season_ are made from it).
+comptime FX_BLOCK_HW_COMPONENTS = MEMBER_BLOCK_FAMILY + 10
 # The PREDICT query of GARCH (core/schema/forecast_x.json "simulate").
 comptime FX_QUERY_GARCH_SIMULATE = 1
 # XS_GARCH_SIMULATE's modes (sequence/garch_sim.mojo GSIM_MODE_SIMULATE / _FORECAST; named here so the member does
@@ -1204,6 +1210,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), 0, 0)
         elif kind == FX_KIND_VAR:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), n, b)
+        elif len(slot[].series) != b * n:
+            # (lane lack-a3) an ExponentialSmoothing state loaded from its model file holds no endog (the file does
+            # not save it; Python's loaded model has endog None): no words, never a view past the empty list
+            call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), 0, 0)
         else:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), b, n)
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
@@ -1214,6 +1224,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), 4, b)
         else:
             call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()), 2, b, MEMBER_I32)
+    elif kind == FX_KIND_HW and block == FX_BLOCK_HW_COMPONENTS:
+        # (lane lack-a3) the packed time-major components the fit keeps (the model file's `components`)
+        call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 1, len(slot[].b1))
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))
     else:
@@ -1500,6 +1513,62 @@ def _new(call: _CallP) raises:
     call[].state = handle
 
 
+def _hw_import_block(slot: _SlotP, call: _CallP, k: Int, count: Int) raises:
+    """(lane lack-a3) One fitted block of an ExponentialSmoothing model file (core/archive_member_forecast.mojo
+    `archive_load_holtwinters`), copied in: k 10 the packed components (b1; the state then holds no endog, as Python's
+    loaded model), 4 .. 7 sse_ / alpha_ / beta_ / gamma_ (float32, ts_num each, into b2 at their offsets), 8 / 9
+    n_iter_ / criterion_ (int32, into i32). Once per block per load; one copy each."""
+    var est = String("ExponentialSmoothing")
+    if k >= 8 and k <= 9:
+        if count > 0 and not call[].x.dense_host(MEMBER_I32):
+            raise Error("TypeError: a " + est + " member reads n_iter_ / criterion_ as a dense host int32 view")
+    elif count > 0:
+        _dense_in(call[].x, "a fitted block", est)
+    if k == 10:
+        var words = List[Float32](length=count, fill=Float32(0.0))
+        _copy(call[].x.data, Int(words.unsafe_ptr()), count)
+        slot[].b1 = words^
+        slot[].series = List[Float32]()  # no endog: the restore below reads the components, never refits
+    elif k <= 7:
+        if len(slot[].b2) != 4 * count:
+            slot[].b2 = List[Float32](length=4 * count, fill=Float32(0.0))
+        _copy(call[].x.data, Int(slot[].b2.unsafe_ptr()) + 4 * (k - 4) * count, count)
+    elif k <= 9:
+        if len(slot[].i32) != 2 * count:
+            slot[].i32 = List[Int32](length=2 * count, fill=Int32(0))
+        _copy(call[].x.data, Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * count, count)  # 4-byte words
+    else:
+        raise Error("member ABI: an ExponentialSmoothing member imports no fitted block FAMILY+" + String(k))
+
+
+def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
+    """(lane lack-a3) The completing import of an ExponentialSmoothing model file: the state answers forecast,
+    predict, score, the components and the statistics from the imported words (Python's `host_archive_holtwinters`
+    sets the same fields and no endog), checked against the settings it was made with. Once per load."""
+    var period = Int(slot[].scalars[3])
+    if batch < 1 or batch != Int(slot[].words[4]) or period != Int(slot[].words[2]):
+        raise Error("ValueError: mojolearn ExponentialSmoothing: the saved ts_num / seasonal_periods disagree with "
+            + "the settings the state was made with")
+    if n <= period or n - period > _INT_MAX // 12 // batch:
+        raise Error("ValueError: Holt-Winters fitted extent is invalid")
+    var cl = (n - period) * batch
+    if len(slot[].b1) != 3 * cl or len(slot[].b2) != 4 * batch or len(slot[].i32) != 2 * batch:
+        raise Error("member ABI: a loaded ExponentialSmoothing state needs its components (" + String(3 * cl)
+            + " values), four statistics and two flags a series")
+    _release_resident(slot, call)  # a resident copy of an earlier fit goes (none on a state just made)
+    slot[].b3 = List[Float32]()
+    slot[].b4 = List[Float32]()
+    slot[].b5 = List[Float32]()
+    slot[].b6 = List[Float32]()
+    slot[].i64 = List[Int64]()
+    slot[].batch = batch
+    slot[].n = n
+    slot[].width = period
+    slot[].made = 0
+    _scalars(slot, period, 0, 0, 0)
+    slot[].fitted = True
+
+
 def _import(slot: _SlotP, call: _CallP) raises:
     """IMPORT (lane lack-a2; the check hand-over of core/member_meta_archive.mojo walks the BY_INDEX blocks): the
     scalars and the stored series copied in (Croston: its mean_ too, its fit keeping no series); MEMBER_IMPORT_DONE
@@ -1527,6 +1596,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].series = words^
         else:
             slot[].b1 = words^
+    elif kind == FX_KIND_HW and block >= MEMBER_BLOCK_FAMILY + 4 and block <= FX_BLOCK_HW_COMPONENTS:
+        _hw_import_block(slot, call, block - MEMBER_BLOCK_FAMILY, count)
     else:
         raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1535,6 +1606,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         raise Error("member ABI: a fitted " + _class(kind) + " state needs its scalars block")
     var batch = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
+    if kind == FX_KIND_HW and len(slot[].series) == 0:
+        # (lane lack-a3) the model file's form: the components and statistics were imported, no endog (Python's
+        # `load` rebuilds the fitted state from them and does not refit)
+        _hw_restore(slot, call, batch, n)
+        return
     if _croston(kind):
         if batch < 1 or len(slot[].b1) != batch:
             raise Error("member ABI: a fitted Croston state needs one mean_ word per series")

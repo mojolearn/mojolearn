@@ -1280,6 +1280,14 @@ struct SchemaAttribute(Copyable, Movable):
     # SN-STATE: CoxPHFitter's fitters_ of a survival model)
     var state_family: Int
     var state_fitted: Int
+    # (lane lack-a3, W14) a SCHEMA_ATTR_STATE attribute whose fitted blocks are NOT consecutive: the import block name
+    # of fitted block i (empty: SCALARS, then FAMILY + i - 1, as before). GaussianProcessClassifier.estimators_ (one
+    # binary classifier per pair: its pi_ / W_sr_ sit at FAMILY+9 / +10 of the binary GP member, past its other blocks)
+    var state_blocks: List[Int]
+    # (lane lack-a3) the NONE form of an integer attribute (Python's int-or-None): a SCHEMA_ATTR_BLOCK_AT word below
+    # zero is Python's None (rows 0, cols 0, as SCHEMA_ATTR_NONE); GradientBoosting best_iteration_ of a loaded model
+    # whose file saved None as -1 (bindings/host_archive_native_door.mojo:2301 `None if best < 0`)
+    var none_negative: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1308,6 +1316,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.list_cycle = False
         self.state_family = -1
         self.state_fitted = 0
+        self.state_blocks = List[Int]()
+        self.none_negative = False
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

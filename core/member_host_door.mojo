@@ -2347,7 +2347,13 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
                 part.block = spec_block + 1 + i
                 _ = member_call(plan.member, MEMBER_OP_EXPORT, part)
                 var into = MemberCall(made.plan.route, made.state)
-                into.block = MEMBER_BLOCK_SCALARS if i == 0 else MEMBER_BLOCK_FAMILY + i - 1
+                # the import block's name: the schema's "state_blocks" when its fitted blocks are not consecutive (lane
+                # lack-a3, W14: GaussianProcessClassifier.estimators_), else SCALARS then FAMILY + i - 1 (one length
+                # compare per block of a read)
+                if i < len(a.state_blocks):
+                    into.block = a.state_blocks[i]
+                else:
+                    into.block = MEMBER_BLOCK_SCALARS if i == 0 else MEMBER_BLOCK_FAMILY + i - 1
                 into.flags = MEMBER_IMPORT_DONE if i == a.state_fitted - 1 else 0
                 # the exported view itself (its stride and offset kept: lane AUDIT-W2-CORE; a rebuilt 4-word matrix
                 # dropped them and read a strided block as dense)

@@ -28,12 +28,13 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1, and (lane
     AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo), and (lane
     lack-a2) gbdt-1 (core/archive_member_gbdt.mojo: GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq;
-    the two scikit-learn adapters refuse save in the Python package's words)
-  refused in words, the owed work and its owner named (`archive_pending`): gp-1, mojolearn.gpc.v1 (lane M-GP: a
-    saved GP's fitted kernel needs kernel objects as C values); arima-1, arima-2 (M-FCST), holtwinters-1 (N-FCST),
-    gbdt-1 (M-GBDT), hdbscan-2 (M-HDB) (lane lack-b2 served radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and
-    ivf-sq-1, core/archive_member_neighbors.mojo),
-    embedding-1 (NN2): their classes have no C state yet; the owner serves the file through these bodies
+    the two scikit-learn adapters refuse save in the Python package's words), arima-1 / arima-2, gp-1,
+    mojolearn.gpc.v1 (lane lack-a2) and holtwinters-1 (lane lack-a3, core/archive_member_forecast.mojo: the
+    component file, no endog, no refit) and hdbscan-2 (lane lack-a3, core/archive_member_cluster.mojo: the owned
+    state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
+    lack-b2, core/archive_member_neighbors.mojo)
+  refused in words, the owed work and its owner named (`archive_pending`): embedding-1 (NN2): its class has no C
+    state yet; the owner serves the file through these bodies
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
 THE TWO-CALL SAVE (`archive_model_save_into`): the sizing call builds the file once and keeps its bytes on the state's
@@ -57,6 +58,7 @@ from core.archive_member_cluster import (
     archive_load_kde, archive_save_gmm, archive_load_gmm, archive_save_agglomerative, archive_load_agglomerative,
     archive_save_spectral, archive_load_spectral,
 )
+from core.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
 from core.archive_member_linear import (
     archive_save_standard, archive_load_standard, archive_save_minmax, archive_load_minmax, archive_save_linear,
     archive_load_linear, archive_save_cd, archive_load_cd, archive_save_logistic, archive_load_logistic,
@@ -75,6 +77,7 @@ from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
 from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
 from core.archive_member_forecast import archive_save_arima, archive_load_arima
+from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
 from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
 
 
@@ -92,14 +95,9 @@ def archive_pending(tag: String) -> String:
 
 def _owner(tag: String) -> String:
     """The pass-3 lane (spec 7.1 / 7.2) whose class a not-yet-served format belongs to."""
-    if tag == "mojolearn-arima-1" or tag == "mojolearn-arima-2":
-        return String("lane M-FCST (ARIMA)")
-    if tag == "mojolearn-holtwinters-1":
-        return String("lane N-FCST (ExponentialSmoothing, the FORECAST_X family)")
-    if tag == "mojolearn-gbdt-1":
-        return String("lane M-GBDT (GradientBoosting*)")
-    if tag == "mojolearn-hdbscan-2":
-        return String("lane M-HDB (HDBSCAN)")
+    # (lane lack-a3) arima-1 / -2, gbdt-1 (lane lack-a2), holtwinters-1 and hdbscan-2 are served by `_load_of`: their
+    # branches here, unreachable since, are removed (merge, wire-gen2: radius-1 / ivf-flat-1 are lane lack-b2's,
+    # served too)
     if (tag == "mojolearn-cagra-2"
             or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
         return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
@@ -181,6 +179,10 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-gp-1")
     if name == "GaussianProcessClassifier":
         return String("mojolearn.gpc.v1")
+    if name == "ExponentialSmoothing":
+        return String("mojolearn-holtwinters-1")
+    if name == "HDBSCAN":
+        return String("mojolearn-hdbscan-2")
     return String("")
 
 
@@ -263,6 +265,10 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
         return archive_save_gpr(plan, record, state)  # lane lack-a2 (was refused: kernels are C values now)
     if name == "GaussianProcessClassifier":
         return archive_save_gpc(plan, record, state)  # lane lack-a2
+    if name == "ExponentialSmoothing":
+        return archive_save_holtwinters(plan, record, state)  # lane lack-a3 (the component file, no endog)
+    if name == "HDBSCAN":
+        return archive_save_hdbscan(plan, record, state)  # lane lack-a3 (an owned state with prediction data)
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -440,6 +446,14 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if saved != "GaussianProcessClassifier":
             raise _not_held(saved, tag)
         return archive_load_gpc(members, saved)
+    if tag == "mojolearn-holtwinters-1":
+        if saved != "ExponentialSmoothing":
+            raise _not_held(saved, tag)
+        return archive_load_holtwinters(members, saved)  # lane lack-a3
+    if tag == "mojolearn-hdbscan-2":
+        if saved != "HDBSCAN":
+            raise _not_held(saved, tag)
+        return archive_load_hdbscan(members, saved)  # lane lack-a3
     raise Error(archive_pending(tag))
 
 

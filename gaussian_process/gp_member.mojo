@@ -193,6 +193,14 @@ comptime _B_SPEC_BOUNDS = MEMBER_BLOCK_FAMILY + 21
 #: scales (the regressor's optimized kernel_, the classifier's kernel as used), structure, targets and bounds as the
 #: state's NEW words gave them. core/member_host_door.mojo `member_host_attribute_state` makes the spec state from it.
 comptime _B_KERNEL_SPEC = MEMBER_BLOCK_FAMILY + 22
+#: `estimators_` of the classifier (lane lack-a3, W14), by name only: binary fit u's blocks at _B_ESTIMATORS + u *
+#: _ESTIMATOR_STEP + j: j 0 the spec words [kind 1, the classifier's NEW words] (a binary GaussianProcessClassifier
+#: state, core/member_host_door.mojo `member_host_attribute_state`), then its fitted blocks in import order (gp.json
+#: "state_blocks"): 1 SCALARS (the binary form: two classes, one fit), 2 X_train_, 3 y_train_ (row u), 4 L_ (factor
+#: u), 5 pi_ (row u), 6 W_sr_ (row u), 7 the fit's (lml, n_iter, nb). Python's estimators_[u] is a `_BinaryLaplace`
+#: holding the same arrays (bindings/mojolearn/_gpc_impl.py:115). The kernel is the state's own (fixed: NEW's table).
+comptime _B_ESTIMATORS = MEMBER_BLOCK_FAMILY + 50
+comptime _ESTIMATOR_STEP = 10
 comptime _GPC_BLOCKS = 9
 comptime _KIND_GPR = 0
 comptime _KIND_GPC = 1
@@ -1827,10 +1835,56 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()), 1, n)
         else:
             call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()), 1, n)
+    elif block >= _B_ESTIMATORS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _gpc_estimator_export(slot, call, block - _B_ESTIMATORS)  # estimators_ (lane lack-a3)
     else:
         raise Error("member ABI: a Gp classifier member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _GPC_BLOCKS
+
+
+def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
+    """(lane lack-a3) Block j of binary fit u (offset = u * _ESTIMATOR_STEP + j; module constant note _B_ESTIMATORS):
+    a view of the fit's own words (no copy), or the binary form's spec / scalars words rebuilt in `slot.spec` /
+    `slot.scalars` (each read before the next export: core/member_host_door.mojo `member_host_attribute_state` copies
+    the spec words, then exports and imports one block at a time). Once per block per estimators_ item read."""
+    var u = offset // _ESTIMATOR_STEP
+    var j = offset % _ESTIMATOR_STEP
+    var m = slot[].members
+    var n = slot[].rows
+    if u >= m or j > 7:
+        raise Error("member ABI: a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
+            + String(offset))
+    if j == 0:
+        var words = List[Float64](capacity=1 + len(slot[].params))
+        words.append(Float64(_KIND_GPC))
+        for k in range(len(slot[].params)):  # small-loop(the classifier's NEW words, once per item read)
+            words.append(slot[].params[k])
+        slot[].spec = words^
+        call[].dst = MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
+    elif j == 1:
+        slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
+        slot[].scalars[0] = slot[].params[0]
+        slot[].scalars[1] = Float64(n)
+        slot[].scalars[2] = Float64(slot[].cols)
+        slot[].scalars[3] = 2.0  # the binary model: two classes, one fit (`_gpc_layout`)
+        slot[].scalars[4] = 1.0
+        slot[].scalars[5] = slot[].params[1]
+        slot[].scalars[6] = slot[].member_scalars[3 * u]
+        slot[].scalars[15] = Float64(len(slot[].kernel.kinds))
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+    elif j == 2:
+        call[].dst = MemberMatrix(_x_train_words(slot), n, slot[].cols)
+    elif j == 3:
+        call[].dst = MemberMatrix(Int(slot[].y01.unsafe_ptr()) + 4 * u * n, 1, n)
+    elif j == 4:
+        call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()) + 4 * u * n * n, n, n)
+    elif j == 5:
+        call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()) + 4 * u * n, 1, n)
+    elif j == 6:
+        call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()) + 4 * u * n, 1, n)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()) + 8 * 3 * u, 1, 3, MEMBER_F64)
 
 
 def _gpc_import(slot: _Slot, call: _Call) raises:
