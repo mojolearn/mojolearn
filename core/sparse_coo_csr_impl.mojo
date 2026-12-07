@@ -25,6 +25,35 @@ comptime _COUNTER_BYTES = 256 * 1024 * 1024
 
 def sparse_coo_to_csr(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int, cols_addr: Int, vals_addr: Int,
                       indptr_out: Int, indices_out: Int, vals_out: Int) -> Int:
+    """`sparse_coo_to_csr_of[False]`: the grouping without source positions (every caller before lane sparse; the
+    same instantiated body, so they do the same work)."""
+    return sparse_coo_to_csr_of[False](n_rows, n_cols, nnz, rows_addr, cols_addr, vals_addr, indptr_out, indices_out,
+                                       vals_out, 0)
+
+
+def sparse_csc_to_csr[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, colptr_addr: Int, rowidx_addr: Int,
+                                 vals_addr: Int, indptr_out: Int, indices_out: Int, vals_out: Int,
+                                 pos_out: Int) -> Int:
+    """A CSC (int32 column offsets at `colptr_addr`, int32 rows at `rowidx_addr`, float32 values at `vals_addr`,
+    skipped when 0; structure already checked) as CSR, by the stable counting sort above over the entries in stored
+    (column) order (lane sparse, docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.2 KERNEL "a CSC transposed into CSR by a
+    stable counting sort"): within a row the columns come out ascending and a repeated (row, col) keeps its stored
+    order, so a canonical CSC gives a canonical CSR and no sort inside a row is needed. `POS`: `pos_out` receives,
+    per CSR entry, its CSC position (a transform whose result has the input's structure writes its values back in
+    the caller's order). Returns 0, or 1 on a bound failure. One expansion of the column of every entry (nnz int32
+    words), then the grouping; both split across the host's cores."""
+    var cols = List[Int32](length=max(nnz, 1), fill=0)
+    if nnz > 0:
+        _expand_major(n_cols, nnz, _I32P(unsafe_from_address=colptr_addr), _I32P(unsafe_from_address=Int(cols.unsafe_ptr())))
+    var status = sparse_coo_to_csr_of[POS](n_rows, n_cols, nnz, rowidx_addr, Int(cols.unsafe_ptr()), vals_addr,
+                                           indptr_out, indices_out, vals_out, pos_out)
+    _ = len(cols)  # read through its address above
+    return status
+
+
+def sparse_coo_to_csr_of[POS: Bool](n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int, cols_addr: Int,
+                                    vals_addr: Int, indptr_out: Int, indices_out: Int, vals_out: Int,
+                                    pos_out: Int) -> Int:
     """Group the `nnz` int32 (row, col) entries at `rows_addr`/`cols_addr`
     (and their float32 values at `vals_addr`, skipped when 0) by row:
     `indptr_out` gets `n_rows + 1` int32 offsets, `indices_out` the columns
@@ -128,8 +157,9 @@ def sparse_coo_to_csr(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int, cols_a
     var vi = _F32P(unsafe_from_address=vals_addr)
     var vo = _F32P(unsafe_from_address=vals_out)
     var with_values = vals_addr != 0 and vals_out != 0
+    var po = _I32P(unsafe_from_address=pos_out)
 
-    def _scatter_task(t: Int) {imm cp, imm rp, imm colp, imm ix, imm vi, imm vo, imm with_values,
+    def _scatter_task(t: Int) {imm cp, imm rp, imm colp, imm ix, imm vi, imm vo, imm po, imm with_values,
                                imm chunk, imm nnz, imm n_rows}:
         var lo = t * chunk
         var hi = lo + chunk
@@ -143,6 +173,8 @@ def sparse_coo_to_csr(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int, cols_a
             ix.unsafe_store(at, colp[j])
             if with_values:
                 vo.unsafe_store(at, vi[j])
+            comptime if POS:
+                po.unsafe_store(at, Int32(j))  # the entry's source position (lane sparse; compiled out without POS)
 
     if tasks == 1:
         _scatter_task(0)
