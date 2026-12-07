@@ -491,7 +491,9 @@ def test_function_cases(entry):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
         out = by_name(path, call_function(fn, path, kwargs))
-        again = by_name(path, call_function(fn, path, kwargs))
+        # a process-state function (the entry's twice false: set_numeric_profile answers the default it replaces) is
+        # called once; the second call was made for every function and changed the process for the later cases
+        again = by_name(path, call_function(fn, path, kwargs)) if entry.get("twice") else None
         json_outputs = slot_of(path).json_outputs
         for expect in case.get("expect", []):
             if isinstance(out, dict) and set(out) <= set(slot_of(path).out_names):
