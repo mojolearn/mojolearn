@@ -117,7 +117,7 @@ from training.host.native_primitive_dispatch import host_primitive_v1
 from training.native_primitive_dispatch import native_primitive_v1
 from gemm.host.linalg_dispatch import linalg_native_v1 as causal_linalg_host_v1
 from gemm.linalg_dispatch import linalg_native_v1 as causal_linalg_device_v1
-from core.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_PART_HEAD, np_part_on
+from core.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
 from core.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
 
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
@@ -203,6 +203,12 @@ struct CausalCoreModel(Movable):
     #: GPU column after the device sabotage arms), and the head's int15 planes when the head part is on (made once at
     #: the build: the door's `_head_int15`)
     var parts: Int
+    #: a per-part dict's mask as given (-1: a preset name; lane lm3c), kept for a reload
+    var profile_mask: Int
+    #: GPU column: the decode program serving this model's reads (its handle word in the session image's registry, 0
+    #: none yet) and the session family that owns it (lane lm3c: the door's `_decode_program`)
+    var program: Int
+    var program_family: Int
     var head_packed: Bool
     var head_hi: List[Int8]
     var head_lo: List[Int8]
@@ -238,6 +244,9 @@ struct CausalCoreModel(Movable):
         self.device = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
         self.model_id = 0
         self.parts = 0
+        self.profile_mask = -1
+        self.program = 0
+        self.program_family = 0
         self.head_packed = False
         self.head_hi = List[Int8]()
         self.head_lo = List[Int8]()
@@ -509,7 +518,8 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
             softcap = f if f != 0.0 else Float64(i)
     # 27 words: [21] the profile (NN3: 0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22 .. 26] rope_scaling None (the planner
     # refuses a rope_scaling, `_config_transformer`)
-    var w = List[Float64](length=27, fill=0.0)
+    # lane lm3c: [27] a per-part dict's parts mask + 1 (0: the preset's; the caller writes it after this)
+    var w = List[Float64](length=28, fill=0.0)
     w[0] = Float64(NNB_TRANSFORMER)
     w[1] = Float64(p.int("n_heads"))
     w[2] = Float64(n_kv)
@@ -648,12 +658,20 @@ def _pack_roundtrip(format: String, shape: List[Int], mut values: List[Float32])
     swap(values, out)
 
 
-def _profile_code(kind_name: String, requested: String, given: Bool) raises -> String:
+def _profile_code(kind_name: String, requested: String, given: Bool, mask: Int) raises -> String:
     """The canonical profile (module note; the door's `_model_profile` :236-284): a transformer model's None is the
     inference default 'fixed15_v1' (its layers through NN3's fixed15 entries, its head through the int15 GEMM);
     'fp32_v1' computes every product in float32; a Mamba model with None runs 'fp32_v1' (the profile row does not reach
     its family) and refuses a named 'fixed15_v1' in the door's words. The process default (`set_numeric_profile`,
-    MOJOLEARN_NUMERIC_PROFILE) is the Python process's (spec Q8): the C library's None is the inference default."""
+    MOJOLEARN_NUMERIC_PROFILE) is the Python process's (spec Q8): the C library's None is the inference default.
+    lane lm3c: `mask` >= 0 is a per-part dict already resolved by core/numeric_profile_spec.mojo (`requested` its
+    canonical text): the 'mamba1' / 'mamba2' families have no parts, so a dict is refused for them in the door's
+    family words."""
+    if given and mask >= 0:
+        if kind_name != "transformer":
+            raise Error("ValueError: mojolearn: numeric_profile " + requested + " sets parts that are not parts of the '"
+                        + kind_name + "' family (its parts: )")
+        return requested.copy()
     var name = String(requested.strip())
     if given and name != "fp32_v1" and name != "fixed15_v1":
         raise Error("numeric_profile=" + name + " is not offered: not a registered numeric profile")
@@ -666,8 +684,10 @@ def _profile_code(kind_name: String, requested: String, given: Bool) raises -> S
 
 def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor], weight_format: String,
                       max_positions_given: Bool, max_positions: Int, device: String, profile: String,
-                      profile_given: Bool, var unused: List[String], plan_text: String) raises -> CausalCoreModel:
-    """`_causal_model_prepare_snapshot` + `_causal_model_init` (module note) over named tensors (checkpoint names)."""
+                      profile_given: Bool, var unused: List[String], plan_text: String,
+                      profile_mask: Int = -1) raises -> CausalCoreModel:
+    """`_causal_model_prepare_snapshot` + `_causal_model_init` (module note) over named tensors (checkpoint names).
+    `profile_mask` >= 0: a per-part dict's parts mask (core/numeric_profile_spec.mojo; `profile` its canonical text)."""
     if weight_format != "float32" and weight_format != "bfloat16" and weight_format != "int8":
         raise Error("CausalLM: weight_format must be one of float32, bfloat16 or int8; unsupported weight_format "
                     + weight_format)
@@ -697,7 +717,14 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
         m.layer_kind = CAUSAL_LAYER_MAMBA2
     else:
         raise Error("UnsupportedModel: model kind " + m.kind_name + " is not a CausalLM layer kind")
-    m.profile = _profile_code(m.kind_name, profile, profile_given)
+    m.profile = _profile_code(m.kind_name, profile, profile_given, profile_mask)
+    m.profile_mask = profile_mask if profile_given else -1
+    # the model's parts mask (0: fp32_v1); fixed15 layers when it sets a block part
+    var model_mask = NP_MASK_FP32_V1
+    if profile_given and profile_mask >= 0:
+        model_mask = profile_mask
+    elif m.profile == "fixed15_v1":
+        model_mask = NP_MASK_FIXED15_V1
     m.weight_format = weight_format
     m.device = dev
     m.plan_text = plan_text
@@ -759,7 +786,9 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     var names = nn_block_weight_names(m.kind)
     var config = List[Float64]()
     if m.kind == NNB_TRANSFORMER:
-        config = _transformer_config(p, 1 if m.profile == "fixed15_v1" else 2)
+        config = _transformer_config(p, 1 if np_block_parts(model_mask) != 0 else 2)
+        if profile_mask >= 0:
+            config[27] = Float64(profile_mask + 1)
     var lo = 0.0
     var hi = 0.0
     if m.kind == NNB_MAMBA2:
@@ -851,8 +880,8 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     # fixed15_v1: the model's parts mask (`_model_parts_mask` :761: on a GPU column under the device arms) and the
     # head's planes when the head part is on (`_causal_model_init` :1028-1032), once per build; the layers took
     # theirs in NN3's `_load_from` (`_profile_parts`)
-    if m.kind == NNB_TRANSFORMER and m.profile == "fixed15_v1":
-        var mask = NP_MASK_FIXED15_V1
+    if m.kind == NNB_TRANSFORMER and model_mask != 0:
+        var mask = model_mask
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             mask = np_parts_sabotage_device(mask)
         m.parts = mask
@@ -864,7 +893,8 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
 
 
 def causal_core_load(path: String, weight_format: String, max_positions_given: Bool, max_positions: Int,
-                     device: String, profile: String, profile_given: Bool, plan_text: String) raises -> CausalCoreModel:
+                     device: String, profile: String, profile_given: Bool, plan_text: String,
+                     profile_mask: Int = -1) raises -> CausalCoreModel:
     """`CausalLM.load(path, ...)` (`causal_model_load_binding` :1161-1205): config.json planned (the caller gives the
     plan text: transformer/hf_config_plan.mojo `hf_plan_for`), the checkpoint opened, every name the plan needs read
     (float32, bf16 widened), the others recorded as unused, the model built."""
@@ -893,7 +923,7 @@ def causal_core_load(path: String, weight_format: String, max_positions_given: B
         raise error^
     st_checkpoint_close(ck)
     return causal_core_build(p, tensors^, weight_format, max_positions_given, max_positions, device, profile,
-                             profile_given, unused^, plan_text)
+                             profile_given, unused^, plan_text, profile_mask)
 
 
 # ---------------------------------------------------------------- the decode state

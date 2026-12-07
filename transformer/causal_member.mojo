@@ -65,7 +65,7 @@ from core.member_abi import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_DICT,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_state_table import member_state_at
@@ -100,6 +100,7 @@ from transformer.hf_tokenizer_core import (
     hf_tok_pretokenize, hf_tok_fingerprint,
 )
 from tokenizer.encoding import string_bytes
+from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
@@ -233,6 +234,11 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var pending_device: String
     var pending_profile: String
     var pending_profile_given: Bool
+    var pending_mask: Int                 # a per-part dict's parts mask (-1: a preset name; lane lm3c)
+    # CausalLMState made by name (lane lm3c): its batch and capacity until `load_layers` (construct_with) fills it
+    var pending_batch: Int
+    var pending_capacity: Int
+    var owner_handle: Int                 # the model's store handle a constructed state names (0: none)
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
     var view_floats: List[Float64]
@@ -256,6 +262,10 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.pending_device = String()
         self.pending_profile = String()
         self.pending_profile_given = False
+        self.pending_mask = -1
+        self.pending_batch = 0
+        self.pending_capacity = 0
+        self.owner_handle = 0
         self.view_bytes = List[UInt8]()
         self.view_ints = List[Int64]()
         self.view_floats = List[Float64]()
@@ -648,7 +658,16 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
     slot.pending_device = dev.text if dev.kind == SCHEMA_VALUE_TEXT else String()
     var prof = v.at(first + 3)
     slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
+    slot.pending_mask = -1
     if slot.pending_profile_given:
+        if prof.kind == SCHEMA_VALUE_DICT:
+            # lane lm3c: a per-part dict (core/numeric_profile_spec.mojo, the one reader): its canonical text and mask;
+            # a dict whose overrides all equal the preset's own formats is the preset name
+            var spec = np_spec_from_value(prof, String("numeric_profile"), NP_FAMILY_TRANSFORMER)
+            slot.pending_profile = spec.canonical.copy()
+            if spec.is_dict:
+                slot.pending_mask = spec.mask
+            return
         if prof.kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: numeric_profile must be a profile name")
         slot.pending_profile = prof.text
@@ -734,7 +753,8 @@ def _new(call: _CallPtr) raises:
                 raise Error("FileNotFoundError: config.json does not exist")
             var plan_text = _plan_text_of_config(_read_text(config_path))
             var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
-                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text)
+                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
+                                     slot.pending_mask)
             slot.config_text = plan_text
             slot.heap = _heap_model(m^)
         else:
@@ -1119,6 +1139,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     var device = slot[].pending_device
     var profile = slot[].pending_profile
     var profile_given = slot[].pending_profile_given
+    var profile_mask = slot[].pending_mask
     if slot[].heap != 0:
         ref old = _ModelPtr(unsafe_from_address=slot[].heap)[]
         kept_id = old.model_id
@@ -1130,9 +1151,10 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
         device = old.device
         profile = old.profile
         profile_given = True
+        profile_mask = old.profile_mask
         unused = old.unused.copy()
     var m = causal_core_build(p, tensors^, format, positions_given, positions, device, profile, profile_given,
-                              unused^, slot[].config_text)
+                              unused^, slot[].config_text, profile_mask)
     if slot[].heap != 0:
         m.model_id = kept_id
         var old = _ModelPtr(unsafe_from_address=slot[].heap)
