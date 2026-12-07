@@ -80,6 +80,9 @@ struct VerifyMake(Copyable, Movable):
     # `keys` / `values`) on make `on_make` (-1: a construction by name)
     var on_make: Int
     var on_method: String
+    # lm1b W-V2 (leftovers2): the make is the STATE OUTPUT of calling FUNCTION `on_function` (lm_corpus.prepare's
+    # TokenizedCorpus) with this make's `keys` / `values` (a "{verify_dir}" text a scratch file) and `refs`; "" none
+    var on_function: String
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -94,6 +97,7 @@ struct VerifyMake(Copyable, Movable):
         self.fill_values = List[Int]()
         self.on_make = -1
         self.on_method = String("")
+        self.on_function = String("")
 
 
 struct VerifyGrid(Copyable, Movable):
