@@ -54,7 +54,7 @@ from core.member_abi import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
 from core.member_schema_table import SCHEMA_PACKAGE_VERSION
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -459,6 +459,14 @@ def _optimizer_request(a: SessionArgs) raises -> Tuple[OpsOptimizerRequest, OpsO
     var extras = OpsOptimizerExtras(a.f32(11, "alpha"), a.truthy(12), a.f32(13, "lr_decay"),
         a.f32(14, "initial_accumulator_value"), clip_norm, clip_value)
     return (request, extras)
+
+
+def _open_session(record: Bool) raises -> Int:
+    """A new session on this library's column (the executor pair of the module note), its id."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return ops_session_open[HostExec, OPS_HOST](HostExec(), record)
+    else:
+        return ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), record)
 
 
 def _platform_word() -> String:
@@ -982,8 +990,13 @@ def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
         block_code = session_mamba_code(a.integer(0, "version", 1))
         block_ints = [a.integer(1, "batch_size", 1), srcs[0].count()]
         var text = String("TypeError: dt_limit must be a native real scalar without conversion hooks")
-        dt_lo = Float32(a.real_item(2, 0, text))
-        dt_hi = Float32(a.real_item(2, 1, text))
+        if a.nil(2):
+            # the default dt_limit=(0.0, float("inf")) (ops.py:862; a JSON default cannot hold inf)
+            dt_lo = Float32(0)
+            dt_hi = Float32(1.0) / Float32(0.0)  # float32 +inf (autograd/ops_frontend_impl.mojo clip_high_unbounded)
+        else:
+            dt_lo = Float32(a.real_item(2, 0, text))
+            dt_hi = Float32(a.real_item(2, 1, text))
         trainable = a.truthy(3)
     else:
         if pieces < SESSION_ATTENTION_MIN_PIECES:
@@ -1586,12 +1599,46 @@ def _source_open(slot: _SlotPtr) raises -> UnsafePointer[BatchSource, MutUntrack
     return UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=Int(p))
 
 
-def batch_source_words_hook(path: String, batch: Int, inputs: List[String], target: String, has_target: Bool,
-                            shuffle: Bool, seed: UInt64, bucket: Int, mut words: List[Float64]) raises:
-    """The NEW words of a BatchSource (core/schema/nn_session.json BatchSource: the C16 hook packs them from the
-    constructor's values): [1 (the kind), batch_size, shuffle, seed low, seed high, bucket_batches, target code,
-    input count, input codes ..., path byte count, the path's bytes eight per word]. The field names are admitted
-    here, in the door's words (bindings/batch_source_pyapi_door.mojo `_open`)."""
+def batch_source_new_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                          validate: Bool) raises:
+    """The C16 hook of BatchSource's `path` (core/schema/nn_session.json): the NEW words from the constructor's
+    finals (path, batch_size, inputs, target, shuffle, seed, bucket_batches): [1 (the kind), batch_size, shuffle,
+    seed low, seed high, bucket_batches, target code, input count, input codes ..., path byte count, the path's
+    bytes eight per word]. Every value is admitted here in the door's words (bindings/batch_source_pyapi_door.mojo
+    `_open`); `validate` False packs only (never raises: a value that would be refused packs as 0)."""
+    var a = SessionArgs(Int(finals.unsafe_ptr()), len(finals))
+    if not validate:
+        words.clear()
+        words.append(Float64(SESSION_KIND_BATCH_SOURCE))
+        return
+    if not a.is_text(0):
+        raise Error("TypeError: expected str, bytes or os.PathLike object, not " + a.type_name(0))
+    var path = a.text(0)
+    if not a.is_int(1):
+        raise Error("TypeError: BatchSource: batch_size must be an integer")
+    var batch = a.integer(1, "batch_size")
+    var inputs = List[String]()
+    if a.nil(2):
+        inputs.append(String("steps"))  # the default inputs=("steps", "lengths") (ops.py:4479)
+        inputs.append(String("lengths"))
+    elif a.kind(2) == SCHEMA_VALUE_TEXT and len(finals[2].texts) > 0:
+        for k in range(len(finals[2].texts)):  # small-loop(names: the requested fields)
+            inputs.append(finals[2].texts[k].copy())
+    else:
+        raise Error("TypeError: BatchSource: inputs must be a tuple of field names")
+    var has_target = not a.nil(3)
+    var target = String("")
+    if has_target:
+        if not a.is_text(3):
+            raise Error("TypeError: BatchSource: target must be 'targets' or None")
+        target = a.text(3)
+    if a.kind(4) != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: BatchSource: shuffle must be True or False")
+    var shuffle = a.truthy(4)
+    var seed = a.seed64(5, "seed")
+    if not a.is_int(6):
+        raise Error("TypeError: BatchSource: bucket_batches must be an integer")
+    var bucket = a.integer(6, "bucket_batches")
     words.clear()
     words.append(Float64(SESSION_KIND_BATCH_SOURCE))
     if batch < 1:
@@ -1775,7 +1822,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             var made = SessionSlot()
             made.kind = SESSION_KIND_SESSION
             made.record = record
-            made.sid = ops_session_open[E, KIND](E(), record)
+            made.sid = _open_session(record)
             made.addr = Int(ops_session[E, KIND](made.sid))
             call[].state = _mint(made^)
             return 0
@@ -1821,6 +1868,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     var sink = SessionSink(call[].dsts, call[].dst_count, call[].dst_ranks, call[].dst_shapes, call[].dst_dtypes,
                            call[].result_sink)
     var query = call[].block
+    if query > 10000:
+        # a Python alias with its own parameter names (repeat -> tile, fft2 .. irfft2 -> fftn .. irfftn: ops.py
+        # 2934, 3456-3510): the schema gives it 10000 + the door's code so its view keeps its own names; the
+        # operation is the one of that code
+        query -= 10000
     if slot[].kind == SESSION_KIND_SESSION:
         _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
     elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
@@ -1877,7 +1929,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("ValueError: gradcheck: the forward program takes " + String(fp.n_in) + " inputs, got "
                     + String(arrays.count))
     var items = _program_inputs(fp, arrays, 0, arrays.count, True)
-    var sid = ops_session_open[E, KIND](E(), True)
+    var sid = _open_session(True)
     var s = ops_session[E, KIND](sid)
     try:
         var result = gradcheck_inputs(s[], fp^, bp^, saved, n_out, ep^, has_expected, items, eps, atol, rtol, seed)
@@ -2010,6 +2062,51 @@ def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             _IP(unsafe_from_address=result)[] = count
         if not checked.passed and q[7] != 0:
             raise Error("GradcheckError: " + checked.message)
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def session_member_program_new(session_state: Int, pid: Int, kind: Int) raises -> Int:
+    """A Program (kind 4) or ImportedProgram (kind 2) state over program `pid` of the session whose MEMBER handle is
+    `session_state`: for a function that makes one (`mojolearn.import_model`, lane NN2b) and returns it as a "state"
+    output (C55). The caller wraps the handle into a C state of family 62 holding the session (C53 keep)."""
+    if kind != SESSION_KIND_PROGRAM and kind != SESSION_KIND_IMPORTED:
+        raise Error("RuntimeError: mojolearn core: a session program state is kind 2 or 4, got " + String(kind))
+    var owner = _SlotPtr(unsafe_from_address=_lookup(session_state, False))
+    if owner[].kind != SESSION_KIND_SESSION or owner[].addr == 0:
+        raise Error("ValueError: this session is closed")
+    var made = SessionSlot()
+    made.kind = kind
+    made.owner = session_state
+    made.pid = pid
+    return _mint(made^)
+
+
+# ---- the function entry of ops.BatchSource.seal (a classmethod: no state; core/schema/functions/nn_ops.json)
+
+comptime NN1_SEAL_ABI = "mojolearn.nn.batch_source_seal.v1"
+comptime NN1_SEAL_OPERATION_COUNT = 1
+
+
+def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`BatchSource.seal(path)` (bindings/batch_source_pyapi_door.mojo "seal"): addresses [0 the path's UTF-8
+    bytes], ints [0 their count]; *result what the seal returns (autograd/batch_source.mojo `batch_source_seal`)."""
+    try:
+        if na != 1 or np != 1 or nf != 0 or not aa or not pp:
+            raise Error("RuntimeError: seal entry: the request layout differs")
+        if operation != 0:
+            raise Error("RuntimeError: unknown seal operation " + String(operation))
+        var a = _IP(unsafe_from_address=aa)
+        var q = _I64P(unsafe_from_address=pp)
+        var path = member_words_take_text(a[0], 0, Int(q[0]))
+        if path.byte_length() == 0:
+            raise Error("ValueError: path must be a non-empty path")
+        var written = batch_source_seal(path)
+        if result:
+            _IP(unsafe_from_address=result)[] = written
         return 0
     except error:
         native_descriptor_report(error, context, sink)

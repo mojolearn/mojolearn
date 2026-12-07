@@ -571,3 +571,10 @@ checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_l
 # layer_norm_forward / layer_norm_backward: the LayerNorm statistics arm is sequence/checks/sabotage/
 # seam_5515_layernorm_stats.patch (tools/identity_lanes/sequence.checks); C smoke: function_conformance_nn2b.json
 # layer_norm_forward / layer_norm_backward cases reach the same layer_norm_impl.
+# ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
+# faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
+# sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is
+# host code); Session.linear through C (and every C eager op shares the dispatch)
+# C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
+# catch it
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
