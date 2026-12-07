@@ -553,3 +553,11 @@ checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_l
 # layer_norm_forward / layer_norm_backward: the LayerNorm statistics arm is sequence/checks/sabotage/
 # seam_5515_layernorm_stats.patch (tools/identity_lanes/sequence.checks); C smoke: function_conformance_nn2b.json
 # layer_norm_forward / layer_norm_backward cases reach the same layer_norm_impl.
+# faults-nn2b-kaiming-bound: core/generator_draw_run.mojo:112 generator_kaiming_uniform_bound over 3.5 / fan_in (every
+# column); training.Generator.kaiming_uniform (the C member and the Python door share the RUN)
+# C smoke: smoke_p3nn2b.h draws uniform only (would not catch); the driver's scale cases do
+checks/native_tests/oracle_generator.mojo	training/sabotage/nn2b_kaiming_bound.patch
+# faults-nn2b-step-exponent: sequence/lr_table.mojo:214 pow_values one decay further (every column); StepLR,
+# ExponentialLR (and every lr_schedule that is one of them)
+# C smoke: smoke_p3nn2b.h StepLR.lr_at(1) (0.1 becomes 0.01: caught)
+checks/native_tests/lr_schedule_check.mojo	training/sabotage/nn2b_step_exponent.patch
