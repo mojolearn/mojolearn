@@ -8,6 +8,7 @@
       "signature": ["P", "q", "A", "l", "u", "*", "rho", "sigma", "alpha", "eps_abs", "eps_rel", "eps_prim_inf", "eps_dual_inf", "max_iter", "scaling", "adaptive_rho", "adaptive_rho_interval", "adaptive_rho_tolerance", "check_termination", "polish", "verbose", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 1, "host": "core/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "entry_result": true,
+      "result_class": {"name": "QPResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of solve_qp, as osqp's results object.", "fields": ["x", "y"], "parts": [{"attribute": "info", "class": "QPInfo", "doc": "Solver information of solve_qp, as osqp's results.info.", "fields": {"status": "status", "status_val": "status_val", "iter": "iter", "obj_val": "obj_val", "pri_res": "pri_res", "dua_res": "dua_res", "rho_estimate": "rho_estimate"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS QPResult's content (x, y) and QPInfo's (its info fields by these names): the adapter lays both classes out in the module (optimize.QPResult, optimize.QPInfo) and builds result.info from the named fields, as bindings/optimize_door.mojo's PACK does. Needs the generator key (RESULT WIRING W-OPT-1)."},
       "arrays": [
         {"name": "P", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}},
         {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}},
@@ -52,6 +53,7 @@
       "signature": ["c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds", "method", "callback", "options", "x0", "integrality", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 2, "host": "core/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "entry_result": true,
+      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of linprog and minimize, as scipy.optimize.OptimizeResult: a mapping whose keys are also attributes.", "fields": ["x", "fun", "slack", "con", "success", "status", "message", "nit"], "parts": [{"attribute": "ineqlin", "class": "OptimizeResult", "fields": {"residual": "slack", "marginals": "ineqlin_marginals"}}, {"attribute": "eqlin", "class": "OptimizeResult", "fields": {"residual": "con", "marginals": "eqlin_marginals"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS the class's content (its fields by these names); the adapter lays the class out in the module (optimize.OptimizeResult) and returns it, its ineqlin / eqlin the nested OptimizeResult of the two named fields each (bindings/optimize_door.mojo's PACK). Needs the generator key (RESULT WIRING W-OPT-1)."},
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
@@ -90,6 +92,7 @@
       "signature": ["fun", "x0", "args_0", "args_1", "args_2", "method", "jac", "bounds", "tol", "options", "*", "constraints", "user_objective", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 3, "host": "core/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "entry_result": true,
+      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "fields": ["x", "jac", "fun", "status", "success", "message", "nit", "nfev"], "note": "lane misc-a (2026-12-07): minimize answers the same class as linprog (scipy's OptimizeResult), with its own keys; the class is declared once with linprog's doc (RESULT WIRING W-OPT-1)."},
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
