@@ -822,6 +822,11 @@ def describe(rows, manifest, source, lanes):
     for e in offered:
         for c in e.get("named_ctors") or ():
             constructors_of.setdefault(e["name"], set()).add(c["ctor_name"])
+    # (parity-nn W-NN14, lane parity: a "<Class>.<name>" function is that class's static method, python_template
+    # functions_py CLASS_METHODS, attached by python_capi/mojolearn_capi/__init__.py: BatchSource.seal)
+    for f in functions:
+        if f.get("class_method_of"):
+            constructors_of.setdefault(f["class_method_of"], set()).add(f["class_method"])
     # lane wire-gen (lack-b W7f): the module-level forms of offered methods ("python_function": hdbscan's
     # approximate_predict) the template lays out in the estimator's modules, unless it refuses one (its LEFT line)
     module_defs = {}
@@ -1033,6 +1038,11 @@ def describe(rows, manifest, source, lanes):
                 def named(m):
                     return "%s (%s)" % (m, why_of[m]) if m in why_of else m
 
+                if e.get("made_by"):
+                    # parity-nn W-NN11 (lane parity): a class only its makers make (ops.Program by Session.capture /
+                    # load_program / load_training): its Python __init__ took the door's internal record, no caller's
+                    # constructor; the same rule as a result class (stated in the generated file's limits)
+                    params, defaults = [], {}
                 p_lack = [p for p in params if p not in new_params]
                 runtime_methods = (runtime_methods_all if e.get("model_file")
                                    else runtime_methods_all - MODEL_FILE_METHODS)
@@ -1117,6 +1127,11 @@ def describe(rows, manifest, source, lanes):
                     # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
                     # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
                     new_args |= set(python_template.fit_keyword_arrays(m))
+                    # (parity-classic W5; not leniency: python_template.method_lines renders a data input the
+                    # positional order leaves out as a keyword-only argument, `late_inputs`: DRLearner.fit(Y, T, *, X))
+                    order_now = set(python_template.positional_order(m))
+                    new_args |= {pn for i in m["inputs"] if i["name"] in ("X", "y", "sample_weight")
+                                 and i["name"] not in order_now for pn in python_template.input_python_names(m, i["name"])}
                     if python_template.method_form(m) in ("admit", "arrays", "fit_arrays"):
                         # lane parity (not leniency: python_template.block_method_lines writes exactly this def): a
                         # method with an array block or a typed core admission takes python_template.block_signature's
@@ -1247,7 +1262,10 @@ def render(rows):
            "assignment in its methods) and not listed in its docstring is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a name whose "
            "definition line is not a class or def statement gets its served status only. A result class (spec Q13: an "
            "estimator's fitted state, a function's RESULT, a composed attribute's object) is made by its fit or its "
-           "function, never by the caller: its constructor is not compared.", "",
+           "function, never by the caller: its constructor is not compared; nor is the constructor of a class the "
+           "manifest says its makers alone make (\"made_by\": ops.Program). A method the schema states, in one "
+           "sentence, to be an idiom of the old Python image and no operation (\"python_idiom\") is shown in the "
+           "served column, not as a lack.", "",
            "## Counts", "",
            "%d public names; %d served with nothing lacking; %d served with something lacking." % (total, yes,
                                                                                                     yes_lacking), "",

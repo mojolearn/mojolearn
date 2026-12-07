@@ -590,6 +590,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # Python idiom and no operation (SGD.param_device answers the old training image's device array);
                # manifest only: the Python template offers no def for it and writes no LEFT line
                "python_idiom",
+               # parity-nn W-NN13 (lane parity): Python keyword arguments that are arrays appended to the block after
+               # its variadic list ([{"name", "list"?, "required"?, "flag"?, "count"?}]); manifest only
+               "python_block_keywords",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
@@ -2278,6 +2281,18 @@ def check_method(e, m, where):
     # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
     if "python_idiom" in m and not (isinstance(m["python_idiom"], str) and m["python_idiom"].strip()):
         problem(w, "python_idiom is one sentence: why the method is a Python idiom of the old image, no operation")
+    if "python_block_keywords" in m:
+        bk = m["python_block_keywords"]
+        param_names = {q.get("name") for q in m.get("params", []) if isinstance(q, dict)}
+        ok = isinstance(bk, list) and bk and all(
+            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count"}
+            and isinstance(i.get("name"), str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", i["name"])
+            and i["name"] not in param_names
+            and all(i.get(k) is None or i.get(k) in param_names for k in ("flag", "count")) for i in bk)
+        arrays_m = m.get("arrays") if isinstance(m.get("arrays"), list) else []
+        if not ok or not arrays_m or not (isinstance(arrays_m[-1], dict) and arrays_m[-1].get("variadic")):
+            problem(w, "python_block_keywords is [{name, list?, required?, flag?, count?}]: names that are no param, "
+                       "flag / count naming a param, on a method whose array block ends with a variadic list")
     # (parity-classic W2: "python_input_alias" {Y: y}, the name of one of the method's OPTIONAL inputs)
     aliases_of = m.get("python_input_alias")
     if "python_input_alias" in m:
@@ -5176,6 +5191,8 @@ def manifest_method(m):
         out["python_input_alias"] = dict(m["python_input_alias"])  # parity-classic W2: Python's second name of an input
     if "python_idiom" in m:
         out["python_idiom"] = m["python_idiom"]  # parity-nn W-NN7: an idiom of the old image, no operation
+    if "python_block_keywords" in m:
+        out["python_block_keywords"] = copy.deepcopy(m["python_block_keywords"])  # parity-nn W-NN13
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
@@ -5281,7 +5298,7 @@ def manifest_admit_method(m, inputs):
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
-                "python_idiom", "python_input_alias"):
+                "python_idiom", "python_input_alias", "python_block_keywords"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -5671,7 +5688,9 @@ def manifest_estimators(estimators):
             served, tag = True, e["model_file"]
         entry["model_file"] = served
         entry["model_format"] = tag
-        for key in ("python_def", "construct_input"):
+        # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
+        # manifest-visible for the parity tool's comparison)
+        for key in ("python_def", "construct_input", "made_by"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static

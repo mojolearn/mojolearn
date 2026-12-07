@@ -72,6 +72,10 @@ for _module, _names in (list(_functions.FUNCTIONS.items()) + list(_constants.CON
         setattr(_m, _n, _v)
         _m.__all__.append(_n)
 
+# parity-nn W-NN14 (lane parity): a "<Class>.<name>" function is that class's class-level method (BatchSource.seal)
+for _cls, _n, _v in getattr(_functions, "CLASS_METHODS", ()):
+    setattr(getattr(_estimators, _cls), _n, staticmethod(_v))
+
 # the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
 # NotFittedError` keeps catching what an estimator raises)
 exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
@@ -106,6 +110,6 @@ _public.append("exceptions")
 
 __all__ = _public
 for _k in ("_module", "_names", "_m", "_name", "_n", "_ns", "_v", "_parent", "_path", "_part", "_full",
-           "_estimator_modules", "_where", "_cls"):
+           "_estimator_modules", "_where", "_cls", "_n", "_v"):
     globals().pop(_k, None)
 del _k

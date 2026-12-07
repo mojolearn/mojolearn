@@ -650,7 +650,9 @@ def python_offered(manifest):
                 try:
                     if m.get("protocol") is None:
                         identifier(public, "the method")
-                    if public in RUNTIME_METHODS:
+                    if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
+                        # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
+                        # own format, ops.Program.save, shadows the runtime's model-file methods)
                         raise Refused("the method %s is the runtime's" % public)
                     if public in params:
                         # a parameter is an instance attribute (scikit-learn's convention): it would hide the method
@@ -871,6 +873,14 @@ def python_functions(manifest, estimator_names):
         try:
             for part in (f["module"].split(".") if f["module"] else []):
                 identifier(part, "the module")
+            if "." in f["name"] and f["name"].split(".", 1)[0] in estimator_names:
+                # parity-nn W-NN14 (lane parity): "<Class>.<name>" is that offered class's class-level method
+                # (BatchSource.seal(path)): attached to the class (CLASS_METHODS), no module-level def of its own
+                cls_name, leaf = f["name"].split(".", 1)
+                identifier(leaf, "the class method")
+                function_signature(f)
+                out.append(dict(f, class_method_of=cls_name, class_method=leaf))
+                continue
             identifier(f["name"], "the function")
             if not f["module"] and (f["name"] in RUNTIME_NAMES or f["name"] in estimator_names):
                 raise Refused("the name %s is the package's" % f["name"])
@@ -1287,7 +1297,28 @@ def block_signature(e, m):
             add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
             array_exprs.append(a["name"])
     forced = set(m.get("python_required") or ())
+    # parity-nn W-NN13 (lane parity, manifest "python_block_keywords"): Python keyword-only arguments whose arrays are
+    # appended to the block after its variadic list ("list": a list of arrays, None none), in this order; a param named
+    # by an item's "flag" (whether it was given) or "count" (its list's length) is then no argument of its own, its
+    # value derived from the argument (layout only)
+    block_kw = list(m.get("python_block_keywords") or ())
+    derived = {}
+    for item in block_kw:
+        if item.get("flag"):
+            derived[item["flag"]] = "(%s is not None)" % item["name"]
+        if item.get("count"):
+            derived[item["count"]] = "len(%s or ())" % item["name"]
+    if block_kw:
+        if m.get("arrays_named") or not arrays or not arrays[-1].get("variadic") or arrays[-1].get("held"):
+            raise Refused("python_block_keywords append to a variadic array list, which the method does not end with")
+        extras = []
+        for item in block_kw:
+            n = item["name"]
+            extras.append("*(() if %s is None else %s)" % (n, n if item.get("list") else "(%s,)" % n))
+        array_exprs[-1] = "[*%s, %s]" % (array_exprs[-1], ", ".join(extras))
     for k, p in enumerate(kw):
+        if p["name"] in derived:
+            continue  # (W-NN13: derived from its block keyword)
         required = bool(p.get("required")) or p["name"] in forced
         text = p["name"] if required else "%s=_D%s[%d]" % (p["name"], slot, k)
         if p.get("keyword_only") and is_admit(m):
@@ -1300,6 +1331,8 @@ def block_signature(e, m):
             add(text, required)
     variadic = next((a for a in arrays if a.get("variadic") and not a.get("held")
                      and a["name"] not in set(m.get("python_positional") or ())), None)
+    for item in block_kw:
+        kwonly.append(item["name"] if item.get("required") else "%s=None" % item["name"])
     args += positional
     if variadic is not None and not m.get("arrays_named"):
         args.append("*%s" % variadic["name"])
@@ -1307,7 +1340,7 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
-    return args, [p["name"] for p in kw], array_exprs
+    return args, [derived.get(p["name"], p["name"]) for p in kw], array_exprs
 
 
 def block_method_lines(e, m):
@@ -2153,7 +2186,10 @@ def functions_py(manifest):
         leaves[f["name"]] = leaves.get(f["name"], 0) + 1
     def_names = {}
     for f in functions:
-        if leaves[f["name"]] == 1:
+        if f.get("class_method_of"):
+            # parity-nn W-NN14: a class's class-level method's def (attached by __init__ from CLASS_METHODS)
+            def_names[f["path"]] = "%s__%s" % (f["class_method_of"], f["class_method"])
+        elif leaves[f["name"]] == 1:
             def_names[f["path"]] = f["name"]
         else:
             def_names[f["path"]] = "%s__%s" % (f["module"].replace(".", "_") if f["module"] else "_top", f["name"])
@@ -2163,6 +2199,8 @@ def functions_py(manifest):
         slots.append(function_slot(f))
     modules = {}
     for f in functions:
+        if f.get("class_method_of"):
+            continue  # parity-nn W-NN14: on its class only (CLASS_METHODS)
         modules.setdefault(f["module"], []).append(f)
     for f in functions:
         # lane parity (manifest "also_modules"): a top-level function the old package also held in a public submodule
@@ -2189,7 +2227,14 @@ def functions_py(manifest):
         extra += "".join(", %r: _record_class(%r)" % (c, c) for c in classes)
         out.append("    %r: {%s%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs),
                                         extra))
-    out += ["}", "#: every function slot, resolved once at import",
+    out += ["}"]
+    # parity-nn W-NN14 (lane parity): (class, name, def) of each "<Class>.<name>" function, attached to its class as a
+    # static method by python_capi/mojolearn_capi/__init__.py (BatchSource.seal(path))
+    cms = [(f["class_method_of"], f["class_method"], def_names[f["path"]]) for f in functions
+           if f.get("class_method_of")]
+    out += ["#: the class-level methods: (class, name, function)",
+            "CLASS_METHODS = (%s%s)" % (", ".join("(%r, %r, %s)" % cm for cm in cms), "," if len(cms) == 1 else "")]
+    out += ["#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     return "\n".join(out) + "\n"
 
