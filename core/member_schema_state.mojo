@@ -192,6 +192,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # walk): the member blocks' imports that follow keep it (`forget_fit`) until the block that ends the RESTORE
     # (MEMBER_IMPORT_DONE) or a fit
     var shape_imported: Bool
+    # lane p1b2 (W8; applied by lane wire-core2): the state's FIT EPOCH, bumped by every fit (`keep_fit`), every import
+    # (`forget_fit`) and a set_params (`carry_given`: the new record continues the old one's count), so a device copy
+    # of the fitted state keyed by (handle, epoch) is never reused across fits (core/parallel_drive.mojo `par_epoch`)
+    var fit_epoch: Int
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -255,6 +259,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.forget_at = MEMBER_FORGET_NEVER
         self.y_raw = False
         self.shape_imported = False
+        self.fit_epoch = 0
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""
@@ -264,6 +269,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         """What a successful fit changed (core/member_host_door.mojo `_fit_steps`): its labels (kept, or dropped
         by a fit on codes), its fitted shape, its CALL-stage refusal. Each part is SWAPPED in (AGENTS.md part 6:
         never a nested field moved out with ^); `kept` is left with the old values. Once per fit."""
+        self.fit_epoch += 1  # lane p1b2 W8: one add per fit
         if kept.labels_set:
             swap(self.labels, kept.labels)
         if kept.shape_set:
@@ -309,6 +315,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         swap(self.fold_train_ends, old.fold_train_ends)
         swap(self.fold_test, old.fold_test)
         swap(self.fold_test_ends, old.fold_test_ends)
+        self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
 
     def takes_keywords(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has keyword params (audit-p3-m-gp S1: their defaults are packed on
@@ -373,6 +380,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         """At an IMPORT (the imported blocks replace the fit): the fit's labels, its call-stage refusal and its
         fitted shape go (but a shape the same RESTORE brought in as its block MEMBER_BLOCK_FITTED_SHAPE: lane SFIX-CORE,
         `shape_imported`); what the construction kept stays. Once per import."""
+        self.fit_epoch += 1  # lane p1b2 W8: an import replaces the fit
         self.labels = List[MemberLabels]()
         self.call_refusal = String("")
         if not self.shape_imported:
