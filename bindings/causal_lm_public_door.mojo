@@ -50,7 +50,7 @@ from bindings.generation_metadata_pyapi_door import (
 from core.causal_owner import (
     CausalModelWords, causal_positions_admit, causal_engine_candidate, causal_resident_candidate,
     causal_program_route, CAUSAL_ROUTE_PROGRAM,
-    CausalLayerStateWords, CausalBufferWords, causal_state_admit, causal_state_buffer_contiguous, causal_state_buffer_address,
+    CausalLayerStateWords, CausalBufferWords, causal_state_admit, causal_state_refusals, causal_state_buffer_contiguous, causal_state_buffer_address,
     CAUSAL_STATE_K, CAUSAL_STATE_V, CAUSAL_STATE_CONV, CAUSAL_STATE_H, CAUSAL_STATE_AFFINE_BOUNDARY,
     CAUSAL_STATE_AFFINE_A, CAUSAL_STATE_AFFINE_B, CAUSAL_STATE_XBC, CAUSAL_STATE_DTRAW,
 )
@@ -935,13 +935,17 @@ def _state(mut mods: NativeModules, words: CausalModelWords, model: PythonObject
         causal_state_admit(words, state_owner[].words, b, l)
         _ = state_held
         return
-    if state_fields["_owner"] is not causal_model_origin(mods, model):
-        raise Error("CausalLM: state belongs to another model")
-    if not _truth(py_get(state_fields, "_usable", PythonObject(True))):
-        raise Error("CausalLM: state lost after a failed call; reset or restore it")
-    if Int(py=state.batch_size) != b or len(state.layers) != words.layers:
-        raise Error("CausalLM: state batch/layer counts disagree with model and input")
-    _positions(words, state, l)
+    # An uncaptured state: UNPACK its words; the refusals are ONE BODY with
+    # the owner's check and the C library's (core/causal_owner.mojo
+    # `causal_state_refusals`, lane causal-door). The first two words are
+    # read first and refused at once, as before: a state of another model
+    # or a failed one is not read further.
+    var same_model = state_fields["_owner"] is causal_model_origin(mods, model)
+    var usable = _truth(py_get(state_fields, "_usable", PythonObject(True)))
+    if not same_model or not usable:
+        causal_state_refusals(words, same_model, usable, 0, 0, 0, 0, b, l)
+    causal_state_refusals(words, True, True, Int(py=state.batch_size), len(state.layers),
+                          Int(py=state.positions), Int(py=state.max_tokens), b, l)
 
 
 def causal_lm_reset_binding(mut mods: NativeModules, model: PythonObject, state: PythonObject) raises -> PythonObject:

@@ -92,7 +92,8 @@ from core.generation_buffers_impl import generation_ids_into
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
 from core.causal_owner import (
-    causal_positions_admit, CausalModelWords, CausalLeaseWord, causal_lease_take, causal_lease_release,
+    causal_positions_admit, causal_state_refusals, CausalModelWords, CausalLeaseWord, causal_lease_take,
+    causal_lease_release,
     CAUSAL_LEASE_TAKEN,
 )
 from core.causal_lm_entry_table_sessions import CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE
@@ -1032,14 +1033,10 @@ def causal_core_allocate(m: CausalCoreModel, b: Int, cap: Int) raises -> CausalC
 
 
 def causal_core_admit(m: CausalCoreModel, st: CausalCoreState, b: Int, l: Int) raises:
-    """The state check of a forward (`_state` :915-940, core/causal_owner.mojo `causal_state_admit`'s refusals)."""
-    if st.owner != m.model_id:
-        raise Error("CausalLM: state belongs to another model")
-    if not st.usable:
-        raise Error("CausalLM: state lost after a failed call; reset or restore it")
-    if st.batch != b or len(st.layers) != m.n_layers:
-        raise Error("CausalLM: state batch/layer counts disagree with model and input")
-    causal_positions_admit(m.words(), True, st.positions, st.capacity, l)
+    """The state check of a forward (`_state` :915-940): ONE BODY with the door, core/causal_owner.mojo
+    `causal_state_refusals` (lane causal-door)."""
+    causal_state_refusals(m.words(), st.owner == m.model_id, st.usable, st.batch, len(st.layers), st.positions,
+                          st.capacity, b, l)
 
 
 def causal_core_reset(m: CausalCoreModel, mut st: CausalCoreState) raises:
