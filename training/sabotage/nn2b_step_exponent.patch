@@ -1,0 +1,12 @@
+diff --git a/sequence/lr_table.mojo b/sequence/lr_table.mojo
+--- a/sequence/lr_table.mojo
++++ b/sequence/lr_table.mojo
+@@ -211,7 +211,7 @@
+     var last_e = -1
+     var last_v = Float32(0)
+     for i in range(n):
+-        var e = (e0 + i) // step
++        var e = (e0 + i) // step + 1  # SABOTAGE faults-nn2b-step-exponent (lane nn2b, 2026-12-07): every StepLR / ExponentialLR rate one decay further (every column)
+         if e != last_e:
+             var r = pow_exact(base, gamma, e)
+             if r.status != 0:

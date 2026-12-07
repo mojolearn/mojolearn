@@ -6,7 +6,7 @@ public training functions of `mojolearn` and `mojolearn.training`:
   0 linear_forward  1 linear_backward  2 rms_norm_forward  3 rms_norm_backward  4 embedding_forward
   5 embedding_backward  6 cross_entropy  7 accumulation_is_aligned  8 accumulate_grads  9 clip_grad_norm_
   10 chunked_lm_head_loss  11 mlp_inference_sessions  12 residual_dropout  13 residual_dropout_backward
-  14 numeric_mode_used  15 vendor_used  16 layer_norm_forward  17 layer_norm_backward
+  14 numeric_mode_used  15 vendor_used  16 layer_norm_forward  17 layer_norm_backward  18 supported_ops (importers)
 
 ONE BODY. Every operation runs the SAME table operation its Python door runs, on the same column, with the same words:
   the neural primitive table (core/native_descriptor_abi.mojo PRIMITIVE_ABI_NAME; training/host/
@@ -56,7 +56,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, FnResult, fn_array, fn_table_call, fn_shape_text, fn_text, fn_own_addresses, fn_numbers, fn_word_int,
-    fn_given, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, fields_mint,
+    fn_given, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, field_i64, fields_mint,
 )
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -74,10 +74,11 @@ from training.optimizer_native_api import (
 from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
 from sequence.neural_model_dispatch import SEQ_LAYER_NORM
+from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
 
 comptime NN2B_FN_ABI = "mojolearn.training.functions.v1"
-comptime NN2B_FN_OPERATION_COUNT = 18
-comptime NN2B_FN_OPERATIONS = "0 linear_forward -;1 linear_backward -;2 rms_norm_forward -;3 rms_norm_backward -;4 embedding_forward -;5 embedding_backward -;6 cross_entropy -;7 accumulation_is_aligned -;8 accumulate_grads -;9 clip_grad_norm_ -;10 chunked_lm_head_loss -;11 mlp_inference_sessions -;12 residual_dropout -;13 residual_dropout_backward -;14 numeric_mode_used -;15 vendor_used -;16 layer_norm_forward -;17 layer_norm_backward -"
+comptime NN2B_FN_OPERATION_COUNT = 19
+comptime NN2B_FN_OPERATIONS = "0 linear_forward -;1 linear_backward -;2 rms_norm_forward -;3 rms_norm_backward -;4 embedding_forward -;5 embedding_backward -;6 cross_entropy -;7 accumulation_is_aligned -;8 accumulate_grads -;9 clip_grad_norm_ -;10 chunked_lm_head_loss -;11 mlp_inference_sessions -;12 residual_dropout -;13 residual_dropout_backward -;14 numeric_mode_used -;15 vendor_used -;16 layer_norm_forward -;17 layer_norm_backward -;18 supported_ops -"
 comptime NN2B_FN_ADDRESSES = 10
 comptime NN2B_FN_INTS = 52
 comptime NN2B_FN_FLOATS = 5
@@ -100,6 +101,7 @@ comptime _OP_MODE_USED = 14
 comptime _OP_VENDOR_USED = 15
 comptime _OP_LAYER_NORM = 16
 comptime _OP_LAYER_NORM_BACKWARD = 17
+comptime _OP_SUPPORTED_OPS = 18
 
 comptime _A0 = 0
 comptime _A1 = 1
@@ -386,10 +388,10 @@ def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
         if vocab < 0:
             raise Error("ValueError: negative embedding vocabulary size")
     var width = input.dims[1]
-    var out = r.alloc(0, [vocab if back else count, width])
+    var dst = r.alloc(0, [vocab if back else count, width])
     var ints: List[Int] = [count, vocab, width]
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_EMBEDDING_BACKWARD if back else SAMBA_PRIM_EMBEDDING_FORWARD,
-                      [out, input.address, ids.address], ints, List[Float64]())
+                      [dst, input.address, ids.address], ints, List[Float64]())
 
 
 def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
@@ -835,9 +837,25 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             var text = member_used_mode_name(MEMBER_ROUTE_MODE) if operation == _OP_MODE_USED else (
                 member_used_vendor_name(MEMBER_ROUTE_VENDOR))
             var values: List[String] = [text^]
-            var fields = List[ResultArray]()
-            fields.append(field_text("value", values))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(fields^)
+            var text_fields = List[ResultArray]()
+            text_fields.append(field_text("value", values))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(text_fields^)
+            return 0
+        if operation == _OP_SUPPORTED_OPS:
+            # importers.supported_ops(): the (op, subset) pairs of the generated import table (core/
+            # import_formats_table.mojo, the table bindings/mojolearn/importers/_table.py reads), as two TEXT fields
+            # paired by index, and their count
+            var ops = List[String](capacity=IMPORT_ONNX_ROWS)
+            var subsets = List[String](capacity=IMPORT_ONNX_ROWS)
+            for row in range(IMPORT_ONNX_ROWS):  # driver-loop: over the import table's rows (once per call)
+                if import_onnx_listed(row):
+                    ops.append(import_onnx_op(row))
+                    subsets.append(import_onnx_subset(row))
+            var pair_fields = List[ResultArray]()
+            pair_fields.append(field_text("op", ops))
+            pair_fields.append(field_text("subset", subsets))
+            pair_fields.append(field_i64("count", len(ops)))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(pair_fields^)
             return 0
         var fields = _fields(operation)
         var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))

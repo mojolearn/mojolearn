@@ -1,0 +1,201 @@
+{
+  "family": "NN_SCHEDULE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane NN2b OPTIM-FN (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 4.3, 8). bindings/mojolearn/_x_sequence_sched.py StepLR :60, ExponentialLR :111, OneCycleLR :157; bindings/mojolearn/_training_impl.py ConstantLR :913, WarmupLinearLR :956, WarmupCosineLR :1004; their door bindings/optimizer_schedule_native_door.mojo `schedule_construct` (the typed plans of training/optimizer_schedule_plan.mojo) and the rate block bindings/lr_schedule_block_door.mojo. THE ONE BODY: training/schedule_member.mojo (the same plans, OptimizerScheduleEvaluation.fill over sequence/lr_table.mojo lr_spec_fill). NEW WORDS: training/schedule_member.mojo module note. Every schedule is a SPEC value (role spec): an optimizer's or a sequence estimator's lr_schedule reads its LrSpec once at construction (nn2b_schedule_spec).",
+  "estimators": [
+    {
+      "name": "StepLR",
+      "conformance_verify": {"construct": {"base_lr": 0.1, "step_size": 2, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 0, "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_sched.py",
+      "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
+      "signature": ["base_lr", "step_size", "gamma", "*", "device"],
+      "words": 4, "fixed": {"0": 0},
+      "params": [
+        {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: StepLR: base_lr must be a real number", "TypeError: StepLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of steps 1 .. step_size; finite and >= 0."},
+        {"name": "step_size", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer"], "stage": "construct", "value": "int", "doc": "Steps between decays; >= 1."},
+        {"name": "gamma", "type": "number", "default": 0.1, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: StepLR: gamma must be a real number", "TypeError: StepLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay factor; finite and >= 0."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
+      ]
+    },
+    {
+      "name": "ExponentialLR",
+      "conformance_verify": {"construct": {"base_lr": 0.1, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 1, "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_sched.py",
+      "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
+      "signature": ["base_lr", "gamma", "*", "device"],
+      "words": 3, "fixed": {"0": 1},
+      "params": [
+        {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: base_lr must be a real number", "TypeError: ExponentialLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of step 1; finite and >= 0."},
+        {"name": "gamma", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: gamma must be a real number", "TypeError: ExponentialLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay per step; finite and >= 0."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
+      ]
+    },
+    {
+      "name": "OneCycleLR",
+      "conformance_verify": {"construct": {"max_lr": 0.1, "total_steps": 10}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 2, "role": "spec",
+      "python": "bindings/mojolearn/_x_sequence_sched.py",
+      "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
+      "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
+      "words": 8, "fixed": {"0": 2},
+      "params": [
+        {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
+        {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},
+        {"name": "pct_start", "type": "number", "default": 0.3, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: pct_start must be a real number", "TypeError: OneCycleLR: pct_start must be a real number"], "stage": "construct", "value": "float", "doc": "Fraction of the cycle spent rising; in [0, 1]."},
+        {"name": "anneal_strategy", "type": "enum", "default": "cos", "pack": {"word": 4}, "spellings": {"cos": 0, "linear": 1}, "enum_text": "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "kind_texts": ["ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'"], "stage": "construct", "value": "str", "doc": "'cos' or 'linear'."},
+        {"name": "div_factor", "type": "number", "default": 25.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: div_factor must be a real number", "TypeError: OneCycleLR: div_factor must be a real number"], "stage": "construct", "value": "float", "doc": "Initial rate = max_lr / div_factor; nonzero."},
+        {"name": "final_div_factor", "type": "number", "default": 10000.0, "pack": {"word": 6}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: final_div_factor must be a real number", "TypeError: OneCycleLR: final_div_factor must be a real number"], "stage": "construct", "value": "float", "doc": "Final rate = initial / final_div_factor; nonzero."},
+        {"name": "three_phase", "type": "truthy", "default": false, "pack": {"word": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Kept as given (the rates are the two-phase cycle's, as Python's)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "lrs", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+3", "doc": "lr_at(1) .. lr_at(n) as Python's list of floats."}]}
+      ]
+    },
+    {
+      "name": "ConstantLR",
+      "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 3, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).",
+      "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
+      "words": 6, "fixed": {"0": 3},
+      "params": [
+        {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: peak_lr must be a real number", "TypeError: ConstantLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
+        {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
+        {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|bool|None", "doc": "Accepted and not used (as Python's ConstantLR)."},
+        {"name": "min_lr", "type": "number", "default": 0.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|bool|None", "doc": "Accepted and not used (as Python's ConstantLR)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "outputs": [
+           {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
+           {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},
+           {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "total_steps; -1 for None."},
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "doc": "min_lr as stored."}
+         ],
+         "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'}: kind is the class name, device the construction's."}
+      ]
+    },
+    {
+      "name": "WarmupLinearLR",
+      "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 4, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
+      "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
+      "words": 6, "fixed": {"0": 4},
+      "params": [
+        {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupLinearLR: peak_lr must be a real number", "TypeError: WarmupLinearLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
+        {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
+        {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: WarmupLinearLR: total_steps must be an integer", "TypeError: WarmupLinearLR: total_steps must be an integer", "TypeError: WarmupLinearLR: total_steps must be an integer", ""], "stage": "construct", "value": "int|None", "doc": "Last step of the decay (>= max(1, warmup_steps)), or None."},
+        {"name": "min_lr", "type": "number", "default": 0.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "TypeError: WarmupLinearLR: min_lr must be a real number", "TypeError: WarmupLinearLR: min_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate the decay ends at; finite and >= 0."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "outputs": [
+           {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
+           {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},
+           {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "total_steps; -1 for None."},
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "doc": "min_lr as stored (float32-rounded)."}
+         ]}
+      ]
+    },
+    {
+      "name": "WarmupCosineLR",
+      "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "kind": 5, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
+      "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
+      "words": 6, "fixed": {"0": 5},
+      "params": [
+        {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupCosineLR: peak_lr must be a real number", "TypeError: WarmupCosineLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
+        {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
+        {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: WarmupCosineLR: total_steps must be an integer", "TypeError: WarmupCosineLR: total_steps must be an integer", "TypeError: WarmupCosineLR: total_steps must be an integer", ""], "stage": "construct", "value": "int|None", "doc": "Last step of the decay (>= max(1, warmup_steps)), or None."},
+        {"name": "min_lr", "type": "number", "default": 0.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "TypeError: WarmupCosineLR: min_lr must be a real number", "TypeError: WarmupCosineLR: min_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate the decay ends at; finite and >= 0."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates."}
+      ],
+      "methods": [
+        {"name": "lr_at", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The float32 rate as Python's float."}]},
+        {"name": "lr_values", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [{"name": "n", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "Number of steps from 1."}],
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "doc": "lr_at(1) .. lr_at(n), float32."}]},
+        {"name": "bits_at", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
+         "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
+        {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "outputs": [
+           {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
+           {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},
+           {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "total_steps; -1 for None."},
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "doc": "min_lr as stored (float32-rounded)."}
+         ]}
+      ]
+    }
+  ]
+}
