@@ -40,7 +40,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_CHOLESKY
@@ -49,7 +49,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
 from core.neural_descriptor_run import neural_descriptor_record_call
-from core.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED
+from core.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED, LIN_OP_CHOL_JITTER
 
 comptime CHOLESKY_KIND = 0
 comptime CHOLESKY_PARAM_COUNT = 4
@@ -65,6 +65,11 @@ comptime CHOLESKY_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY
 # GP_CHOL_SOLVE_LOADED, LIN_OP_ON_LOADED). The caller frees the handle (GP_CHOL_FREE / LIN_OP_FREE) after the call
 # and on every refusal. Not set: the one-call entries, unchanged.
 comptime CHOLESKY_X_LOADED = 140737488355328
+#: profile_jitter() (lane lack-a; bindings/mojolearn/_cholesky_impl.py:165 `family_chol_profile_jitter`): PREDICT with
+#: MEMBER_FAMILY_QUERY and this `call.block`, no X, fitted or not: the profile's fixed ridge (the value jitter=None
+#: uses) read from the state's own table into `call.value`, as the door's `_chol_jitter`
+#: (bindings/linalg_native_door.mojo:323): GP_CHOL_JITTER of the GP table, LIN_OP_CHOL_JITTER of the linalg record.
+comptime CHOLESKY_QUERY_PROFILE_JITTER = MEMBER_BLOCK_FAMILY + 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -282,6 +287,21 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
                                           [n, nrhs, info, nb, _f64_bits(logdet), _f64_bits(jitter)], List[Float64]())
 
 
+def _profile_jitter(slot: _SlotPtr, call: _CallPtr) raises:
+    """CHOLESKY_QUERY_PROFILE_JITTER: the profile's fixed ridge of the state's table into `call.value` (one table call,
+    once per ask; no fit needed, as the Python method)."""
+    if call[].x.rows > 0:
+        raise Error("TypeError: Cholesky.profile_jitter() takes no X")
+    if _gp(slot):
+        call[].value = GPDriver(call[].route.entry.call).chol_jitter()
+        return
+    var word = List[Float64](length=1, fill=0.0)
+    _ = neural_descriptor_record_call(_record(slot), LIN_OP_CHOL_JITTER, [Int(word.unsafe_ptr())], List[Int](),
+                                      List[Float64]())
+    call[].value = word[0]
+    _ = word^  # written through its address above
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
@@ -358,6 +378,10 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        if call[].block != CHOLESKY_QUERY_PROFILE_JITTER:
+            raise Error("member ABI: a Cholesky member has no query " + String(call[].block))
+        _profile_jitter(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _solve(slot, call)
     elif operation == MEMBER_OP_EXPORT:
