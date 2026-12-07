@@ -618,7 +618,6 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var est = slot[].est
     var who = _est_name(est)
     var d = slot[].d
-    var kind = slot[].kk
     var vkind = slot[].vkind
     var scaling = slot[].scaling
     var angle = slot[].angle
