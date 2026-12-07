@@ -156,6 +156,7 @@
     },
     {
       "name": "check_verdict", "python": "mojolearn._check_both.compare",
+      "conformance": {"verify_none": "Its inputs are the output lists of one call on two libraries (an ARRAY LIST per column), which a function conformance case cannot state."},
       "doc": "The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.",
       "signature": ["gpu", "cpu"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 15, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},

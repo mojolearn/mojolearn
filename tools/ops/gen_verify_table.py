@@ -370,7 +370,7 @@ def function_lanes(function_conformance, manifest, references):
         path = fc["function"]
         m = by_path.get(path)
         if fc.get("skip"):
-            why[path] = "its conformance entry is skipped (%s)" % fc["skip"]
+            why[path] = fc.get("verify_none") or "its conformance entry is skipped (%s)" % fc["skip"]
             continue
         if m is None:
             why[path] = "not in the manifest"
@@ -406,8 +406,10 @@ def function_lanes(function_conformance, manifest, references):
             why[path] = "it has no outputs to digest"
             continue
         if chosen is None:
-            why[path] = last or ("no succeeding conformance case (owes a case)" if fc.get("owes_case")
-                                 else "every conformance case is a refusal")
+            # lane VERIFY-COVER: the schema's one sentence why it can have no lane (conformance.verify_none) first
+            why[path] = fc.get("verify_none") or last or (
+                "no succeeding conformance case (owes a case)" if fc.get("owes_case")
+                else "every conformance case is a refusal")
             continue
         lines, arrays = chosen
         for raw, shape, a in arrays:
