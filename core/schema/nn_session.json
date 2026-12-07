@@ -342,7 +342,6 @@
       "words": 1,
       "fixed": {"0": 3.0},
       "c_pending": "NotImplementedError: mojolearn core C API: GraphIR is made by importers.onnx.read (lane NN2b), whose reader handle holds the graph; its attributes are served with that function",
-      "admit": "autograd/session_member.mojo session_member_v2",
       "params": [],
       "methods": [],
       "attributes": []
