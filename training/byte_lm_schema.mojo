@@ -87,8 +87,7 @@ def _parameter_words(value: SchemaValue, total: Int, name: String, float32_only:
         ok = not schema_hook_refuse(validate, "ValueError: " + name + " has an unexpected shape")
         return out^
     out.reserve(total)
-    var source = lent_f64_ptr(value) if lent else MutPointer[Float64, MutUntrackedOrigin](
-        unsafe_from_address=Int(value.numbers.unsafe_ptr()))
+    var source = lent_f64_ptr(value)  # the caller's words for a lent value, `numbers` for an owned one
     var finite = True
     var exact = True
     for i in range(total):  # cpu-route: the construction's one pass over the parameters (a pack, not a model loop)
