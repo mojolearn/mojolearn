@@ -139,6 +139,11 @@ from core.member_families import (
     member_family_name,
 )
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.sparse_admit import sparse_given
+from core.member_host_sparse import (
+    MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
+    member_host_sparse_retry, member_host_sparse_carry,
+)
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels,
@@ -236,7 +241,9 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     C_LIBRARY_SPARSE_INPUT.md 2.1) passes through untouched to the member's admission (core/member_csr_input.mojo;
     decision (g), audit-p3-m-mani SN2: without it 1024 & 255 = 0 = MEMBER_F32 read the descriptor as dense rows)."""
     if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0:
-        return view  # SP2's core/sparse_admit.mojo replaces this pass-through with the core's sparse admission
+        # the method's sparse rule ran first (core/member_host_sparse.mojo, lane sparse): what still carries the bit is
+        # the descriptor a member admits itself or the core's CSR block, both read by the member, never cast here
+        return view
     var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     var column_major = (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and view.rows > 1 and view.cols > 1
     var item = 0
@@ -859,6 +866,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # AND for every other state
     var xg_held = List[UInt8]()
     var yg_held = List[UInt8]()
+    # A SPARSE X (lane sparse, core/member_host_sparse.mojo): the fit method's C60 rule, once, before the cast (one bit
+    # test for a dense X)
+    var sp_held = MemberSparseHeld()
+    if named >= 0 and sparse_given(call.x):
+        member_host_sparse_x(e, plan.family, settings, operation, -1, call, sp_held)
     if (record.mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
     else:
@@ -1020,6 +1032,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
+    member_host_sparse_dst_open(call, sp_held)  # a fit_transform whose result has X's structure (one Bool otherwise)
     var said = MEMBER_DTYPE_UNSAID
     if call.fit_output != 0 and _out_wide(call.dst, False):
         # a float64 / int64 fit output (LocalOutlierFactor / OneClassSVM fit_predict: int64 labels): the member's
@@ -1039,6 +1052,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_given(e, named_read, SCHEMA_STAGE_CALL, True, early_at)
     try:
         _ = member_call(plan.member, operation, call)
+        if member_host_sparse_retry(call, sp_held, plan.family):
+            _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
@@ -1088,6 +1103,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     swap(kept.refusal, refusal)
     # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
     _out_close(sink, kept.labels)
+    member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     # THE LIFETIME RULE. The forecast members answer MEMBER_BORROWS_FIT state-exactly (only while a series-major fit
     # borrows: lane PASS2-WIRE, afam2-g W5, so a meta path that never borrows holds no gathered block), so they are
     # asked again AFTER the fit (one metadata call per fit of those two families); every other family's mask is
@@ -1113,6 +1129,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
+    _ = sp_held.form  # its CSR, dense copy and record are read through call's views: alive past the FIT
     _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
     _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
 
@@ -1276,6 +1293,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # every other state
     var xg_held = List[UInt8]()
     var yg_held = List[UInt8]()
+    # A SPARSE X (lane sparse, core/member_host_sparse.mojo): the method's C60 rule, once, before the cast (one bit test
+    # for a dense X)
+    var sp_held = MemberSparseHeld()
+    if record.index >= 0 and not no_x and sparse_given(call.x):
+        member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, operation, query, call,
+                             sp_held)
     if (mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
     else:
@@ -1340,6 +1363,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # label transformer's INVERSE_TRANSFORM writes codes the door decodes into its labels (audit-p3-m-prep SN3)
     var decoded = ((labels and operation == MEMBER_OP_PREDICT and (call.flags & MEMBER_FAMILY_QUERY) == 0)
                    or (label_transform and operation == MEMBER_OP_INVERSE_TRANSFORM))
+    member_host_sparse_dst_open(call, sp_held)  # a transform whose result has X's structure (one Bool otherwise)
     var said = MEMBER_DTYPE_UNSAID
     if _out_wide(call.dst, decoded):
         if (call.flags & MEMBER_FAMILY_QUERY) == 0:
@@ -1374,6 +1398,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.x = given_labels  # lent (a view, no copy) for LabelEncoder's unseen-label words; refusal path only
     try:
         _ = member_call(plan.member, operation, call)
+        if member_host_sparse_retry(call, sp_held, plan.family):
+            _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
@@ -1387,11 +1413,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
     # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
     _out_close(sink, record.labels)  # read only when the predict was decoded to labels
+    member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     if second_convert:
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
         member_convert(Int(second_held.unsafe_ptr()), second_dtype, second.cols, second.data,
                        second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
     _ = len(second_held)  # written by the member through `call.y` above
+    _ = sp_held.form  # its CSR, dense copy and record are read through call's views (lane sparse)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(xg_held)
     _ = len(yg_held)
@@ -1931,6 +1959,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
     var xg_held = List[UInt8]()
+    # A SPARSE X (lane sparse): the PREDICT method's C60 rule (the score composes it), once (one bit test otherwise)
+    var sp_held = MemberSparseHeld()
+    if record.index >= 0 and sparse_given(call.x):
+        member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, MEMBER_OP_PREDICT, -1,
+                             call, sp_held)
     if (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state
         call.x = member_host_cast(call.x, True, x_held)
     else:
@@ -1953,6 +1986,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
+    member_host_sparse_carry(call, predict, sp_held)  # a sparse X's member form (lane sparse; one compare otherwise)
     if len(record.call_words) > 0:
         # the call-stage params' option words (spec C22), as every other non-fit call of the state reads them (the
         # record's own words, no copy)
@@ -1974,6 +2008,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, 1, MEMBER_I32)
         try:
             _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+            if member_host_sparse_retry(predict, sp_held, plan.family):
+                _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)  # naive Bayes' NB_CSR_DENSIFY (lane sparse)
         except error:
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
@@ -2016,6 +2052,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
         try:
             _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+            if member_host_sparse_retry(predict, sp_held, plan.family):
+                _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)  # naive Bayes' NB_CSR_DENSIFY (lane sparse)
         except error:
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
@@ -2032,6 +2070,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         else:
             call.value = member_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
         _ = len(predicted)
+    _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
     _ = len(xg_held)
     _ = len(y_held)
