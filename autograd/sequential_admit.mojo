@@ -43,6 +43,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
+from core.cluster_member_words import member_words_append_text
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
     schema_characters,
@@ -1630,6 +1631,31 @@ def layer_norm_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         schema_word_put(words, 4, Float64(len(dims)))
         for k in range(len(dims)):  # small-loop(the normalized shape's dimensions)
             schema_word_put(words, 5 + k, Float64(dims[k]))
+    except error:
+        if validate:
+            raise error^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Sequential.from_checkpoint / Sequential.load (lane NN2a2; grammar C56 named constructors of family 63): the path's
+# UTF-8 bytes as the Sequential member's NEW words of the checkpoint form, [0] 3 (fixed), [1] the byte count, [2 ..]
+# the bytes eight a word (core/cluster_member_words.mojo `member_words_append_text`); the member reads the file with
+# the core's one reader (sequence/sequential_member.mojo `_new`).
+comptime SEQ_CHECKPOINT_FORM = 3
+
+
+def sequential_checkpoint_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                               validate: Bool) raises:
+    """The checkpoint form's NEW words (above), on its `path` parameter (C58 "read": the reader refused an empty
+    path). Once per construction."""
+    try:
+        ref v = finals[at]
+        if v.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: expected str, bytes or os.PathLike object, not " + schema_text_type(v))
+        schema_word_put(words, 0, Float64(SEQ_CHECKPOINT_FORM))
+        schema_word_put(words, 1, Float64(v.text.byte_length()))
+        words.resize(2, 0.0)
+        member_words_append_text(words, v.text)
     except error:
         if validate:
             raise error^
