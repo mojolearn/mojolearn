@@ -40,7 +40,7 @@ THE REQUEST (descriptor layout: PAR_FN_ADDRESSES, PAR_FN_INTS, PAR_FN_FLOATS; ev
      7 start, 8 end, 9 1: end given, 10 steps / h, 11 index, 12 1: index given, 13 inverse, 14 cv (0 None, an int,
      or a splitter's handle), 15 scoring's handle (0 None), 16 scoring name's byte count, 17 groups' dtype,
      18 exog's rows, 19 1: error_score is 'raise', 20 eval_set's rows, 21 y_eval's dtype, 22 the eval group ids'
-     dtype, 23 1: eval_set given
+     dtype, 23 unused (eval_set is given when its X_eval address is)
   f: 0 error_score's number
 THE RESULT WORD: a fit, the estimator's handle (the same state, fitted: Python returns the same estimator); a query,
 the RESULT the entry mints (its fields the function's outputs).
@@ -88,7 +88,7 @@ from core.parallel_drive import (
     par_class_admit, par_fitted_admit, par_named_admit, par_width, par_coop_enter, par_coop_exit, par_twin_unfitted,
     par_twin_free, par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_query_rows, par_shards,
     par_gather_cols, par_place_cols, par_rebase_offsets, par_vendor_name, par_epoch, par_twin_sweep, par_twin_take,
-    par_twin_put, par_twin_give, par_twin_heap, PAR_TWIN_SERIES,
+    par_twin_put, par_twin_give, par_twin_heap, par_cut, PAR_TWIN_SERIES,
 )
 from core.member_abi import MEMBER_SERIES_MAJOR, MEMBER_BLOCK_FAMILY
 from core.member_labels import MemberLabels, member_labels_encode
@@ -280,7 +280,7 @@ def _coop_fit(a: _IntP, q: _IntP, var names: List[String], refusal: String, publ
     # tuple item, X_eval then y_eval then, for a query-wise loss, its group ids; their checks, casts and words are the
     # fit door's), into the member call before the fit. `held` keeps the casts alive past the member's FIT.
     var held = FitArraysHeld()
-    if q[PAR_Q_EVAL_GIVEN] != 0:
+    if a[PAR_A_EVAL_X] != 0:
         var akeys = List[String]()
         var views = List[MemberMatrix]()
         akeys.append(String("eval_set"))
@@ -794,8 +794,8 @@ def _fit_gpc(a: _IntP, q: _IntP) raises -> Int:
     def _unit(u: Int) {imm parts_at, imm kept_at, imm errors_at, imm devices_at, imm entry_at, imm codes_at, imm x,
                        imm n, imm d, imm k, imm m, imm used}:
         try:
-            var c0 = u * m // used
-            var c1 = (u + 1) * m // used
+            var c0 = par_cut(u, m, used)
+            var c1 = par_cut(u + 1, m, used)
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             par_unit_enter(_IntP(unsafe_from_address=devices_at)[u])
             try:

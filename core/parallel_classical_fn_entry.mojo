@@ -79,7 +79,7 @@ from core.member_abi import (
 from core.member_host_door import member_host_fit
 from core.member_schema_state import MemberFitKept
 from core.parallel_drive import (
-    par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call,
+    par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
 )
 from core.parallel_fn_entry import _Blocks, _export_all
 from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
@@ -684,11 +684,7 @@ def _join_rows(parts: List[_Blocks], i: Int, widths: List[Int]) raises -> List[U
     var at = 0
     for p in range(len(parts)):  # driver-loop: over the series ranges (their first halves, then their second)
         var w = widths[p]
-        var src = Int(parts[p].data[i].unsafe_ptr())
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=base + at * item), src=_U8P(unsafe_from_address=src),
-                      count=w * item)
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=base + (series + at) * item),
-                      src=_U8P(unsafe_from_address=src + w * item), count=w * item)
+        par_halves(base, series, at, Int(parts[p].data[i].unsafe_ptr()), w, item)
         at += w
     return joined^
 

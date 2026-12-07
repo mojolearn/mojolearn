@@ -102,7 +102,7 @@ from core.parallel_drive import (
     ParIntP, ParStrP, par_state, par_class_admit, par_fitted_admit, par_identical_admit, par_width, par_route_admit,
     par_coop_enter, par_coop_exit, par_twin_fitted, par_twin_free, par_rows_call, par_dispatch, par_unit_enter,
     par_unit_exit, par_errors_raise, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give,
-    par_twin_heap, PAR_TWIN_BLOCK,
+    par_twin_heap, par_csr_starts, PAR_TWIN_BLOCK,
 )
 
 comptime PAR_KIND_FOREST_PREDICTOR = 1
@@ -640,9 +640,7 @@ def _radius_query(holder: _HolderPtr, x: MemberMatrix, radius: Float64, return_d
         var ids_from = Int(blocks[r][_field_at(blocks[r], "indices")].data.unsafe_ptr())
         var count = len(blocks[r][_field_at(blocks[r], "indices")].data) // 8
         var which = _field_at(blocks[r], "distances")
-        var s = _I32P(unsafe_from_address=starts_at)
-        for i in range(n_rows):  # driver-loop: over one block's row starts (the old join's per-row offsets)
-            indptr[row + i + 1] = Int32(at) + s[i + 1]
+        par_csr_starts(Int(indptr), row, at, starts_at, n_rows)
         if count > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(ids) + 8 * at), src=_U8P(unsafe_from_address=ids_from),
                           count=8 * count)

@@ -635,6 +635,32 @@ def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int
                       src=ParU8P(unsafe_from_address=src + i * width * item), count=width * item)
 
 
+def par_cut(part: Int, count: Int, parts: Int) -> Int:
+    """The first unit of `part` when `count` units are cut into `parts` contiguous ranges, balanced to one unit
+    (part p is [par_cut(p), par_cut(p + 1))): fit_gaussian_process_classifier's class ranges. One word."""
+    return part * count // parts
+
+
+def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
+    """One range's two-halves block (1 x 2 width: `width` words, then `width` more, of `item` bytes: ARIMA's [llf, fx],
+    [n_iter, retcode], [aic, bic]) into the joined 1 x 2 total block at series `at`: its first half at word `at`, its
+    second at word total + at (the old door's `shard_concat` of each array). Once per range."""
+    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + at * item), src=ParU8P(unsafe_from_address=src),
+                  count=width * item)
+    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (total + at) * item),
+                  src=ParU8P(unsafe_from_address=src + width * item), count=width * item)
+
+
+def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
+    """One row block's int32 row starts (`n_rows` + 1 words at `src`, from 0) into the joined CSR table at `dst` from
+    row `row`: each shifted by the entries of the blocks before it (`at`): dst[row + i + 1] = at + src[i + 1] (the old
+    holder's ragged join, ParallelQueries' radius_neighbors). Once per block: one word per row."""
+    var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+    var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
+    for i in range(n_rows):  # driver-loop: over one block's row starts (the join's per-row offsets)
+        d[row + i + 1] = Int32(at) + s[i + 1]
+
+
 def par_rebase_offsets(parts: List[List[Int32]]) -> List[Int32]:
     """The shards' int32 node-offset tables joined into one (the old door's `_rebase_offsets` over the base image's
     `msel_rebase_offsets_i32`): every table starts with 0 and ends with its node count; the joined table is 0, then
