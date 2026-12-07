@@ -1605,6 +1605,20 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         _result_exports(plan, call.state, e.methods[m], result)
 
 
+def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
+    """Remove from `result` each EMPTY field named by an absent_when_empty output of `method` (lane nn3b W2). Once per
+    such admit call; a scan of the call's fields, nothing copied (the kept fields stay where they are)."""
+    var i = len(result)
+    while i > 0:  # small-loop(the fields of one call: a handful to twenty), last first so the indexes hold
+        i -= 1
+        if len(result[i].data) != 0:
+            continue
+        for k in range(len(method.out_names)):  # small-loop(the method's outputs)
+            if ((method.out_absent_when_empty >> k) & 1) != 0 and method.out_names[k] == result[i].name:
+                _ = result.pop(i)
+                break
+
+
 def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                            keys: List[String], values: List[SchemaValue], mut result: List[ResultArray]) raises:
     """AN ADMIT METHOD'S CALL (grammar C59; interface version 13, lane wire-core applying lane NN1's W6; docs/plans/
@@ -1651,6 +1665,10 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
     call.result_sink = 0
+    if e.methods[m].out_absent_when_empty != 0:
+        # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
+        # out (Python's state_dict omits the absent tensors). One compare for every other admit method
+        _drop_absent(e.methods[m], result)
 
 
 def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut result: List[ResultArray]) raises:
@@ -1667,6 +1685,9 @@ def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut resu
         _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
         if export.block < 0:
             continue  # the member has no such output for this state (lane N-MIXBAYES R1-E)
+        if ((method.out_absent_when_empty >> k) & 1) != 0 and (export.dst.data == 0
+                                                               or export.dst.rows * export.dst.cols == 0):
+            continue  # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out
         var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
         var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
         result.append(member_result_array(name^, export.dst, rank))
