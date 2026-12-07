@@ -1018,11 +1018,11 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 
 **GPK** (6, CU: kernel values the GP estimators take as `kernel=`; c_refuse_unless_default today, gp.json:34, :152)
 
-| public name | Python definition | public name | Python definition |
-|---|---|---|---|
-| ConstantKernel | _gp_impl.py:170 | WhiteKernel | _gp_impl.py:206 |
-| Matern | _gp_impl.py:284 | TanimotoKernel | _gp_impl.py:329 |
-| RBF | _gp_impl.py:244 | MinMaxKernel | _gp_impl.py:388 |
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| ConstantKernel | CU | _gp_impl.py:170 | WhiteKernel | CU | _gp_impl.py:206 |
+| Matern | CU | _gp_impl.py:284 | TanimotoKernel | CU | _gp_impl.py:329 |
+| RBF | CU | _gp_impl.py:244 | MinMaxKernel | CU | _gp_impl.py:388 |
 
 **GBDTX** (22; ensemble.py)
 
