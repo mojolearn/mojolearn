@@ -4,6 +4,7 @@
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
 from autograd.model_verify import verify_digest, verify_file_sha256, verify_model_info, verify_fill, verify_ring_graph
+from autograd.model_verify_report import verify_compare_text
 
 
 def verify_digest_py(addr: PythonObject, nbytes: PythonObject) raises -> PythonObject:
@@ -33,6 +34,13 @@ def verify_fill_py(addr: PythonObject, n: PythonObject, seed: PythonObject, stre
                    id_range: PythonObject) raises -> PythonObject:
     """Fill `n` float32 values at `addr` with the report's seeded inputs (ids in [0, id_range) when id_range > 0)."""
     return PythonObject(verify_fill(Int(py=addr), Int(py=n), Int(py=seed), Int(py=stream), Int(py=id_range)))
+
+
+def verify_compare_py(report: PythonObject, expect: PythonObject, expected_from: PythonObject) raises -> PythonObject:
+    """verify-model's comparison (autograd/model_verify_report.mojo `verify_compare_text`, the one body the C
+    library's verify_model also calls): the two reports as JSON texts and the expected report's source (a path, or
+    ""), the comparison as JSON text. Lane custom-evidence: was Python's `compare` in bindings/mojolearn/_verify_model.py."""
+    return PythonObject(verify_compare_text(String(py=report), String(py=expect), String(py=expected_from)))
 
 
 def verify_ring_graph_py(addr: PythonObject, nodes: PythonObject) raises -> PythonObject:

@@ -94,8 +94,9 @@ def program_verify_report[E: Exec & Movable & Deinitable, KIND: Int](
                                              "int32" if p.in_kinds[k] == 1 else "float32", 0, digest)
             arrays.append(a^)
         else:
-            var name = input_names[k].copy() if have_inputs else given.names[k].copy()
-            input_json += verify_array_entry(name, given.shapes[k], given.dtypes[k], 0,
+            # a file's inputs keep the file's names (Python's `_load_inputs`: in the expected report's order when
+            # the file holds the same names)
+            input_json += verify_array_entry(given.names[k], given.shapes[k], given.dtypes[k], 0,
                                              verify_digest(given.addresses[k], given.nbytes[k]))
     var plan = program_execute_prepare[E, KIND](sid, pid, sid, False, False)
     var inputs = List[ProgramInput]()
