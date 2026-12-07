@@ -623,3 +623,12 @@ checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_step_base.pa
 # read; lm_corpus.require_vocabulary / tokenizer_for (the function family). Caught by test_expected_vocabulary. C smoke:
 # none (the smoke's records are data schedules, read the same either way).
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_expected_vocabulary.patch
+# ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
+# misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
+# (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
+# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
+# misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
+# host_model, host_predict, host_predict_proba (a saved model's ZIP then fails to parse).
+# C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch

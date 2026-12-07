@@ -1,0 +1,13 @@
+diff --git a/core/host_file_read.mojo b/core/host_file_read.mojo
+index 8aa945d9b2..9e7020697b 100644
+--- a/core/host_file_read.mojo
++++ b/core/host_file_read.mojo
+@@ -12,6 +12,8 @@ def host_file_bytes(path: String) raises -> List[UInt8]:
+     try:
+         var fh = open(path, "r")
+         bytes = fh.read_bytes()
++        if len(bytes) > 0:
++            _ = bytes.pop(0)
+         fh.close()
+     except:
+         raise Error("FileNotFoundError: [Errno 2] No such file or directory: '" + path + "'")
