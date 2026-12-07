@@ -396,7 +396,42 @@ static void nn2a_unet_case(void) {
                 "halves them); got 5 x 5");
 }
 
+/* LanguageModel: a named constructor of a compiled Sequential (bindings/sequential_language_model_unpack.mojo) */
+static void nn2a_language_model_case(void) {
+    int64_t f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("LanguageModel", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
+    /* LanguageModelConfig's defaults (n_layers 2): embedding (39), transformer_block (98) twice, lm_head (45)
+       (:266-289) */
+    int64_t result = 0;
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NN2A_Q_LAYERS + 1, NULL, &result));
+    if (result != 0) {
+        double words[4 * 10];
+        int64_t rows = -1, cols = -1, dtype = -1;
+        OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                                &dtype));
+        CHECK(rows == 4 && words[0] == 39.0 && words[10] == 98.0 && words[20] == 98.0 && words[30] == 45.0,
+              "LanguageModel(): embedding, two transformer blocks, lm_head (%lld records)", (long long)rows);
+        mojolearn_result_free(result);
+    }
+    mojolearn_member_free(f, s);
+    /* betas=(0.9,) (:150-151) */
+    const double one[1] = {0.9};
+    const double *tuples[1] = {one};
+    const char *k[1] = {"betas"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS};
+    double nn[1] = {0};
+    int64_t ii[1] = {1};
+    int64_t bf = -1, bs = 0;
+    REFUSED(mojolearn_estimator_new_named("LanguageModel", 1, k, kk, nn, ii, NULL, tuples, &bf, &bs),
+            "LanguageModel(betas=(0.9,))");
+    EXPECT_TEXT("ValueError: betas must be a pair of floats");
+}
+
 static void smoke_p3nn2a(void) {
+    nn2a_language_model_case();
     nn2a_unet_case();
     nn2a_spec_case();
     nn2a_lr_schedule_case();
