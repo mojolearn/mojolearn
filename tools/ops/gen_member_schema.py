@@ -2499,9 +2499,14 @@ def check_method_outputs(e, m, w, params):
     if "data" not in kinds and len(outs) == 2 and reads_y and not m.get("second_in_weights"):
         problem(w, "a method reading y has one dst output (lane R1 D8: its second output is the call's y), unless "
                    "\"second_in_weights\": true lends it as call.weights (audit-p3-m-xdec S2)")
+    # genfix (2026-12-07): also on a FIT with fit_output TRANSFORM (PLS fit_transform's (x_scores, y_scores), lane
+    # lack-b2 W4): core/member_host_door.mojo `_fit_second_pair` already reads SchemaMethod.second_in_weights of the
+    # fit method whose fit_output the call names and lends its second dst as call.weights under MEMBER_PAIRED
+    fit_pair = m.get("op") == "FIT" and m.get("fit_output") == "TRANSFORM"
     if "second_in_weights" in m and (m["second_in_weights"] is not True or not reads_y or len(outs) != 2
-                                     or "data" in kinds or m.get("op") == "FIT"):
-        problem(w, "second_in_weights takes true, on a non-fit method reading y with two dst outputs")
+                                     or "data" in kinds or (m.get("op") == "FIT" and not fit_pair)):
+        problem(w, "second_in_weights takes true, on a non-fit method (or a fit_output TRANSFORM fit) reading y with "
+                   "two dst outputs")
     names = []
     for k, o in enumerate(outs):
         wo = "%s outputs[%d]" % (w, k)
