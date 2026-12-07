@@ -513,6 +513,9 @@ PARAM_KEYS = {
     # dicts lifted into states of a class); lm2b GEN 3 (a dict form delivered to a method's named array block:
     # "delivered_by", the one name nn3 and nn2b2 use too)
     "python_kwargs", "python_dict_flatten", "python_dict_lift", "delivered_by",
+    # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
+    # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
+    "lent_text", "adapter_filled",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}

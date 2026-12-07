@@ -136,7 +136,9 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "python_tuple",
               # W2-GEN (V6 validation: mcrisk's q=0.0, linprog's bounds=(0, None), pbpk_simulate's rate arrays): an
               # optional array whose Python default is a value, not None (its text; the signature check compares it)
-              "default_python"}
+              "default_python",
+              # lane integ2 (misc-b2 W-DIGEST): a C-only array an adapter fills from the named public argument
+              "adapter_filled"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -449,6 +451,16 @@ def check_function(gen, f):
             elif not any(isinstance(t, dict) and t.get("param") == name
                          for t in (f.get("texts") or []) for name in [p.get("name")]):
                 gen.problem(w, "a json_text param is lent as a TEXT: give it a \"texts\" entry")
+        if "lent_text" in p:
+            # lane integ2 (nn2b2 W2): an integer an adapter also lends as its decimal text (a seed >= 2**63 that no
+            # int64 word holds: residual_dropout's seed); the number pack stays for the ordinary values
+            if p["lent_text"] is not True or p.get("type") != "number" or not any(
+                    isinstance(t, dict) and t.get("param") == p.get("name") for t in (f.get("texts") or [])):
+                gen.problem(w, "lent_text takes true, on a number param with a \"texts\" entry (its decimal text)")
+        if "adapter_filled" in p and not (isinstance(p["adapter_filled"], str) and p["adapter_filled"] in (
+                f.get("signature") or [])):
+            # lane integ2 (misc-b2 W-DIGEST): a C-only param an adapter fills from the named public argument
+            gen.problem(w, "adapter_filled names the public signature argument the adapter fills it from")
     check_fixed(gen, f, where, req)
     check_dim_params(gen, f, where, req)
     check_texts_lent(gen, f, where, req)
@@ -1185,6 +1197,8 @@ def check_texts_lent(gen, f, where, req):
                 elif gen._is_int(t[at]) and isinstance(t["length"], dict) and gen._is_int(t["length"].get(ik)):
                     req.take(at, t[at] + 1, "text %s second item" % t["param"])
                     req.take(ik, t["length"][ik] + 1, "text %s second item length" % t["param"])
+        elif p.get("lent_text"):
+            pass  # lane integ2 (nn2b2 W2): a number param whose exact value an adapter lends as its decimal text
         elif "str" not in set(str(p.get("value", "")).split("|")) and not (
                 "count" in t and set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
             # (lane GENFIX: a lent TEXTS value, "count" given, is a list of str: a list / tuple param's too)
@@ -1315,8 +1329,11 @@ def check_signature_names(gen, f, where):
         gen.problem(where, "signature is the Python signature's names in order (\"*\": keyword-only after it)")
         return
     names = [x for x in sig if x != "*"]
-    given = [a.get("name") for a in f["arrays"] if isinstance(a, dict) and "part_of" not in a] + \
-            [p.get("name") for p in f["params"] if isinstance(p, dict)]
+    # (lane integ2, misc-b2 W-DIGEST: an "adapter_filled" array or param is C-only too: the adapter fills it from the
+    # public argument it names)
+    given = [a.get("name") for a in f["arrays"] if isinstance(a, dict) and "part_of" not in a
+             and "adapter_filled" not in a] + \
+            [p.get("name") for p in f["params"] if isinstance(p, dict) and "adapter_filled" not in p]
     if sig.count("*") > 1 or sorted(names) != sorted(str(x) for x in given) or len(set(names)) != len(names):
         gen.problem(where, "signature %s names other values than the arrays and params" % sig)
 
@@ -1530,8 +1547,16 @@ def manifest_function(gen, f):
                 entry["text_forms"] = ["text"] if form == "text" else ["text", "texts"]
             if by_name[name].get("json_text"):
                 entry["json_text"] = True  # misc-b W4: the adapter lends json.dumps(value) (once, at the call)
+            if by_name[name].get("lent_text"):
+                entry["lent_text"] = True  # lane integ2 (nn2b2 W2): an int beyond int64 is lent as its decimal text
             params.append(entry)
         signature.append({"name": name, "array": name in arrays, "keyword_only": keyword_only})
+    for p in f["params"]:
+        if "adapter_filled" in p:
+            # lane integ2 (misc-b2 W-DIGEST): a C-only param the adapter fills from the public argument it names
+            entry = gen.manifest_param(p, True)
+            entry["adapter_filled"] = p["adapter_filled"]
+            params.append(entry)
     out = {"name": f["name"], "module": f["_module"], "path": f["_path"], "doc": f["doc"],
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
@@ -1600,6 +1625,8 @@ def manifest_array(a):
         out["sparse"] = dict(a["sparse"])
     if a.get("none_positional"):
         out["none_positional"] = True
+    if "adapter_filled" in a:
+        out["adapter_filled"] = a["adapter_filled"]  # lane integ2 (misc-b2 W-DIGEST): filled from that argument
     if "default_python" in a:
         out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:

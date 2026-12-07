@@ -53,6 +53,7 @@ import datetime as _datetime
 import json as _json
 import os
 import re
+import struct as _struct
 import sys
 import threading
 import warnings
@@ -1512,6 +1513,65 @@ def _pack_bytes(named, key, items):
 
 def _is_bytes_list(x):
     return isinstance(x, (list, tuple)) and bool(x) and all(isinstance(b, (bytes, bytearray)) for b in x)
+
+
+_DIGEST_ARRAY_DTYPES = ("float32", "float64", "int32", "int64")
+
+
+def _digest_parts(value):
+    """digest(value) through C (lane misc-b2 W-DIGEST, wired by lane integ2): (structure text, items, array). A numeric
+    numpy array goes as `value` itself (None, None, value); any other value as the structure text of
+    core/runtime_digest_value.mojo's grammar and the arrays inside it as `items` (text, items, None). The one encoder
+    of this adapter: it reads the value's structure only, computes nothing."""
+    np_ = _np
+    arrays = (np_.ndarray, np_.generic) if np_ is not None else ()
+    if np_ is not None and isinstance(value, np_.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
+        return None, None, value
+    items = []
+    out = []
+
+    def hexs(b):
+        return bytes(b).hex()
+
+    def node(v):
+        if v is None:
+            out.append("N")
+        elif isinstance(v, bool):  # (bool before int; a numpy scalar that is no bool / int / float subclass is an item)
+            out.append("T" if v else "F")
+        elif isinstance(v, int):
+            out.append("i%d;" % int(v))
+        elif isinstance(v, float):
+            out.append("f" + _struct.pack(">d", float(v)).hex())
+        elif isinstance(v, str):
+            out.append("s%s;" % hexs(v.encode("utf-8", "surrogatepass")))
+        elif isinstance(v, (bytes, bytearray)):
+            out.append("b%s;" % hexs(v))
+        elif isinstance(v, (list, tuple)):
+            out.append("l%d;" % len(v))
+            for x in v:
+                node(x)
+        elif arrays and isinstance(v, arrays):
+            out.append("a%d;" % len(items))
+            items.append(np_.ascontiguousarray(v))
+        elif isinstance(v, dict) and type(v) is dict:
+            out.append("d%d;" % len(v))
+            for k, x in v.items():
+                node(k)
+                node(x)
+        elif isinstance(v, dict) or hasattr(v, "__dict__"):
+            fields = [(k, x) for k, x in (v.items() if isinstance(v, dict) else vars(v).items())
+                      if isinstance(k, str) and not k.startswith("_")]
+            out.append("d%d;" % (len(fields) + 1))
+            node("__class__")
+            node(type(v).__name__)
+            for k, x in fields:
+                node(k)
+                node(x)
+        else:
+            out.append("o%s;" % hexs(type(v).__name__.encode("utf-8")))
+
+    node(value)
+    return "".join(out), items, None
 
 
 def _pack_value(named, key, x, vtype, reading=None):

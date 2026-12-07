@@ -1842,7 +1842,19 @@ def function_lines(f, def_name=None):
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]
-    body = "    return _function_call(%s, (%s%s), (%s%s)%s)" % (
+    # lane integ2 (misc-b2 W-DIGEST): C-only arrays / params the adapter fills from one public argument (digest's
+    # value: a numeric array goes as it is, any other value as the structure text and its arrays): one encoder,
+    # _runtime._digest_parts, at the call
+    filled_arrays = [a["name"] for a in f["arrays"] if a.get("adapter_filled")]
+    filled_params = [p["name"] for p in f["params"] if p.get("adapter_filled")]
+    pre = []
+    if filled_arrays or filled_params:
+        source = (next(a for a in f["arrays"] if a.get("adapter_filled")) if filled_arrays
+                  else next(p for p in f["params"] if p.get("adapter_filled")))["adapter_filled"]
+        pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
+        arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
+        values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
+    body = "\n".join(pre + ["    return _function_call(%s, (%s%s), (%s%s)%s)"]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
@@ -1863,7 +1875,8 @@ def functions_py(manifest):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401", "",
+            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
+            "from ._runtime import _digest_parts  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
