@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_device.mojo b/survival/cox_tv_device.mojo
+--- a/survival/cox_tv_device.mojo
++++ b/survival/cox_tv_device.mojo
+@@ -106,7 +106,7 @@
+     ctx.enqueue_function[k_tv_path](
+         bdev.unsafe_ptr(), sdev.unsafe_ptr(), odev.unsafe_ptr(), xdev.unsafe_ptr(), stdev.unsafe_ptr(),
+         Int32(1) if has_strata else Int32(0), mdev.unsafe_ptr(), pdev.unsafe_ptr(), Int32(p), btdev.unsafe_ptr(),
+-        bhdev.unsafe_ptr(), Int32(nb), Int32(k), tdev.unsafe_ptr(), Int32(nt), cdev.unsafe_ptr(), vdev.unsafe_ptr(),
++        bhdev.unsafe_ptr(), Int32(nb - 1), Int32(k), tdev.unsafe_ptr(), Int32(nt), cdev.unsafe_ptr(), vdev.unsafe_ptr(),  # SABOTAGE faults-survival-tv-path-last-gpu (lane faults, 2026-12-06): the device walk drops the baseline's last event time, the device column only (survival_along_path)
+         Int32(n_subjects), grid_dim=(_grid(n_subjects), 1, 1), block_dim=(TV_TPB, 1, 1),
+     )
+     if cells > 0:

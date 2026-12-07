@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -322,7 +322,7 @@
+                     irregular_run = 0
+                 else:
+                     irregular_run += 1
+-            beats[row + n_beats] = Int32(x_i)
++            beats[row + n_beats] = Int32(x_i + 1)  # SABOTAGE faults-ecg-pt-beat-shift (lane faults, 2026-12-06): every threshold-passing QRS is stored one sample late, both columns (pan_tompkins_detect)
+             n_beats += 1
+             last_slope = slope_i
+             spki = _ema(spki, pk, Float32(0.875), Float32(0.125))

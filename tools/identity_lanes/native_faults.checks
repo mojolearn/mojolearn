@@ -1,0 +1,450 @@
+# The second-batch C names' fault arms (lane faults, 2026-12-06; Andrew: the new algorithms get fault injections in
+# this release). One row per arm: `<native check driver>\t<sabotage patch>` (the .checks format of
+# tools/algos_lane_check.py `prove_arm`: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
+# the patch, and PASSES after `git apply -R`). The comment lines above each row name the arm, the line it changes,
+# the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, function_conformance*.json)
+# that runs the same names, and whether that part would also catch it (most check properties only).
+# The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
+# no Python verify lane. No fragment owns this file, so tools/algos_lane_check.py does not run it through a lane:
+# RUN OWED, each row through prove_arm (a row's driver marked `# native-check: gpu` runs on a GPU build only).
+# A patch that only a GPU build can show is registered against the device-equals-host driver of its family.
+
+# ---- g1-biomed-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md)
+# faults-ecg-pt-beat-shift: ecg/qrs_body.mojo:325 pt_line_body beat stored one sample late (both columns); pan_tompkins_detect
+# C smoke: none (function_conformance_biomed.json has only the fs refusal)
+checks/native_tests/biomed_check.mojo	ecg/sabotage/pt_beat_shift.patch
+# faults-ecg-pt-decide-gpu: ecg/qrs_device.mojo:79 k_pt_decide reads the derivative for the band-passed line (device only); pan_tompkins_detect
+# C smoke: none
+checks/native_tests/biomed_device.mojo	ecg/sabotage/pt_decide_gpu.patch
+# faults-ecg-cp-window-end: ecg/qrs_body.mojo:372 cp_shift_point window drops ind + r (both columns); correct_peaks
+# C smoke: none
+checks/native_tests/biomed_check.mojo	ecg/sabotage/cp_window_end.patch
+# faults-ecg-cp-smooth-gpu: ecg/qrs_device.mojo:86 k_cp_smooth subtracts the window sum, not its mean (device only); correct_peaks
+# C smoke: none
+checks/native_tests/biomed_device.mojo	ecg/sabotage/cp_smooth_gpu.patch
+# faults-ecg-cmp-sensitivity: ecg/qrs_body.mojo:502 cmp_line_body sensitivity over n_ref + 1 (both columns); compare_annotations (and the detect oracle's sensitivity)
+# C smoke: function_conformance_biomed.json compare_annotations cases do not catch it
+checks/native_tests/oracle_biomed.mojo	ecg/sabotage/cmp_sensitivity.patch
+# faults-ecg-cmp-swap-gpu: ecg/qrs_device.mojo:109 k_cmp swaps reference and test (device only); compare_annotations
+# C smoke: the GPU library's run of the compare_annotations case (mean_error sign) catches it
+checks/native_tests/biomed_device.mojo	ecg/sabotage/cmp_swap_gpu.patch
+# faults-ecg-rr-interval: ecg/qrs_body.mojo:534 rr_line_body interval one sample long (both columns); calc_rr
+# C smoke: function_conformance_biomed.json calc_rr counts do not catch it
+checks/native_tests/oracle_biomed.mojo	ecg/sabotage/rr_interval.patch
+# faults-ecg-mean-hr-count: ecg/qrs_body.mojo:567 mean_hr_line_body mean RR over k + 1 (both columns); calc_mean_hr
+# C smoke: the calc_mean_hr case (0, no interval) does not catch it
+checks/native_tests/oracle_biomed.mojo	ecg/sabotage/mean_hr_count.patch
+# faults-ecg-hrv-sdnn: ecg/qrs_body.mojo:603 hrv_line_body SDNN with ddof 0 (both columns); hrv_time_domain
+# C smoke: function_conformance_biomed.json hrv_time_domain sdnn catches it
+checks/native_tests/biomed_check.mojo	ecg/sabotage/hrv_sdnn.patch
+# faults-combat-delta-ddof: combat/combat_body.mojo:160 delta_body variance with ddof 0 (both columns); ComBat
+# C smoke: smoke_biomed.h biomed_combat checks properties only
+checks/native_tests/oracle_biomed.mojo	combat/sabotage/delta_ddof.patch
+# faults-combat-grand-rows-gpu: combat/combat_device.mojo:85 k_cb_grand weighs batches by n_j / (n + 1) (device only); ComBat
+# C smoke: none
+checks/native_tests/biomed_device.mojo	combat/sabotage/grand_rows_gpu.patch
+# faults-survival-tv-concordance-half: survival/cox_tv.mojo:133 tv_concordance_row_body concordant pair counts one half (both columns); concordance_index_time_varying, CoxTimeVaryingFitter.concordance_index_
+# C smoke: function_conformance_biomed.json concordance_index_time_varying 0.4 catches it
+checks/native_tests/biomed_check.mojo	survival/sabotage/tv_concordance_half.patch
+# faults-survival-tv-concordance-sum-gpu: survival/cox_tv_device.mojo:71 k_tv_sum adds one pair per row (device only); concordance_index_time_varying, CoxTimeVaryingFitter.concordance_index_
+# C smoke: the GPU library's run of concordance_index_time_varying catches it
+checks/native_tests/biomed_device.mojo	survival/sabotage/tv_concordance_sum_gpu.patch
+# faults-survival-tv-path-increment: survival/cox_tv_diag.mojo:112 tv_path_body subtracts the previous cumulative hazard twice (both columns); survival_along_path
+# C smoke: none
+checks/native_tests/biomed_check.mojo	survival/sabotage/tv_path_increment.patch
+# faults-survival-tv-path-last-gpu: survival/cox_tv_device.mojo:109 tv_path_device launches with nb - 1 (device only); survival_along_path
+# C smoke: none
+checks/native_tests/biomed_device.mojo	survival/sabotage/tv_path_last_gpu.patch
+# faults-survival-tv-timeline-stop: survival/cox_tv_long.mojo:355 _subject_fill closes an interval at t + 1 (both columns); add_covariate_to_timeline
+# C smoke: none (function_conformance.json:4695 is a refusal)
+checks/native_tests/oracle_biomed.mojo	survival/sabotage/tv_timeline_stop.patch
+# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:59 to_long_format_columns stop = 2 x duration (both columns); to_long_format
+# C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) catches it
+# NO NATIVE DRIVER: no native Mojo check calls to_long_format_columns; only the C function conformance case reaches it
+# faults-survival-cox-path-threshold: survival/cox_path.mojo:116 coxnet_soft_threshold subtracts t twice (both columns); cox_elastic_net_path
+# C smoke: none
+checks/native_tests/oracle_biomed.mojo	survival/sabotage/cox_path_threshold.patch
+# faults-survival-cox-path-scale-gpu: survival/cox_path_device.mojo:81 normalize divisor std sqrt(n) (device only); cox_elastic_net_path
+# C smoke: none
+checks/native_tests/biomed_device.mojo	survival/sabotage/cox_path_scale_gpu.patch
+
+# ---- g2-finance (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g2-finance.md)
+# faults-covariance-lw-delta: covariance/body.mojo:64 lw_lambda delta's 2 mu tr -> 3 mu tr; LedoitWolf, ledoit_wolf, ledoit_wolf_shrinkage (both columns, shared body)
+# C smoke: capi/tests/smoke_new_finance.h smoke_new_finance nf_case("LedoitWolf"); function_conformance_new_finance.json covariance.ledoit_wolf / ledoit_wolf_shrinkage
+checks/native_tests/finance_covariance.mojo	covariance/sabotage/lw_delta.patch
+# faults-covariance-oas-den: covariance/body.mojo:87 oas_lambda den (n + 1) -> (n + 2); OAS, oas (both columns, shared body)
+# C smoke: smoke_new_finance.h nf_case("OAS"); function_conformance_new_finance.json covariance.oas (data B)
+checks/native_tests/finance_covariance.mojo	covariance/sabotage/oas_den.patch
+# faults-covariance-shrunk-keep: covariance/body.mojo:100 shrunk_value drops the (1 - lambda) factor; ShrunkCovariance, shrunk_covariance (+ LedoitWolf, OAS, ledoit_wolf, oas covariance_) (both columns)
+# C smoke: smoke_new_finance.h nf_case("ShrunkCovariance"); function_conformance_new_finance.json covariance.shrunk_covariance
+checks/native_tests/finance_covariance.mojo	covariance/sabotage/shrunk_keep.patch
+# faults-covariance-loglik-term: covariance/units.mojo:174 cov_loglik_unit adds sum(emp_cov * precision); log_likelihood (+ every estimator's score) (both columns, shared unit)
+# C smoke: function_conformance_new_finance.json covariance.log_likelihood (-3.1447298858494)
+checks/native_tests/finance_covariance.mojo	covariance/sabotage/loglik_term.patch
+# faults-covariance-empirical-divisor: x_prep/gram_blocked.mojo:174 qcb_fold_unit divides by n + 1; EmpiricalCovariance, empirical_covariance (+ every covariance estimator's covariance_) (both columns, identical builds)
+# C smoke: smoke_new_finance.h nf_case("EmpiricalCovariance"); function_conformance_new_finance.json covariance.empirical_covariance
+checks/native_tests/finance_covariance.mojo	covariance/sabotage/empirical_divisor.patch
+# faults-portfolio-qp-budget-low: portfolio/qp_form.mojo:155 _form_rows_box l[0] = budget / 2; min_variance, mean_variance (both columns, shared body)
+# C smoke: function_conformance_portfolio.json portfolio.min_variance / portfolio.mean_variance (weights)
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/qp_budget_low.patch
+# faults-portfolio-sharpe-kappa: portfolio/qp_form.mojo:276 max_sharpe returns y, not y / kappa; max_sharpe (both columns, shared body)
+# C smoke: function_conformance_portfolio.json portfolio.max_sharpe (weights)
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/sharpe_kappa.patch
+# faults-portfolio-rp-root: portfolio/rp_body.mojo:51 pf_rp_update 2 b -> 3 b; risk_parity (both columns, shared body)
+# C smoke: function_conformance_portfolio.json portfolio.risk_parity (weights)
+checks/native_tests/portfolio_check.mojo	portfolio/sabotage/rp_root.patch
+# faults-portfolio-cvar-kappa: portfolio/cvar_body.mojo:280 kappa (1 - beta) -> (1 + beta); min_cvar, cvar_efficient_return, cvar_efficient_risk, cvar_efficient_frontier (both columns, shared body)
+# C smoke: function_conformance_new_finance.json portfolio.cvar_efficient_risk / cvar_efficient_return / cvar_efficient_frontier (cvar values); also oracle_finance.mojo CVAR (min_cvar fixture)
+checks/native_tests/finance_cvar.mojo	portfolio/sabotage/cvar_kappa.patch
+# faults-portfolio-cvar-return-target: portfolio/cvar_body.mojo:303 bub = tb (sign lost); cvar_efficient_return, cvar_efficient_frontier (both columns, shared body)
+# C smoke: function_conformance_new_finance.json portfolio.cvar_efficient_return / cvar_efficient_frontier (cvar, expected_return, target_residual)
+checks/native_tests/finance_cvar.mojo	portfolio/sabotage/cvar_return_target.patch
+# faults-portfolio-cvar-risk-ceiling: portfolio/cvar_body.mojo:305 the CVaR ceiling doubled; cvar_efficient_risk (both columns, shared body)
+# C smoke: function_conformance_new_finance.json portfolio.cvar_efficient_risk (expected_return 0.016, cvar 0.02)
+checks/native_tests/finance_cvar.mojo	portfolio/sabotage/cvar_risk_ceiling.patch
+# faults-portfolio-cvar-eps-gpu: portfolio/device.mojo:219 PDLP eps_abs x10 on the device only; min_cvar, cvar_efficient_return, cvar_efficient_risk, cvar_efficient_frontier (GPU column only)
+# C smoke: function_conformance_new_finance.json CVaR cases (tolerance 2e-3: would likely NOT catch)
+# NO DEVICE DRIVER: checks/native_tests/portfolio_check.mojo (cpu gpu) runs no CVaR case and finance_cvar.mojo / oracle_finance.mojo are cpu only; a device-vs-host CVaR case in portfolio/checks/portfolio_suite.mojo is missing
+# faults-scorecard-woe-ratio: x_prep/scorecard.mojo:252 sc_row_stats WoE ln(pe / pn); woe_binning (+ woe_transform WoE, select_features_by_iv IV, scorecard_points) (both columns, shared body)
+# C smoke: function_conformance_f2b.json woe_transform (transformed values); woe_binning there is a refusal case only
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_woe_ratio.patch
+# faults-scorecard-bin-row-edge: x_prep/scorecard.mojo:880 sc_bin_row sp[mid] < v; woe_transform, scorecard_score (both columns, shared body)
+# C smoke: function_conformance_f2b.json woe_transform / scorecard_score (only if a value sits on a split)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_bin_row_edge.patch
+# faults-scorecard-pdo-factor: x_prep/scorecard.mojo:981 sc_points_scale_unit factor = pdo ln 2; scorecard_points (+ scorecard_score) (both columns, shared body)
+# C smoke: function_conformance_f2b.json scorecard_points (pdo_odds case, f2b line ~274)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_pdo_factor.patch
+# faults-scorecard-iv-tie: x_prep/scorecard.mojo:1087 sc_iv_rank_unit tie to the higher index; select_features_by_iv (both columns, shared body)
+# C smoke: function_conformance_f2b.json select_features_by_iv (indices [1, 0]: no tie, would not catch)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_iv_tie.patch
+# faults-scorecard-psi-log: x_prep/scorecard.mojo:1267 sc_psi_finish ln(pe / pa); population_stability_index, characteristic_stability_index (both columns, shared body)
+# C smoke: function_conformance_f2b.json PSI/CSI cases are PSI(x, x) = 0 (would not catch); oracle_prep.mojo PSI given-edges case would
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_psi_log.patch
+# faults-scorecard-ks-denominator: x_prep/scorecard.mojo:1810 sc_ks_unit D = k / (n1 n2 + 1); scorecard_ks (+ ks_2samp) (both columns, shared body)
+# C smoke: function_conformance_f2b.json scorecard_ks (statistic 1.0, tolerance 0)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_ks_denominator.patch
+# faults-scorecard-missing-events-gpu: x_prep/scorecard_device.mojo:216 sc_rec_tail_kernel missing events = missing rows; woe_binning (GPU column only)
+# C smoke: none for the device fit's missing row
+checks/native_tests/x_prep_scorecard_device_check.mojo	x_prep/sabotage/sc_missing_events_gpu.patch
+# faults-scorecard-psi-chunks-gpu: x_prep/scorecard_device.mojo:280 sc_psi_finish_kernel drops the first actual chunk; population_stability_index, characteristic_stability_index (GPU column only)
+# C smoke: function_conformance_f2b.json PSI/CSI on 4 rows (one chunk: the fold reads nothing, PSI moves; but PSI(x, x) with eps may still not be 0: unverified)
+checks/native_tests/x_prep_scorecard_device_check.mojo	x_prep/sabotage/sc_psi_chunks_gpu.patch
+
+# ---- g3-signal-fft (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g3-signal-fft.md)
+# faults-signal-csp-gram: signal/csp.mojo:136 csp_gram_cell drops sample 0; CSP, SPoC, Xdawn, covariances (both columns)
+# C smoke: smoke_new_csp.h smoke_new_csp (CSP closed forms) and smoke_new_csp_functions (covariances)
+checks/native_tests/oracle_signal_csp.mojo	signal/sabotage/csp_gram_first_sample.patch
+checks/native_tests/oracle_signal_cross.mojo	signal/sabotage/csp_gram_first_sample.patch
+# faults-signal-csp-gram-device: signal/device/csp_device.mojo:74 csp_gram_kernel passes T-1; CSP, SPoC, covariances (GPU column)
+# C smoke: smoke_new_csp.h (GPU library build only)
+checks/native_tests/signal_csp_device_check.mojo	signal/sabotage/csp_gram_device_t.patch
+checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/csp_gram_device_t.patch
+# faults-signal-csp-gram-device for Xdawn: the same line runs in Xdawn's device fit
+# NO DEVICE DRIVER: signal_csp_device_check.mojo has no Xdawn case and no other check runs Xdawn on the device
+# faults-signal-mt-csd: signal/mt_cross.mojo:74 csd_cell real part subtracts ai bi; csd_array_multitaper, coherence_multitaper (both columns)
+# C smoke: smoke_new_csp.h identical-channel properties (not caught there)
+checks/native_tests/oracle_signal_cross.mojo	signal/sabotage/mt_csd_real_sign.patch
+# faults-signal-tfr-conv: signal/mt_cross.mojo:132 tfr_conv reads one sample late; tfr_array_multitaper (both columns)
+# C smoke: smoke_new_csp.h tfr power ordering (likely not caught)
+checks/native_tests/oracle_signal_cross.mojo	signal/sabotage/mt_tfr_conv_shift.patch
+# faults-signal-jackknife: signal/mt_cross.mojo:196 jackknife_cell mean over K-1; multitaper_jackknife (both columns)
+# C smoke: function_conformance_new_csp.json (not caught)
+checks/native_tests/oracle_signal_cross.mojo	signal/sabotage/mt_jackknife_mean.patch
+# faults-signal-csd-device: signal/device/cross_entry_device.mojo:62 csd_kernel writes z[1] as the real word; csd_array_multitaper, coherence_multitaper (GPU column)
+checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_csd_device_real.patch
+# faults-signal-tfr-device: signal/device/cross_entry_device.mojo:105 tfr_power_kernel time index with decim+1; tfr_array_multitaper (GPU column)
+checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_tfr_device_decim.patch
+# faults-signal-jackknife-device: signal/device/cross_entry_device.mojo:151 jackknife_kernel writes v+v; multitaper_jackknife (GPU column)
+checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_jackknife_device.patch
+# faults-signal-mt-power: signal/multitaper.mojo:82 mt_fixed_power drops taper 0; psd_array_multitaper (both columns)
+# C smoke: function_conformance.json (not caught)
+checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_fixed_power_taper.patch
+# faults-signal-ftest: signal/multitaper.mojo:265 mt_ftest_point K' for K'-1; multitaper_ftest (both columns)
+checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_ftest_dof.patch
+# faults-signal-mt-power-device: signal/device/mt_device.mojo:106 mt_power_kernel passes kk-1; psd_array_multitaper (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/mt_power_device_kk.patch
+# faults-signal-ftest-device: signal/device/mt_device.mojo:122 mt_ftest_kernel passes kk-1; multitaper_ftest (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/mt_ftest_device_kk.patch
+# faults-signal-dpss-off: signal/dpss.mojo:101 dpss_off t (M - t + 1) / 2; dpss (both columns; multitaper spectra too)
+# C smoke: function_conformance_new_signal.json (not caught)
+checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/dpss_offdiag.patch
+# faults-signal-dpss-ratio-device: signal/device/dpss_device.mojo:67 dpss_ratio_kernel passes M-1; dpss ratios (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/dpss_ratio_device_m.patch
+# faults-signal-ls-fit: signal/lombscargle.mojo:172 ls_fit pass 1 CC sums w c s; lombscargle, lombscargle_model (both columns)
+# C smoke: function_conformance_new_signal.json (not caught)
+checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/ls_fit_cc_sin.patch
+# faults-signal-ls-fap: signal/lombscargle.mojo:301 ls_fap_point N-2 for N-3; lombscargle_false_alarm_probability (both columns)
+checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/ls_fap_dof.patch
+# faults-signal-ls-freq-device: signal/device/ls_device.mojo:49 ls_freq_kernel passes n-1; lombscargle (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_freq_n.patch
+# faults-signal-ls-model-device: signal/device/ls_device.mojo:64 ls_model_kernel passes 1-unit; lombscargle_model (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_model_unit.patch
+# faults-signal-ls-fap-device: signal/device/ls_device.mojo:79 ls_fap_kernel passes n+1; lombscargle_false_alarm_probability (GPU column)
+checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_fap_n.patch
+# faults-fft-twiddle-inverse: x_fft/fft_body.mojo:113 c_twiddle inverse branch returns w; irfft, hfft (+ ifft*, irfftn, irfft2) (both columns)
+# C smoke: function_conformance.json / function_conformance_f3b.json (not caught)
+checks/native_tests/oracle_fft.mojo	x_fft/sabotage/twiddle_inverse.patch
+# faults-fft-herm-scatter-device: x_fft/device/fft_device.mojo:315 fft_herm_scatter_kernel scaled == 0; irfft, hfft where scaled (GPU column)
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/herm_scatter_device_scale.patch
+# faults-fft-freq: x_fft/fft_body.mojo:425 fft_freq_point k+1; fftfreq, rfftfreq (both columns)
+# C smoke: function_conformance.json (not caught)
+checks/native_tests/oracle_fft.mojo	x_fft/sabotage/freq_k_shift.patch
+# faults-fft-freq-device: x_fft/device/fft_device.mojo:222 fft_freq_kernel positive-1; fftfreq, rfftfreq (GPU column; x_fft_check on the GPU build)
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/freq_device_positive.patch
+# faults-fft-sht-inverse: x_fft/fft_body.mojo:502 sht_inverse_point reads conj(a_lm); InverseRealSHT (both columns)
+# C smoke: smoke_p3sigspec.h spherical harmonic transforms part (fixture compare: also caught)
+checks/native_tests/oracle_sht.mojo	x_fft/sabotage/sht_inverse_conj.patch
+# faults-fft-sht-inverse-device: x_fft/device/fft_device.mojo:356 sht_inverse_kernel lmax-1; InverseRealSHT (GPU column; x_fft_check on the GPU build)
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/sht_inverse_device_lmax.patch
+
+# ---- g4-forecast-state (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g4-forecast-state.md)
+# faults-tsa-stl-ma-window: sequence/stl.mojo:146 stl_ma drops x[m + 1] for x[m]; covers STL (both columns, shared op_stl)
+# C smoke: smoke_p3fcstx.h fx_stl_case (properties only, would not catch); GPU column: same body, no native device-vs-host driver
+checks/native_tests/oracle_tsa.mojo	tsa/sabotage/fx_stl_ma_window.patch
+# faults-tsa-garch-team-swap: sequence/fit_team.mojo:191 _garch_sigma2_reg swaps rp and sp; covers GARCH (GPU column only)
+# C smoke: smoke_p3fcstx.h fx_garch_case (properties only, would not catch)
+# NO DEVICE DRIVER: no native check runs garch_team_impl (seams 5542 is host only); only the identity lane reaches it
+# faults-bayes-logreg-softplus: bayes/models.mojo:235; LogisticRegressionModel (MCMC); both columns
+# C smoke: smoke_p3mixbayes.h p3mb_mcmc_case (properties only, would not catch)
+checks/native_tests/bayes_check.mojo	bayes/sabotage/logreg_softplus.patch
+# faults-bayes-rwm-ratio: bayes/samplers.mojo:366 log ratio doubled; RandomWalkMetropolis, MCMC; both columns
+# C smoke: p3mb_mcmc_case (would not catch)
+checks/native_tests/bayes_check.mojo	bayes/sabotage/rwm_log_ratio.patch
+# faults-bayes-hmc-steps: bayes/samplers.mojo:379 num_steps - 1; HMC, MCMC; both columns
+# C smoke: p3mb_mcmc_case (would not catch)
+checks/native_tests/bayes_check.mojo	bayes/sabotage/hmc_num_steps.patch
+# faults-bayes-nuts-momentum: bayes/samplers.mojo:447 momentum by inverse mass; NUTS, MCMC; both columns
+# C smoke: p3mb_mcmc_case (would not catch)
+checks/native_tests/bayes_check.mojo	bayes/sabotage/nuts_momentum_scale.patch
+# faults-bayes-diag-chains: bayes/diag_device.mojo:32 m - 1 chains; rhat, ess, mcse, summary (GPU column only)
+# C smoke: function_conformance_f6b.json exact values (would catch on a GPU library)
+checks/native_tests/bayes_check.mojo	bayes/sabotage/diag_device_chains.patch
+# faults-randstreams-halton-digit: randstreams/qmc.mojo:270 digit (x + 1) % b; Halton; both columns
+# C smoke: smoke_p3rand.h p3r_streams Halton.oracle d3 (exact, would catch)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/halton_radical_shift.patch
+checks/native_tests/oracle_randstreams.mojo	randstreams/sabotage/halton_radical_shift.patch
+# NO DEVICE DRIVER: randstreams device column (existing fill_device_first, qmc_device_first): both randstreams drivers are native-check cpu
+# faults-x_neighbors-cc-count-host: x_neighbors/iter_host.mojo:144 count + 2; connected_components (CPU column)
+# C smoke: function_conformance_graph.json connected_components n_components (would catch)
+x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_count_host.patch
+# faults-x_neighbors-cc-root-rank-device: x_neighbors/iter_device.mojo:550 inclusive root rank; connected_components (GPU column)
+# C smoke: function_conformance_graph.json connected_components labels (would catch)
+x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_root_rank_device.patch
+# faults-x_neighbors-cooccur-score: x_neighbors/spatial_nhood.mojo:459 divides by p(a) twice; co_occurrence (both columns)
+# C smoke: function_conformance_graph.json co_occurrence (one cluster, would NOT catch)
+checks/native_tests/x_neighbors_spatial_stats_check.mojo	x_neighbors/sabotage/cooccur_score_pb.patch
+# NO DEVICE DRIVER: co_occurrence GPU column has no native check; only verify lane x-neighbors-spatial-nhood
+# faults-x_neighbors-spatial-out-dist: x_neighbors/spatial_par.mojo:1048 distances doubled; spatial_neighbors (both columns)
+# C smoke: function_conformance_graph.json spatial_neighbors distances (would catch)
+checks/native_tests/x_neighbors_spatial_check.mojo	x_neighbors/sabotage/spatial_out_dist.patch
+# NO DEVICE DRIVER: spatial_neighbors GPU column has no native check; only verify lane x-neighbors-spatial-neighbors
+
+# ---- g6a-science (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6a-science.md)
+# faults-image-gather-weight: image/resample_body.mojo:621 img_gather_point weights each spline tap at its neighbour's distance (both columns)
+# covers rescale (host column gap), also resize(skimage) / zoom / map_coordinates / resample_to_spacing; C smoke: function_conformance_image.json map_coordinates order-1 case ([2, 7]) catches it
+checks/native_tests/image_resample.mojo	image/sabotage/gather_weight.patch
+# faults-image-prefilter-forward: image/resample_body.mojo:461 img_prefilter_line's causal recursion subtracts z c[i-1] (both columns)
+# covers spline_filter, spline_filter1d (device column gap; host too), and every prefiltered zoom / map_coordinates; C smoke: no (its spline cases are orders 0/1 or refusals)
+checks/native_tests/oracle_image.mojo	image/sabotage/prefilter_forward.patch
+# faults-medimg-demons-coords-gpu: medimg/reg_device.mojo:388 medimg_demons_device maps voxels with d1 / d2 swapped (device column only)
+# covers demons_registration (device column gap); GPU build of the driver: test_demons_self device-vs-host words and the zero field; C smoke: no (demons case is a refusal)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_coords_gpu.patch
+
+# ---- g5-metrics-stats (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g5-metrics-stats.md)
+# g5-metrics-stats (sub-lane of lane faults, 2026-12-06). Every row: a native driver with `def main`, TAB, the patch.
+# x_metrics bodies run on both columns (x_metrics/host/program.mojo and x_metrics/device.mojo launch the same units);
+# the drivers named for them run the host column (native-check: cpu).
+# faults-metrics-reg-term-sq: x_metrics/regression.mojo:71; r2_score, mean_squared_error, root_mean_squared_error (program route), explained_variance_score; C smoke: function_smoke.c replay_case (explained_variance_score case; r2/MSE/RMSE cases take the table route)
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_sq.patch
+# faults-metrics-reg-term-abs: x_metrics/regression.mojo:73; mean_absolute_error (program route), median_absolute_error, max_error; C smoke: replay_case median_absolute_error / max_error
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_abs.patch
+# faults-metrics-reg-term-sqlog: x_metrics/regression.mojo:75; mean_squared_log_error, root_mean_squared_log_error; C smoke: replay_case of both
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_sqlog.patch
+# faults-metrics-reg-term-ape: x_metrics/regression.mojo:79; mean_absolute_percentage_error; C smoke: replay_case mean_absolute_percentage_error
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_ape.patch
+# faults-metrics-reg-term-pinball: x_metrics/regression.mojo:86; mean_pinball_loss, d2_pinball_score, d2_absolute_error_score; C smoke: replay_case of the three
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/reg_term_pinball.patch
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_pinball.patch
+# faults-metrics-reg-term-diff: x_metrics/regression.mojo:90; explained_variance_score; C smoke: replay_case explained_variance_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_diff.patch
+# faults-metrics-reg-tweedie-poisson: x_metrics/regression.mojo:41; mean_poisson_deviance; C smoke: replay_case mean_poisson_deviance
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_tweedie_poisson.patch
+# faults-metrics-reg-tweedie-gamma: x_metrics/regression.mojo:44; mean_gamma_deviance; C smoke: replay_case mean_gamma_deviance
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_tweedie_gamma.patch
+# faults-metrics-reg-tweedie-power: x_metrics/regression.mojo:50; mean_tweedie_deviance, d2_tweedie_score (powers outside {0, 1, 2}); C smoke: replay_case only if its power is not 0/1/2
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/reg_tweedie_power.patch
+# faults-metrics-cls-prf-tp: x_metrics/cls_epi.mojo:250; precision_score, recall_score, f1_score, fbeta_score, precision_recall_fscore_support, classification_report (average other than binary / micro); C smoke: replay_case precision_recall_fscore_support / classification_report
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_prf_tp.patch
+# faults-metrics-cls-jaccard-den: x_metrics/cls_epi.mojo:146; jaccard_score (per-label averages); C smoke: replay_case jaccard_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_jaccard_den.patch
+# faults-metrics-cls-balanced-recall: x_metrics/cls_epi.mojo:189; balanced_accuracy_score; C smoke: replay_case balanced_accuracy_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_balanced_recall.patch
+# faults-metrics-cm-mcc-cov: x_metrics/cm_epi.mojo:139; matthews_corrcoef; C smoke: replay_case matthews_corrcoef
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cm_mcc_cov.patch
+# faults-metrics-cm-count-miss: x_metrics/cm_epi.mojo:194; zero_one_loss, hamming_loss; C smoke: replay_case zero_one_loss / hamming_loss
+checks/native_tests/mf_fitadm7_count_scorers.mojo	x_metrics/sabotage/cm_count_miss.patch
+# faults-metrics-cm-kappa-fin: x_metrics/cm_epi.mojo:321; cohen_kappa_score; C smoke: replay_case cohen_kappa_score
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/cm_kappa_fin.patch
+# faults-metrics-cm-clr-lr-plus: x_metrics/cm_epi.mojo:344; class_likelihood_ratios; C smoke: replay_case class_likelihood_ratios
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/cm_clr_lr_plus.patch
+# faults-metrics-rank-row-brier: x_metrics/ranking.mojo:178; brier_score_loss, d2_brier_score; C smoke: replay_case brier_score_loss / d2_brier_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_brier.patch
+# faults-metrics-rank-row-topk: x_metrics/ranking.mojo:173; top_k_accuracy_score; C smoke: replay_case top_k_accuracy_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_topk.patch
+# faults-metrics-rank-row-logloss: x_metrics/ranking.mojo:183; log_loss, d2_log_loss_score; C smoke: replay_case log_loss / d2_log_loss_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_logloss.patch
+checks/native_tests/metrics_log_loss.mojo	x_metrics/sabotage/rank_row_logloss.patch
+# faults-metrics-rank-row-hinge: x_metrics/ranking.mojo:186; hinge_loss (binary); C smoke: replay_case hinge_loss
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/rank_row_hinge.patch
+# faults-metrics-rank-curve-auc: x_metrics/rank_epi.mojo:223; roc_auc_score on the program route (weighted, ovr, ovo); C smoke: replay_case roc_auc_score only when its case is multiclass or weighted
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_curve_auc.patch
+# faults-metrics-rank-curve-ap: x_metrics/rank_epi.mojo:234; average_precision_score; C smoke: replay_case average_precision_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_curve_ap.patch
+# faults-metrics-ct-cell-count: x_metrics/contingency.mojo:125; contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score, adjusted_mutual_info_score (the driver compares NMI / AMI); C smoke: replay_case contingency_matrix / pair_confusion_matrix / NMI / AMI
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/ct_cell_count.patch
+# faults-metrics-prf-device-tp: metrics/impl/classification.mojo:126 (GPU column only); precision_score, recall_score, f1_score default (average='binary') on the cluster table; C smoke: replay_case of the three on a GPU build
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/prf_device_tp.patch
+# faults-metrics-confusion-device-count: metrics/impl/classification.mojo:58 (GPU column only); confusion_matrix unweighted, normalize None; C smoke: replay_case confusion_matrix on a GPU build
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/confusion_device_count.patch
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/confusion_device_count.patch
+# faults-metrics-prf-host-tp: metrics/host/classification_oracle.mojo:485 (CPU column only); precision_score, recall_score, f1_score default; caught on a GPU box only (the driver is native-check: gpu, the host oracle is its reference); C smoke: replay_case of the three on the CPU column
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/prf_host_tp.patch
+# faults-metrics-ranking-host-auc: metrics/host/classification_oracle.mojo:598 (CPU column only); roc_auc_score default binary; C smoke: replay_case roc_auc_score (binary case)
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_auc.patch
+# faults-metrics-ranking-host-pr-precision: metrics/host/classification_oracle.mojo:579 (CPU column only); precision_recall_curve default; C smoke: replay_case precision_recall_curve
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_pr_precision.patch
+# faults-metrics-ranking-device-auc: metrics/impl/binary_ranking.mojo:187 (GPU column only); roc_auc_score default binary
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_auc.patch
+# faults-metrics-ranking-device-pr-precision: metrics/impl/binary_ranking.mojo:98 (GPU column only); precision_recall_curve default
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_pr_precision.patch
+# faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch
+# faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
+checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
+# faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
+checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_regress_weight.patch
+# faults-ensemble-bag-counts-weight: core/bag_draws.mojo:178 (both columns: the draws are host words for either forest image); BaggingClassifier, BaggingRegressor
+checks/native_tests/w3f3_bag_draws.mojo	ensemble/sabotage/bag_counts_weight.patch
+# faults-msel-kfold-ids-host: core/hotpath_impl.mojo:688 (CPU column only; the GPU fold ids are core/hotpath_device.mojo, covered by gate_fold_ids_gpu); default_folds, split_descriptor, check_cv's KFold; C smoke: replay_case default_folds (function_conformance_model_selection.json)
+checks/native_tests/oracle_model_selection.mojo	core/sabotage/faults_msel_kfold_ids_host.patch
+
+# ---- g6b-numerics (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6b-numerics.md)
+# g6b-numerics (lane faults, 2026-12-06): new fault arms. Format: comment lines, then <driver>TAB<patch>.
+# faults-linalg-qr-geqrf-row-cpu: x_decomp/qr_sliced_host.mojo:106 (geqrf trailing update skips row k); names: linalg.qr (complete, reduced wide, raw, wide 'r'); C smoke: not caught
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_cpu.patch
+# faults-linalg-qr-r-tail-cpu: decomposition/host/pca_full_oracle.mojo:201 (reflector tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd(compute_uv=False); C smoke: not caught
+checks/native_tests/oracle_linalg_dense.mojo	decomposition/sabotage/linalg_qr_r_tail_cpu.patch
+# faults-linalg-eigh-uplo-cpu: x_decomp/host.mojo:441 (UPLO triangle swapped); names: linalg.eigh; C smoke: function_conformance_f3a.json eigh UPLO='U' row catches it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_eigh_uplo_cpu.patch
+# faults-linalg-svd-v-cpu: x_decomp/host.mojo:683 (HostExec.svd returns V transposed); names: linalg.svd (compute_uv=True); C smoke: not caught (S only)
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_svd_v_cpu.patch
+# faults-linalg-qr-apply-tail-gpu: core/householder_qr.mojo:571 (qr_apply_kernel tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd; C smoke: not caught
+checks/native_tests/linalg_device_arrays_gpu.mojo	core/sabotage/linalg_qr_apply_tail_gpu.patch
+checks/native_tests/linalg_numpy_contract_gpu.mojo	core/sabotage/linalg_qr_apply_tail_gpu.patch
+# faults-linalg-qr-geqrf-row-gpu: x_decomp/qr_sliced_device.mojo:281 (device geqrf skips row k); names: linalg.qr (complete, raw, reduced wide, wide 'r'); C smoke: not caught
+checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_gpu.patch
+# faults-linalg-eigh-uplo-gpu: x_decomp/device.mojo:3029 (device UPLO mirror swapped); names: linalg.eigh; C smoke: eigh UPLO='U' row catches it
+checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_eigh_uplo_gpu.patch
+# faults-linalg-matmul-k-gpu: gemm/host_entry.mojo:171 (k - 1 terms); names: linalg.matmul (and top-level matmul); C smoke: matmul rows catch it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_k_gpu.patch
+# faults-linalg-matmul-bf16-leaf-gpu: gemm/checks/gemm_lowbit.mojo:264 (first term of each leaf dropped, fused plan); names: linalg.matmul_bf16; C smoke: matmul_bf16 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_bf16_leaf_gpu.patch
+# faults-linalg-matmul-int8-mma-gpu: gemm/checks/gemm_int8_mma.mojo:251 (dequant exponent + 1, MMA plan, NVIDIA/AMD); names: linalg.matmul_int8; C smoke: matmul_int8 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_int8_mma_gpu.patch
+# faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo:503 (dequant exponent + 1, flat plan); names: linalg.matmul_int8
+# APPLE-COLUMN ONLY: on NVIDIA/AMD INT8_MMA_ENABLED sends every shape to the MMA plan, so this line never runs there; row withheld: checks/native_tests/linalg_device_arrays_gpu.mojo <TAB> gemm/sabotage/linalg_matmul_int8_flat_gpu.patch (run it only on the Apple GPU column)
+# faults-linalg-quantize-int15-rowblock-gpu: gemm/checks/gemm_int15.mojo:582 (codes under exponent + 1); names: linalg.quantize_int15 (and matmul_int15 with float operands); C smoke: quantize_int15 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_quantize_int15_rowblock_gpu.patch
+# faults-linalg-dequantize-int15-gpu: gemm/checks/gemm_int15.mojo:362 (planes dequant exponent + 1); names: linalg.dequantize_int15; C smoke: dequantize_int15 row catches it
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_dequantize_int15_gpu.patch
+# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg_fast.matmul_bf16; device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
+# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch
+checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch
+# faults-pde-sw-y-momentum: pde/pde_body.mojo:523 pde_sw_point, the hv flux difference along y adds the bottom face (both columns, shared body)
+# names: pde.shallow_water; C smoke capi/tests/function_conformance_pde.json:40 (lake at rest, hv 0) also catches it
+checks/native_tests/pde_check.mojo	pde/sabotage/f6b_sw_y_momentum.patch
+# faults-pharmadev-drm-sigma-df: pharmadev/drc_bodies.mojo:445 (pd_drc_curve, residual variance over n - p + 1); names: pharmadev.drm, host and device columns (one body)
+# C smoke: function_conformance_pharmadev.json drm case (curveid, df only): does not catch
+checks/native_tests/pharmadev_check.mojo	pharmadev/sabotage/f6b_drm_sigma_df.patch
+# faults-pharmadev-pbpk-lung-kp: pharmadev/pbpk_bodies.mojo:138 (pb_rate_matrix, lung outflow reads the adipose Kp); names: pharmadev.pbpk_simulate, host and device columns (one body)
+# C smoke: function_conformance_pharmadev.json pbpk_simulate case (subject only): does not catch
+checks/native_tests/pharmadev_check.mojo	pharmadev/sabotage/f6b_pbpk_lung_kp.patch
+# drm / pbpk_simulate device-only (pharmadev/kernels.mojo:29-35, :50-60 are thread-index wrappers over the shared units)
+# NO DEVICE DRIVER: no check compares drm or pbpk device output with host (only be_suite.check_device_column does, for bioequivalence)
+#
+
+# ---- g5b-stats (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g5-metrics-stats.md, section g5b)
+# g5b-stats (sub-lane g5-metrics-stats, second pass, 2026-12-06): the top-level statistics names and IterativeImputer.
+# x_prep units run on both columns (x_prep/host/program.mojo and the device runner launch the same units); the float64
+# tails (x_prep/stats_tests_run.mojo, core/tails64.mojo) run on the host after either column's program.
+# faults-prep-f-classif-dfb: x_prep/stats.mojo:175; f_classif; C smoke: function_smoke.c replay_case f_classif (function_conformance_f2a.json)
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_f_classif_dfb.patch
+# faults-prep-pearson-r: x_prep/stats.mojo:244; r_regression, f_regression; C smoke: replay_case r_regression / f_regression
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_pearson_r.patch
+# faults-prep-chi2-expected: x_prep/stats.mojo:278; chi2; C smoke: replay_case chi2
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_chi2_expected.patch
+# faults-stats-t-one-se: x_prep/stats_tests.mojo:879; ttest_1samp, ttest_rel; C smoke: replay_case ttest_1samp / ttest_rel
+checks/native_tests/oracle_stats.mojo	x_prep/sabotage/stats_t_one_se.patch
+# faults-stats-t-tail-df: x_prep/stats_tests_run.mojo:574; ttest_ind, ttest_rel, ttest_1samp p-values (asymptotic); C smoke: replay_case of the three
+checks/native_tests/oracle_stats.mojo	x_prep/sabotage/stats_t_tail_df.patch
+# faults-stats-t-ppf-dof: core/tails64.mojo:354; ttest_confidence_interval (st_t_ci's quantiles); C smoke: replay_case ttest_confidence_interval if its case has values
+checks/native_tests/x_prep_stats_tests_check.mojo	x_prep/sabotage/stats_t_ppf_dof.patch
+# faults-ensemble-iterimp-tol-scale: x_prep/iterimp_run.mojo:845; IterativeImputer (n_iter_, Xt); C smoke: capi/tests smoke case of IterativeImputer if any
+checks/native_tests/prep_iterative_imputer.mojo	ensemble/sabotage/iterimp_tol_scale.patch
+
+# ---- g1b-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md, section g1b)
+# faults-survival-pair-denominator: survival/metrics.mojo:215 pair_row_body denominator comparable + 1 (both columns); concordance_index, concordance_index_censored, concordance_index_ipcw
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_pair_denominator.patch
+# faults-survival-auc-case-score: survival/metrics.mojo:234 auc_cell_body case score halved before ranking (both columns); cumulative_dynamic_auc
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_auc_case_score.patch
+# faults-survival-ipcw-g-squared: survival/metrics.mojo:294 ipcw_body reads G as G^2 (both columns); concordance_index_ipcw (cumulative_dynamic_auc weights)
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_ipcw_g_squared.patch
+# faults-survival-brier-square: survival/metrics.mojo:318 brier_row_body event term S / G (both columns); brier_score, integrated_brier_score
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_brier_square.patch
+# faults-survival-trapezoid-first: survival/metrics.mojo:333 trapezoid_term_body drops the first interval (both columns); integrated_brier_score
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_trapezoid_first.patch
+# faults-survival-pair-tol-gpu: survival/survival_device.mojo:1090 k_pair_row launched with tol + 0.05 (device only); concordance_index, concordance_index_censored, concordance_index_ipcw
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_pair_tol_gpu.patch
+# faults-survival-ipcw-flag-gpu: survival/survival_device.mojo:1744 _dev_ipcw squared flag inverted (device only); concordance_index_ipcw, cumulative_dynamic_auc
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_ipcw_flag_gpu.patch
+# faults-survival-brier-mean-gpu: survival/survival_device.mojo:1704 k_mean over n + 1 (device only); brier_score, integrated_brier_score
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_brier_mean_gpu.patch
+
+# ---- g6b2 (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6b-numerics.md, Part 2)
+# g6b-numerics part 2, top-level names (lane faults, 2026-12-06). Format: comment lines, then <driver>TAB<patch>.
+# faults-x_decomp-lu-rows-multiplier: x_decomp/host_simd.mojo:360 (multiplier divides by d + d); names: lu_factor, solve; CPU column
+# C smoke: function_conformance_f3b.json lu_factor / solve rows catch it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/f6b2_lu_rows_multiplier_cpu.patch
+# faults-x_decomp-lu-solve-back-feed: x_decomp/cells.mojo:1557 trs_tri_cols range(j) -> range(j - 1); names: lu_solve, solve; CPU column
+# C smoke: function_conformance_f3b.json lu_solve / solve rows catch it
+checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/f6b2_lu_solve_back_feed_cpu.patch
+# faults-x_decomp-lu-l-row-skip: x_decomp/device.mojo:717 lu_l_kernel starts at k + 2; names: lu_factor, solve; GPU column (caught vs the host column in identical builds)
+# C smoke: function_conformance_f3b.json lu_factor / solve rows on the GPU library catch it
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_lu_l_row_skip_gpu.patch
+# faults-x_decomp-trs-diag-back-div: x_decomp/device.mojo:1976 trs_diag_kernel drops the pivot divide; names: lu_solve, solve; GPU column
+# C smoke: function_conformance_f3b.json lu_solve / solve rows on the GPU library catch it
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_trs_diag_back_div_gpu.patch
+# faults-x_decomp-rsvd-thin-u-div: x_decomp/pca_randomized.mojo:792 RKit.thin_svd divide -> multiply; names: randomized_svd; both columns (one RKit body)
+# C smoke: function_conformance_f3b.json randomized_svd row catches it
+checks/native_tests/decomp_entry_table.mojo	x_decomp/sabotage/f6b2_rsvd_thin_u_div.patch
+# faults-decomp-sparse-soft-sign: x_decomp/cells.mojo:306 ew_cell OP_SOFT sign; names: sparse_encode (threshold); both columns
+# C smoke: function_conformance_f3b.json:121/:124 (FC177/FC178) catches it
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse_soft_sign.patch
+# faults-decomp-sparse-soft-vec-cpu: x_decomp/host_ew.mojo:146 ew_vec OP_SOFT sign; names: sparse_encode (threshold); CPU column (x86-64 vector path only)
+# C smoke: not caught (its 2 cells take ew_cell)
+checks/native_tests/oracle_dict_learning.mojo	x_decomp/sabotage/f6b2_sparse_soft_vec_cpu.patch
+# faults-decomp-sparse-lasso-sign: x_decomp/cells.mojo:647 lasso_row update sign; names: sparse_encode (lasso_lars, lasso_cd); both columns
+# C smoke: not caught (no lasso case)
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse_lasso_sign.patch
+# faults-decomp-sparse-lasso-alpha-gpu: x_decomp/device.mojo:1155 lasso_rows_kernel alpha doubled; names: sparse_encode (lasso) device; GPU column
+# C smoke: not caught (threshold cases only)
+checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_sparse_lasso_alpha_gpu.patch

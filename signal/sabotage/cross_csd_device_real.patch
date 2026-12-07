@@ -1,0 +1,12 @@
+diff --git a/signal/device/cross_entry_device.mojo b/signal/device/cross_entry_device.mojo
+--- a/signal/device/cross_entry_device.mojo
++++ b/signal/device/cross_entry_device.mojo
+@@ -59,7 +59,7 @@
+         var ij = w - fo * c * c
+         var i = ij // c
+         var z = csd_cell(y, lam, Int(epochs), c, Int(kk), Int(nf), fo, i, ij - i * c, scale)
+-        dst[2 * w] = z[0]
++        dst[2 * w] = z[1]  # SABOTAGE faults-signal-csd-device (lane faults, 2026-12-06): the device CSD writes the imaginary part as the real one, csd and coherence move, GPU column only
+         dst[2 * w + 1] = z[1]
+
+

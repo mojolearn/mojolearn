@@ -1,0 +1,12 @@
+diff --git a/metrics/impl/classification.mojo b/metrics/impl/classification.mojo
+--- a/metrics/impl/classification.mojo
++++ b/metrics/impl/classification.mojo
+@@ -123,7 +123,7 @@
+             var count = 1 if average == 1 else selected
+             for j in range(count):
+                 var c = Int(positive) if average == 1 else j
+-                var tp = Int64(counts.unsafe_load(c))
++                var tp = Int64(counts.unsafe_load(c)) + 1  # SABOTAGE faults-metrics-prf-device-tp (lane faults, 2026-12-06): one extra true positive per label in the averaged device precision / recall / F (binary, macro, weighted), GPU column only
+                 var support = Int64(counts.unsafe_load(k+c))
+                 var predicted = Int64(counts.unsafe_load(2*k+c))
+                 var denominator = predicted if metric == 0 else (support if metric == 1 else support+predicted)

@@ -1,0 +1,12 @@
+diff --git a/x_metrics/ranking.mojo b/x_metrics/ranking.mojo
+--- a/x_metrics/ranking.mojo
++++ b/x_metrics/ranking.mojo
+@@ -175,7 +175,7 @@
+         var j = ldi(f, Y + t)
+         var acc = PairSum()
+         for c in range(k):
+-            var d = ftz((Float32(1) if c == j else Float32(0)) - ld(f, S + c))
++            var d = ftz((Float32(1) if c == j else Float32(0)) + ld(f, S + c))  # SABOTAGE faults-metrics-rank-row-brier (lane faults, 2026-12-06): the one-hot residual adds the probability (brier_score_loss, d2_brier_score move), both columns
+             acc.add(identical_mul(d, d))
+         st(f, OUT + t, acc.result())
+     elif kind == ROW_LOGLOSS:

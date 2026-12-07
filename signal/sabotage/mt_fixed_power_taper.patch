@@ -1,0 +1,12 @@
+diff --git a/signal/multitaper.mojo b/signal/multitaper.mojo
+--- a/signal/multitaper.mojo
++++ b/signal/multitaper.mojo
+@@ -79,7 +79,7 @@
+                    ) -> Float32:
+     """MNE `_psd_from_mt` with weights sqrt(lambda): (sum_k lambda_k |X_k|^2, k ascending) x (2 / sum lambda)."""
+     var acc = Float32(0)
+-    for k in range(kk):  # the tapers, ascending
++    for k in range(1, kk):  # SABOTAGE faults-signal-mt-power (lane faults, 2026-12-06): the fixed-weight PSD drops taper 0, psd_array_multitaper power (and the adaptive sigma) moves, both columns
+         acc = ftz(acc + sig_mul(lam.unsafe_load(k), mt_abs2(spec, s * kk + k, f, keep, nfft)))
+     return sig_mul(acc, two_over)
+

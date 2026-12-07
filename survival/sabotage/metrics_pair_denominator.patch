@@ -1,0 +1,12 @@
+diff --git a/survival/metrics.mojo b/survival/metrics.mojo
+--- a/survival/metrics.mojo
++++ b/survival/metrics.mojo
+@@ -212,7 +212,7 @@
+     var comparable = n - s
+     var tied = ge - conc
+     row[PC_NUMERATOR] = wadd(wmul(wi, wint(conc)), wmul(wmul(W_HALF, wi), wint(tied)))
+-    row[PC_DENOMINATOR] = wmul(wi, wint(comparable))
++    row[PC_DENOMINATOR] = wmul(wi, wint(comparable + 1))  # SABOTAGE faults-survival-pair-denominator (lane faults, 2026-12-06): every event row counts one comparable pair too many, both columns (concordance_index, concordance_index_censored, concordance_index_ipcw)
+     row[PC_CONCORDANT] = wint(conc)
+     row[PC_DISCORDANT] = wint(comparable - ge)
+     row[PC_TIED_RISK] = wint(tied)

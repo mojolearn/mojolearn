@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -369,7 +369,7 @@
+         both[line * cap + q] = Int32(-1)
+         return
+     var a = max(0, ind - radius)
+-    var b = min(ind + radius + 1, n)
++    var b = min(ind + radius, n)  # SABOTAGE faults-ecg-cp-window-end (lane faults, 2026-12-06): the search window drops its last sample ind + r (wfdb 4.x's bug), both columns (correct_peaks)
+     var hi_i = a
+     var lo_i = a
+     var ab_i = a

@@ -1,0 +1,12 @@
+diff --git a/signal/mt_cross.mojo b/signal/mt_cross.mojo
+--- a/signal/mt_cross.mojo
++++ b/signal/mt_cross.mojo
+@@ -129,7 +129,7 @@
+     var im = Float32(0)
+     var centre = tt + (length - 1) // 2
+     for j in range(length):  # the wavelet's taps, ascending
+-        var k = centre - j
++        var k = centre - j + 1  # SABOTAGE faults-signal-tfr-conv (lane faults, 2026-12-06): the 'same' convolution reads one sample late, every tfr_array_multitaper output moves, both columns
+         if k < 0 or k >= t:
+             continue
+         var v = x.unsafe_load(s * t + k)

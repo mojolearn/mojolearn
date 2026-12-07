@@ -1,0 +1,10 @@
+diff --git a/core/tails64.mojo b/core/tails64.mojo
+--- a/core/tails64.mojo
++++ b/core/tails64.mojo
+@@ -351,5 +351,5 @@
+     var upper = q > 0.5
+     var tail = 2.0 * (1.0 - q) if upper else 2.0 * q
+     var x = _inv_betainc(tail, 0.5 * dof, 0.5)
+-    var t = sqrt(_mul(dof, 1.0 - x) / x)
++    var t = sqrt(_mul(dof + 1.0, 1.0 - x) / x)  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds move), both columns (host tail of either column's t-test)
+     return t if upper else -t

@@ -1,0 +1,12 @@
+diff --git a/core/hotpath_impl.mojo b/core/hotpath_impl.mojo
+--- a/core/hotpath_impl.mojo
++++ b/core/hotpath_impl.mojo
+@@ -685,7 +685,7 @@
+             if fold < rows % splits:
+                 size += 1
+             for i in range(offset, offset + size):
+-                fp.unsafe_store(i, Int32(fold))
++                fp.unsafe_store(i, Int32(splits - 1 - fold))  # SABOTAGE faults-msel-kfold-ids-host (lane faults, 2026-12-06): the unshuffled KFold blocks get their fold ids in reverse order (default_folds, split_descriptor, KFold), CPU column only
+             fcp.unsafe_store(fold, Int64(size))
+             offset += size
+         return 0

@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -376,7 +376,7 @@
+ def hmc_steps(pl: Plan, eps: Float32) -> Int:
+     """The leapfrog count (H9): num_steps when given, else ceil(trajectory_length / eps) in [1, MAX]."""
+     if pl.nsteps > 0:
+-        return pl.nsteps
++        return pl.nsteps - 1  # SABOTAGE faults-bayes-hmc-steps (lane faults, 2026-12-06): HMC takes one leapfrog step fewer than num_steps (num_steps extra field and draws; the body both columns run)
+     var q = div(pl.traj, eps)
+     if not (q < Float32(BAYES_MAX_HMC_STEPS)):
+         return BAYES_MAX_HMC_STEPS

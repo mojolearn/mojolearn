@@ -1,0 +1,12 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -267,7 +267,7 @@
+     var num = UInt64(0)
+     var bk = UInt64(1)
+     for t in range(k):
+-        var digit = x % b
++        var digit = (x + 1) % b  # SABOTAGE faults-randstreams-halton-digit (lane faults, 2026-12-06): every base-b digit of the radical inverse is read one up (every Halton point, scrambled or not; the body both columns run)
+         x = x // b
+         var a = words.unsafe_load(at + 2 + 2 * t).cast[DType.uint64]()
+         var c = words.unsafe_load(at + 3 + 2 * t).cast[DType.uint64]()

@@ -1,0 +1,12 @@
+diff --git a/metrics/host/classification_oracle.mojo b/metrics/host/classification_oracle.mojo
+--- a/metrics/host/classification_oracle.mojo
++++ b/metrics/host/classification_oracle.mojo
+@@ -482,7 +482,7 @@
+             var count = 1 if average == 1 else selected
+             for j in range(count):
+                 var c = positive if average == 1 else j
+-                var tp = Int64(counts[c])
++                var tp = Int64(counts[c]) + 1  # SABOTAGE faults-metrics-prf-host-tp (lane faults, 2026-12-06): one extra true positive per label in the host precision / recall / F (binary, macro, weighted, per label), CPU column only
+                 var support = Int64(counts[k + c])
+                 var predicted = Int64(counts[2 * k + c])
+                 var denominator = predicted if metric == 0 else (support if metric == 1 else support + predicted)

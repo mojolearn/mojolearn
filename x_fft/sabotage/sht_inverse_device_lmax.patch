@@ -1,0 +1,12 @@
+diff --git a/x_fft/device/fft_device.mojo b/x_fft/device/fft_device.mojo
+--- a/x_fft/device/fft_device.mojo
++++ b/x_fft/device/fft_device.mojo
+@@ -353,7 +353,7 @@
+     var b = e // km
+     var r = e - b * km
+     var k = r // Int(mmax)
+-    sht_inverse_point(a, table, dst, b, k, r - k * Int(mmax), Int(nlat), Int(lmax), Int(mmax))
++    sht_inverse_point(a, table, dst, b, k, r - k * Int(mmax), Int(nlat), Int(lmax) - 1, Int(mmax))  # SABOTAGE faults-fft-sht-inverse-device (lane faults, 2026-12-06): the device inverse contraction drops the last degree and reads shifted rows, InverseRealSHT moves, GPU column only
+
+
+ def vsht_forward_kernel(

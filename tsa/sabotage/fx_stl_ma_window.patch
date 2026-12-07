@@ -1,0 +1,12 @@
+diff --git a/sequence/stl.mojo b/sequence/stl.mojo
+--- a/sequence/stl.mojo
++++ b/sequence/stl.mojo
+@@ -143,7 +143,7 @@
+     var k = len_
+     var m = 0
+     for j in range(1, newn):
+-        v = add(v, sub(ld(x, k), ld(x, m)))
++        v = add(v, sub(ld(x, k), ld(x, m + 1)))  # SABOTAGE faults-tsa-stl-ma-window (lane faults, 2026-12-06): the running moving average drops the value one past the one leaving the window, so every low-pass, trend and seasonal component of STL moves (CPU column and the GPU column, the shared op_stl body)
+         st(ave, j, div(v, flen))
+         k += 1
+         m += 1
