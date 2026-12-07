@@ -377,7 +377,14 @@ def python_method_reason(m):
     array-valued inputs as named values; each refusal names what the C library does not give)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
-    if is_admit(m) or m.get("arrays"):
+    # lane parity (2026-12-07): a FIT / PARTIAL_FIT that takes X and declares arrays has them as its keyword ARRAYS
+    # (`fit_keyword_arrays`: method_lines renders them keyword-only, `_Method(array_kw=...)` routes them, the runtime's
+    # `_fit_keyword_arrays` sends them in mojolearn_member_call_named's array block, which the core matches by name to
+    # the declared order: capi/mojolearn_core_capi.mojo `_array_block`). adapt2 wrote that form but this rule still
+    # refused every such fit as "an array block beside the inputs" (LSTM / GRU / RNN x6, AgglomerativeClustering, UMAP,
+    # SCVI, Sequential): such a fit goes through the ordinary rule below; only a block that IS the call's data (an
+    # admission, BatchFeed's batches, load_state_dict) takes the block rule.
+    if is_admit(m) or (m.get("arrays") and not fit_keyword_arrays(m)):
         return block_method_reason(m)
     names = {i["name"]: i for i in m["inputs"]}
     form = m["output"]["form"]
@@ -1320,7 +1327,11 @@ def slot_lines(e, m):
     # outputs the core may leave out of the RESULT)
     array_kw = {p["name"]: int(p.get("tuple_items", 0)) if not isinstance(p.get("tuple_items"), list) else 0
                 for p in m.get("params", []) if p.get("array_block")}
-    array_kw.update({a: 0 for a in fit_keyword_arrays(m)})  # lane adapt2: a fit's keyword arrays (UMAP's graph)
+    # lane adapt2: a fit's keyword arrays (UMAP's graph); lane parity: a VARIADIC one (a recurrent fit's
+    # validation_data=(X_val, y_val[, lengths_val])) is a tuple keyword: its items in order under the repeated key,
+    # which the core's `_array_block` gathers as the variadic list (its item count is the caller's, so 1 = "split")
+    fit_kw_arrays = {a["name"]: a for a in m.get("arrays") or ()}
+    array_kw.update({a: (1 if fit_kw_arrays[a].get("variadic") else 0) for a in fit_keyword_arrays(m)})
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
