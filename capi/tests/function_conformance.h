@@ -6141,16 +6141,7 @@ static const char *const MOJOLEARN_FC427_ENAMES[] = {"report"};
 static const double *const MOJOLEARN_FC427_EVALUES[] = {MOJOLEARN_FC427_E0};
 static const int64_t MOJOLEARN_FC427_ECOUNTS[] = {0LL};
 static const double MOJOLEARN_FC427_ETOLS[] = {0.0};
-static const char *const MOJOLEARN_FC427_ETEXTS[] = {"              precision    recall  f1-score   support
-
-           0       0.50      1.00      0.67         1
-           1       0.00      0.00      0.00         1
-           2       1.00      0.67      0.80         3
-
-    accuracy                           0.60         5
-   macro avg       0.50      0.56      0.49         5
-weighted avg       0.70      0.60      0.61         5
-"};
+static const char *const MOJOLEARN_FC427_ETEXTS[] = {"              precision    recall  f1-score   support\n\n           0       0.50      1.00      0.67         1\n           1       0.00      0.00      0.00         1\n           2       1.00      0.67      0.80         3\n\n    accuracy                           0.60         5\n   macro avg       0.50      0.56      0.49         5\nweighted avg       0.70      0.60      0.61         5\n"};
 static const int64_t MOJOLEARN_FC427_EDTYPES[] = {-1};
 static const int64_t MOJOLEARN_FC428_A0[] = {0LL, 1LL, 0LL, 2LL, 1LL};
 static const int64_t MOJOLEARN_FC428_A1[] = {0LL, 1LL, 0LL, 2LL, 0LL};
@@ -8163,8 +8154,7 @@ static const char *const MOJOLEARN_FC571_KEYS[] = {"control_stream"};
 static const int64_t MOJOLEARN_FC571_KINDS[] = {3};
 static const double MOJOLEARN_FC571_NUMBERS[] = {0.0};
 static const int64_t MOJOLEARN_FC571_INTEGERS[] = {0LL};
-static const char *const MOJOLEARN_FC571_TEXTS[] = {"$PROBLEM no other record
-"};
+static const char *const MOJOLEARN_FC571_TEXTS[] = {"$PROBLEM no other record\n"};
 static const double *const MOJOLEARN_FC571_TUPLES[] = {0};
 static const char *const MOJOLEARN_FC572_KEYS[] = {"control_stream"};
 static const int64_t MOJOLEARN_FC572_KINDS[] = {3};
@@ -9110,9 +9100,7 @@ static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {
     {"scorecard_points", "audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628", 1, MOJOLEARN_FC90_KEYS, MOJOLEARN_FC90_KINDS, MOJOLEARN_FC90_NUMBERS, MOJOLEARN_FC90_INTEGERS, MOJOLEARN_FC90_TEXTS, MOJOLEARN_FC90_TUPLES, 2, MOJOLEARN_FC90_AKEYS, MOJOLEARN_FC90_ARRAYS, MOJOLEARN_FC90_ROWS, MOJOLEARN_FC90_COLS, MOJOLEARN_FC90_DTYPES, 0, 0, 0, 0, 0, "ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array", 0, 0, 0, 0},
     {"matmul", "the definition (bindings/mojolearn/_linalg_impl.py:226-295): [[1, 2], [3, 4]] @ [[5, 6], [7, 8]] = [[19, 22], [43, 50]], exact in float32", 0, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC91_AKEYS, MOJOLEARN_FC91_ARRAYS, MOJOLEARN_FC91_ROWS, MOJOLEARN_FC91_COLS, MOJOLEARN_FC91_DTYPES, 1, MOJOLEARN_FC91_ENAMES, MOJOLEARN_FC91_EVALUES, MOJOLEARN_FC91_ECOUNTS, MOJOLEARN_FC91_ETOLS, 0, 0, 0, 0, 0},
     {"linalg.matmul", "the definition with transpose_b (OP_NT, _linalg_impl.py:247-253): [[1, 2]] @ [[3, 4]].T = [[11]]", 1, MOJOLEARN_FC92_KEYS, MOJOLEARN_FC92_KINDS, MOJOLEARN_FC92_NUMBERS, MOJOLEARN_FC92_INTEGERS, MOJOLEARN_FC92_TEXTS, MOJOLEARN_FC92_TUPLES, 2, MOJOLEARN_FC92_AKEYS, MOJOLEARN_FC92_ARRAYS, MOJOLEARN_FC92_ROWS, MOJOLEARN_FC92_COLS, MOJOLEARN_FC92_DTYPES, 1, MOJOLEARN_FC92_ENAMES, MOJOLEARN_FC92_EVALUES, MOJOLEARN_FC92_ECOUNTS, MOJOLEARN_FC92_ETOLS, 0, 0, 0, 0, 0},
-    {"linalg.matmul", "bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", 2, MOJOLEARN_FC93_KEYS, MOJOLEARN_FC93_KINDS, MOJOLEARN_FC93_NUMBERS, MOJOLEARN_FC93_INTEGERS, MOJOLEARN_FC93_TEXTS, MOJOLEARN_FC93_TUPLES, 2, MOJOLEARN_FC93_AKEYS, MOJOLEARN_FC93_ARRAYS, MOJOLEARN_FC93_ROWS, MOJOLEARN_FC93_COLS, MOJOLEARN_FC93_DTYPES, 0, 0, 0, 0, 0, "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:
-    np.ascontiguousarray(np.asarray(matmul(b, a)).T)
-which is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it.", 0, 0, 0, 0},
+    {"linalg.matmul", "bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", 2, MOJOLEARN_FC93_KEYS, MOJOLEARN_FC93_KINDS, MOJOLEARN_FC93_NUMBERS, MOJOLEARN_FC93_INTEGERS, MOJOLEARN_FC93_TEXTS, MOJOLEARN_FC93_TUPLES, 2, MOJOLEARN_FC93_AKEYS, MOJOLEARN_FC93_ARRAYS, MOJOLEARN_FC93_ROWS, MOJOLEARN_FC93_COLS, MOJOLEARN_FC93_DTYPES, 0, 0, 0, 0, 0, "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it.", 0, 0, 0, 0},
     {"linalg.numeric_mode", "bindings/linalg_ops_lowbit_door.mojo:217-259 lin_mode: the identical library's compiled mode", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, MOJOLEARN_FC94_ENAMES, MOJOLEARN_FC94_EVALUES, MOJOLEARN_FC94_ECOUNTS, MOJOLEARN_FC94_ETOLS, 0, 0, 0, MOJOLEARN_FC94_ETEXTS, MOJOLEARN_FC94_EDTYPES},
     {"linalg.profile", "bindings/linalg_ops_lowbit_door.mojo:1460-1492 _lin_profile: profile_version 1 (_linalg_impl.py:92), certified_shapes 62, identity_claimed True on the identical build", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, MOJOLEARN_FC95_ENAMES, MOJOLEARN_FC95_EVALUES, MOJOLEARN_FC95_ECOUNTS, MOJOLEARN_FC95_ETOLS, 0, 0, 0, MOJOLEARN_FC95_ETEXTS, MOJOLEARN_FC95_EDTYPES},
     {"linalg.require_identical", "bindings/linalg_ops_lowbit_door.mojo:262-276: the identical library passes (returns None)", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

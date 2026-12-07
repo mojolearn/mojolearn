@@ -4605,7 +4605,28 @@ def conformance_text(estimators, digest):
 
 
 def c_string(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """A C string literal of `text`: backslash, quote, newline, tab and every other control character escaped (a
+    case text with a newline, a classification report or an NM-TRAN record, broke function_conformance.h); a
+    control character goes as three octal digits, which a following digit cannot extend."""
+    out = []
+    for ch in text:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ord(ch) < 32 or ord(ch) == 127:
+            out.append("\\%03o" % ord(ch))
+        elif ch == "?":
+            out.append("\\?")  # no trigraph can form
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
 
 
 def conformance_c_text(estimators, digest):
