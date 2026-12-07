@@ -137,8 +137,8 @@
 
 #include "mojolearn_core.h"
 
-static_assert(MOJOLEARN_CORE_ABI_VERSION == 11,
-              "mojolearn.hpp was written for the C API version 11 (capi/mojolearn_core.h): update the C++ runtime "
+static_assert(MOJOLEARN_CORE_ABI_VERSION == 12,
+              "mojolearn.hpp was written for the C API version 12 (capi/mojolearn_core.h): update the C++ runtime "
               "(cpp/include/mojolearn/mojolearn.hpp) with the header");
 
 namespace mojolearn {
@@ -408,6 +408,62 @@ inline std::unique_lock<std::mutex> serial_lock(bool gil_free) {
 }
 
 class Pack;
+
+/// One column of the core verify's report or coverage listing (ABI 12, lane CORE-VERIFY): a TEXT field's values or an
+/// int64 field's words.
+struct VerifyColumn {
+    std::vector<std::string> texts;
+    std::vector<std::int64_t> ints;
+};
+
+/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`) or,
+/// with `coverage`, mojolearn_verify_coverage, under the process lock (the verify makes, fits and frees states of kinds
+/// without MOJOLEARN_GIL_FREE and calls functions: "THREADS"); the RESULT's `fields` (the manifest's names, passed by the
+/// generated mojolearn::verify) read once each by name, the RESULT freed on every path. The core compares and hashes;
+/// this reads.
+inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags,
+                                                const std::vector<const char *> &fields) {
+    check_library();
+    std::int64_t result = 0;
+    {
+        std::lock_guard<std::mutex> hold(process_lock());
+        if (coverage) {
+            check(mojolearn_verify_coverage(&result), "verify_coverage");
+        } else {
+            check(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result), "verify_run");
+        }
+    }
+    struct Freed {
+        std::int64_t handle;
+        ~Freed() { (void)mojolearn_result_free(handle); }
+    } freed{result};
+    std::vector<VerifyColumn> out;
+    for (const char *name : fields) {
+        std::int64_t rows = 0, cols = 0, dtype = -1;
+        check(mojolearn_result_get(result, name, nullptr, 0, -1, &rows, &cols, &dtype), "result_get");
+        VerifyColumn column;
+        if (dtype == MOJOLEARN_DTYPE_TEXT) {
+            // rows NUL-ended values back to back, cols their byte count: copied as stored, split at the NULs
+            std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
+            if (cols > 0) check(mojolearn_result_get(result, name, &raw[0], cols, -1, &rows, &cols, &dtype), "result_get");
+            std::size_t at = 0;
+            while (at < raw.size()) {
+                std::size_t end = raw.find('\0', at);
+                if (end == std::string::npos) end = raw.size();
+                column.texts.emplace_back(raw, at, end - at);
+                at = end + 1;
+            }
+        } else {
+            column.ints.assign(static_cast<std::size_t>(rows > 0 ? rows : 0), 0);
+            if (rows > 0)
+                check(mojolearn_result_get(result, name, column.ints.data(), rows * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                           &dtype),
+                      "result_get");
+        }
+        out.push_back(std::move(column));
+    }
+    return out;
+}
 
 } // namespace detail
 
