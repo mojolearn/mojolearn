@@ -1,0 +1,207 @@
+{
+  "family": "NN_LAYER",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane nn-graph (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8 family 64 kinds 12, 13, 15, 16). GCNConv / SAGEConv (bindings/mojolearn/_cnn_graph.py, door bindings/xcnn_graph_native_door.mojo), MoEBlock (bindings/mojolearn/_x_sequence_moe.py, door bindings/sequence_moe_native_door.mojo), Embedding (bindings/mojolearn/embedding.py, door bindings/embedding_layer_native_door.mojo). One member: sequence/nn_graph_layer_member.mojo (its module note); route rows core/member_route_rows_nngraph.mojo (asked by kind before lane NN2a's family-64 row). Methods with arrays are admit methods (C54 / C59, WIRE_WAVE1_CONTRACT.md A3): the arrays in the declared order, outputs into the caller's dst or a RESULT field. The verify lanes use the multi-call form (A6 `calls`); its JSON spelling here is this lane's (RESULT WIRING W4).",
+  "estimators": [
+    {
+      "name": "GCNConv",
+      "kind": 12,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_cnn_graph.py",
+      "doc": "Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.",
+      "note": "forward holds x's view for backward (the caller keeps x alive until then); the graph is cached by edge_index (and edge_weight) identity, with a content check unless cached=True.",
+      "signature": ["in_channels", "out_channels", "improved", "add_self_loops", "normalize", "bias", "random_state", "numeric_mode", "cached", "device"],
+      "words": 11,
+      "fixed": {"0": 12},
+      "conformance_verify": {"construct": {"in_channels": 3, "out_channels": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "dtype": "F32", "shape": [4, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}, {"name": "edge_index", "dtype": "I64", "shape": [2, 5], "values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}], "digest": true}]},
+      "params": [
+        {"name": "in_channels", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: in_channels requires a native numeric value"], "stage": "construct", "value": "int", "doc": "Features per input node."},
+        {"name": "out_channels", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: out_channels requires a native numeric value"], "stage": "construct", "value": "int", "doc": "Features per output node."},
+        {"name": "improved", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Self loops of weight 2 (A + 2I)."},
+        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"word": 4}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Add the remaining self loops before normalizing."},
+        {"name": "normalize", "type": "truthy", "default": true, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Apply the symmetric normalization."},
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Add a learned bias."},
+        {"name": "random_state", "type": "number", "truncate": true, "default": 0, "none": 0, "pack": {"split32": 7}, "fresh_word": 9, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the Glorot-uniform weight; None draws one from the OS."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."},
+        {"name": "cached", "type": "truthy", "default": false, "pack": {"word": 10}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Reuse the graph whenever the same edge arrays are passed, without reading their contents."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "forward", "op": "PREDICT", "query": 0, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [2, 2]}, {"name": "edge_index", "dtypes": ["I64", "I32", "I8", "U8", "U32", "F32", "F64"], "rank": [2, 2]}, {"name": "edge_weight", "dtypes": ["F32"], "rank": [1, 2], "optional": true}], "params": [], "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
+        {"name": "backward", "op": "PREDICT", "query": 1, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "grad_out", "dtypes": ["F32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "grad_x", "kind": "data", "dtype": "F32", "rank": [2, 2]}], "note": "sets grad_weight_ and grad_bias_"},
+        {"name": "state_dict", "op": "PREDICT", "query": 2, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "state_dict", "kind": "data", "dtype": "F32", "rank": "call", "note": "RESULT fields 'bias' (bias=True) and 'lin.weight', copies"}]},
+        {"name": "parameters", "op": "PREDICT", "query": 3, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "parameters", "kind": "data", "dtype": "F32", "rank": "call", "note": "state_dict's fields in its order; the adapter returns their values as a list"}]},
+        {"name": "named_parameters", "op": "PREDICT", "query": 4, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "named_parameters", "kind": "data", "dtype": "F32", "rank": "call", "note": "state_dict's fields as (name, array) pairs"}]},
+        {"name": "load_state_dict", "op": "PREDICT", "query": 5, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [], "named": true, "params": [], "outputs": [{"name": "self", "kind": "self"}]},
+        {"name": "set_cached", "op": "PREDICT", "query": 6, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "python_property_setter": "cached", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": [{"name": "none", "kind": "none"}]}
+      ],
+      "attributes": [
+        {"name": "weight_", "block": "FAMILY", "shape": "[f,d]", "dtype": "F32", "doc": "Weight (out_channels, in_channels)."},
+        {"name": "bias_", "block": "FAMILY+1", "shape": "[f]", "dtype": "F32", "doc": "Bias (zeros without bias)."},
+        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[f,d]", "dtype": "F32", "doc": "Weight gradient of the last backward."},
+        {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[f]", "dtype": "F32", "doc": "Bias gradient of the last backward."},
+        {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
+        {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
+        {"name": "cached", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
+      ]
+    },
+    {
+      "name": "SAGEConv",
+      "kind": 13,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_cnn_graph.py",
+      "doc": "GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).",
+      "note": "forward holds x's view (and, with normalize, its output's view) for backward; lin_l / lin are exposed as lin_l_* / lin_* attributes.",
+      "signature": ["in_channels", "out_channels", "aggr", "normalize", "root_weight", "bias", "project", "random_state", "numeric_mode", "cached", "device"],
+      "words": 12,
+      "fixed": {"0": 13},
+      "conformance_verify": {"construct": {"in_channels": 3, "out_channels": 2, "aggr": "mean"}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "dtype": "F32", "shape": [4, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}, {"name": "edge_index", "dtype": "I64", "shape": [2, 5], "values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}], "digest": true}]},
+      "params": [
+        {"name": "in_channels", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: in_channels requires a native numeric value"], "stage": "construct", "value": "int", "doc": "Features per input node."},
+        {"name": "out_channels", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: out_channels requires a native numeric value"], "stage": "construct", "value": "int", "doc": "Features per output node."},
+        {"name": "aggr", "type": "enum", "default": "mean", "pack": {"word": 3}, "spellings": {"sum": 0, "mean": 1, "max": 2, "add": 3}, "enum_text": "NotImplementedError: SAGE aggregation must be mean, sum, add or max", "kind_texts": ["TypeError: SAGE aggregation requires a native string", "TypeError: SAGE aggregation requires a native string", "TypeError: SAGE aggregation requires a native string", "", "TypeError: SAGE aggregation requires a native string"], "stage": "construct", "value": "str", "doc": "'mean', 'sum', 'add' or 'max'."},
+        {"name": "normalize", "type": "truthy", "default": false, "pack": {"word": 4}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "L2-normalize every output row."},
+        {"name": "root_weight", "type": "truthy", "default": true, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Add lin_r(x_i)."},
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "lin_l has a learned bias."},
+        {"name": "project", "type": "truthy", "default": false, "pack": {"word": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Project the source features through relu(lin(x)) first."},
+        {"name": "random_state", "type": "number", "truncate": true, "default": 0, "none": 0, "pack": {"split32": 8}, "fresh_word": 10, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the weights; None draws one from the OS."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."},
+        {"name": "cached", "type": "truthy", "default": false, "pack": {"word": 11}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Reuse the graph whenever the same edge array is passed, without reading its contents."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "forward", "op": "PREDICT", "query": 0, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "x", "dtypes": ["F32"], "rank": [2, 2]}, {"name": "edge_index", "dtypes": ["I64", "I32", "I8", "U8", "U32", "F32", "F64"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
+        {"name": "backward", "op": "PREDICT", "query": 1, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "grad_out", "dtypes": ["F32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "grad_x", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
+        {"name": "state_dict", "op": "PREDICT", "query": 2, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "state_dict", "kind": "data", "dtype": "F32", "rank": "call", "note": "RESULT fields lin.weight, lin.bias (project), lin_l.weight, lin_l.bias (bias), lin_r.weight (root_weight), copies"}]},
+        {"name": "parameters", "op": "PREDICT", "query": 3, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "parameters", "kind": "data", "dtype": "F32", "rank": "call"}]},
+        {"name": "named_parameters", "op": "PREDICT", "query": 4, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "params": [], "outputs": [{"name": "named_parameters", "kind": "data", "dtype": "F32", "rank": "call"}]},
+        {"name": "load_state_dict", "op": "PREDICT", "query": 5, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [], "named": true, "params": [], "outputs": [{"name": "self", "kind": "self"}]},
+        {"name": "set_cached", "op": "PREDICT", "query": 6, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "python_property_setter": "cached", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": [{"name": "none", "kind": "none"}]}
+      ],
+      "attributes": [
+        {"name": "lin_l_weight_", "block": "FAMILY", "shape": "[f,d]", "dtype": "F32", "doc": "lin_l.weight_ (out_channels, in_channels)."},
+        {"name": "lin_l_bias_", "block": "FAMILY+1", "shape": "[f]", "dtype": "F32", "doc": "lin_l.bias_ (zeros without bias)."},
+        {"name": "lin_l_grad_weight_", "block": "FAMILY+2", "shape": "[f,d]", "dtype": "F32", "doc": "lin_l.grad_weight_ of the last backward."},
+        {"name": "lin_l_grad_bias_", "block": "FAMILY+3", "shape": "[f]", "dtype": "F32", "doc": "lin_l.grad_bias_ of the last backward."},
+        {"name": "weight_r_", "block": "FAMILY+4", "shape": "[f,d]", "dtype": "F32", "doc": "Root weight; None without root_weight."},
+        {"name": "grad_weight_r_", "block": "FAMILY+5", "shape": "[f,d]", "dtype": "F32", "doc": "Root weight gradient of the last backward."},
+        {"name": "lin_weight_", "block": "FAMILY+6", "shape": "[d,d]", "dtype": "F32", "doc": "lin.weight_ of the projection; None without project."},
+        {"name": "lin_bias_", "block": "FAMILY+7", "shape": "[d]", "dtype": "F32", "doc": "lin.bias_ of the projection."},
+        {"name": "lin_grad_weight_", "block": "FAMILY+8", "shape": "[d,d]", "dtype": "F32", "doc": "lin.grad_weight_ of the last backward."},
+        {"name": "lin_grad_bias_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "lin.grad_bias_ of the last backward."},
+        {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
+        {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
+        {"name": "cached", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
+      ]
+    },
+    {
+      "name": "MoEBlock",
+      "kind": 15,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_x_sequence_moe.py",
+      "doc": "Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.",
+      "signature": ["hidden_size", "intermediate_size", "num_experts", "top_k", "norm_topk_prob", "hidden_act", "random_state", "numeric_mode", "*", "device"],
+      "words": 10,
+      "fixed": {"0": 15},
+      "conformance_construct": {"hidden_size": 3, "intermediate_size": 4, "num_experts": 4, "top_k": 2},
+      "conformance_verify": {"construct": {"hidden_size": 3, "intermediate_size": 4, "num_experts": 4, "top_k": 2}, "fit": false, "call": {"method": "forward", "input": "x"}},
+      "params": [
+        {"name": "hidden_size", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Model dimension D."},
+        {"name": "intermediate_size", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Expert hidden dimension F."},
+        {"name": "num_experts", "type": "number", "truncate": true, "default": 8, "pack": {"word": 3}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Number of experts E."},
+        {"name": "top_k", "type": "number", "truncate": true, "default": 2, "pack": {"word": 4}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Experts per token; 1 <= top_k <= num_experts."},
+        {"name": "norm_topk_prob", "type": "truthy", "default": true, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Renormalize the kept routing probabilities."},
+        {"name": "hidden_act", "type": "enum", "default": "silu", "pack": {"word": 6}, "spellings": {"silu": 0}, "enum_text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented", "kind_texts": ["NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented", "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented", "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented", "", "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"], "stage": "construct", "value": "str", "doc": "Expert activation; only 'silu'."},
+        {"name": "random_state", "type": "number", "truncate": true, "default": 0, "none": 0, "pack": {"split32": 7}, "fresh_word": 9, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."},
+        {"name": "device", "type": "device", "default": null, "keyword_only": true, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "F32[n,d]", "note": "x (..., hidden_size): a C caller gives tokens x hidden_size (or rows x steps x hidden_size); sets the routing attributes."},
+        {"name": "backward", "op": "PREDICT", "query": 1, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "x", "dtypes": ["F32", "F16", "I32", "I64", "U8", "I8", "U32"], "rank": [1, 8]}, {"name": "dy", "dtypes": ["F32", "F16", "I32", "I64", "U8", "I8", "U32"], "rank": [1, 8]}], "params": [], "outputs": [{"name": "dx", "kind": "data", "dtype": "F32", "rank": "call"}], "note": "sets router_grad_, gate_up_proj_grad_, down_proj_grad_ and the routing attributes"},
+        {"name": "load_state_dict", "op": "PREDICT", "query": 2, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [], "named": true, "params": [], "outputs": [{"name": "self", "kind": "self"}], "note": "router, gate_up_proj and down_proj required; other keys ignored"},
+        {"name": "set_weights", "op": "PREDICT", "query": 3, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [], "named": true, "params": [], "outputs": [{"name": "self", "kind": "self"}], "python_attribute_setters": ["router", "gate_up_proj", "down_proj"], "note": "Python's attribute assignment of any of the three weights"},
+        {"name": "to_device", "op": "TRANSFORM", "query": 4, "inputs": ["X:F32[n,d]"], "input_names": {"X": "a"}, "output": "F32[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: MoEBlock.to_device is not supported (a resident tensor of the Python image; the C library's GPU column keeps the weights resident itself)"}
+      ],
+      "attributes": [
+        {"name": "router", "block": "FAMILY", "shape": "[e,d]", "dtype": "F32", "doc": "Router weights (E, D)."},
+        {"name": "gate_up_proj", "block": "FAMILY+1", "shape": "[e,2f,d]", "dtype": "F32", "doc": "Gate and up projections (E, 2F, D)."},
+        {"name": "down_proj", "block": "FAMILY+2", "shape": "[e,d,f]", "dtype": "F32", "doc": "Down projections (E, D, F)."},
+        {"name": "router_logits_", "block": "FAMILY+3", "shape": "[t,e]", "dtype": "F32", "doc": "Router logits of the last forward."},
+        {"name": "selected_experts_", "block": "FAMILY+4", "shape": "[t,k]", "dtype": "I64", "doc": "Experts chosen for each token by the last forward."},
+        {"name": "routing_weights_", "block": "FAMILY+5", "shape": "[t,k]", "dtype": "F32", "doc": "Routing weights of the chosen experts."},
+        {"name": "router_grad_", "block": "FAMILY+6", "shape": "[e,d]", "dtype": "F32", "doc": "Router gradient of the last backward."},
+        {"name": "gate_up_proj_grad_", "block": "FAMILY+7", "shape": "[e,2f,d]", "dtype": "F32", "doc": "gate_up_proj gradient of the last backward."},
+        {"name": "down_proj_grad_", "block": "FAMILY+8", "shape": "[e,d,f]", "dtype": "F32", "doc": "down_proj gradient of the last backward."},
+        {"name": "D", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "hidden_size."},
+        {"name": "F", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "intermediate_size."},
+        {"name": "E", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "num_experts."},
+        {"name": "k", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "top_k."}
+      ]
+    },
+    {
+      "name": "Embedding",
+      "kind": 16,
+      "role": "transformer",
+      "python": "bindings/mojolearn/embedding.py",
+      "doc": "Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.",
+      "signature": ["num_embeddings", "embedding_dim", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "weight", "plan", "*", "numeric_mode", "device"],
+      "words": 9,
+      "fixed": {"0": 16},
+      "conformance_verify": {"construct": {"num_embeddings": 4, "embedding_dim": 3, "weight": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}, "fit": false, "calls": [{"method": "backward", "arrays": [{"name": "ids", "dtype": "I64", "shape": [5], "values": [0, 2, 2, 3, 1]}, {"name": "dy", "dtype": "F32", "shape": [5, 3], "values": [0.5, 1.0, -0.5, 0.25, -1.0, 2.0, 1.5, 0.75, -0.25, 1.0, 0.0, -1.5, 0.125, 0.5, 1.0]}], "digest": true}]},
+      "params": [
+        {"name": "num_embeddings", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn Embedding: num_embeddings must be an int", "TypeError: mojolearn Embedding: num_embeddings must be an int", "TypeError: mojolearn Embedding: num_embeddings must be an int", "TypeError: mojolearn Embedding: num_embeddings must be an int"], "stage": "construct", "value": "int", "doc": "Number of rows V; at least 1."},
+        {"name": "embedding_dim", "type": "number", "required": true, "default": null, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn Embedding: embedding_dim must be an int", "TypeError: mojolearn Embedding: embedding_dim must be an int", "TypeError: mojolearn Embedding: embedding_dim must be an int", "TypeError: mojolearn Embedding: embedding_dim must be an int"], "stage": "construct", "value": "int", "doc": "Row width d; at least 1."},
+        {"name": "padding_idx", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "TypeError: mojolearn Embedding: padding_idx must be an int", "TypeError: mojolearn Embedding: padding_idx must be an int", "TypeError: mojolearn Embedding: padding_idx must be an int", ""], "stage": "construct", "value": "int|None", "doc": "Row whose gradient is always zero; within [-V, V)."},
+        {"name": "max_norm", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: mojolearn Embedding: max_norm is REFUSED; in-place renormalization is outside the numerical profile", "stage": "construct", "value": "None", "doc": "Only None."},
+        {"name": "norm_type", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 2.0, "refuse_text": "ValueError: mojolearn Embedding: norm_type is only 2.0", "stage": "construct", "value": "float", "doc": "Only 2.0."},
+        {"name": "scale_grad_by_freq", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: mojolearn Embedding: scale_grad_by_freq and sparse must be False", "stage": "construct", "value": "bool", "doc": "Only False."},
+        {"name": "sparse", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: mojolearn Embedding: scale_grad_by_freq and sparse must be False", "stage": "construct", "value": "bool", "doc": "Only False (the gradient is the dense (V, d) array)."},
+        {"name": "weight", "type": "array", "default": null, "pack": {"matrix_words": 6}, "stage": "construct", "value": "array", "doc": "The table (num_embeddings, embedding_dim), required; copied to float32."},
+        {"name": "plan", "type": "enum", "default": "auto", "pack": {"word": 5}, "spellings": {"scan": 0, "sort": 1, "auto": 2}, "enum_text": "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "kind_texts": ["ValueError: mojolearn Embedding: plan must be auto, scan or sort", "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "", "ValueError: mojolearn Embedding: plan must be auto, scan or sort"], "stage": "construct", "value": "str", "doc": "How the backward groups the positions of each row; both plans give the same bits."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "keyword_only": true, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the process default."},
+        {"name": "device", "type": "device", "default": null, "keyword_only": true, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs; None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "forward", "op": "PREDICT", "query": 0, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "ids", "dtypes": ["I64", "I32", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 8]}], "params": [{"name": "device", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": "call", "note": "ids.shape + (embedding_dim,)"}], "note": "device=True (a device tensor of the Python image) is refused in words"},
+        {"name": "backward", "op": "PREDICT", "query": 1, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "ids", "dtypes": ["I64", "I32", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 8]}, {"name": "dy", "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "U32"], "rank": [2, 8]}, {"name": "grad", "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "U32"], "rank": [2, 2], "optional": true}], "params": [], "outputs": [{"name": "dW", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
+        {"name": "set_weights", "op": "PREDICT", "query": 2, "admit": "sequence/nn_graph_layer_member.mojo nn_graph_layer_member_v2", "arrays": [{"name": "weight", "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "U32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "self", "kind": "self"}], "python_attribute_setters": ["weight"], "note": "Python's `layer.weight = table`"},
+        {"name": "to_device", "op": "TRANSFORM", "query": 3, "inputs": ["X:F32[n,d]"], "input_names": {"X": "a"}, "output": "F32[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: Embedding.to_device is not supported (a resident tensor of the Python image; the C library's GPU column keeps the table resident itself)"},
+        {"name": "save", "op": "PREDICT", "query": 4, "params": [{"name": "path", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str"}], "outputs": [{"name": "none", "kind": "none"}], "c_pending": "NotImplementedError: mojolearn core C API: Embedding.save is not supported yet (the mojolearn-embedding-1 .npz writer, core/native_archive_writer.mojo, is reached only through the Python archive door)"}
+      ],
+      "attributes": [
+        {"name": "weight", "block": "FAMILY", "shape": "[v,d]", "dtype": "F32", "doc": "The table."},
+        {"name": "num_embeddings", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of rows V."},
+        {"name": "embedding_dim", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Row width d."},
+        {"name": "padding_idx", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The padding row (normalized to [0, V)); -1 for None."}
+      ]
+    },
+    {
+      "name": "Embedding.from_pretrained",
+      "constructs": "Embedding",
+      "constructor": "from_pretrained",
+      "kind": 16,
+      "role": "transformer",
+      "python": "bindings/mojolearn/embedding.py",
+      "doc": "Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained.",
+      "conformance_verify": {"none": "the same member and words as Embedding's lane (num_embeddings / embedding_dim taken from the table)"},
+      "signature": ["embeddings", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "numeric_mode", "plan", "device"],
+      "words": 9,
+      "fixed": {"0": 16, "1": -1, "2": -1},
+      "params": [
+        {"name": "embeddings", "type": "array", "required": true, "default": null, "pack": {"matrix_words": 6}, "stage": "construct", "value": "array", "doc": "The (V, d) table; copied to float32."},
+        {"name": "padding_idx", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "TypeError: mojolearn Embedding: padding_idx must be an int", "TypeError: mojolearn Embedding: padding_idx must be an int", "TypeError: mojolearn Embedding: padding_idx must be an int", ""], "stage": "construct", "value": "int|None", "doc": "Row whose gradient is always zero; within [-V, V)."},
+        {"name": "max_norm", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: mojolearn Embedding: max_norm is REFUSED; in-place renormalization is outside the numerical profile", "stage": "construct", "value": "None", "doc": "Only None."},
+        {"name": "norm_type", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 2.0, "refuse_text": "ValueError: mojolearn Embedding: norm_type is only 2.0", "stage": "construct", "value": "float", "doc": "Only 2.0."},
+        {"name": "scale_grad_by_freq", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: mojolearn Embedding: scale_grad_by_freq and sparse must be False", "stage": "construct", "value": "bool", "doc": "Only False."},
+        {"name": "sparse", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: mojolearn Embedding: scale_grad_by_freq and sparse must be False", "stage": "construct", "value": "bool", "doc": "Only False."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode."},
+        {"name": "plan", "type": "enum", "default": "auto", "pack": {"word": 5}, "spellings": {"scan": 0, "sort": 1, "auto": 2}, "enum_text": "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "kind_texts": ["ValueError: mojolearn Embedding: plan must be auto, scan or sort", "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "ValueError: mojolearn Embedding: plan must be auto, scan or sort", "", "ValueError: mojolearn Embedding: plan must be auto, scan or sort"], "stage": "construct", "value": "str", "doc": "The backward's plan."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs."}
+      ],
+      "methods": [],
+      "attributes": []
+    }
+  ]
+}

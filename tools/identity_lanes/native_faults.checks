@@ -779,3 +779,17 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_cut.patch
 # join over several devices (fx_, retcode_, bic_). Check: "par_halves([1, 2 | 10, 20] then [3 | 30])". C smoke: none on
 # one device (the join runs over several GPUs only: capi/tests/function_estimator_cases_p1b.json on a two-GPU pod).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_halves.patch
+
+# ---- nn-graph (lane nn-graph, 2026-12-07): GCNConv, SAGEConv, MoEBlock, Embedding in core (C library family 64 kinds 12/13/15/16)
+# faults-nngraph-gcn-init-offset: sequence/nn_graph_layer_member.mojo:753 nn_graph_new draws GCNConv's weight from counter 1 (both columns); GCNConv (forward, backward, state_dict, weight_)
+# C smoke: capi/tests/smoke_p3nngraph.h nngraph_gcn_case does not catch it (properties only); the core verify lane of GCNConv (forward digest) does
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_gcn_init_offset.patch
+# faults-nngraph-sage-root-offset: sequence/nn_graph_layer_member.mojo:772 nn_graph_new draws SAGEConv's weight_r_ from counter 0 (both columns); SAGEConv (forward, backward, weight_r_)
+# C smoke: nngraph_sage_case does not catch it; the core verify lane of SAGEConv (forward digest) does
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_sage_root_offset.patch
+# faults-nngraph-moe-init-std: sequence/nn_graph_layer_member.mojo:1500 nn_moe_new draws N(0, 0.04**2) (both columns); MoEBlock (forward, backward, router / gate_up_proj / down_proj)
+# C smoke: nngraph_moe_case does not catch it (routing properties hold); the core verify lane of MoEBlock (forward digest) does
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_moe_init_std.patch
+# faults-nngraph-embedding-table-scale: sequence/nn_graph_layer_member.mojo:1780 nn_embedding_new doubles the table (both columns); Embedding (forward, weight)
+# C smoke: capi/tests/smoke_p3nngraph.h nngraph_embedding_case catches it (forward gathers the given rows exactly)
+checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embedding_table_scale.patch

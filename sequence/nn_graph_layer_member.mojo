@@ -1,0 +1,2103 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""GCNConv, SAGEConv, MoEBlock AND Embedding AS A MEMBER OF THE C LIBRARY (family 64 NN_LAYER, kinds 12, 13, 15, 16;
+lane nn-graph, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 12). One entry, `nn_graph_layer_member_v2`,
+routed by core/member_route_rows_nngraph.mojo (the kind's entry of the column in `call.route.entry`).
+
+WHAT MOVED HERE (the Python doors' logic, over typed values; the doors stay until the generated Python adapter serves
+the family, AGENTS.md "The order"):
+  GCNConv / SAGEConv  bindings/xcnn_graph_native_door.mojo: `_graph_init` (the seeded draws), `xcnn_gcn_forward` /
+      `xcnn_sage_forward` (the edge admission, the graph cache and its key, the host form and the resident form),
+      `_gcn_backward*` / `_sage_backward*`, `xcnn_graph_state` / `xcnn_graph_parameters`, the `cached` property. The
+      RUN bodies are the door's: x_cnn/graph_layer_run.mojo, x_cnn/graph_dev_run.mojo, x_cnn/graph_run.mojo.
+  MoEBlock            bindings/sequence_moe_native_door.mojo: `_initialize`, `_run` (host arrays), `_weights` (the
+      resident weight copy per weight version), `_load`, the weight assignment of `seqmoe_setattr`, `_routing`.
+  Embedding           bindings/embedding_layer_native_door.mojo: `_initialize` / `_pretrained`, `_ids`, `_forward`,
+      `_backward`, the `weight` assignment, `_token` / `_drop_table`; the bodies are the image entries' word
+      functions' (bindings/_mojolearn_embedding.mojo, _mojolearn_embedding_host.mojo): embedding/embedding_words_run.mojo
+      on a GPU column, embedding/host/embedding_host_words_run.mojo on the CPU column.
+
+ONE BODY. Every number comes from the entries and bodies the doors call, with the doors' words in the doors' order,
+so a C call and a Python call of the same layer on the same column give the same bits. No kernel or order changed.
+
+THE ARRAYS a method reads and writes are the method's array block and dst block (C54 / C59, core/member_abi.mojo
+appended words `arrays` .. `result_sink`; docs/plans/WIRE_WAVE1_CONTRACT.md A2, A3): borrowed for the call, never
+copied unless the door copies too. An output goes into the caller's dst when given (no allocation), else into a
+RESULT field of the call. MoEBlock.forward is a TRANSFORM over X (`call.x`, `call.dst`), as LayerNorm's.
+
+HELD VIEWS (Care; the Python layer keeps the array OBJECT, the C member keeps its VIEW): the forward's x of GCNConv
+/ SAGEConv and SAGEConv's normalized output (`SageSaved.y`, the forward's dst) are read again by the next backward
+on the host form; the caller keeps those buffers alive and unchanged until then (the adapter holds the language
+object). Nothing is copied for it.
+
+RESIDENT FORM (a GPU column; the door's `_gcn_forward_dev` / `_sage_forward_dev` and backwards): the layer's
+resident arrays live in the state's table (fixed slots, `_R_*`; the door's named `XcnnResidentTable`), each
+reallocated only when its size changes; the graph's CSR views and values are uploaded once per graph; x goes up
+once and the output comes down once per forward. The graph route bit (x_cnn/device.mojo IDN_GRAPH_M) is on in every
+GPU image and off on the host image, as the door reads it.
+
+THE STORE: `MojolearnNnGraphLayerMemberStoreV1` (fixed chunks; the lock covers mint, free and lookup only). SECOND
+BINARY: compiled into the C library only; no Python image reads it. The Embedding table TOKEN counter is the
+door's process-wide one (`MojolearnEmbeddingLayerTokensV1`, the same one-Int layout): a C layer and a Python layer
+in one process never share a token, so the shared resident-table pool (embedding/embedding_words_run.mojo) keys
+them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
+"""
+from std.sys.info import size_of
+from std.memory import unsafe_memcpy
+from std.ffi import external_call
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
+    MEMBER_NONE, MEMBER_DTYPE_MASK,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.entry_table import EntryRef
+from core.result_store import ResultArray
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
+from core.host_bytes_equal import host_bytes_equal
+from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
+from core.hotpath_impl import cast_elements
+from core.training_embedding_inputs import embedding_cast_refusal
+from core.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
+from sequence.xseq_native_common_run import xseq_stream_child_seed
+from sequence.neural_model_dispatch import (
+    SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
+)
+from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
+from x_cnn.door_run import xcnn_run_call, xcnn_run_upload
+from x_cnn.graph_run import (
+    graph_run_check_graph_x, graph_run_check_edge_layout, graph_run_check_gradient, graph_run_check_channels,
+    graph_run_check_features, graph_run_gcn_bound, graph_run_fan_in_bound, graph_run_csr_words,
+)
+from x_cnn.graph_layer_run import (
+    GraphTableCalls, GraphEdgeWords, GraphStore, SageShape, SageEntries, SageWeights, SageSaved, SageBackwardHost,
+    graph_edges_words_run, gcn_graph_weights, gcn_graph_store_finish, sage_graph_store_finish,
+    gcn_forward_host_run, gcn_backward_host_run, sage_forward_host_run, sage_backward_host_run,
+)
+from x_cnn.graph_dev_run import (
+    GraphDevAttach, SageDevIo, graph_dev_attach_run, gcn_forward_dev_run, gcn_backward_dev_run,
+    sage_forward_dev_run, sage_backward_dev_run,
+)
+from embedding.checks.embedding_oracle import (
+    EMB_NO_PADDING_IDX, emb_refuse_shape, emb_refuse_ids, refuse_nonfinite_at,
+)
+from embedding.host.embedding_host import HOST_PLAN_SCAN, HOST_PLAN_SORT
+from embedding.host.embedding_host_words_run import (
+    embedding_host_config, embedding_host_forward_released, embedding_host_backward_released,
+)
+from embedding.embedding_words_run import (
+    _config as emb_device_config, embedding_forward_released, embedding_backward_released,
+    embedding_table_release_words,
+)
+from embedding.checks.embedding_identical import emb_resolve_plan
+from core.hostptr import read_i32
+
+# ---------------------------------------------------------------------------------------------------------------
+# kinds, method queries, words, blocks
+
+comptime NN_GRAPH_KIND_GCN = 12
+comptime NN_GRAPH_KIND_SAGE = 13
+comptime NN_GRAPH_KIND_MOE = 15
+comptime NN_GRAPH_KIND_EMBEDDING = 16
+
+# GCNConv / SAGEConv method queries (core/schema/nn_graph_layers.json)
+comptime _G_Q_FORWARD = 0
+comptime _G_Q_BACKWARD = 1
+comptime _G_Q_STATE_DICT = 2
+comptime _G_Q_PARAMETERS = 3
+comptime _G_Q_NAMED_PARAMETERS = 4
+comptime _G_Q_LOAD_STATE_DICT = 5
+comptime _G_Q_CACHED_SET = 6
+# MoEBlock
+comptime _M_Q_FORWARD = 0
+comptime _M_Q_BACKWARD = 1
+comptime _M_Q_LOAD_STATE_DICT = 2
+comptime _M_Q_SET_WEIGHTS = 3
+# Embedding
+comptime _E_Q_FORWARD = 0
+comptime _E_Q_BACKWARD = 1
+comptime _E_Q_SET_WEIGHTS = 2
+
+# NEW words. GCNConv: [0] 12, [1] in_channels, [2] out_channels, [3] improved, [4] add_self_loops, [5] normalize,
+# [6] bias, [7] [8] random_state's two 32-bit halves, [9] 1 when random_state is None, [10] cached.
+comptime _GCN_WORDS = 11
+# SAGEConv: [0] 13, [1] in_channels, [2] out_channels, [3] aggr (0 sum, 1 mean, 2 max, 3 add), [4] normalize,
+# [5] root_weight, [6] bias, [7] project, [8] [9] random_state, [10] None flag, [11] cached.
+comptime _SAGE_WORDS = 12
+# MoEBlock: [0] 15, [1] hidden_size, [2] intermediate_size, [3] num_experts, [4] top_k, [5] norm_topk_prob,
+# [6] hidden_act (0 silu), [7] [8] random_state, [9] None flag.
+comptime _MOE_WORDS = 10
+# Embedding: [0] 16, [1] num_embeddings (-1: the table's rows, from_pretrained), [2] embedding_dim (-1: its
+# columns), [3] 1 when padding_idx is given, [4] padding_idx, [5] plan (0 scan, 1 sort, 2 auto), [6] 1 when the
+# table is given, [7] its rows, [8] its columns, then rows * columns float32 values (pack matrix_words 6).
+comptime _EMB_WORDS = 9
+
+comptime _BLOCK_F0 = MEMBER_BLOCK_FAMILY
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _COLUMN_MAJOR = 256   # the dtype word's column-major bit (MOJOLEARN_LAYOUT_COLUMN_MAJOR)
+comptime _INT32_MAX = 2147483647
+
+# the resident arrays of a graph layer on a GPU column (the door's `XcnnResidentTable` names)
+comptime _R_X = 0
+comptime _R_H = 1
+comptime _R_O = 2
+comptime _R_VALS_F = 3
+comptime _R_VALS_T = 4
+comptime _R_CSR_F = 5
+comptime _R_CSR_T = 6
+comptime _R_G = 7
+comptime _R_ONES = 8
+comptime _R_DH = 9
+comptime _R_AGG = 10
+comptime _R_MAXAUX = 11
+comptime _R_PRE = 12
+comptime _R_OL = 13
+comptime _R_R = 14
+comptime _R_DEN = 15
+comptime _R_Y = 16
+comptime _R_G2 = 17
+comptime _R_DAGG = 18
+comptime _R_DXS = 19
+comptime _R_DSC = 20
+comptime _R_GR = 21
+comptime _R_COUNT = 22
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _IP = MutPointer[Int, MutUntrackedOrigin]
+comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
+comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
+comptime _CSTR = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+struct NnGraphSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    # ---- GCNConv / SAGEConv: configuration
+    var d: Int
+    var f: Int
+    var improved: Bool
+    var add_self_loops: Bool
+    var normalize: Bool
+    var bias: Bool
+    var cached: Bool
+    var aggr: Int          # SAGE: 0 sum, 1 mean, 2 max, 3 add (the tape's word: graph_run_aggr_kind)
+    var root: Bool
+    var project: Bool
+    # parameters: GCN weight_ (f, d) and bias_ (f); SAGE lin_l (f, d) / (f), lin_r (f, d), lin (d, d) / (d)
+    var w: List[Float32]
+    var b: List[Float32]
+    var wr: List[Float32]
+    var wp: List[Float32]
+    var bp: List[Float32]
+    # gradients of the last backward (GCN grad_weight_ / grad_bias_; SAGE lin_l's, grad_weight_r_, lin's)
+    var gw: List[Float32]
+    var gb: List[Float32]
+    var gwr: List[Float32]
+    var gwp: List[Float32]
+    var gbp: List[Float32]
+    var has_grad: Bool
+    # the cached graph (x_cnn/graph_layer_run.mojo GraphStore's lists) and its key
+    var has_graph: Bool
+    var g_n: Int
+    var g_nnz: Int
+    var src: List[Int32]
+    var dst: List[Int32]
+    var csr_f: List[Int32]
+    var order_f: List[Int32]
+    var csr_t: List[Int32]
+    var order_t: List[Int32]
+    var vals: List[Float32]
+    var k_edge: Int
+    var k_edge_dtype: Int
+    var k_edge_count: Int
+    var k_weight: Int
+    var k_weight_count: Int
+    var k_snapshot: List[UInt8]
+    var k_weight_snapshot: List[UInt8]
+    var k_cached: Bool
+    # the forward's held views and SAGE's saved buffers (SageSaved's lists)
+    var has_fwd: Bool
+    var fwd_resident: Bool
+    var x_data: Int
+    var x_n: Int
+    var x_copy: List[Float32]
+    var s_hp: List[Float32]
+    var s_xs: List[Float32]
+    var s_agg: List[Float32]
+    var s_aux: List[Float32]
+    var s_pre: List[Float32]
+    var s_den: List[Float32]
+    var s_nograph: List[Int32]
+    var s_y: Int
+    # the resident table (GPU column): handle and word count per `_R_*` slot; the graph attached
+    var res_h: List[Int]
+    var res_n: List[Int]
+    var dev_attached: Bool
+    var ones: List[Float32]
+    # ---- MoEBlock
+    var m_d: Int
+    var m_f: Int
+    var m_e: Int
+    var m_k: Int
+    var m_norm: Int
+    var router: List[Float32]
+    var gate_up: List[Float32]
+    var down: List[Float32]
+    var version: Int
+    var w_handle: Int
+    var w_version: Int
+    var m_t: Int
+    var logits: List[Float32]
+    var sel: List[Float32]
+    var sel_i64: List[Int64]
+    var has_sel_i64: Bool
+    var routing: List[Float32]
+    var has_routing: Bool
+    var router_grad: List[Float32]
+    var gate_up_grad: List[Float32]
+    var down_grad: List[Float32]
+    var y_scratch: List[Float32]
+    # ---- Embedding
+    var e_v: Int
+    var e_d: Int
+    var e_pad: Int
+    var e_plan: Int
+    var table: List[Float32]
+    var token: Int
+    var ids_scratch: List[Int32]
+    var dy_scratch: List[Float32]
+    # ---- every kind
+    var scalars: List[Float64]
+    var f32_scratch: List[Float32]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = -1
+        self.d = 0
+        self.f = 0
+        self.improved = False
+        self.add_self_loops = True
+        self.normalize = False
+        self.bias = True
+        self.cached = False
+        self.aggr = 1
+        self.root = True
+        self.project = False
+        self.w = List[Float32]()
+        self.b = List[Float32]()
+        self.wr = List[Float32]()
+        self.wp = List[Float32]()
+        self.bp = List[Float32]()
+        self.gw = List[Float32]()
+        self.gb = List[Float32]()
+        self.gwr = List[Float32]()
+        self.gwp = List[Float32]()
+        self.gbp = List[Float32]()
+        self.has_grad = False
+        self.has_graph = False
+        self.g_n = 0
+        self.g_nnz = 0
+        self.src = List[Int32]()
+        self.dst = List[Int32]()
+        self.csr_f = List[Int32]()
+        self.order_f = List[Int32]()
+        self.csr_t = List[Int32]()
+        self.order_t = List[Int32]()
+        self.vals = List[Float32]()
+        self.k_edge = 0
+        self.k_edge_dtype = -1
+        self.k_edge_count = 0
+        self.k_weight = 0
+        self.k_weight_count = 0
+        self.k_snapshot = List[UInt8]()
+        self.k_weight_snapshot = List[UInt8]()
+        self.k_cached = False
+        self.has_fwd = False
+        self.fwd_resident = False
+        self.x_data = 0
+        self.x_n = 0
+        self.x_copy = List[Float32]()
+        self.s_hp = List[Float32]()
+        self.s_xs = List[Float32]()
+        self.s_agg = List[Float32]()
+        self.s_aux = List[Float32]()
+        self.s_pre = List[Float32]()
+        self.s_den = List[Float32]()
+        self.s_nograph = List[Int32]()
+        self.s_y = 0
+        self.res_h = List[Int]()
+        self.res_n = List[Int]()
+        self.dev_attached = False
+        self.ones = List[Float32]()
+        self.m_d = 0
+        self.m_f = 0
+        self.m_e = 0
+        self.m_k = 0
+        self.m_norm = 1
+        self.router = List[Float32]()
+        self.gate_up = List[Float32]()
+        self.down = List[Float32]()
+        self.version = 0
+        self.w_handle = 0
+        self.w_version = -1
+        self.m_t = 0
+        self.logits = List[Float32]()
+        self.sel = List[Float32]()
+        self.sel_i64 = List[Int64]()
+        self.has_sel_i64 = False
+        self.routing = List[Float32]()
+        self.has_routing = False
+        self.router_grad = List[Float32]()
+        self.gate_up_grad = List[Float32]()
+        self.down_grad = List[Float32]()
+        self.y_scratch = List[Float32]()
+        self.e_v = 0
+        self.e_d = 0
+        self.e_pad = EMB_NO_PADDING_IDX
+        self.e_plan = 2
+        self.table = List[Float32]()
+        self.token = 0
+        self.ids_scratch = List[Int32]()
+        self.dy_scratch = List[Float32]()
+        self.scalars = List[Float64]()
+        self.f32_scratch = List[Float32]()
+
+
+struct NnGraphStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[NnGraphSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[NnGraphSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[NnGraphStore, "MojolearnNnGraphLayerMemberStoreV1", 1]
+comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
+comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+struct EmbeddingLayerTokens(Defaultable, Movable):
+    """The door's resident-table token counter (bindings/embedding_layer_native_door.mojo `_EmbeddingTokens`, the
+    same one-Int layout and the same process-wide name): one token per layer and per assignment of `weight`."""
+    var next: Int
+
+    def __init__(out self):
+        self.next = 1
+
+
+comptime _EMBEDDING_TOKENS = SharedSlot[EmbeddingLayerTokens, "MojolearnEmbeddingLayerTokensV1"]
+
+
+def _slot_address(index: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NnGraphSlot]()
+
+
+def _mint(var slot_value: NnGraphSlot) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live layer member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[NnGraphSlot](length=_CHUNK, fill=NnGraphSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotP(unsafe_from_address=_slot_address(index))
+        var generation = slot[].generation + 1
+        slot[] = slot_value^
+        slot[].generation = generation
+        slot[].live = True
+        return generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotP(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            var generation = slot[].generation
+            slot[] = NnGraphSlot()
+            slot[].generation = generation
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the call's array block, dst block and values (WIRE_WAVE1_CONTRACT.md A2): read in place, once per call
+
+
+struct NnArray(Copyable, Movable):
+    """Array i of the call's block: its address (0: not given), rank, extents, MEMBER dtype, column-major bit and
+    element count."""
+    var data: Int
+    var rank: Int
+    var dims: List[Int]
+    var dtype: Int
+    var column_major: Bool
+    var count: Int
+
+    def __init__(out self):
+        self.data = 0
+        self.rank = 0
+        self.dims = List[Int]()
+        self.dtype = MEMBER_F32
+        self.column_major = False
+        self.count = 0
+
+    def given(self) -> Bool:
+        return self.data != 0
+
+
+def nn_array(call: _CallP, i: Int) raises -> NnArray:
+    var a = NnArray()
+    if i >= call[].array_count or call[].arrays == 0:
+        return a^
+    var at = _IP(unsafe_from_address=call[].arrays)[i]
+    if at == 0:
+        return a^
+    a.data = at
+    a.rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    a.dtype = word & MEMBER_DTYPE_MASK
+    a.column_major = (word & _COLUMN_MAJOR) != 0
+    if a.rank < 0 or a.rank > 8:
+        raise Error("ValueError: mojolearn core: an array's rank must be in [0, 8]")
+    var count = 1
+    if a.rank > 0:
+        if call[].array_shapes == 0 or _IP(unsafe_from_address=call[].array_shapes)[i] == 0:
+            raise Error("ValueError: mojolearn core: an array of rank " + String(a.rank) + " needs its shape")
+        var extents = _I64P(unsafe_from_address=_IP(unsafe_from_address=call[].array_shapes)[i])
+        for k in range(a.rank):  # small-loop(rank: at most eight axes)
+            var e = Int(extents[k])
+            if e < 0:
+                raise Error("ValueError: mojolearn core: an array extent must be nonnegative")
+            a.dims.append(e)
+            count *= e
+    a.count = count
+    return a^
+
+
+def _array_key(call: _CallP, i: Int) -> String:
+    """The caller's name of array i of a named block (`array_keys`), or "" when the block is positional."""
+    if call[].array_keys == 0:
+        return String("")
+    var at = _IP(unsafe_from_address=call[].array_keys)[i]
+    if at == 0:
+        return String("")
+    var p = _CSTR(unsafe_from_address=at)
+    var text = String("")
+    var k = 0
+    while p[k] != 0:  # small-loop(the bytes of one array name)
+        text += chr(Int(p[k]))
+        k += 1
+    return text^
+
+
+def _value_truthy(call: _CallP, k: Int) -> Bool:
+    """Python's truth of the method's final value k (`call.values`, C59): a BOOL / INT its integer, a FLOAT its
+    number, a TEXT its length, None False."""
+    if call[].values == 0 or k >= call[].value_count:
+        return False
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind == SCHEMA_VALUE_NONE:
+        return False
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return v.number != 0.0
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.byte_length() > 0
+    return v.integer != 0
+
+
+@always_inline
+def _extent_text(dims: List[Int]) -> String:
+    var text = String("(")
+    for k in range(len(dims)):  # small-loop(rank)
+        if k > 0:
+            text += ", "
+        text += String(dims[k])
+    if len(dims) == 1:
+        text += ","
+    return text + ")"
+
+
+struct NnOut(Movable):
+    """One float32 output: the caller's dst k (no allocation) or a buffer the call's RESULT field takes."""
+    var addr: Int
+    var given: Bool
+    var held: List[UInt8]
+
+    def __init__(out self):
+        self.addr = 0
+        self.given = False
+        self.held = List[UInt8]()
+
+
+def nn_out_f32(call: _CallP, k: Int, count: Int, what: String) raises -> NnOut:
+    """Output k of `count` float32 values: the caller's dst when given (its dtype float32 and its element count
+    `count`, refused in words otherwise), else a zeroed buffer for a RESULT field (`nn_out_finish`)."""
+    var o = NnOut()
+    if call[].dsts != 0 and k < call[].dst_count:
+        var at = _IP(unsafe_from_address=call[].dsts)[k]
+        if at != 0:
+            if call[].dst_dtypes != 0:
+                var dt = Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & MEMBER_DTYPE_MASK
+                if dt != MEMBER_F32:
+                    raise Error("TypeError: mojolearn core: the output " + what
+                        + " is float32; its dst dtype is MOJOLEARN_DTYPE_F32")
+            if call[].dst_ranks != 0 and call[].dst_shapes != 0:
+                var rank = Int(_I64P(unsafe_from_address=call[].dst_ranks)[k])
+                var held = 1
+                var sp = _IP(unsafe_from_address=call[].dst_shapes)[k]
+                if sp != 0:
+                    var extents = _I64P(unsafe_from_address=sp)
+                    for j in range(rank):  # small-loop(rank)
+                        held *= Int(extents[j])
+                if rank > 0 and held != count:
+                    raise Error("ValueError: mojolearn core: the output " + what + " holds " + String(count)
+                        + " values; its dst holds " + String(held))
+            o.addr = at
+            o.given = True
+            return o^
+    o.held = List[UInt8](length=max(count, 1) * 4, fill=0)
+    o.addr = Int(o.held.unsafe_ptr())
+    return o^
+
+
+def nn_out_finish(call: _CallP, var o: NnOut, var name: String, rows: Int, cols: Int) raises:
+    """A RESULT field of an output the caller gave no dst for (rank 2 rows x cols; cols 0: a vector)."""
+    if o.given or call[].result_sink == 0:
+        return
+    var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, o.held^)
+    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+def nn_put_copy(call: _CallP, var name: String, src: List[Float32], rows: Int, cols: Int) raises:
+    """A RESULT field holding a COPY of `src` (state_dict / parameters return copies, as the doors do)."""
+    if call[].result_sink == 0:
+        return
+    var count = rows * (cols if cols > 0 else 1)
+    var data = List[UInt8](length=count * 4, fill=0)
+    if count > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=_CSTR(unsafe_from_address=Int(src.unsafe_ptr())), count=count * 4)
+    var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, data^)
+    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# input conversion (the doors' casts, where the door casts too)
+
+
+def _col_strides(dims: List[Int]) -> List[Int]:
+    """The column-major element stride of each axis (the product of the extents before it); once per call."""
+    var strides = List[Int](length=len(dims), fill=1)
+    var s = 1
+    for a in range(len(dims)):  # small-loop(rank)
+        strides[a] = s
+        s *= dims[a] if dims[a] > 0 else 1
+    return strides^
+
+
+@always_inline
+def _col_major_offset(dims: List[Int], strides: List[Int], flat: Int) -> Int:
+    """The column-major element offset of C-order element `flat` of an array of extents `dims` (`strides` from
+    `_col_strides`): the C-order digits from the last axis, each times its column-major stride. No allocation."""
+    var offset = 0
+    var rest = flat
+    for a in range(len(dims) - 1, -1, -1):  # small-loop(rank)
+        var e = dims[a] if dims[a] > 0 else 1
+        offset += (rest % e) * strides[a]
+        rest //= e
+    return offset
+
+
+def nn_real_to_f32(a: NnArray, mut scratch: List[Float32], what: String, refuse_double: Bool) raises -> Int:
+    """Array `a` as C-ordered float32: its own address when it is float32 row-major (no copy), else a cast into
+    `scratch` (its capacity kept across calls), as the doors cast a non-float32 or non-contiguous input
+    (bindings/sequence_layer_buffer_pyapi_unpack.mojo `SequenceFloatBuffer`, embedding `_float_owned`). Float64 is
+    refused when `refuse_double` (the sequence layers' rule)."""
+    if a.dtype == MEMBER_F32 and not a.column_major:
+        return a.data
+    if refuse_double and a.dtype == MEMBER_F64:
+        raise Error("TypeError: sequence layer: float64 is refused; pass float32")
+    var n = a.count
+    if len(scratch) != max(n, 1):
+        scratch = List[Float32](length=max(n, 1), fill=0)
+    var dst = scratch.unsafe_ptr()
+    var dt = a.dtype
+    if (dt != MEMBER_F32 and dt != MEMBER_F64 and dt != MEMBER_I32 and dt != MEMBER_I64 and dt != MEMBER_U8
+            and dt != MEMBER_U32 and dt != MEMBER_I8):
+        raise Error("TypeError: " + what + " requires an ordinary numeric buffer")
+    var strides = _col_strides(a.dims) if a.column_major else List[Int]()
+    for i in range(n):  # data movement of a cast input, as the door's cast (a non-float32 or column-major input only)
+        var at = _col_major_offset(a.dims, strides, i) if a.column_major else i
+        var v: Float32
+        if dt == MEMBER_F32:
+            v = _F32P(unsafe_from_address=a.data)[at]
+        elif dt == MEMBER_F64:
+            v = Float32(_F64P(unsafe_from_address=a.data)[at])
+        elif dt == MEMBER_I32:
+            v = Float32(_I32P(unsafe_from_address=a.data)[at])
+        elif dt == MEMBER_I64:
+            v = Float32(_I64P(unsafe_from_address=a.data)[at])
+        elif dt == MEMBER_U8:
+            v = Float32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
+        elif dt == MEMBER_U32:
+            v = Float32(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
+        else:
+            v = Float32(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
+        dst[i] = v
+    return Int(dst)
+
+
+def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> Int:
+    """The graph door's `xcnn_f32(value, name)`: float32 only (refused by name, never converted), C-ordered (a
+    column-major array copied, as the door copies a non-contiguous one)."""
+    if a.dtype != MEMBER_F32:
+        raise Error("TypeError: mojolearn: " + what
+            + " must be native float32; convert it yourself so the bits that ran are bits you made")
+    return nn_real_to_f32(a, scratch, what, False)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# seeds
+
+
+def _entropy_seed() raises -> UInt64:
+    """Eight bytes of OS entropy, little-endian (the doors' `os.urandom(8)`); the same body as core/split_member.mojo
+    `_entropy_seed` (private there)."""
+    var raw = List[UInt8](length=8, fill=0)
+    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
+    if status != 0:
+        raise Error("RuntimeError: OS entropy must return eight bytes")
+    var seed = UInt64(0)
+    for i in range(8):  # small-loop(one seed word from native entropy)
+        seed |= UInt64(raw[i]) << UInt64(8 * i)
+    return seed
+
+
+def _seed(w: _F64P, low: Int) raises -> UInt64:
+    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or OS entropy when the None
+    flag (word low + 2) is set."""
+    if w[low + 2] != 0.0:
+        return _entropy_seed()
+    return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# GCNConv / SAGEConv: construction (bindings/xcnn_graph_native_door.mojo `_graph_init`, `_linear_init`)
+
+
+def _uniform(mut values: List[Float32], count: Int, bound: Float64, seed: UInt64, offset: Int) raises -> Int:
+    """`XseqStream.fill_uniform`: `count` float32 draws U(-bound, bound) at counter `offset`; the advanced counter."""
+    values = List[Float32](length=max(count, 1), fill=0)
+    if count:
+        _ = uniform_init_f32(Int(values.unsafe_ptr()), count, -bound, bound, seed, UInt64(offset))
+    return offset + count
+
+
+def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+    var slot = NnGraphSlot()
+    slot.kind = NN_GRAPH_KIND_SAGE if sage else NN_GRAPH_KIND_GCN
+    if count != (_SAGE_WORDS if sage else _GCN_WORDS):
+        raise Error("member ABI: a " + (String("SAGEConv") if sage else String("GCNConv")) + " member takes "
+            + String(_SAGE_WORDS if sage else _GCN_WORDS) + " parameters")
+    var d = Int(w[1])
+    var f = Int(w[2])
+    graph_run_check_channels(d, f)
+    slot.d = d
+    slot.f = f
+    var seed = _seed(w, 8 if sage else 7)
+    if not sage:
+        slot.improved = w[3] != 0.0
+        slot.add_self_loops = w[4] != 0.0
+        slot.normalize = w[5] != 0.0
+        slot.bias = w[6] != 0.0
+        slot.cached = w[10] != 0.0
+        # weight_ U(-b, b), b the Glorot bound, at counter 0; bias_ zeros
+        _ = _uniform(slot.w, d * f, graph_run_gcn_bound(d, f), seed, 0)
+        slot.b = List[Float32](length=f, fill=0)
+    else:
+        var code = Int(w[3])
+        slot.aggr = 0 if code == 3 else code
+        slot.normalize = w[4] != 0.0
+        slot.root = w[5] != 0.0
+        slot.bias = w[6] != 0.0
+        slot.project = w[7] != 0.0
+        slot.cached = w[11] != 0.0
+        var bound = graph_run_fan_in_bound(d)
+        # lin_l = Linear(d, f) on the child stream at counter 0 (weight_ then bias_), the stream advanced by one
+        var child = xseq_stream_child_seed(seed, 0)
+        graph_run_check_features(d, f)
+        var lin_offset = _uniform(slot.w, f * d, bound, child, 0)
+        _ = _uniform(slot.b, f, bound, child, lin_offset)
+        if not slot.bias:
+            slot.b = List[Float32](length=f, fill=0)
+        # weight_r_ at counter 1
+        var offset = _uniform(slot.wr, d * f, bound, seed, 1)
+        if slot.project:
+            var child_p = xseq_stream_child_seed(seed, offset)
+            graph_run_check_features(d, d)
+            var p_offset = _uniform(slot.wp, d * d, bound, child_p, 0)
+            _ = _uniform(slot.bp, d, bound, child_p, p_offset)
+    slot.res_h = List[Int](length=_R_COUNT, fill=0)
+    slot.res_n = List[Int](length=_R_COUNT, fill=0)
+    _graph_scalars(slot)
+    return slot^
+
+
+def _graph_scalars(mut slot: NnGraphSlot):
+    """SCALARS: [in_channels, out_channels, bias, cached, improved, add_self_loops, normalize, aggr, root_weight,
+    project]."""
+    slot.scalars = [Float64(slot.d), Float64(slot.f), Float64(Int(slot.bias)), Float64(Int(slot.cached)),
+                    Float64(Int(slot.improved)), Float64(Int(slot.add_self_loops)), Float64(Int(slot.normalize)),
+                    Float64(slot.aggr), Float64(Int(slot.root)), Float64(Int(slot.project))]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# GCNConv / SAGEConv: the resident table (GPU column)
+
+
+def _res(slot: _SlotP, entry: EntryRef, which: Int, count: Int) raises -> Int:
+    """`xcnn_res_get`: resident array `which` of `count` words (at least one), reallocated only when its size
+    changes (the old one freed first). A fixed slot, no name lookup."""
+    var n = max(count, 1)
+    if slot[].res_h[which] != 0 and slot[].res_n[which] == n:
+        return slot[].res_h[which]
+    if slot[].res_h[which] != 0:
+        var old: List[Int] = [slot[].res_h[which]]
+        _ = xcnn_run_call(entry, XC_RES_FREE, old, List[Int]())
+        slot[].res_h[which] = 0
+        slot[].res_n[which] = 0
+    var words: List[Int] = [n]
+    var handle = xcnn_run_call(entry, XC_RES_ALLOC, List[Int](), words)
+    slot[].res_h[which] = handle
+    slot[].res_n[which] = n
+    return handle
+
+
+def _res_free_all(slot: _SlotP, entry: EntryRef):
+    """`_Dev.free`: every resident array of the layer, best effort (a release never raises)."""
+    for which in range(len(slot[].res_h)):  # driver-loop: over the layer's resident array slots
+        var h = slot[].res_h[which]
+        if h != 0:
+            try:
+                var old: List[Int] = [h]
+                _ = xcnn_run_call(entry, XC_RES_FREE, old, List[Int]())
+            except:
+                pass
+            slot[].res_h[which] = 0
+            slot[].res_n[which] = 0
+
+
+def _graph_attach(slot: _SlotP, entry: EntryRef, gcn: Bool) raises:
+    """`_graph_dev`: the resident CSR views and values of the cached graph, uploaded once per graph. GCN's
+    transposed values are computed from its forward values; SAGE's values are ones (both views)."""
+    if slot[].dev_attached:
+        return
+    var n = slot[].g_n
+    var nnz = slot[].g_nnz
+    var vt = List[Float32](length=max(nnz, 1), fill=0)
+    var ones = List[Float32]()
+    var vf_addr = Int(slot[].vals.unsafe_ptr())
+    var vt_addr = Int(vt.unsafe_ptr())
+    if not gcn:
+        ones = List[Float32](length=max(nnz, 1), fill=0)
+        for i in range(nnz):  # data fill of the SAGE graph's ones, once per graph (the door's `_ones(nnz)`)
+            ones[i] = 1
+        vf_addr = Int(ones.unsafe_ptr())
+        vt_addr = vf_addr
+    var count = max(nnz, 1)
+    var vf_h = _res(slot, entry, _R_VALS_F, count)
+    var vt_h = _res(slot, entry, _R_VALS_T, count)
+    var attach = GraphDevAttach(
+        slot[].res_h[_R_CSR_F], slot[].res_h[_R_CSR_T], Int(slot[].csr_f.unsafe_ptr()),
+        Int(slot[].csr_t.unsafe_ptr()), n, nnz, vf_addr if gcn else 0, gcn,
+        Int(slot[].order_f.unsafe_ptr()) if gcn else 0, Int(slot[].order_t.unsafe_ptr()) if gcn else 0,
+        vt_addr if gcn else 0, vf_addr, count, vf_h, vt_addr, count, vt_h)
+    # the old views leave the table before the run that frees them
+    slot[].res_h[_R_CSR_F] = 0
+    slot[].res_n[_R_CSR_F] = 0
+    slot[].res_h[_R_CSR_T] = 0
+    slot[].res_n[_R_CSR_T] = 0
+    var made = graph_dev_attach_run(entry, attach)
+    var words = max(graph_run_csr_words(n, nnz), 1)
+    slot[].res_h[_R_CSR_F] = made[0]
+    slot[].res_n[_R_CSR_F] = words
+    slot[].res_h[_R_CSR_T] = made[1]
+    slot[].res_n[_R_CSR_T] = words
+    slot[].dev_attached = True
+    _ = vt^
+    _ = ones^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# GCNConv / SAGEConv: the edge index and the graph cache (`_edge_view`, `_graph_key`, `_key_matches`)
+
+
+@fieldwise_init
+struct NnEdges(Copyable, Movable):
+    var words: GraphEdgeWords
+    var dtype_word: Int
+    var nbytes: Int
+
+
+def _edge_view(e: NnArray) raises -> NnEdges:
+    """The admitted (2, E) edge index as `GraphEdgeWords` (address, byte strides of a row and of an edge, E, the
+    item width, the cast kind of its dtype, little-endian): the door's `_edge_view` / `_edge_words`. Integer and
+    float dtypes are taken (`cast_in_kind`); a column-major array is read through its strides."""
+    if not e.given():
+        raise Error("TypeError: forward() missing required argument: 'edge_index'")
+    graph_run_check_edge_layout(e.dims)
+    var count = e.dims[1]
+    var item: Int
+    var kind: Int
+    var dt = e.dtype
+    if dt == MEMBER_I64:
+        item = 8
+        kind = CAST_KIND_SIGNED
+    elif dt == MEMBER_I32:
+        item = 4
+        kind = CAST_KIND_SIGNED
+    elif dt == MEMBER_I8:
+        item = 1
+        kind = CAST_KIND_SIGNED
+    elif dt == MEMBER_U8:
+        item = 1
+        kind = CAST_KIND_UNSIGNED
+    elif dt == MEMBER_U32:
+        item = 4
+        kind = CAST_KIND_UNSIGNED
+    elif dt == MEMBER_F32:
+        item = 4
+        kind = CAST_KIND_FLOAT
+    elif dt == MEMBER_F64:
+        item = 8
+        kind = CAST_KIND_FLOAT
+    else:
+        raise Error("TypeError: edge_index requires a real numeric buffer")
+    var row_step = count * item
+    var edge_step = item
+    if e.column_major:
+        row_step = item
+        edge_step = 2 * item
+    var words = GraphEdgeWords(e.data, row_step, edge_step, count, item, kind, True)
+    return NnEdges(words, dt | (_COLUMN_MAJOR if e.column_major else 0), 2 * count * item)
+
+
+def _snapshot(address: Int, nbytes: Int) -> List[UInt8]:
+    var bytes = List[UInt8](length=max(nbytes, 1), fill=0)
+    if nbytes > 0:
+        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_CSTR(unsafe_from_address=address), count=nbytes)
+    return bytes^
+
+
+def _key_matches(slot: _SlotP, n: Int, edges: NnEdges, weight: Int, weight_count: Int) -> Bool:
+    """The cached key against this call: n, the arrays by identity (address, dtype word, edge count; the edge
+    weight's address and count), then, for a key built with `cached=False`, the live bytes against the key's
+    snapshot (`host_bytes_equal`, split across the host pool). A `cached=True` key decides by identity and layout
+    alone (PyG's cached=True). Once per forward, as the door's."""
+    if not slot[].has_graph or slot[].g_n != n:
+        return False
+    if (slot[].k_edge != edges.words.base or slot[].k_edge_dtype != edges.dtype_word
+            or slot[].k_edge_count != edges.words.count):
+        return False
+    if slot[].k_weight != weight or slot[].k_weight_count != weight_count:
+        return False
+    if slot[].k_cached:
+        return True
+    if edges.nbytes > 0 and not host_bytes_equal(edges.words.base, Int(slot[].k_snapshot.unsafe_ptr()), edges.nbytes):
+        return False
+    if weight != 0 and weight_count > 0:
+        if not host_bytes_equal(weight, Int(slot[].k_weight_snapshot.unsafe_ptr()), weight_count * 4):
+            return False
+    return True
+
+
+def _graph_build(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: Int, weight_run: Int,
+                 weight_count: Int, gcn: Bool) raises:
+    """A cache miss: the graph built over native storage (`GraphTableCalls`; the door's `_gcn_graph` / the SAGE
+    branch), its lists taken by the state (swapped: no copy), the key and its snapshot made."""
+    var calls = GraphTableCalls(entry)
+    var built = graph_edges_words_run(calls, edges.words, n)
+    var store = GraphStore()
+    comptime graph_route = not MEMBER_ROUTE_COLUMN_HOST
+    if gcn:
+        # the run reads the float32 C-ordered weights (`weight_run`); the key holds the caller's array (`weight`)
+        var wv = gcn_graph_weights(calls, built, weight_run, weight_count)
+        store = gcn_graph_store_finish(calls, built, wv[0], wv[1], n, slot[].normalize, slot[].add_self_loops,
+                                       slot[].improved, graph_route)
+    else:
+        store = sage_graph_store_finish(calls, built, n)
+    slot[].g_n = store.n
+    slot[].g_nnz = store.nnz
+    swap(slot[].src, store.src)
+    swap(slot[].dst, store.dst)
+    swap(slot[].csr_f, store.csr_f)
+    swap(slot[].order_f, store.order_f)
+    swap(slot[].csr_t, store.csr_t)
+    swap(slot[].order_t, store.order_t)
+    if store.has_vals:
+        swap(slot[].vals, store.vals)
+    slot[].k_edge = edges.words.base
+    slot[].k_edge_dtype = edges.dtype_word
+    slot[].k_edge_count = edges.words.count
+    slot[].k_weight = weight
+    slot[].k_weight_count = weight_count
+    slot[].k_cached = slot[].cached
+    if slot[].cached:
+        slot[].k_snapshot = List[UInt8]()
+        slot[].k_weight_snapshot = List[UInt8]()
+    else:
+        slot[].k_snapshot = _snapshot(edges.words.base, edges.nbytes)
+        slot[].k_weight_snapshot = _snapshot(weight, weight_count * 4) if weight != 0 else List[UInt8]()
+    slot[].has_graph = True
+    slot[].dev_attached = False
+
+
+def _graph_x(slot: _SlotP, call: _CallP) raises -> Tuple[Int, Int]:
+    """The forward's x: (address, n). Float32 only, (n, in_channels) (the door's `graph_run_check_graph_x`)."""
+    var x = nn_array(call, 0)
+    if not x.given():
+        raise Error("TypeError: forward() missing required argument: 'x'")
+    var address = nn_f32_only(x, slot[].x_copy, "x")
+    graph_run_check_graph_x(x.dims, slot[].d)
+    return (address, x.dims[0])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# GCNConv
+
+
+def _gcn_forward(slot: _SlotP, call: _CallP) raises:
+    var entry = call[].route.entry
+    var xn = _graph_x(slot, call)
+    var x_addr = xn[0]
+    var n = xn[1]
+    var edges = _edge_view(nn_array(call, 1))
+    var weight = 0
+    var weight_run = 0
+    var weight_count = 0
+    var ew = nn_array(call, 2)
+    if ew.given():
+        # the key is the caller's array (identity and its raw bytes); the run reads its float32 C-ordered words
+        weight_run = nn_f32_only(ew, slot[].f32_scratch, "edge_weight")
+        weight = ew.data
+        weight_count = ew.count
+    if not _key_matches(slot, n, edges, weight, weight_count):
+        _graph_build(slot, entry, n, edges, weight, weight_run, weight_count, True)
+    var f = slot[].f
+    var d = slot[].d
+    var nnz = slot[].g_nnz
+    var o = nn_out_f32(call, 0, n * f, "forward")
+    var b_addr = Int(slot[].b.unsafe_ptr()) if slot[].bias else 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        gcn_forward_host_run(entry, x_addr, Int(slot[].w.unsafe_ptr()), b_addr, Int(slot[].vals.unsafe_ptr()),
+                             Int(slot[].csr_f.unsafe_ptr()), o.addr, n, f, d, nnz)
+        slot[].fwd_resident = False
+    else:
+        # the resident form (`_gcn_forward_dev`): the graph attached once, x up, h and o resident, y down
+        _graph_attach(slot, entry, True)
+        var xh = _res(slot, entry, _R_X, n * d)
+        var hh = _res(slot, entry, _R_H, n * f)
+        var oh = _res(slot, entry, _R_O, n * f)
+        gcn_forward_dev_run(entry, x_addr, n * d, xh, Int(slot[].w.unsafe_ptr()), hh, slot[].res_h[_R_VALS_F],
+                            slot[].res_h[_R_CSR_F], oh, slot[].bias, b_addr, o.addr, False, n, f, d, nnz)
+        slot[].fwd_resident = True
+    # the held view of x (module note: the door keeps the array object)
+    slot[].x_data = x_addr
+    slot[].x_n = n
+    slot[].has_fwd = True
+    nn_out_finish(call, o^, "forward", n, f)
+
+
+def _graph_gradient(slot: _SlotP, call: _CallP) raises -> Int:
+    """`_graph_gradient`: after a forward, grad_out float32 (n, out_channels)."""
+    if not slot[].has_fwd or not slot[].has_graph:
+        raise Error("RuntimeError: graph backward requires a prior forward")
+    var g = nn_array(call, 0)
+    if not g.given():
+        raise Error("TypeError: backward() missing required argument: 'grad_out'")
+    var address = nn_f32_only(g, slot[].f32_scratch, "grad_out")
+    graph_run_check_gradient([slot[].x_n, slot[].d], g.dims, slot[].f)
+    return address
+
+
+@always_inline
+def _sized(mut values: List[Float32], count: Int):
+    """`values` holding `count` zeroed words (no allocation when its length already is `count`)."""
+    if len(values) != count:
+        values = List[Float32](length=count, fill=0)
+    else:
+        for i in range(count):  # data fill of a reused gradient buffer (the door allocated a zeroed array)
+            values[i] = 0
+
+
+def _gcn_backward(slot: _SlotP, call: _CallP) raises:
+    var entry = call[].route.entry
+    var g = _graph_gradient(slot, call)
+    var n = slot[].x_n
+    var d = slot[].d
+    var f = slot[].f
+    var nnz = slot[].g_nnz
+    _sized(slot[].gw, f * d)
+    _sized(slot[].gb, f)
+    var dx = nn_out_f32(call, 0, n * d, "backward")
+    var bias = slot[].bias
+    var b_addr = Int(slot[].b.unsafe_ptr()) if bias else 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var calls = GraphTableCalls(entry)
+        gcn_backward_host_run(calls, Int(slot[].csr_t.unsafe_ptr()), Int(slot[].order_f.unsafe_ptr()),
+                              Int(slot[].order_t.unsafe_ptr()), Int(slot[].vals.unsafe_ptr()), nnz, n, d, f, g,
+                              slot[].x_data, Int(slot[].w.unsafe_ptr()), bias, b_addr, Int(slot[].gw.unsafe_ptr()),
+                              Int(slot[].gb.unsafe_ptr()), dx.addr)
+    else:
+        if not slot[].fwd_resident:
+            raise Error("RuntimeError: graph backward requires a prior forward")
+        var gh = _res(slot, entry, _R_G, n * f)
+        var ones_h = 0
+        if bias:
+            # `_resident_ones`: n ones, uploaded only when the size changes
+            var words = max(n, 1)
+            if slot[].res_h[_R_ONES] == 0 or slot[].res_n[_R_ONES] != words:
+                slot[].ones = List[Float32](length=words, fill=1)
+                var h = _res(slot, entry, _R_ONES, words)
+                xcnn_run_upload(entry, h, Int(slot[].ones.unsafe_ptr()), words)
+            ones_h = slot[].res_h[_R_ONES]
+        var hh = _res(slot, entry, _R_H, n * f)
+        var oh = _res(slot, entry, _R_O, n * f)
+        var dh = _res(slot, entry, _R_DH, n * f)
+        var addrs: List[Int] = [
+            gh, slot[].res_h[_R_X], hh, oh, Int(slot[].w.unsafe_ptr()), Int(slot[].gw.unsafe_ptr()), dx.addr, dh,
+            slot[].res_h[_R_VALS_T], slot[].res_h[_R_CSR_T], b_addr, Int(slot[].gb.unsafe_ptr()) if bias else 0,
+            ones_h,
+        ]
+        gcn_backward_dev_run(entry, g, n * f, addrs, n, d, f, nnz, bias, False, 1 if bias else 0)
+    slot[].has_grad = True
+    nn_out_finish(call, dx^, "backward", n, d)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# SAGEConv
+
+
+def _sage_resident() -> Bool:
+    """`_sage_res_form`'s column part: a GPU image (mixed residency, graph route on); the configuration part
+    (no projection) is the caller's."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        return True
+
+
+def _sage_forward(slot: _SlotP, call: _CallP) raises:
+    var entry = call[].route.entry
+    var xn = _graph_x(slot, call)
+    var x_addr = xn[0]
+    var n = xn[1]
+    var edges = _edge_view(nn_array(call, 1))
+    if not _key_matches(slot, n, edges, 0, 0):
+        _graph_build(slot, entry, n, edges, 0, 0, 0, False)
+    var d = slot[].d
+    var f = slot[].f
+    var nnz = slot[].g_nnz
+    var o = nn_out_f32(call, 0, n * f, "forward")
+    var wl = Int(slot[].w.unsafe_ptr())
+    var bl = Int(slot[].b.unsafe_ptr())
+    var wr = Int(slot[].wr.unsafe_ptr()) if slot[].root else 0
+    if _sage_resident() and not slot[].project:
+        # `_sage_forward_dev`
+        _graph_attach(slot, entry, False)
+        var xh = _res(slot, entry, _R_X, n * d)
+        var aggh = _res(slot, entry, _R_AGG, n * d)
+        var max_aggr = slot[].aggr == 2
+        var auxh = _res(slot, entry, _R_MAXAUX, 2 * n * d) if max_aggr else 0
+        var vals_word = 0 if max_aggr else slot[].res_h[_R_VALS_F]
+        var csr_word = slot[].res_h[_R_CSR_F]
+        var norm = slot[].normalize
+        var root = slot[].root
+        var pre_word = _res(slot, entry, _R_PRE, n * f) if norm else 0
+        var ol_word = pre_word if (norm and not root) else _res(slot, entry, _R_OL, n * f)
+        var r_word = _res(slot, entry, _R_R, n * f) if root else 0
+        var den_word = _res(slot, entry, _R_DEN, n) if norm else 0
+        var y_word = _res(slot, entry, _R_Y, n * f) if norm else 0
+        var io = SageDevIo(x_addr, n * d, xh, aggh, auxh, vals_word, csr_word, wl, bl, ol_word, wr, r_word, pre_word,
+                           den_word, y_word, o.addr)
+        sage_forward_dev_run(entry, io, max_aggr, slot[].aggr == 1, norm, root, False, n, d, f, nnz)
+        slot[].fwd_resident = True
+    else:
+        # the host form (x_cnn/graph_layer_run.mojo `sage_forward_host_run`; on a GPU column with project=True the
+        # same composition on the GPU image's entry, as the door runs it)
+        var saved = SageSaved(SageShape(n, d, f, nnz, slot[].aggr, slot[].normalize, slot[].root, slot[].project))
+        var entries = SageEntries(entry, entry, entry, entry)
+        var weights = SageWeights(wl, bl, wr, Int(slot[].wp.unsafe_ptr()) if slot[].project else 0,
+                                  Int(slot[].bp.unsafe_ptr()) if slot[].project else 0)
+        sage_forward_host_run(entries, x_addr, Int(slot[].csr_f.unsafe_ptr()), weights, o.addr, saved)
+        swap(slot[].s_hp, saved.hp)
+        swap(slot[].s_xs, saved.xs)
+        swap(slot[].s_agg, saved.agg)
+        swap(slot[].s_aux, saved.aux)
+        swap(slot[].s_pre, saved.pre)
+        swap(slot[].s_den, saved.den)
+        swap(slot[].s_nograph, saved.nograph)
+        # with normalize, the backward reads the returned output: the caller's dst, a HELD VIEW (module note); a
+        # RESULT-field output is the call's own buffer, so it is kept in the state's scratch instead
+        slot[].s_y = saved.y
+        slot[].fwd_resident = False
+    slot[].x_data = x_addr
+    slot[].x_n = n
+    slot[].has_fwd = True
+    if not slot[].fwd_resident and slot[].normalize and not o.given:
+        slot[].y_scratch = List[Float32](length=max(n * f, 1), fill=0)
+        if n * f > 0:
+            unsafe_memcpy(dest=slot[].y_scratch.unsafe_ptr(), src=_F32P(unsafe_from_address=o.addr), count=n * f)
+        slot[].s_y = Int(slot[].y_scratch.unsafe_ptr())
+    nn_out_finish(call, o^, "forward", n, f)
+
+
+def _sage_backward(slot: _SlotP, call: _CallP) raises:
+    var entry = call[].route.entry
+    var g = _graph_gradient(slot, call)
+    var n = slot[].x_n
+    var d = slot[].d
+    var f = slot[].f
+    var nnz = slot[].g_nnz
+    var kind = slot[].aggr
+    var norm = slot[].normalize
+    var root = slot[].root
+    _sized(slot[].gw, f * d)
+    _sized(slot[].gb, f)
+    if root:
+        _sized(slot[].gwr, f * d)
+    var dx = nn_out_f32(call, 0, n * d, "backward")
+    var wl = Int(slot[].w.unsafe_ptr())
+    var bl = Int(slot[].b.unsafe_ptr())
+    var wr = Int(slot[].wr.unsafe_ptr()) if root else 0
+    var gwr = Int(slot[].gwr.unsafe_ptr()) if root else 0
+    if slot[].fwd_resident:
+        # `_sage_backward_dev`
+        var gh = _res(slot, entry, _R_G, n * f)
+        var outh = 0
+        var preh = 0
+        var gpre = 0
+        var denh = 0
+        if norm:
+            outh = slot[].res_h[_R_Y]
+            denh = slot[].res_h[_R_DEN]
+            preh = _res(slot, entry, _R_PRE, n * f)
+            gpre = _res(slot, entry, _R_G2, n * f)
+        else:
+            outh = _res(slot, entry, _R_OL, n * f)
+        var dagg = _res(slot, entry, _R_DAGG, n * d)
+        var dxs = _res(slot, entry, _R_DXS, n * d)
+        var dsc = _res(slot, entry, _R_DSC, n * d) if kind == 1 else 0
+        var maxaux = slot[].res_h[_R_MAXAUX] if kind == 2 else 0
+        var grh = _res(slot, entry, _R_GR, n * d) if root else 0
+        var addrs: List[Int] = [
+            gh, slot[].res_h[_R_X], slot[].res_h[_R_AGG], outh, wl, bl, Int(slot[].gw.unsafe_ptr()),
+            Int(slot[].gb.unsafe_ptr()), dagg, dx.addr, dxs, slot[].res_h[_R_VALS_F], slot[].res_h[_R_CSR_F],
+            slot[].res_h[_R_VALS_T], slot[].res_h[_R_CSR_T], maxaux, dsc, wr, gwr, grh, preh, gpre, denh,
+        ]
+        sage_backward_dev_run(entry, g, n * f, addrs, n, d, f, nnz, kind, norm, root, False)
+    else:
+        var project = slot[].project
+        if project:
+            _sized(slot[].gwp, d * d)
+            _sized(slot[].gbp, d)
+        var io = SageBackwardHost(
+            g, slot[].x_data, Int(slot[].s_agg.unsafe_ptr()), wl, bl, Int(slot[].gw.unsafe_ptr()),
+            Int(slot[].gb.unsafe_ptr()), dx.addr, slot[].s_y if norm else 0,
+            Int(slot[].s_pre.unsafe_ptr()) if norm else 0, Int(slot[].s_den.unsafe_ptr()) if norm else 0,
+            Int(slot[].s_nograph.unsafe_ptr()) if norm else 0, Int(slot[].s_aux.unsafe_ptr()) if kind == 2 else 0,
+            wr, gwr, Int(slot[].s_xs.unsafe_ptr()) if project else 0, Int(slot[].s_hp.unsafe_ptr()) if project else 0,
+            Int(slot[].wp.unsafe_ptr()) if project else 0, Int(slot[].bp.unsafe_ptr()) if project else 0,
+            Int(slot[].gwp.unsafe_ptr()) if project else 0, Int(slot[].gbp.unsafe_ptr()) if project else 0)
+        var calls = GraphTableCalls(entry)
+        sage_backward_host_run(calls, Int(slot[].csr_f.unsafe_ptr()), Int(slot[].csr_t.unsafe_ptr()), nnz, n, d, f,
+                               kind, norm, root, project, io)
+    if not slot[].bias:
+        # lin_l.grad_bias_ is zeros without a bias (the door replaces db)
+        for i in range(f):  # data fill of f words
+            slot[].gb[i] = 0
+    slot[].has_grad = True
+    nn_out_finish(call, dx^, "backward", n, d)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# GCNConv / SAGEConv: state_dict, parameters, load_state_dict, cached (`xcnn_graph_state`, `_graph_cached_set`)
+
+
+struct _Tensors(Movable):
+    """The layer's named tensors in PyG's order: names, which state list each is (`_T_*`), rows and columns."""
+    var names: List[String]
+    var which: List[Int]
+    var rows: List[Int]
+    var cols: List[Int]
+
+    def __init__(out self):
+        self.names = List[String]()
+        self.which = List[Int]()
+        self.rows = List[Int]()
+        self.cols = List[Int]()
+
+    def add(mut self, var name: String, which: Int, rows: Int, cols: Int):
+        self.names.append(name^)
+        self.which.append(which)
+        self.rows.append(rows)
+        self.cols.append(cols)
+
+
+comptime _T_W = 0
+comptime _T_B = 1
+comptime _T_WR = 2
+comptime _T_WP = 3
+comptime _T_BP = 4
+
+
+def _tensors(slot: _SlotP) -> _Tensors:
+    var t = _Tensors()
+    var d = slot[].d
+    var f = slot[].f
+    if slot[].kind == NN_GRAPH_KIND_GCN:
+        if slot[].bias:
+            t.add("bias", _T_B, f, 0)
+        t.add("lin.weight", _T_W, f, d)
+        return t^
+    if slot[].project:
+        t.add("lin.weight", _T_WP, d, d)
+        t.add("lin.bias", _T_BP, d, 0)
+    t.add("lin_l.weight", _T_W, f, d)
+    if slot[].bias:
+        t.add("lin_l.bias", _T_B, f, 0)
+    if slot[].root:
+        t.add("lin_r.weight", _T_WR, f, d)
+    return t^
+
+
+def _put_tensor(slot: _SlotP, call: _CallP, which: Int, var name: String, rows: Int, cols: Int) raises:
+    """One named tensor of the layer as a RESULT copy (a branch per state list: no pointer to a field kept)."""
+    if which == _T_W:
+        nn_put_copy(call, name^, slot[].w, rows, cols)
+    elif which == _T_B:
+        nn_put_copy(call, name^, slot[].b, rows, cols)
+    elif which == _T_WR:
+        nn_put_copy(call, name^, slot[].wr, rows, cols)
+    elif which == _T_WP:
+        nn_put_copy(call, name^, slot[].wp, rows, cols)
+    else:
+        nn_put_copy(call, name^, slot[].bp, rows, cols)
+
+
+def _swap_tensor(slot: _SlotP, which: Int, mut values: List[Float32]):
+    """The checked copy `values` published as the state list `which` (a swap: no copy)."""
+    if which == _T_W:
+        swap(slot[].w, values)
+    elif which == _T_B:
+        swap(slot[].b, values)
+    elif which == _T_WR:
+        swap(slot[].wr, values)
+    elif which == _T_WP:
+        swap(slot[].wp, values)
+    else:
+        swap(slot[].bp, values)
+
+
+def _graph_state_dict(slot: _SlotP, call: _CallP) raises:
+    """state_dict / parameters / named_parameters: the tensors by PyG's names, as copies (RESULT fields in PyG's
+    order). A cold API call."""
+    var t = _tensors(slot)
+    for k in range(len(t.names)):  # driver-loop: over the layer's named tensors
+        _put_tensor(slot, call, t.which[k], t.names[k].copy(), t.rows[k], t.cols[k])
+
+
+def _repr_keys(call: _CallP) -> String:
+    """Python's repr of the list of the given keys: ['a', 'b']."""
+    var text = String("[")
+    for i in range(call[].array_count):  # small-loop(the given state-dict keys)
+        if i > 0:
+            text += ", "
+        text += "'" + _array_key(call, i) + "'"
+    return text + "]"
+
+
+def _graph_load_state_dict(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict(sd), torch's strict=True: every name the layer has, no other, each float32 of its exact
+    shape, all checked before any tensor changes (`xcnn_state_mapping`, `xcnn_graph_state`). A cold API call."""
+    var what = String("GCNConv") if slot[].kind == NN_GRAPH_KIND_GCN else String("SAGEConv")
+    if call[].array_keys == 0 and call[].array_count > 0:
+        raise Error("TypeError: " + what + ".load_state_dict requires a dict of name to array")
+    var t = _tensors(slot)
+    var at = List[Int](length=len(t.names), fill=-1)
+    for k in range(len(t.names)):  # driver-loop: over the layer's parameter names
+        for i in range(call[].array_count):  # small-loop(the given keys)
+            if _array_key(call, i) == t.names[k]:
+                at[k] = i
+        if at[k] < 0:
+            raise Error("ValueError: " + what + ".load_state_dict: no entry '" + t.names[k] + "'")
+    if call[].array_count != len(t.names):
+        raise Error("ValueError: " + what + ".load_state_dict: unexpected keys in " + _repr_keys(call)
+            + "; the layer takes " + String(len(t.names)) + " entries")
+    var values = List[List[Float32]]()
+    for k in range(len(t.names)):  # driver-loop: over the layer's named tensors (checked before any write)
+        var a = nn_array(call, at[k])
+        var scratch = List[Float32]()
+        var address = nn_f32_only(a, scratch, t.names[k])
+        var want = List[Int]()
+        want.append(t.rows[k])
+        if t.cols[k] > 0:
+            want.append(t.cols[k])
+        var same = len(a.dims) == len(want)
+        if same:
+            for j in range(len(want)):  # small-loop(rank 1 or 2)
+                same = same and a.dims[j] == want[j]
+        if not same:
+            raise Error("ValueError: " + what + ".load_state_dict: '" + t.names[k] + "' has the wrong shape")
+        var count = a.count
+        var copy = List[Float32](length=max(count, 1), fill=0)
+        if count > 0:
+            unsafe_memcpy(dest=copy.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=count)
+        values.append(copy^)
+    for k in range(len(t.names)):  # driver-loop: over the checked tensors
+        _swap_tensor(slot, t.which[k], values[k])
+
+
+def _graph_cached_set(slot: _SlotP, call: _CallP) raises:
+    """`layer.cached = value`: the word stored and the graph cache dropped, so the next forward keys the graph
+    under the new setting."""
+    slot[].cached = _value_truthy(call, 0)
+    slot[].has_graph = False
+    slot[].dev_attached = False
+    _graph_scalars(slot[])
+
+
+def _graph_export(slot: _SlotP, call: _CallP) raises:
+    """EXPORT. SCALARS (`_graph_scalars`); FAMILY+0 weight_ (GCN) / lin_l.weight_ (SAGE) (f x d); +1 bias_ / lin_l
+    bias_ (1 x f); +2 grad_weight_ / lin_l grad_weight_; +3 grad_bias_ / lin_l grad_bias_ (None before a
+    backward); SAGE: +4 weight_r_ (None without root_weight); +5 grad_weight_r_; +6 lin weight_ (d x d; None without
+    project); +7 lin bias_; +8 lin grad_weight_; +9 lin grad_bias_."""
+    var blocks = 5 if slot[].kind == NN_GRAPH_KIND_GCN else 11
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= blocks:
+            raise Error("member ABI: this layer member has " + String(blocks) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
+    var none = MemberMatrix(0, 0, 0, MEMBER_NONE)
+    var d = slot[].d
+    var f = slot[].f
+    var grad = slot[].has_grad
+    var sage = slot[].kind == NN_GRAPH_KIND_SAGE
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_F0:
+        call[].dst = MemberMatrix(Int(slot[].w.unsafe_ptr()), f, d)
+    elif block == _BLOCK_F0 + 1:
+        call[].dst = MemberMatrix(Int(slot[].b.unsafe_ptr()), 1, f)
+    elif block == _BLOCK_F0 + 2:
+        call[].dst = MemberMatrix(Int(slot[].gw.unsafe_ptr()), f, d) if grad else none
+    elif block == _BLOCK_F0 + 3:
+        call[].dst = MemberMatrix(Int(slot[].gb.unsafe_ptr()), 1, f) if grad else none
+    elif sage and block == _BLOCK_F0 + 4:
+        call[].dst = MemberMatrix(Int(slot[].wr.unsafe_ptr()), f, d) if slot[].root else none
+    elif sage and block == _BLOCK_F0 + 5:
+        call[].dst = MemberMatrix(Int(slot[].gwr.unsafe_ptr()), f, d) if (grad and slot[].root) else none
+    elif sage and block == _BLOCK_F0 + 6:
+        call[].dst = MemberMatrix(Int(slot[].wp.unsafe_ptr()), d, d) if slot[].project else none
+    elif sage and block == _BLOCK_F0 + 7:
+        call[].dst = MemberMatrix(Int(slot[].bp.unsafe_ptr()), 1, d) if slot[].project else none
+    elif sage and block == _BLOCK_F0 + 8:
+        call[].dst = MemberMatrix(Int(slot[].gwp.unsafe_ptr()), d, d) if (grad and slot[].project) else none
+    elif sage and block == _BLOCK_F0 + 9:
+        call[].dst = MemberMatrix(Int(slot[].gbp.unsafe_ptr()), 1, d) if (grad and slot[].project) else none
+    else:
+        raise Error("member ABI: this layer member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = blocks
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# MoEBlock (bindings/sequence_moe_native_door.mojo)
+
+
+def _moe_shape(slot: NnGraphSlot, index: Int) -> Tuple[Int, Int]:
+    """`_shapes(words, index)` as (rows, columns of the flattened trailing axes): router (E, D), gate_up_proj
+    (E, 2F * D), down_proj (E, D * F)."""
+    if index == 0:
+        return (slot.m_e, slot.m_d)
+    if index == 1:
+        return (slot.m_e, 2 * slot.m_f * slot.m_d)
+    return (slot.m_e, slot.m_d * slot.m_f)
+
+
+def nn_moe_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+    """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act 'silu' only, the three weights
+    N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
+    if count != _MOE_WORDS:
+        raise Error("member ABI: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
+    if w[6] != 0.0:
+        raise Error("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented")
+    var slot = NnGraphSlot()
+    slot.kind = NN_GRAPH_KIND_MOE
+    var dims = List[Int]()
+    for i in range(4):  # small-loop(the four dimensions D, F, E, k)
+        var v = Int(w[1 + i])
+        if v < 1 or v > _INT32_MAX:
+            raise Error("ValueError: MoEBlock dimensions must be positive native sizes")
+        dims.append(v)
+    if dims[3] > dims[2] or dims[1] > _INT32_MAX // 2:
+        raise Error("ValueError: MoEBlock: 1 <= top_k <= num_experts and valid intermediate size")
+    var total = 1
+    var sizes: List[Int] = [dims[0], 2 * dims[1], dims[2]]
+    for i in range(3):  # small-loop(the weight extents)
+        if total > _INT32_MAX // sizes[i]:
+            raise Error("ValueError: MoEBlock weights exceed signed 32-bit indexing")
+        total *= sizes[i]
+    slot.m_d = dims[0]
+    slot.m_f = dims[1]
+    slot.m_e = dims[2]
+    slot.m_k = dims[3]
+    slot.m_norm = 1 if w[5] != 0.0 else 0
+    var seed = _seed(w, 7)
+    var offset = UInt64(0)
+    for i in range(3):  # driver-loop: over the three initialized weight tensors
+        var shape = _moe_shape(slot, i)
+        var n = shape[0] * shape[1]
+        var values = List[Float32](length=max(n, 1), fill=0)
+        _ = normal_init_f32(Int(values.unsafe_ptr()), n, 0.0, 0.02, seed, offset)
+        offset += UInt64(n)
+        if i == 0:
+            slot.router = values^
+        elif i == 1:
+            slot.gate_up = values^
+        else:
+            slot.down = values^
+    slot.version = 3
+    slot.scalars = [Float64(slot.m_d), Float64(slot.m_f), Float64(slot.m_e), Float64(slot.m_k),
+                    Float64(slot.m_norm)]
+    return slot^
+
+
+def _moe_weights(slot: _SlotP, entry: XseqNeuralEntry) raises -> Int:
+    """`_weights`: the block's resident weight handle on a GPU column, made once per weight version (the old one
+    freed first). The host image takes no handle (0: the entry reads the three host arrays)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return 0
+    else:
+        if slot[].w_handle != 0 and slot[].w_version == slot[].version:
+            return slot[].w_handle
+        _moe_release(slot, entry)
+        var addresses: List[Int] = [Int(slot[].router.unsafe_ptr()), Int(slot[].gate_up.unsafe_ptr()),
+                                    Int(slot[].down.unsafe_ptr())]
+        var ints: List[Int] = [slot[].m_e, slot[].m_d, slot[].m_f]
+        var handle = xseq_neural_run_call(entry, SEQ_MOE_WEIGHTS_PUT, addresses, ints, List[Float64]())
+        slot[].w_handle = handle
+        slot[].w_version = slot[].version
+        return handle
+
+
+def _moe_release(slot: _SlotP, entry: XseqNeuralEntry):
+    """`_release`: the one resident weight handle freed, best effort."""
+    if slot[].w_handle == 0:
+        return
+    try:
+        var ints: List[Int] = [slot[].w_handle]
+        _ = xseq_neural_run_call(entry, SEQ_MOE_WEIGHTS_FREE, List[Int](), ints, List[Float64]())
+    except:
+        pass
+    slot[].w_handle = 0
+    slot[].w_version = -1
+
+
+def _moe_tokens(slot: _SlotP, count: Int, last: Int) raises -> Int:
+    """`_input_shape` then the routing outputs' 32-bit bound: the token count."""
+    var d = slot[].m_d
+    if last != d or count == 0:
+        raise Error("ValueError: MoEBlock: x must have nonempty shape (..., " + String(d) + ")")
+    var t = count // d
+    if t > _INT32_MAX // slot[].m_e or t > _INT32_MAX // slot[].m_k:
+        raise Error("ValueError: MoEBlock routing output exceeds signed 32-bit indexing")
+    return t
+
+
+def _moe_routing_sized(slot: _SlotP, t: Int):
+    """The routing outputs of `t` tokens (the door allocates three arrays per call; the state's lists are reused)."""
+    var e = slot[].m_e
+    var k = slot[].m_k
+    if len(slot[].logits) != max(t * e, 1):
+        slot[].logits = List[Float32](length=max(t * e, 1), fill=0)
+    if len(slot[].sel) != max(t * k, 1):
+        slot[].sel = List[Float32](length=max(t * k, 1), fill=0)
+    if len(slot[].routing) != max(t * k, 1):
+        slot[].routing = List[Float32](length=max(t * k, 1), fill=0)
+    slot[].m_t = t
+    slot[].has_sel_i64 = False
+
+
+def _moe_forward(slot: _SlotP, call: _CallP) raises:
+    """forward(x) (`_run`, host arrays): y, and the routing outputs kept."""
+    ref x = call[].x
+    if not x.dense_host(MEMBER_F32):
+        raise Error("TypeError: sequence layer: float64 is refused; pass float32")
+    var count = x.rows * x.cols
+    var last = (x.cols // x.steps) if x.steps > 1 else x.cols
+    var t = _moe_tokens(slot, count, last)
+    ref dst = call[].dst
+    if not dst.dense_host(MEMBER_F32) or dst.rows * dst.cols != count:
+        raise Error("ValueError: the MoEBlock output holds x's shape")
+    var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        ip.append(_moe_weights(slot, entry))
+    _moe_routing_sized(slot, t)
+    var addresses: List[Int] = [x.data, Int(slot[].router.unsafe_ptr()), Int(slot[].gate_up.unsafe_ptr()),
+                                Int(slot[].down.unsafe_ptr()), dst.data, Int(slot[].logits.unsafe_ptr()),
+                                Int(slot[].sel.unsafe_ptr()), Int(slot[].routing.unsafe_ptr())]
+    _ = xseq_neural_run_call(entry, SEQ_MOE_FORWARD, addresses, ip, List[Float64]())
+    slot[].has_routing = True
+
+
+def _moe_backward(slot: _SlotP, call: _CallP) raises:
+    """backward(x, dy) (`_run` backward, host arrays): dx, the three weight gradients and the routing outputs."""
+    var xa = nn_array(call, 0)
+    var da = nn_array(call, 1)
+    if not xa.given() or not da.given():
+        raise Error("TypeError: backward() missing required arguments: 'x' and 'dy'")
+    var x_addr = nn_real_to_f32(xa, slot[].f32_scratch, "sequence layer input", True)
+    var last = xa.dims[len(xa.dims) - 1] if xa.rank > 0 else 1
+    var t = _moe_tokens(slot, xa.count, last)
+    var same = len(da.dims) == len(xa.dims)
+    if same:
+        for k in range(len(xa.dims)):  # small-loop(rank)
+            same = same and da.dims[k] == xa.dims[k]
+    if not same:
+        raise Error("ValueError: MoEBlock: dy must have x's shape")
+    var dy_addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
+    var entry = XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        ip.append(_moe_weights(slot, entry))
+    _moe_routing_sized(slot, t)
+    var dx = nn_out_f32(call, 0, xa.count, "backward")
+    if len(slot[].y_scratch) != max(xa.count, 1):
+        slot[].y_scratch = List[Float32](length=max(xa.count, 1), fill=0)
+    var r = _moe_shape(slot[], 0)
+    var g = _moe_shape(slot[], 1)
+    var dn = _moe_shape(slot[], 2)
+    _sized(slot[].router_grad, r[0] * r[1])
+    _sized(slot[].gate_up_grad, g[0] * g[1])
+    _sized(slot[].down_grad, dn[0] * dn[1])
+    var addresses: List[Int] = [x_addr, Int(slot[].router.unsafe_ptr()), Int(slot[].gate_up.unsafe_ptr()),
+        Int(slot[].down.unsafe_ptr()), dy_addr, dx.addr, Int(slot[].router_grad.unsafe_ptr()),
+        Int(slot[].gate_up_grad.unsafe_ptr()), Int(slot[].down_grad.unsafe_ptr()), Int(slot[].y_scratch.unsafe_ptr()),
+        Int(slot[].logits.unsafe_ptr()), Int(slot[].sel.unsafe_ptr()), Int(slot[].routing.unsafe_ptr())]
+    _ = xseq_neural_run_call(entry, SEQ_MOE_BACKWARD, addresses, ip, List[Float64]())
+    slot[].has_routing = True
+    slot[].has_grad = True
+    var rows = xa.count // slot[].m_d
+    nn_out_finish(call, dx^, "backward", rows, slot[].m_d)
+
+
+def _moe_take(slot: _SlotP, call: _CallP, i: Int, index: Int, name: String, mut pending: List[Float32]) raises:
+    """One weight given by name: any real dtype cast to float32 (the door's MoEBuffer(copy=True)), its shape
+    checked (`_check`'s words)."""
+    var a = nn_array(call, i)
+    var scratch = List[Float32]()
+    var address = nn_real_to_f32(a, scratch, "sequence layer input", False)
+    var shape = _moe_shape(slot[], index)
+    var rank_ok = a.rank == (2 if index == 0 else 3)
+    var size_ok = len(a.dims) > 0 and a.dims[0] == shape[0] and a.count == shape[0] * shape[1]
+    if not rank_ok or not size_ok:
+        raise Error("ValueError: MoEBlock: " + name + " has the wrong shape")
+    pending = List[Float32](length=max(a.count, 1), fill=0)
+    if a.count > 0:
+        unsafe_memcpy(dest=pending.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=a.count)
+
+
+def _moe_set(slot: _SlotP, call: _CallP, require_all: Bool) raises:
+    """load_state_dict(sd) (`require_all`: router, gate_up_proj and down_proj, each shape checked before any is
+    published, `_load`) and set_weights (the door's attribute assignment: any of the three). Each publication
+    bumps the weight version, so the next forward makes a new resident copy."""
+    var names: List[String] = ["router", "gate_up_proj", "down_proj"]
+    var at = List[Int](length=3, fill=-1)
+    for i in range(call[].array_count):  # small-loop(the given names)
+        var key = _array_key(call, i)
+        for j in range(3):  # small-loop(the three weight names)
+            if key == names[j]:
+                at[j] = i
+    var pending = List[List[Float32]]()
+    for j in range(3):  # driver-loop: over the three weights (checked before any is published)
+        var values = List[Float32]()
+        if at[j] < 0:
+            if require_all:
+                raise Error("KeyError: '" + names[j] + "'")
+        else:
+            _moe_take(slot, call, at[j], j, names[j], values)
+        pending.append(values^)
+    for j in range(3):  # driver-loop: over the three weights
+        if at[j] < 0:
+            continue
+        if j == 0:
+            swap(slot[].router, pending[j])
+        elif j == 1:
+            swap(slot[].gate_up, pending[j])
+        else:
+            swap(slot[].down, pending[j])
+        slot[].version += 1
+
+
+def _moe_export(slot: _SlotP, call: _CallP) raises:
+    """EXPORT. SCALARS [D, F, E, k, norm_topk_prob]; FAMILY+0 router (E x D); +1 gate_up_proj (E x 2F*D); +2
+    down_proj (E x D*F); +3 router_logits_ (t x E); +4 selected_experts_ (int64 t x k); +5 routing_weights_ (t x k)
+    (asked by name before a forward: the door's AttributeError; by index: None); +6 router_grad_; +7
+    gate_up_proj_grad_; +8 down_proj_grad_ (None before a backward)."""
+    var blocks = 10
+    var block = call[].block
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
+        if block < 0 or block >= blocks:
+            raise Error("member ABI: a MoEBlock member has " + String(blocks) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
+    var none = MemberMatrix(0, 0, 0, MEMBER_NONE)
+    var r = _moe_shape(slot[], 0)
+    var g = _moe_shape(slot[], 1)
+    var dn = _moe_shape(slot[], 2)
+    var t = slot[].m_t
+    if block >= _BLOCK_F0 + 3 and block <= _BLOCK_F0 + 5 and not slot[].has_routing:
+        if not by_index:
+            raise Error("AttributeError: MoEBlock: call forward first")
+        call[].dst = none
+    elif block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_F0:
+        call[].dst = MemberMatrix(Int(slot[].router.unsafe_ptr()), r[0], r[1])
+    elif block == _BLOCK_F0 + 1:
+        call[].dst = MemberMatrix(Int(slot[].gate_up.unsafe_ptr()), g[0], g[1])
+    elif block == _BLOCK_F0 + 2:
+        call[].dst = MemberMatrix(Int(slot[].down.unsafe_ptr()), dn[0], dn[1])
+    elif block == _BLOCK_F0 + 3:
+        call[].dst = MemberMatrix(Int(slot[].logits.unsafe_ptr()), t, slot[].m_e)
+    elif block == _BLOCK_F0 + 4:
+        # `_routing(3)`: the picks as int64, cast once per forward on first read (the door caches it)
+        if not slot[].has_sel_i64:
+            var n = t * slot[].m_k
+            slot[].sel_i64 = List[Int64](length=max(n, 1), fill=0)
+            for i in range(n):  # data movement: the picks' float words to int64, once per forward
+                slot[].sel_i64[i] = Int64(Int(slot[].sel[i]))
+            slot[].has_sel_i64 = True
+        call[].dst = MemberMatrix(Int(slot[].sel_i64.unsafe_ptr()), t, slot[].m_k, MEMBER_I64)
+    elif block == _BLOCK_F0 + 5:
+        call[].dst = MemberMatrix(Int(slot[].routing.unsafe_ptr()), t, slot[].m_k)
+    elif block == _BLOCK_F0 + 6:
+        call[].dst = MemberMatrix(Int(slot[].router_grad.unsafe_ptr()), r[0], r[1]) if slot[].has_grad else none
+    elif block == _BLOCK_F0 + 7:
+        call[].dst = MemberMatrix(Int(slot[].gate_up_grad.unsafe_ptr()), g[0], g[1]) if slot[].has_grad else none
+    elif block == _BLOCK_F0 + 8:
+        call[].dst = MemberMatrix(Int(slot[].down_grad.unsafe_ptr()), dn[0], dn[1]) if slot[].has_grad else none
+    else:
+        raise Error("member ABI: a MoEBlock member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = blocks
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Embedding (bindings/embedding_layer_native_door.mojo; the image entries' word functions)
+
+
+def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+    """`_initialize` / `_pretrained`: the table's own float32 copy (pack matrix_words), its shape (V, d) checked,
+    padding_idx within [-V, V) (a negative index counts from the end), the plan word. num_embeddings / embedding_dim
+    -1: from the table (from_pretrained)."""
+    if count < _EMB_WORDS:
+        raise Error("member ABI: an Embedding member takes at least " + String(_EMB_WORDS) + " parameters")
+    var slot = NnGraphSlot()
+    slot.kind = NN_GRAPH_KIND_EMBEDDING
+    var rows = Int(w[7])
+    var cols = Int(w[8])
+    var given = w[6] != 0.0
+    var v = Int(w[1])
+    var d = Int(w[2])
+    if v == -1 and d == -1:
+        if not given:
+            raise Error("ValueError: mojolearn Embedding: weight is required; pass a table or use from_pretrained")
+        if cols < 1:
+            raise Error("ValueError: mojolearn Embedding: embeddings must be two-dimensional")
+        v = rows
+        d = cols
+    if v < 1 or d < 1:
+        raise Error("ValueError: mojolearn Embedding: num_embeddings and embedding_dim must be at least 1")
+    if v > _INT32_MAX // d:
+        raise Error("ValueError: mojolearn Embedding: the table exceeds native indexing")
+    var pad = EMB_NO_PADDING_IDX
+    if w[3] != 0.0:
+        var index = Int(w[4])
+        if index < -v or index >= v:
+            raise Error("ValueError: mojolearn Embedding: padding_idx must be within [-V, V)")
+        pad = index + v if index < 0 else index
+    if not given:
+        raise Error("ValueError: mojolearn Embedding: weight is required; pass a table or use from_pretrained")
+    if rows != v or cols != d or count != _EMB_WORDS + v * d:
+        raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
+    slot.e_v = v
+    slot.e_d = d
+    slot.e_pad = pad
+    slot.e_plan = Int(w[5])
+    slot.table = List[Float32](length=v * d, fill=0)
+    for i in range(v * d):  # data movement of the table's words, once per construction (the door's own copy)
+        slot.table[i] = Float32(w[_EMB_WORDS + i])
+    _embedding_scalars(slot)
+    return slot^
+
+
+def _embedding_scalars(mut slot: NnGraphSlot):
+    """SCALARS: [num_embeddings, embedding_dim, padding_idx (-1: None), plan (0 scan, 1 sort, 2 auto)]."""
+    slot.scalars = [Float64(slot.e_v), Float64(slot.e_d), Float64(slot.e_pad), Float64(slot.e_plan)]
+
+
+def _embedding_drop(slot: _SlotP):
+    """`_drop_table`: this layer's resident device table released (a GPU column), best effort; the next forward
+    takes a new token."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if slot[].token > 0:
+            try:
+                _ = embedding_table_release_words(slot[].token)
+            except:
+                pass
+    slot[].token = 0
+
+
+def _embedding_token(slot: _SlotP) -> Int:
+    """`_token`: this layer's table token from the process-wide counter (made once per layer and per weight
+    assignment)."""
+    if slot[].token == 0:
+        var counter = _EMBEDDING_TOKENS.get_or_create_ptr()
+        slot[].token = counter[].next
+        counter[].next += 1
+    return slot[].token
+
+
+def _embedding_ids(slot: _SlotP, a: NnArray) raises -> Int:
+    """`_ids`: integer ids, any shape, nonempty, as int32 (an int32 row-major array read in place; any other
+    integer dtype or layout cast into the state's scratch, its capacity kept: the door casts every call). Float and
+    bool ids are refused."""
+    if not a.given():
+        raise Error("TypeError: forward() missing required argument: 'ids'")
+    var dt = a.dtype
+    if dt == MEMBER_F32 or dt == MEMBER_F64:
+        raise Error("TypeError: mojolearn Embedding: ids must be integers; float and bool ids are refused")
+    if dt != MEMBER_I32 and dt != MEMBER_I64 and dt != MEMBER_U8 and dt != MEMBER_U32 and dt != MEMBER_I8:
+        raise Error("TypeError: Embedding requires native real numeric buffers")
+    if a.count == 0:
+        raise Error("ValueError: embedding indices must be nonempty")
+    if dt == MEMBER_I32 and not a.column_major:
+        return a.data
+    var n = a.count
+    if len(slot[].ids_scratch) != n:
+        slot[].ids_scratch = List[Int32](length=n, fill=0)
+    var source = a.data
+    var packed = List[UInt8]()
+    var code: Int
+    var width: Int
+    if dt == MEMBER_I8:
+        code = 7
+        width = 1
+    elif dt == MEMBER_I32:
+        code = 2
+        width = 4
+    elif dt == MEMBER_I64:
+        code = 3
+        width = 8
+    elif dt == MEMBER_U8:
+        code = 5
+        width = 1
+    else:
+        code = 4
+        width = 4
+    if a.column_major:
+        # C order first (the door packs a non-contiguous buffer)
+        packed = List[UInt8](length=n * width, fill=0)
+        var strides = _col_strides(a.dims)
+        for i in range(n):  # data movement of a column-major id array into C order
+            var at = _col_major_offset(a.dims, strides, i)
+            unsafe_memcpy(dest=packed.unsafe_ptr() + i * width, src=_CSTR(unsafe_from_address=a.data) + at * width,
+                          count=width)
+        source = Int(packed.unsafe_ptr())
+    var status = cast_elements(source, code, Int(slot[].ids_scratch.unsafe_ptr()), 2, n)
+    if status != 0:
+        embedding_cast_refusal(source, code, n)
+    _ = packed^
+    return Int(slot[].ids_scratch.unsafe_ptr())
+
+
+def _embedding_forward(slot: _SlotP, call: _CallP) raises:
+    """forward(ids, device=False): y = weight[ids], shape ids.shape + (d,)."""
+    if _value_truthy(call, 0):
+        raise Error("RuntimeError: mojolearn Embedding: device=True returns a device tensor, which the C library "
+            + "has no form for; use device=False")
+    var a = nn_array(call, 0)
+    var ids = _embedding_ids(slot, a)
+    var t = a.count
+    var v = slot[].e_v
+    var d = slot[].e_d
+    var y = nn_out_f32(call, 0, t * d, "forward")
+    var wp = _F32P(unsafe_from_address=Int(slot[].table.unsafe_ptr()))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var cfg = embedding_host_config(v, d, EMB_NO_PADDING_IDX, False)
+        emb_refuse_shape(cfg, t)
+        embedding_host_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, y.addr)
+    else:
+        var cfg = emb_device_config(v, d, EMB_NO_PADDING_IDX, False)
+        emb_refuse_shape(cfg, t)
+        var token = _embedding_token(slot)
+        embedding_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, y.addr, t * d <= 0, token, Int(wp))
+    _ = slot[].table.unsafe_ptr()
+    nn_out_finish(call, y^, "forward", t, d)
+
+
+def _embedding_backward(slot: _SlotP, call: _CallP) raises:
+    """backward(ids, dy, grad=None): the dense (V, d) gradient; `grad` a carried accumulator (copied, not
+    modified)."""
+    var a = nn_array(call, 0)
+    var ids = _embedding_ids(slot, a)
+    var t = a.count
+    var v = slot[].e_v
+    var d = slot[].e_d
+    var dya = nn_array(call, 1)
+    if not dya.given():
+        raise Error("TypeError: backward() missing required argument: 'dy'")
+    var expected = a.dims.copy()
+    expected.append(d)
+    var same = len(dya.dims) == len(expected)
+    if same:
+        for k in range(len(expected)):  # small-loop(rank)
+            same = same and dya.dims[k] == expected[k]
+    if not same:
+        raise Error("ValueError: mojolearn Embedding: dy has an unexpected shape")
+    var dy = nn_real_to_f32(dya, slot[].dy_scratch, "dy", False)
+    var ga = nn_array(call, 2)
+    var accumulate = ga.given()
+    var dw = nn_out_f32(call, 0, v * d, "backward")
+    if accumulate:
+        var scratch = List[Float32]()
+        var g = nn_real_to_f32(ga, scratch, "grad", False)
+        if not (ga.rank == 2 and ga.dims[0] == v and ga.dims[1] == d):
+            raise Error("ValueError: mojolearn Embedding: grad has an unexpected shape")
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dw.addr), src=_F32P(unsafe_from_address=g), count=v * d)
+    var plan = slot[].e_plan
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        # the host binding (bindings/_mojolearn_embedding_host.mojo `embedding_host_backward_words`): plan 'auto'
+        # is PLAN_SCAN there (the door's `plan = 0` without a table release)
+        var host_plan = HOST_PLAN_SCAN if plan == 2 else (HOST_PLAN_SORT if plan == 1 else HOST_PLAN_SCAN)
+        var cfg = embedding_host_config(v, d, slot[].e_pad, accumulate)
+        emb_refuse_shape(cfg, t)
+        var ids_list = read_i32(ids, t)
+        emb_refuse_ids(ids_list, cfg)
+        refuse_nonfinite_at(String("dY"), _F32P(unsafe_from_address=dy), t * d)
+        if accumulate:
+            refuse_nonfinite_at(String("the carried dW"), _F32P(unsafe_from_address=dw.addr), v * d)
+        embedding_host_backward_released(_F32P(unsafe_from_address=dw.addr), _F32P(unsafe_from_address=dy),
+                                         ids_list, t, cfg, host_plan, v * d)
+    else:
+        var resolved = emb_resolve_plan(plan, v, t)
+        var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
+        emb_refuse_shape(cfg, t)
+        embedding_backward_released(_F32P(unsafe_from_address=dy), _I32P(unsafe_from_address=ids), t, cfg, dw.addr,
+                                    v * d <= 0, resolved)
+    nn_out_finish(call, dw^, "backward", v, d)
+
+
+def _embedding_set_weights(slot: _SlotP, call: _CallP) raises:
+    """`layer.weight = table`: the layer's own float32 copy of (V, d) (any real dtype cast), the resident table
+    released so the next forward uploads the new one under a new token."""
+    var a = nn_array(call, 0)
+    if not a.given():
+        raise Error("TypeError: set_weights() missing required argument: 'weight'")
+    var scratch = List[Float32]()
+    var address = nn_real_to_f32(a, scratch, "weight", False)
+    if not (a.rank == 2 and a.dims[0] == slot[].e_v and a.dims[1] == slot[].e_d):
+        raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
+    var n = a.count
+    var copy = List[Float32](length=max(n, 1), fill=0)
+    unsafe_memcpy(dest=copy.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=n)
+    _embedding_drop(slot)
+    swap(slot[].table, copy)
+
+
+def _embedding_export(slot: _SlotP, call: _CallP) raises:
+    """EXPORT. SCALARS (`_embedding_scalars`); FAMILY+0 weight (V x d)."""
+    var blocks = 2
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= blocks:
+            raise Error("member ABI: an Embedding member has " + String(blocks) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_F0:
+        call[].dst = MemberMatrix(Int(slot[].table.unsafe_ptr()), slot[].e_v, slot[].e_d)
+    else:
+        raise Error("member ABI: an Embedding member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = blocks
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the entry
+
+
+def _name(kind: Int) -> String:
+    if kind == NN_GRAPH_KIND_GCN:
+        return String("GCNConv")
+    if kind == NN_GRAPH_KIND_SAGE:
+        return String("SAGEConv")
+    if kind == NN_GRAPH_KIND_MOE:
+        return String("MoEBlock")
+    return String("Embedding")
+
+
+def _free(slot: _SlotP, call: _CallP):
+    """The state's device resources released before its slot (best effort, as the doors' finalizers)."""
+    var kind = slot[].kind
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
+            _res_free_all(slot, call[].route.entry)
+        elif kind == NN_GRAPH_KIND_MOE:
+            _moe_release(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
+    if kind == NN_GRAPH_KIND_EMBEDDING:
+        _embedding_drop(slot)
+
+
+def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
+    var kind = slot[].kind
+    var q = call[].block
+    if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
+        var sage = kind == NN_GRAPH_KIND_SAGE
+        if q == _G_Q_FORWARD:
+            if sage:
+                _sage_forward(slot, call)
+            else:
+                _gcn_forward(slot, call)
+        elif q == _G_Q_BACKWARD:
+            if sage:
+                _sage_backward(slot, call)
+            else:
+                _gcn_backward(slot, call)
+        elif q == _G_Q_STATE_DICT or q == _G_Q_PARAMETERS or q == _G_Q_NAMED_PARAMETERS:
+            _graph_state_dict(slot, call)
+        elif q == _G_Q_LOAD_STATE_DICT:
+            _graph_load_state_dict(slot, call)
+        elif q == _G_Q_CACHED_SET:
+            _graph_cached_set(slot, call)
+        else:
+            raise Error("member ABI: " + _name(kind) + " has no method query " + String(q))
+    elif kind == NN_GRAPH_KIND_MOE:
+        if q == _M_Q_FORWARD and operation == MEMBER_OP_TRANSFORM:
+            _moe_forward(slot, call)
+        elif q == _M_Q_BACKWARD:
+            _moe_backward(slot, call)
+        elif q == _M_Q_LOAD_STATE_DICT:
+            _moe_set(slot, call, True)
+        elif q == _M_Q_SET_WEIGHTS:
+            _moe_set(slot, call, False)
+        else:
+            raise Error("member ABI: MoEBlock has no method query " + String(q))
+    else:
+        if q == _E_Q_FORWARD:
+            _embedding_forward(slot, call)
+        elif q == _E_Q_BACKWARD:
+            _embedding_backward(slot, call)
+        elif q == _E_Q_SET_WEIGHTS:
+            _embedding_set_weights(slot, call)
+        else:
+            raise Error("member ABI: Embedding has no method query " + String(q))
+
+
+def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallP(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
+    if operation == MEMBER_OP_NEW:
+        if call[].param_count < 1 or not call[].params:
+            raise Error("member ABI: a layer member takes its kind word")
+        var w = _F64P(unsafe_from_address=call[].params)
+        var kind = Int(w[0])
+        if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
+            call[].state = _mint(nn_graph_new(w, call[].param_count, kind == NN_GRAPH_KIND_SAGE))
+        elif kind == NN_GRAPH_KIND_MOE:
+            call[].state = _mint(nn_moe_new(w, call[].param_count))
+        elif kind == NN_GRAPH_KIND_EMBEDDING:
+            call[].state = _mint(nn_embedding_new(w, call[].param_count))
+        else:
+            raise Error("member ABI: unknown layer member kind " + String(kind))
+        return 0
+    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_FREE:
+        _free(slot, call)
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    var kind = slot[].kind
+    if operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_PREDICT:
+        if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+            member_unsupported(_name(kind), operation)
+        _query(slot, call, operation)
+    elif operation == MEMBER_OP_EXPORT:
+        if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
+            _graph_export(slot, call)
+        elif kind == NN_GRAPH_KIND_MOE:
+            _moe_export(slot, call)
+        else:
+            _embedding_export(slot, call)
+    elif operation == MEMBER_OP_OUTPUTS:
+        # MoEBlock.forward writes x's width (float32); every other method sizes its outputs by its dst block
+        call[].out_cols = call[].x.cols if kind == NN_GRAPH_KIND_MOE else 0
+        call[].out_dtype = MEMBER_F32
+    else:
+        member_unsupported(_name(kind), operation)
+    return 0
+
+
+def nn_graph_layer_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of NN_LAYER kinds 12 (GCNConv), 13 (SAGEConv), 15 (MoEBlock), 16 (Embedding)."""
+    try:
+        var word = _nn_graph_layer_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
