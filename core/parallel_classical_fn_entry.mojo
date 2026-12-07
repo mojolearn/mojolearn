@@ -42,26 +42,25 @@ both columns: on the CPU column (Python's CPU pool of logical workers) the plain
 split over the host's cores by the member itself (the same bits: each output row of RBFSampler.transform and each
 fitted series of ARIMA / ExponentialSmoothing is a function of its own row / series alone).
 
-THE SHARD DRIVERS ON A GPU COLUMN.
+THE SHARD DRIVERS ON A GPU COLUMN (lane p1b2: the devices together; the series split).
   transform_rbf_sampler: blocks of `rows_per_shard` rows, block r on device devices[r mod k] (the Python pool's
-    placement), each block's output rows written at its offset in input order (`shard_join_rows`). Each device runs a
-    TWIN of the fitted state (core/member_host_door.mojo `member_host_clone` + core/member_host_params.mojo
-    `member_host_carry_fit`: its fitted blocks copied once), so no device reads another device's resident weights
-    (the Python workers each rebuilt the model from its state record, once per call). SERIAL over the blocks: the
-    RBFSampler kind is not traced GIL-free (kernel_methods/kernel_approx_member.mojo capability mask: no
-    MEMBER_GIL_FREE), so two of its states are not called on two threads at once (core/member_abi.mojo MEMBER_GIL_FREE).
-  fit_arima / fit_exponential_smoothing: one device runs the plain fit under a one-device plan (root = that device);
-    SEVERAL devices are refused in words (THE C LIMITATION, as core/member_host_surface.mojo
-    `member_host_iforest_one_device` refuses IsolationForest's plan): the Python driver fits each shard of series in
-    its own worker and places every fitted array at its series offset, and the forecasting members expose no merge of
-    fitted shards through the C library yet.
+    placement), each block's output rows written at its offset in input order. Each device runs a TWIN of the fitted
+    state placed once per fit and reused by later calls (core/parallel_drive.mojo `par_rows_call`, THE TWIN CACHE), so
+    no device reads another device's resident weights; the devices run TOGETHER (each on its own twin: the
+    MEMBER_GIL_FREE bit is CPython's, core/parallel_drive.mojo `par_dispatch`). Was: serial, a twin per device per call.
+  fit_arima / fit_exponential_smoothing over SEVERAL devices: THE SERIES SPLIT (`_fit_arima_split`, `_fit_es_split`):
+    whole series in series_per_shard ranges, range r on device r mod D, each fitted on its device by a fresh copy (the
+    old worker's plain fit of its shard; ExponentialSmoothing through the member's series fit), every fitted array
+    placed at its series offset and imported into the caller's state. One device: the plain fit under its plan.
 
 CARE: once per call: the state lookup (one table read), the class compare, the named values the driver reads (a scan
-of the state's few named values), the device list (k words), one plan bind and release, ONE member fit or call (the
-twins' NEW + carry + FREE once per device per call for RBFSampler, model-sized). Nothing per row or element here: the
-member's own RUN is parallel inside as its family is. State: none (no slot, no global): a CPU and a GPU library may
-both compile this file.
+of the state's few named values), the device list (k words), one plan bind and release, ONE member fit or call; a
+split fit's fresh copies and the join of the fitted arrays (one copy each, the old door's placement); RBFSampler's
+device twins once per fit. Nothing per row or element here: the member's own RUN is parallel inside as its family is.
+State: none of its own (the twin cache is core/parallel_drive.mojo's): a CPU and a GPU library may both compile this
+file.
 """
+from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -73,7 +72,17 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.member_state_ops import member_state_fit
 from core.member_host_door import member_host_apply, member_host_call_result, member_host_clone, MemberNamed
-from core.member_host_params import member_host_carry_fit
+from core.member_abi import (
+    MEMBER_OP_FIT, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_SERIES_MAJOR,
+    MEMBER_SEEDS_LENT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, member_dtype_bytes,
+)
+from core.member_host_door import member_host_fit
+from core.member_schema_state import MemberFitKept
+from core.parallel_drive import (
+    par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
+)
+from core.parallel_fn_entry import _Blocks, _export_all
+from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
@@ -81,7 +90,7 @@ from core.result_store import ResultArray
 from core.fn_entry_kit import fields_mint, field_bytes
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
 from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
-from core.parallel_classical_plan import pc_devices_admit, pc_rbf_block_plan
+from core.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
@@ -156,6 +165,7 @@ comptime _FP = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 #: the device families a cooperative driver's plan drives (the old worker's environment: every family but Cholesky,
 #: bindings/parallel_plan_specs.mojo `par_spec_families`); the kernel methods and Cholesky add Cholesky's
@@ -576,22 +586,6 @@ def _apply_kernel_method(a: _IP, q: _IP, devices: List[Int]) raises -> Int:
 # ---- the shard drivers
 
 
-def _twin(entry: MemberStatePtr) raises -> MemberNamed:
-    """An unfitted state of the same estimator and values (`member_host_clone`) holding a copy of every fitted block
-    of `entry` (`member_host_carry_fit`) and what the fit kept beside them: one device's own model."""
-    var made = member_host_clone(entry[].record)
-    try:
-        member_host_carry_fit(entry[].plan, entry[].state, made.plan, made.state, 0)
-    except error:
-        _twin_free(made)
-        raise error^
-    made.record.labels = entry[].record.labels.copy()
-    made.record.fitted_shape = entry[].record.fitted_shape.copy()
-    made.record.call_refusal = entry[].record.call_refusal.copy()
-    made.record.fitted = True
-    return made^
-
-
 def _twin_free(twin: MemberNamed):
     var free = MemberCall(twin.plan.route, twin.state)
     try:
@@ -635,49 +629,287 @@ def _transform_rbf(a: _IP, q: _IP, devices: List[Int]) raises -> Int:
         member_host_apply(entry[].plan, entry[].record, MEMBER_OP_TRANSFORM, call)
     else:
         if n > 0:
-            var blocks = (n + width - 1) // width
-            var used = min(k, blocks)
-            var plan = pc_rbf_block_plan(n, width, used)
-            var twins = List[MemberNamed](capacity=used)
-            try:
-                for r in range(used):  # driver-loop: over the devices that receive a block (one twin each)
-                    twins.append(_twin(entry))
-                for r in range(blocks):  # driver-loop: over the row blocks, serial (module note: not GIL-free)
-                    var lo = plan[3 * r]
-                    var hi = plan[3 * r + 1]
-                    var w = plan[3 * r + 2]
-                    var one: List[Int] = [devices[w]]
-                    var bound = _plan_enter(one, _COOPERATIVE)
-                    try:
-                        var call = MemberCall(twins[w].plan.route, twins[w].state)
-                        call.x = MemberMatrix(x.data + lo * x.cols * 4, hi - lo, x.cols, MEMBER_F32)
-                        call.dst = MemberMatrix(at + lo * components * 4, hi - lo, components, MEMBER_F32)
-                        call.flags = 0
-                        member_host_apply(twins[w].plan, twins[w].record, MEMBER_OP_TRANSFORM, call)
-                    finally:
-                        _plan_exit(bound)
-            finally:
-                for r in range(len(twins)):  # driver-loop: over the twins made for this call
-                    _twin_free(twins[r])
+            # lane p1b2: the devices TOGETHER (core/parallel_drive.mojo `par_rows_call`: block r on device r mod k,
+            # each device's twin of the fit placed once per fit and reused; was: one after the other, a twin per
+            # device per call). Every output row is its own row's transform: the bits are the plain transform's.
+            var shards = List[Int]()
+            var none = List[List[ResultArray]]()
+            par_rows_call(entry, q[_I_HANDLE], devices, MEMBER_OP_TRANSFORM, 0, 0, List[String](), List[SchemaValue](),
+                          x.data, n, x.cols, MEMBER_F32, MemberMatrix(at, n, components, MEMBER_F32), MemberMatrix(),
+                          width, False, shards, none)
     _ = len(out)
     var fields = List[ResultArray]()
     fields.append(ResultArray(String("result"), MEMBER_F32, 2, n, components, out^))
     return fields_mint(fields^)
 
 
-def _one_device(devices: List[Int], name: String) raises:
-    """THE C LIMITATION of the forecasting shard drivers on a GPU column (module note): one device, or refused in
-    words. The CPU column runs the plain fit over every series (no device)."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if len(devices) > 1:
-            raise Error("NotImplementedError: mojolearn core C API: " + name + " fits its series on one device "
-                + "through the C library; devices names " + String(len(devices)) + " (the per-device series shards of "
-                + "the Python driver are not served through C yet)")
+# ---- the forecasting fits: THE SERIES SPLIT (lane p1b2; was one device only on a GPU column)
+
+
+def _series_split(devices: List[Int]) -> Bool:
+    """Whether the call splits its series over the devices: a GPU column given more than one device. The CPU column
+    runs the plain fit over every series ONCE (the member splits it over the host's cores; the old CPU pool's logical
+    workers gave the same bits), and one device is the plain fit under that device's plan."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        return len(devices) > 1
+
+
+def _join_rows(parts: List[_Blocks], i: Int, widths: List[Int]) raises -> List[UInt8]:
+    """Block i of every series range joined: a block of one row per series (rows == the range's series) end to end in
+    range order; a 1 x 2w block of two halves per series (ARIMA's [llf, fx], [n_iter, retcode], [aic, bic]) as the
+    first halves end to end, then the second halves. One copy of each range's block."""
+    var item = member_dtype_bytes(parts[0].dtypes[i])
+    var total = 0
+    for p in range(len(parts)):  # driver-loop: over the series ranges
+        total += parts[p].rows[i] * parts[p].cols[i] * item
+    var joined = List[UInt8](length=max(total, 1), fill=UInt8(0))
+    var base = Int(joined.unsafe_ptr())
+    var halves = parts[0].rows[i] == 1 and parts[0].cols[i] == 2 * widths[0] and widths[0] != 1
+    if parts[0].rows[i] == 1 and widths[0] == 1 and parts[0].cols[i] == 2:
+        halves = True
+    if not halves:
+        var at = 0
+        for p in range(len(parts)):  # driver-loop: over the series ranges, in series order
+            var bytes = parts[p].rows[i] * parts[p].cols[i] * item
+            if bytes > 0:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=base + at),
+                              src=_U8P(unsafe_from_address=Int(parts[p].data[i].unsafe_ptr())), count=bytes)
+            at += bytes
+        return joined^
+    var series = 0
+    for p in range(len(parts)):  # driver-loop: over the series ranges
+        series += widths[p]
+    var at = 0
+    for p in range(len(parts)):  # driver-loop: over the series ranges (their first halves, then their second)
+        var w = widths[p]
+        par_halves(base, series, at, Int(parts[p].data[i].unsafe_ptr()), w, item)
+        at += w
+    return joined^
+
+
+def _fit_arima_split(entry: MemberStatePtr, y: MemberMatrix, devices: List[Int], width: Int) raises:
+    """THE SERIES SPLIT of fit_arima (bindings/parallel_forecast_native_door.mojo `_fit_arima`): whole series in
+    `width` ranges (series_per_shard), range r on device r mod D, each fitted ON ITS DEVICE by a fresh copy of the
+    estimator through the C fit's core steps (the old worker's plain fit of its shard), the devices together; every
+    fitted array joined at its series offset (`_join_rows`; the scalars' series word the batch's), imported into the
+    caller's state with MEMBER_SERIES_MAJOR (the fit's own form: the state answers the C forms) and then owned
+    (MEMBER_EXPORT_OWN copies what the import borrowed). Every series is fitted alone: the batch fit's bits."""
+    var batch = y.rows
+    var ranges = par_shards(batch, width, len(devices))
+    var n_ranges = len(ranges) // 2
+    var n_dev = len(devices)
+    var units = min(n_dev, n_ranges)
+    var parts = List[_Blocks](capacity=n_ranges)
+    var widths = List[Int](capacity=n_ranges)
+    for r in range(n_ranges):  # driver-loop: one export slot per series range
+        parts.append(_Blocks())
+        widths.append(ranges[2 * r + 1] - ranges[2 * r])
+    var kept = MemberFitKept()
+    var errors = List[String](length=max(units, 1), fill=String(""))
+    var parts_at = Int(parts.unsafe_ptr())
+    var kept_at = Int(MutPointer(to=kept))
+    var errors_at = Int(errors.unsafe_ptr())
+    var ranges_at = Int(ranges.unsafe_ptr())
+    var devices_at = Int(devices.unsafe_ptr())
+    var entry_at = Int(entry)
+
+    def _unit(u: Int) {imm parts_at, imm kept_at, imm errors_at, imm ranges_at, imm devices_at, imm entry_at, imm y,
+                       imm units, imm n_ranges}:
+        try:
+            var src = MemberStatePtr(unsafe_from_address=entry_at)
+            var b = _IP(unsafe_from_address=ranges_at)
+            par_unit_enter(_IP(unsafe_from_address=devices_at)[u])
+            try:
+                for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
+                    var lo = b[2 * r]
+                    var hi = b[2 * r + 1]
+                    var twin = member_host_clone(src[].record)
+                    try:
+                        var call = MemberCall(twin.plan.route, twin.state)
+                        call.y = y.rows_from(lo, hi - lo)
+                        call.flags = 0
+                        call.fit_output = 0
+                        var mine = MemberFitKept()
+                        member_host_fit(twin.plan, twin.record, call, List[String](), List[SchemaValue](), mine)
+                        (MutPointer[_Blocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = _export_all(twin)
+                        if r == 0:
+                            swap(MutPointer[MemberFitKept, MutUntrackedOrigin](unsafe_from_address=kept_at)[], mine)
+                    finally:
+                        _twin_free(twin)
+            finally:
+                par_unit_exit()
+        except error:
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+
+    par_dispatch(_unit, units)
+    _ = len(ranges)
+    _ = len(devices)
+    par_errors_raise(errors)
+    # the joined blocks, imported in the walk's order with MEMBER_SERIES_MAJOR (borrowed: `joined` alive until owned)
+    entry[].record.forget_fit()
+    var count = len(parts[0].names)
+    var joined = List[List[UInt8]](capacity=count)
+    for i in range(count):  # driver-loop: over the forecaster's fitted blocks
+        if i == 0:
+            # SCALARS (float64 [kind, series, observations, n_exog, N]): the batch's series count
+            var words = List[UInt8](length=max(len(parts[0].data[0]), 8), fill=UInt8(0))
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(words.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr())), count=len(parts[0].data[0]))
+            (_FP(unsafe_from_address=Int(words.unsafe_ptr())) + 1)[] = Float64(batch)
+            joined.append(words^)
+        elif parts[0].rows[i] == 0:
+            joined.append(List[UInt8](length=8, fill=UInt8(0)))  # no regressors: the empty block as exported
+        else:
+            joined.append(_join_rows(parts, i, widths))
+    for i in range(count):  # driver-loop: over the forecaster's fitted blocks (the import)
+        var rows = parts[0].rows[i]
+        var cols = parts[0].cols[i]
+        if i == 0 or rows == 0:
+            pass
+        elif rows == 1 and cols == 2 * widths[0]:
+            cols = 2 * batch
+        else:
+            rows = 0
+            for p in range(len(parts)):  # driver-loop: over the series ranges (their rows)
+                rows += parts[p].rows[i]
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.block = parts[0].names[i]
+        call.flags = MEMBER_SERIES_MAJOR | (MEMBER_IMPORT_DONE if i == count - 1 else 0)
+        call.classes = 0
+        call.x = MemberMatrix(Int(joined[i].unsafe_ptr()), rows, cols, parts[0].dtypes[i])
+        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+    var own = MemberCall(entry[].plan.route, entry[].state)
+    own.flags = MEMBER_EXPORT_OWN
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, own)
+    _ = len(joined)  # borrowed by the imports until the state owned its copies
+    entry[].record.keep_fit(kept)
+    entry[].record.fitted = True
+
+
+def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
+    """THE SERIES SPLIT of fit_exponential_smoothing (bindings/parallel_forecast_native_door.mojo `_fit_hw`): the
+    constructor's endog (the state's lent float32 copy: series x observations) in `width` series ranges, range r on
+    device r mod D, each fitted ON ITS DEVICE by a fresh copy through the member's SERIES FIT (sequence/
+    forecast_x_member.mojo FX_FIT_SERIES_GIVEN: `ExponentialSmoothing(data[lo:hi], ts_num=hi - lo)`, the old worker),
+    the devices together; each range's series, components, statistics and flags placed at its series (the old
+    `forecast_scatter_cols` / `forecast_words_place`) and imported into the caller's state (THE SERIES IMPORT)."""
+    ref aux = entry[].record.aux
+    ref aux_parts = entry[].record.aux_parts
+    if len(aux_parts) < 4:
+        raise Error("ValueError: mojolearn ExponentialSmoothing: endog is empty")
+    var batch = aux_parts[2]
+    var n_obs = aux_parts[3]
+    var endog = MemberMatrix(Int(aux.unsafe_ptr()) + 4 * aux_parts[1], batch, n_obs, MEMBER_F32)
+    var ranges = par_shards(batch, width, len(devices))
+    var n_ranges = len(ranges) // 2
+    var n_dev = len(devices)
+    var units = min(n_dev, n_ranges)
+    var parts = List[_Blocks](capacity=n_ranges)
+    for _ in range(n_ranges):  # driver-loop: one export slot per series range
+        parts.append(_Blocks())
+    var errors = List[String](length=max(units, 1), fill=String(""))
+    var parts_at = Int(parts.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+    var ranges_at = Int(ranges.unsafe_ptr())
+    var devices_at = Int(devices.unsafe_ptr())
+    var entry_at = Int(entry)
+
+    def _unit(u: Int) {imm parts_at, imm errors_at, imm ranges_at, imm devices_at, imm entry_at, imm endog,
+                       imm units, imm n_ranges}:
+        try:
+            var src = MemberStatePtr(unsafe_from_address=entry_at)
+            var b = _IP(unsafe_from_address=ranges_at)
+            par_unit_enter(_IP(unsafe_from_address=devices_at)[u])
+            try:
+                for r in range(u, n_ranges, units):  # driver-loop: over this device's series ranges
+                    var lo = b[2 * r]
+                    var hi = b[2 * r + 1]
+                    var twin = member_host_clone(src[].record)
+                    try:
+                        var call = MemberCall(twin.plan.route, twin.state)
+                        call.y = endog.rows_from(lo, hi - lo)
+                        call.flags = MEMBER_SEEDS_LENT | FX_FIT_SERIES_GIVEN
+                        call.fit_output = 0
+                        _ = member_call(twin.plan.member, MEMBER_OP_FIT, call)
+                        var blocks = _Blocks()
+                        var names: List[Int] = [MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, FX_BLOCK_HW_COMPS,
+                                                FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS]
+                        for i in range(len(names)):  # small-loop(the five blocks of a series import)
+                            var ask = MemberCall(twin.plan.route, twin.state)
+                            ask.block = names[i]
+                            ask.flags = 0
+                            _ = member_call(twin.plan.member, MEMBER_OP_EXPORT, ask)
+                            var bytes = ask.dst.rows * ask.dst.cols * ask.dst.element_bytes()
+                            var held = List[UInt8](length=max(bytes, 1), fill=UInt8(0))
+                            if bytes > 0:
+                                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(held.unsafe_ptr())),
+                                              src=_U8P(unsafe_from_address=ask.dst.data), count=bytes)
+                            blocks.names.append(names[i])
+                            blocks.rows.append(ask.dst.rows)
+                            blocks.cols.append(ask.dst.cols)
+                            blocks.dtypes.append(ask.dst.dtype)
+                            blocks.data.append(held^)
+                        (MutPointer[_Blocks, MutUntrackedOrigin](unsafe_from_address=parts_at) + r)[] = blocks^
+                    finally:
+                        _twin_free(twin)
+            finally:
+                par_unit_exit()
+        except error:
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+
+    par_dispatch(_unit, units)
+    _ = len(ranges)
+    _ = len(devices)
+    _ = len(aux)  # read through `endog` by the units
+    par_errors_raise(errors)
+    # the batch's blocks: the series rows end to end; the components, statistics and flags (time- / word-major,
+    # one column per series) placed at each range's series columns
+    var series = List[UInt8](length=max(batch * n_obs * 4, 1), fill=UInt8(0))
+    var steps3 = parts[0].rows[2]
+    var comps = List[UInt8](length=max(steps3 * batch * 4, 1), fill=UInt8(0))
+    var stats = List[UInt8](length=max(4 * batch * 4, 1), fill=UInt8(0))
+    var flags = List[UInt8](length=max(2 * batch * 4, 1), fill=UInt8(0))
+    for r in range(n_ranges):  # driver-loop: over the series ranges (their placement)
+        var lo = ranges[2 * r]
+        var w = ranges[2 * r + 1] - lo
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(series.unsafe_ptr()) + 4 * lo * n_obs),
+                      src=_U8P(unsafe_from_address=Int(parts[r].data[1].unsafe_ptr())), count=4 * w * n_obs)
+        par_place_cols(Int(comps.unsafe_ptr()), steps3, batch, lo, Int(parts[r].data[2].unsafe_ptr()), w, 4)
+        par_place_cols(Int(stats.unsafe_ptr()), 4, batch, lo, Int(parts[r].data[3].unsafe_ptr()), w, 4)
+        par_place_cols(Int(flags.unsafe_ptr()), 2, batch, lo, Int(parts[r].data[4].unsafe_ptr()), w, 4)
+    var words = List[Float64](length=max(parts[0].cols[0], 4), fill=0.0)
+    var sw = _FP(unsafe_from_address=Int(parts[0].data[0].unsafe_ptr()))
+    for i in range(parts[0].cols[0]):  # small-loop(the scalar words)
+        words[i] = sw[i]
+    words[1] = Float64(batch)
+    _import_to(entry, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_F64), False)
+    _import_to(entry, MEMBER_BLOCK_FAMILY, MemberMatrix(Int(series.unsafe_ptr()), batch, n_obs, MEMBER_F32), False)
+    _import_to(entry, FX_BLOCK_HW_COMPS, MemberMatrix(Int(comps.unsafe_ptr()), steps3, batch, MEMBER_F32), False)
+    _import_to(entry, FX_BLOCK_HW_STATS, MemberMatrix(Int(stats.unsafe_ptr()), 4, batch, MEMBER_F32), False)
+    _import_to(entry, FX_BLOCK_HW_FLAGS, MemberMatrix(Int(flags.unsafe_ptr()), 2, batch, MEMBER_I32), True)
+    _ = len(words)
+    _ = len(series)
+    _ = len(comps)
+    _ = len(stats)
+    _ = len(flags)
+    entry[].record.fitted = True
+
+
+def _import_to(entry: MemberStatePtr, block: Int, view: MemberMatrix, done: Bool) raises:
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = block
+    call.flags = MEMBER_IMPORT_DONE if done else 0
+    call.classes = 0
+    call.x = view
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
 
 
 def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     """bindings/parallel_forecast_native_door.mojo `_fit_arima`, in its order: the class, exog (the schema's
-    refusal), the model's own mode word, series_per_shard (the schema's)."""
+    refusal), the model's own mode word, series_per_shard (the schema's); then THE SERIES SPLIT over several devices
+    of a GPU column (`_fit_arima_split`), else the plain fit (the CPU column; one device under its plan)."""
     var entry = _state(q[_I_HANDLE])
     _refuse_class(_is(entry, "ARIMA"), "TypeError: fit_arima requires mojolearn.ARIMA")
     # core/parallel_forecast_native_run.mojo `forecast_arima_mode_admit`: absent, 'identical', or 'fast' answered by
@@ -686,17 +918,24 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(mode.text,
                                                                                                     MODE_FAMILY_TSA)):
         raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
-    _one_device(devices, "fit_arima")
+    if _series_split(devices):
+        _named(entry, "fit_arima")
+        _fit_arima_split(entry, _series(a, q), devices, q[_I_WIDTH])
+        return
     _fit_planned(entry, MemberMatrix(), _series(a, q), MemberMatrix(), devices, _COOPERATIVE)
 
 
 def _fit_es(a: _IP, q: _IP, devices: List[Int]) raises:
     """bindings/parallel_forecast_native_door.mojo `_fit_hw`: the class; the process default mode (this function's
     schema serves the identical library only); series_per_shard (the schema's); the model's series (its constructor's
-    endog, ts_num of them: the member's own fit checks them)."""
+    endog, ts_num of them: the member's own fit checks them); THE SERIES SPLIT over several devices of a GPU column
+    (`_fit_es_split`), else the plain fit."""
     var entry = _state(q[_I_HANDLE])
     _refuse_class(_is(entry, "ExponentialSmoothing"), "TypeError: requires mojolearn.ExponentialSmoothing")
-    _one_device(devices, "fit_exponential_smoothing")
+    if _series_split(devices):
+        _named(entry, "fit_exponential_smoothing")
+        _fit_es_split(entry, devices, q[_I_WIDTH])
+        return
     _fit_planned(entry, MemberMatrix(), MemberMatrix(), MemberMatrix(), devices, _COOPERATIVE)
 
 

@@ -14,7 +14,7 @@
       "signature": ["estimator", "*", "devices"],
       "words": 4,
       "fixed": {"0": 1},
-      "conformance_verify": {"none": "Its estimator must be a FITTED forest state and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "conformance_verify": {"make": [{"estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "random_state": 0, "inference_engine": "parallel_groves"}, "fit": true}], "refs": {"estimator": 0}, "construct": {"devices": [0]}, "fit": false, "gpu_only": true, "call": {"method": "predict", "input": "x"}, "note": "lane p1b2: the make is FITTED first (VerifyMake.fit, WIRING W-VERIFY); the cooperative driver has no CPU form, so the lane runs on a GPU column only"},
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null, "roles": ["classifier", "regressor"], "role_text": "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "fitted": "prefit",
          "kind_texts": ["TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator"],
@@ -41,7 +41,7 @@
       "signature": ["estimator", "*", "devices", "rows_per_shard"],
       "words": 4,
       "fixed": {"0": 2},
-      "conformance_verify": {"none": "Its estimator must be a FITTED neighbors or density state at the query and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "conformance_verify": {"make": [{"estimator": "NearestNeighbors", "construct": {"n_neighbors": 2}, "fit": true}], "refs": {"estimator": 0}, "construct": {"devices": [0], "rows_per_shard": 5}, "fit": false, "call": {"method": "query", "input": "x", "keywords": {"method": "kneighbors"}}, "note": "lane p1b2: the make is FITTED first (VerifyMake.fit, WIRING W-VERIFY); devices (0,): the lane runs on the CPU column and on a GPU column"},
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null,
          "kind_texts": ["TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator"],
@@ -58,14 +58,17 @@
             "kind_texts": ["TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "", ""],
             "stage": "call", "value": "str|None", "doc": "'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order."},
            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 1}, "kwarg": true, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "stage": "call", "value": "int|None", "doc": "kneighbors' number of neighbors; None uses the estimator's."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "kwarg": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "kneighbors: also return the distances."}
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "kwarg": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "kneighbors and radius_neighbors: also return the distances."},
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 3}, "kwarg": true, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "radius_neighbors' search radius; None uses the estimator's."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 4}, "kwarg": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "radius_neighbors: sort each row by increasing distance."}
          ],
          "outputs": [
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "kneighbors: the distances, rows x n_neighbors, nearest first."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "positions": true, "doc": "kneighbors: the fitted rows' indices, rows x n_neighbors."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors: every row's distances end to end (CSR, with indptr)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "rank": "call", "positions": true, "doc": "kneighbors: the fitted rows' indices, rows x n_neighbors; radius_neighbors: every row's indices end to end (CSR)."},
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+5", "doc": "radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances."},
            {"name": "values", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "rank": "call", "doc": "predict / predict_proba / score_samples: the estimator's answer for each row."}
          ],
-         "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`). radius_neighbors' ragged rows are refused in words (lane RESULT: still not served)."}
+         "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`); radius_neighbors' ragged rows are joined into one CSR answer (indptr, indices, distances), the old holder's join (lane p1b2). X=None (the fitted rows) is not taken in C: pass them."}
       ],
       "attributes": [
         {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last query: its first row, its end row and its device."}
@@ -77,17 +80,17 @@
       "role": "spec",
       "python": "bindings/mojolearn/parallel_neighbors_reference.py",
       "modules": ["parallel_neighbors_reference"],
-      "doc": "Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator with the work split across GPUs; the answers are the estimator's own.",
+      "doc": "Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.",
       "signature": ["estimator", "*", "devices", "reference_rows_per_shard", "query_rows_per_shard"],
       "words": 4,
       "fixed": {"0": 3},
-      "conformance_verify": {"none": "Its estimator must be a FITTED k-NN state at the query and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "conformance_verify": {"make": [{"estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 3, "algorithm": "brute"}, "fit": true}], "refs": {"estimator": 0}, "construct": {"devices": [0], "reference_rows_per_shard": 5, "query_rows_per_shard": 4}, "fit": false, "call": {"method": "predict", "input": "x"}, "note": "lane p1b2: the make is FITTED first (VerifyMake.fit, WIRING W-VERIFY); three reference blocks of the 12 fixture rows, merged and voted"},
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null,
          "kind_texts": ["TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator"],
          "stage": "construct", "value": "estimator", "doc": "A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder)."},
         {"name": "devices", "type": "int_list", "default": [0], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices."},
-        {"name": "reference_rows_per_shard", "type": "number", "default": null, "none": 0, "pack": {"word": 2}, "kind_texts": ["", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: reference_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int|None", "doc": "Reference rows per block (admitted; see the family's source: the C library splits the queries, not the reference set)."},
+        {"name": "reference_rows_per_shard", "type": "number", "default": null, "none": 0, "pack": {"word": 2}, "kind_texts": ["", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: reference_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int|None", "doc": "Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks."},
         {"name": "query_rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: query_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows answered per block."}
       ],
       "methods": [
@@ -104,7 +107,7 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
-        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last call: its first row, its end row and its device."}
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,5]", "dtype": "I64", "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device."}
       ]
     },
     {
@@ -113,12 +116,12 @@
       "role": "spec",
       "python": "bindings/mojolearn/parallel_ivf.py",
       "modules": ["parallel_ivf"],
-      "doc": "Search a fitted IVF index with the queries spread over the GPUs; DistributedIVFIndex.from_index(index, devices=(0, 1)) keeps the index's coarse quantizer and probes, so the answers are the index's own.",
+      "doc": "Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.",
       "signature": ["*", "index", "devices"],
       "added_at_import": ["index", "devices"],
       "words": 4,
       "fixed": {"0": 4},
-      "conformance_verify": {"none": "Its index must be a FITTED IVFIndex state and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "conformance_verify": {"make": [{"estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 2, "n_neighbors": 3}, "fit": true}], "refs": {"index": 0}, "construct": {"devices": [0]}, "fit": false, "gpu_only": true, "call": {"method": "search", "input": "x"}, "note": "lane p1b2: the make is FITTED first (VerifyMake.fit, WIRING W-VERIFY); IVFIndex.fit builds on a GPU only, so the lane runs on a GPU column only"},
       "params": [
         {"name": "index", "type": "estimator", "required": true, "default": null, "fitted": "prefit",
          "kind_texts": ["TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex"],
@@ -127,13 +130,15 @@
       ],
       "methods": [
         {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
-         "note": "Python names X `queries`; the index's own search (its n_neighbors and n_probes) over row blocks (core/parallel_member.mojo `_ivf_search`)",
+         "note": "Python names X `queries`; every part's partial search on its device (the index's n_neighbors and n_probes), merged per query row (core/parallel_member.mojo `_ivf_search`)",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "The original row ids, -1 where padded."}
          ]}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "n_candidates_", "block": "FAMILY+6", "shape": "[n]", "dtype": "I32", "doc": "Candidates scanned per query row by the last search (every device's part together)."}
+      ]
     }
   ]
 }

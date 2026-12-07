@@ -20,9 +20,9 @@ process-lifetime contexts. The old doors ran a worker PROCESS per device; the co
     the devices as the old pool dealt them (shard r to device r mod D), each device's shards run by ONE unit that
     binds that one device to its thread (its contexts open on that device: core/neural_context.mojo `process_ctx`
     takes the plan's root) and holds its own copy of the estimator (a TWIN: `par_twin_unfitted` /
-    `par_twin_fitted`, the old worker's estimator), freed at the unit's end. The units run on the host's workers
-    together (one per device) when the estimator's kind is MEMBER_GIL_FREE, else one after the other on the calling
-    thread (core/member_abi.mojo MEMBER_GIL_FREE: a kind without it may rely on serialized callers). The CPU column
+    `par_twin_fitted`, the old worker's estimator; a copy of a FITTED state is placed once per fit and reused: THE
+    TWIN CACHE below). The units run on the host's workers TOGETHER for every kind (lane p1b2, `par_dispatch`:
+    each unit owns its states; MEMBER_GIL_FREE is a CPython rule this library does not have). The CPU column
     runs the same units on the host (the old CPU-only install's host pool: one worker per index), so every shard
     driver has a CPU form there.
 
@@ -35,7 +35,8 @@ the old door's `_columns`). The loops below are driver loops over devices and sh
 rows or elements, except the column gathers and the tree-offset rebase, which are the old doors' own byte moves.
 """
 from std.math import floor
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, alloc
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
 from core.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
@@ -43,10 +44,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
 from core.member_state_table import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_GIL_FREE, MEMBER_F32, MEMBER_F64,
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_F32, MEMBER_F64,
     MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
-from core.member_host_door import MemberNamed, member_host_clone, member_host_call, member_host_mask
+from core.member_host_door import MemberNamed, member_host_clone, member_host_call
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
@@ -216,23 +218,27 @@ def par_twin_free(twin: MemberNamed):
         pass
 
 
-def par_parallel_kind(entry: MemberStatePtr) raises -> Bool:
-    """Whether the estimator's kind is MEMBER_GIL_FREE (its units may run on the host's workers together); one
-    metadata call per public call."""
-    return (member_host_mask(entry[].plan, entry[].state) & MEMBER_GIL_FREE) != 0
+def par_epoch(entry: MemberStatePtr) -> Int:
+    """The state's fit epoch (core/member_schema_state.mojo `MemberSchemaRecord.fit_epoch`: bumped by every fit,
+    forget and import; WIRING W8 of p1b2-RESULT.md): what a device's cached twin of it is keyed by."""
+    return entry[].record.fit_epoch
 
 
 # ------------------------------------------------------------ THE SHARD ROUTE: units over the devices
 
 
-def par_dispatch[FuncType: def(Int) -> None](ref func: FuncType, n: Int, parallel: Bool):
-    """Run `func(d)` for every device unit d: on the host's workers together (`parallel`), else one after the other on
-    the calling thread. Each unit catches its own refusal into the caller's error list (`par_errors_raise`)."""
-    if parallel:
-        host_parallelize(func, n)
-        return
-    for d in range(n):  # driver-loop: over the device units, one after another (a kind that is not GIL-free)
-        func(d)
+def par_dispatch[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
+    """Run `func(d)` for every device unit d ON THE HOST'S WORKERS TOGETHER (lane p1b2, item 5; AGENTS.md hard rules:
+    devices run in parallel). Every unit works on ITS OWN member states (its twins, made on its own thread) and binds
+    its own device: two units never share a state, so the member kind's MEMBER_GIL_FREE bit (a CPython rule: whether
+    a kind's registries may be touched without the GIL, core/member_abi.mojo:232-240) does not apply in this library,
+    which has no GIL; what two units do share is guarded by its own lock: every member store's mint / free / lookup
+    (core/shared_slot.mojo `shared_slot_lock`), the state table's lock, and the device-work lock per device
+    (core/device_work_lock.mojo: a unit binding device d owns device d's record; on the calling thread's device it is a
+    guest of the lent lock, one at a time on that device). Was: the units of a kind without MEMBER_GIL_FREE ran one
+    after the other (lane p1b's doubt D4). Each unit catches its own refusal into the caller's error list
+    (`par_errors_raise`). One unit runs inline (host_parallelize's single task), its own splits then parallel."""
+    host_parallelize(func, n)
 
 
 def par_unit_enter(device: Int) raises:
@@ -266,32 +272,270 @@ def par_shards(count: Int, width: Int, devices: Int) raises -> List[Int]:
     return shard_bounds(count, w, "")
 
 
+# ------------------------------------------------------------ THE TWIN CACHE (lane p1b2, item 2)
+#
+# A device's copy of a fitted state is PLACED ONCE and reused by every later call while the state's fit is unchanged,
+# as the old Python drivers kept their worker snapshots resident (bindings/parallel_shard_native_door.mojo
+# `_parallel_queries`: "kept resident until the fitted state or the pool changes"; bindings/parallel_forecast_native_door
+# .mojo: one stored generation per fit). Was (lane p1b, doubt D3): a fresh copy of the fitted blocks per device per
+# call. Keyed by (the state's handle, its fit epoch, the device, what the twin holds: PAR_TWIN_*, its range lo / hi).
+# One process-wide table under its own lock word, held only for a lookup or an insert (never across a member call).
+# A twin in use is BUSY: a second call that wants it meanwhile makes its own uncached twin (never two threads on one
+# state). STALE entries (their state freed or refitted: its handle no longer finds it, or its epoch moved) and the
+# least recently used past PAR_TWIN_CACHE_LIMIT are released by `par_twin_sweep` at the start of the next call, each
+# on a thread bound to ITS device (a twin's resident words live on the device its unit bound), so a refit frees the
+# old device copies at the next parallel call of the process. Cost: one lock and a scan of at most the limit's
+# entries per call (`par_twin_sweep`) and per unit (`par_twin_take`); nothing per row.
+
+comptime PAR_TWIN_FITTED = 0     # a fitted copy of the whole state (`par_twin_copy`)
+comptime PAR_TWIN_SERIES = 1     # a forecaster's series [lo, hi) (core/parallel_fn_entry.mojo `_series_twin`)
+comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (core/parallel_member.mojo REFERENCE)
+comptime PAR_TWIN_CACHE_LIMIT = 64
+
+comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
+
+
+struct _CachedTwin(Copyable, Movable):
+    var handle: Int
+    var epoch: Int
+    var device: Int
+    var tag: Int
+    var lo: Int
+    var hi: Int
+    var twin: Int      # a heap MemberNamed (`par_twin_heap`)
+    var busy: Bool
+    var stamp: Int
+
+    def __init__(out self, handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int, twin: Int, stamp: Int):
+        self.handle = handle
+        self.epoch = epoch
+        self.device = device
+        self.tag = tag
+        self.lo = lo
+        self.hi = hi
+        self.twin = twin
+        self.busy = True
+        self.stamp = stamp
+
+
+struct ParTwinCache(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var entries: List[_CachedTwin]
+    var clock: Int
+
+    def __init__(out self):
+        # side-effect free (core/shared_slot.mojo, FIRST CREATION)
+        self.synchronization = List[Int64](length=1, fill=Int64(0))
+        self.entries = List[_CachedTwin]()
+        self.clock = 0
+
+
+comptime _TWIN_CACHE = SharedSlot[ParTwinCache, "MojolearnParallelTwinCacheV1", 1]
+
+
+def _cache_lock(cache: MutPointer[ParTwinCache, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](cache[].synchronization.unsafe_ptr())
+
+
+def par_twin_heap(var twin: MemberNamed) -> Int:
+    """A twin moved to the heap (its address is what the cache keeps and a unit reads)."""
+    var kept = alloc[MemberNamed](1)
+    kept.unsafe_write(twin^)
+    return Int(kept)
+
+
+def par_twin_heap_free(address: Int):
+    """Free a heap twin's member state and its record (on the thread bound to its device)."""
+    if address == 0:
+        return
+    var kept = _NamedP(unsafe_from_address=address)
+    par_twin_free(kept[])
+    kept.unsafe_deinit_pointee()
+    kept.free()
+
+
+def par_twin_take(handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int) raises -> Int:
+    """The cached twin of this key, marked busy (its heap address), or 0: none cached, or in use by another call."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    shared_slot_lock(lock)
+    var found = 0
+    for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+        ref c = cache[].entries[i]
+        if (c.handle == handle and c.epoch == epoch and c.device == device and c.tag == tag and c.lo == lo
+                and c.hi == hi and not c.busy):
+            c.busy = True
+            cache[].clock += 1
+            c.stamp = cache[].clock
+            found = c.twin
+            break
+    shared_slot_unlock(lock)
+    return found
+
+
+def par_twin_put(handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int, twin: Int) raises -> Bool:
+    """Keep a twin this unit just made (busy until `par_twin_give`); False when the key is cached meanwhile (another
+    call made it at the same time): the caller then frees its own after use."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    shared_slot_lock(lock)
+    var kept = True
+    for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+        ref c = cache[].entries[i]
+        if (c.handle == handle and c.epoch == epoch and c.device == device and c.tag == tag and c.lo == lo
+                and c.hi == hi):
+            kept = False
+            break
+    if kept:
+        cache[].clock += 1
+        cache[].entries.append(_CachedTwin(handle, epoch, device, tag, lo, hi, twin, cache[].clock))
+    shared_slot_unlock(lock)
+    return kept
+
+
+def par_twin_give(twin: Int, cached: Bool):
+    """A unit is done with a twin: a cached one is no longer busy; an uncached one is freed (the unit's device is
+    still bound)."""
+    if not cached:
+        par_twin_heap_free(twin)
+        return
+    try:
+        var cache = _TWIN_CACHE.get_or_create_ptr()
+        var lock = _cache_lock(cache)
+        shared_slot_lock(lock)
+        for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+            if cache[].entries[i].twin == twin:
+                cache[].entries[i].busy = False
+                break
+        shared_slot_unlock(lock)
+    except:
+        pass
+
+
+def _live_epoch(handle: Int) -> Int:
+    """The fit epoch of a live state (-1: freed or never this library's)."""
+    try:
+        var entry = member_state_find(handle)
+        if not entry[].live:
+            return -1
+        return par_epoch(entry)
+    except:
+        return -1
+
+
+def par_twin_sweep() raises:
+    """Release the stale cached twins (their state freed or refitted) and the least recently used past the limit,
+    none in use, each freed on a thread bound to its device (the calling thread binds each in turn: a rare, short
+    release). Once per public call that may cache."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    var gone = List[_CachedTwin]()
+    shared_slot_lock(lock)
+    var keep = List[_CachedTwin](capacity=len(cache[].entries))
+    for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+        ref c = cache[].entries[i]
+        if not c.busy and _live_epoch(c.handle) != c.epoch:
+            gone.append(c.copy())
+        else:
+            keep.append(c.copy())
+    while len(keep) > PAR_TWIN_CACHE_LIMIT:  # small-loop(the entries past the limit: a few)
+        var oldest = -1
+        for i in range(len(keep)):  # small-loop(the cached twins)
+            if not keep[i].busy and (oldest < 0 or keep[i].stamp < keep[oldest].stamp):
+                oldest = i
+        if oldest < 0:
+            break
+        gone.append(keep[oldest].copy())
+        _ = keep.pop(oldest)
+    cache[].entries = keep^
+    shared_slot_unlock(lock)
+    for i in range(len(gone)):  # driver-loop: over the released twins (each on its own device)
+        try:
+            par_unit_enter(gone[i].device)
+            par_twin_heap_free(gone[i].twin)
+            par_unit_exit()
+        except:
+            pass  # a release has nothing to report: the call's own outcome stands
+
+
+def par_twin_cached_all(handle: Int, epoch: Int, devices: List[Int], tag: Int, lo: Int, hi: Int) raises -> Bool:
+    """Whether every device already has a twin of this key cached (then no unit copies anything)."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    shared_slot_lock(lock)
+    var all = True
+    for d in range(len(devices)):  # small-loop(the call's devices)
+        var seen = False
+        for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+            ref c = cache[].entries[i]
+            if (c.handle == handle and c.epoch == epoch and c.device == devices[d] and c.tag == tag and c.lo == lo
+                    and c.hi == hi):
+                seen = True
+                break
+        if not seen:
+            all = False
+            break
+    shared_slot_unlock(lock)
+    return all
+
+
+def par_export_warm(plan: MemberPlan, state: Int) raises:
+    """One export walk of a fitted state ON THE CALLING THREAD before units copy it together: a member whose first
+    export of a block copies it into the state once (the neighbors member's LIFETIME rule) then answers every later
+    export as a plain view, so the units' concurrent exports (`par_twin_copy`) only read. One member call per block,
+    once per call that has a twin to make."""
+    var probe = MemberCall(plan.route, state)
+    probe.block = 0
+    probe.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)
+    for i in range(probe.out_cols):  # driver-loop: over the state's fitted blocks (once per call)
+        var ask = MemberCall(plan.route, state)
+        ask.block = i
+        ask.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+
+
+def par_fitted_twin(src: MemberStatePtr, handle: Int, epoch: Int, device: Int, mut cached: Bool) raises -> Int:
+    """THE DEVICE'S FITTED TWIN of a table state (inside a unit bound to `device`): the cached one of this fit, else a
+    copy made now (`par_twin_copy`: one copy of the fitted blocks per device PER FIT) and kept. Give it back with
+    `par_twin_give(twin, cached)`."""
+    var twin = par_twin_take(handle, epoch, device, PAR_TWIN_FITTED, 0, 0)
+    if twin != 0:
+        cached = True
+        return twin
+    twin = par_twin_heap(par_twin_copy(src[].plan, src[].state, src[].record))
+    cached = par_twin_put(handle, epoch, device, PAR_TWIN_FITTED, 0, 0, twin)
+    return twin
+
+
 # ------------------------------------------------------------ THE ROW-BLOCK QUERY (every row independent)
 
 
-def par_query_rows(src: MemberStatePtr, devices: List[Int], operation: Int, x: Int, rows: Int, cols: Int,
-                   x_dtype: Int, dst: Int, dst_cols: Int, dst_dtype: Int, width: Int,
+def par_query_rows(src: MemberStatePtr, handle: Int, devices: List[Int], operation: Int, x: Int, rows: Int,
+                   cols: Int, x_dtype: Int, dst: Int, dst_cols: Int, dst_dtype: Int, width: Int,
                    mut shards_out: List[Int]) raises:
     """`operation` (MEMBER_OP_PREDICT, _PREDICT_PROBA, _TRANSFORM, _INVERSE_TRANSFORM, _SCORE_SAMPLES, _DECISION) of the
-    fitted table state over `rows` rows of X into the row-major `dst` (`dst_cols` columns of `dst_dtype`): the plain
-    form of `par_rows_call` (no keyword, no query block, no second output)."""
-    par_rows_call(Int(MutPointer(to=src[].plan)), src[].state, Int(MutPointer(to=src[].record)),
-                  par_parallel_kind(src), devices, operation, 0, 0, List[String](), List[SchemaValue](), x, rows, cols,
-                  x_dtype, MemberMatrix(dst, rows, dst_cols, dst_dtype), MemberMatrix(), width, shards_out)
+    fitted table state `handle` over `rows` rows of X into the row-major `dst` (`dst_cols` columns of `dst_dtype`): the
+    plain form of `par_rows_call` (no keyword, no query block, no second output)."""
+    var none = List[List[ResultArray]]()
+    par_rows_call(src, handle, devices, operation, 0, 0, List[String](), List[SchemaValue](), x, rows, cols, x_dtype,
+                  MemberMatrix(dst, rows, dst_cols, dst_dtype), MemberMatrix(), width, False, shards_out, none)
 
 
-def par_rows_call(plan_at: Int, state: Int, record_at: Int, parallel: Bool, devices: List[Int], operation: Int,
-                  flags: Int, block: Int, keys: List[String], values: List[SchemaValue], x: Int, rows: Int, cols: Int,
-                  x_dtype: Int, dst: MemberMatrix, second: MemberMatrix, width: Int,
-                  mut shards_out: List[Int]) raises:
-    """THE ROW-BLOCK QUERY: `operation` of a fitted member state (its plan, state word and record at `plan_at`,
-    `state`, `record_at`: a table state's or a holder's snapshot) over `rows` rows of X (row-major, `cols` columns,
-    MEMBER dtype `x_dtype`), the row blocks of `width` rows (0: one block per device) dealt to the devices (block r
-    to device r mod D), each device's blocks answered by its own fitted twin (`par_twin_copy`) with the call's flags,
-    query block and keywords (core/member_host_door.mojo `member_host_call`, the named call of the C library) into
-    rows [lo, hi) of `dst` and of `second` (a method's second output: kneighbors' indices; rows 0 none): every row's
-    answer is the estimator's own, so they are the one-device answer. `shards_out` gets [lo, hi, device] per block
-    (the old holders' `last_shards_`). Views only: no copy of X or of the answers."""
+def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operation: Int, flags: Int, block: Int,
+                  keys: List[String], values: List[SchemaValue], x: Int, rows: Int, cols: Int, x_dtype: Int,
+                  dst: MemberMatrix, second: MemberMatrix, width: Int, results: Bool, mut shards_out: List[Int],
+                  mut block_results: List[List[ResultArray]]) raises:
+    """THE ROW-BLOCK QUERY: `operation` of the fitted table state `handle` (`src`) over `rows` rows of X (row-major,
+    `cols` columns, MEMBER dtype `x_dtype`), the row blocks of `width` rows (0: one block per device) dealt to the
+    devices (block r to device r mod D, the old pool's deal), each device's blocks answered by ITS twin of the state
+    (`par_fitted_twin`: placed once per fit, reused by every later call) with the call's flags, query block and
+    keywords (core/member_host_door.mojo `member_host_call`, the named call of the C library) into rows [lo, hi) of
+    `dst` and of `second` (a method's second output: kneighbors' indices; rows 0 none): every row's answer is the
+    estimator's own, so they are the one-device answer. `results`: a RESULT method (radius_neighbors' ragged rows):
+    each block's ResultArrays land in `block_results[r]`, which the caller joins. `shards_out` gets [lo, hi, device]
+    per block (the old holders' `last_shards_`). The devices run together (`par_dispatch`). Views only: no copy of X
+    or of the answers."""
     var n_dev = len(devices)
     var bounds = par_shards(rows, width, n_dev)
     var n_blocks = len(bounds) // 2
@@ -300,6 +544,14 @@ def par_rows_call(plan_at: Int, state: Int, record_at: Int, parallel: Bool, devi
         shards_out.append(bounds[2 * r])
         shards_out.append(bounds[2 * r + 1])
         shards_out.append(devices[r % n_dev])
+    if results:
+        block_results = List[List[ResultArray]](capacity=n_blocks)
+        for _ in range(n_blocks):  # driver-loop: one answer slot per row block
+            block_results.append(List[ResultArray]())
+    par_twin_sweep()
+    var epoch = par_epoch(src)
+    if not par_twin_cached_all(handle, epoch, devices, PAR_TWIN_FITTED, 0, 0):
+        par_export_warm(src[].plan, src[].state)
     var errors = List[String](length=n_dev, fill=String(""))
     var held_keys = keys.copy()
     var held_values = values.copy()
@@ -308,23 +560,26 @@ def par_rows_call(plan_at: Int, state: Int, record_at: Int, parallel: Bool, devi
     var devices_at = Int(devices.unsafe_ptr())
     var keys_at = Int(MutPointer(to=held_keys))
     var values_at = Int(MutPointer(to=held_values))
+    var answers_at = Int(block_results.unsafe_ptr()) if results else 0
+    var src_at = Int(src)
     var x_item = member_dtype_bytes(x_dtype)
     var out = dst
     var two = second
 
-    def _unit(d: Int) {imm errors_at, imm bounds_at, imm devices_at, imm keys_at, imm values_at, imm plan_at, imm state,
-                       imm record_at, imm n_dev, imm n_blocks, imm operation, imm flags, imm block, imm x, imm cols,
-                       imm x_dtype, imm x_item, imm out, imm two}:
+    def _unit(d: Int) {imm errors_at, imm bounds_at, imm devices_at, imm keys_at, imm values_at, imm src_at,
+                       imm handle, imm epoch, imm n_dev, imm n_blocks, imm operation, imm flags, imm block, imm x,
+                       imm cols, imm x_dtype, imm x_item, imm out, imm two, imm answers_at}:
         try:
             if d >= n_blocks:
                 return  # block r goes to device r mod D: a device past the last block has none
             var b = ParIntP(unsafe_from_address=bounds_at)
-            par_unit_enter(ParIntP(unsafe_from_address=devices_at)[d])
+            var device = ParIntP(unsafe_from_address=devices_at)[d]
+            par_unit_enter(device)
             try:
-                var twin = par_twin_copy(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)[],
-                                         state, MutPointer[MemberSchemaRecord, MutUntrackedOrigin](
-                                             unsafe_from_address=record_at)[])
+                var cached = False
+                var at = par_fitted_twin(MemberStatePtr(unsafe_from_address=src_at), handle, epoch, device, cached)
                 try:
+                    ref twin = _NamedP(unsafe_from_address=at)[]
                     ref k = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
                     ref v = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=values_at)[]
                     for r in range(d, n_blocks, n_dev):  # driver-loop: over this device's row blocks
@@ -339,18 +594,22 @@ def par_rows_call(plan_at: Int, state: Int, record_at: Int, parallel: Bool, devi
                         var other = two.rows_from(lo, hi - lo) if two.given() else MemberMatrix()
                         var extra = List[ResultArray]()
                         member_host_call(twin.plan, twin.record, operation, call, k, v, other, extra)
+                        if answers_at != 0:
+                            swap((MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=answers_at)
+                                  + r)[], extra)
                 finally:
-                    par_twin_free(twin)
+                    par_twin_give(at, cached)
             finally:
                 par_unit_exit()
         except error:
             (ParStrP(unsafe_from_address=errors_at) + d)[] = String(error)
 
-    par_dispatch(_unit, n_dev, parallel)
+    par_dispatch(_unit, n_dev)
     _ = len(bounds)  # read through bounds_at by the units: alive past the dispatch
     _ = len(devices)
     _ = len(held_keys)
     _ = len(held_values)
+    _ = len(block_results)
     par_errors_raise(errors)
 
 
@@ -374,6 +633,32 @@ def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int
     for i in range(rows):  # driver-loop: over the rows of one column block (the old door's scatter)
         unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (i * cols + lo) * item),
                       src=ParU8P(unsafe_from_address=src + i * width * item), count=width * item)
+
+
+def par_cut(part: Int, count: Int, parts: Int) -> Int:
+    """The first unit of `part` when `count` units are cut into `parts` contiguous ranges, balanced to one unit
+    (part p is [par_cut(p), par_cut(p + 1))): fit_gaussian_process_classifier's class ranges. One word."""
+    return part * count // parts
+
+
+def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
+    """One range's two-halves block (1 x 2 width: `width` words, then `width` more, of `item` bytes: ARIMA's [llf, fx],
+    [n_iter, retcode], [aic, bic]) into the joined 1 x 2 total block at series `at`: its first half at word `at`, its
+    second at word total + at (the old door's `shard_concat` of each array). Once per range."""
+    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + at * item), src=ParU8P(unsafe_from_address=src),
+                  count=width * item)
+    unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (total + at) * item),
+                  src=ParU8P(unsafe_from_address=src + width * item), count=width * item)
+
+
+def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
+    """One row block's int32 row starts (`n_rows` + 1 words at `src`, from 0) into the joined CSR table at `dst` from
+    row `row`: each shifted by the entries of the blocks before it (`at`): dst[row + i + 1] = at + src[i + 1] (the old
+    holder's ragged join, ParallelQueries' radius_neighbors). Once per block: one word per row."""
+    var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+    var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
+    for i in range(n_rows):  # driver-loop: over one block's row starts (the join's per-row offsets)
+        d[row + i + 1] = Int32(at) + s[i + 1]
 
 
 def par_rebase_offsets(parts: List[List[Int32]]) -> List[Int32]:

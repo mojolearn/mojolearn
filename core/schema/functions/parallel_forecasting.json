@@ -7,7 +7,7 @@
       "doc": "Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.",
       "signature": ["estimator", "start", "end", "*", "exog", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 6, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 6, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"r": {"int": 18}, "e": null},
@@ -25,14 +25,14 @@
       "outputs": [
         {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The predictions, series x (end - start), float32."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
       "name": "forecast_arima", "python": "bindings/mojolearn/parallel_forecasting.py forecast_arima",
       "doc": "Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.",
       "signature": ["estimator", "steps", "*", "exog", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 7, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 7, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"r": {"int": 18}, "e": null},
@@ -49,14 +49,14 @@
       "outputs": [
         {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The forecasts, series x steps, float32."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
       "name": "predict_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py predict_exponential_smoothing",
       "doc": "Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.",
       "signature": ["estimator", "start", "end", "*", "index", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 8, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 8, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -72,14 +72,14 @@
       "outputs": [
         {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The predictions, time-major: (end - start) x series, or (end - start) values for one series or an index."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
       "name": "forecast_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py forecast_exponential_smoothing",
       "doc": "Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.",
       "signature": ["estimator", "h", "*", "index", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 9, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 9, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -94,7 +94,7 @@
       "outputs": [
         {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The forecasts, time-major: h x series, or h values for one series or an index."}
       ],
-      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+      "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     }
   ]
 }

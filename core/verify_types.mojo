@@ -61,9 +61,14 @@ struct VerifyMake(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var refs: List[VerifyRef]
-    # interface version 13 (lane wire-core; contract A6; lane P1b V1, lane P1a W3): the make is FITTED on the lane's
-    # fixture (its own fit method's inputs) before it is handed over; False: made only, as before
+    # interface version 13 (lane wire-core; contract A6; lane P1b V1 / p1b2, lane P1a W3): the make is FITTED before
+    # the states that reference it are made (a holder's or a function's estimator must be fitted: ParallelQueries,
+    # ReferenceShardedNeighbors, DistributedIVFIndex, ParallelForestPredictor, the prediction functions of the
+    # parallel modules): on its own `fit_arrays` when given, else an estimator lane's make on the lane's fixture (as
+    # the C smoke fits a conformance case) and a function lane's on its arrays "X" and "y"; False: made only
     var fit: Bool
+    # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: as `fit` says
+    var fit_arrays: List[VerifyArray]
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -71,6 +76,7 @@ struct VerifyMake(Copyable, Movable):
         self.values = List[SchemaValue]()
         self.refs = List[VerifyRef]()
         self.fit = False
+        self.fit_arrays = List[VerifyArray]()
 
 
 struct VerifyGrid(Copyable, Movable):

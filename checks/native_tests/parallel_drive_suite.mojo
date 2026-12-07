@@ -14,10 +14,18 @@ bodies against values that follow from their definitions, host column, no state 
   par_devices          float64 words [0, 2] are devices (0, 2); a fraction, a negative and a repeat are refused in the
                        old doors' words; every function's `devices=`
 
+  par_csr_starts       (lane p1b2) the CSR join of radius_neighbors: [0, 2, 3] then [0, 1, 1, 4] -> [0, 2, 3, 4, 4, 7]
+  the twin cache       (lane p1b2) a busy twin is never handed twice; given back it is; a key is kept once; another
+                       fit epoch is another key
+  par_cut, par_halves  (lane p1b2) the GPC class ranges [0, 2, 5] of 5 in 2; ARIMA's two-halves join
+
 Driver: checks/native_tests/parallel_drive_check.mojo. The fault arms (tools/identity_lanes/native_faults.checks) each
 change one step of these bodies and must fail here.
 """
-from core.parallel_drive import par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices
+from core.parallel_drive import (
+    par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices, par_csr_starts, par_twin_take,
+    par_twin_put, par_twin_give, par_cut, par_halves,
+)
 from core.parallel_plan_run import PLAN_DEVICES_REFUSAL
 
 
@@ -99,8 +107,79 @@ def _devices() raises:
     _refused(repeat, "a repeated index")
 
 
+def _csr_starts() raises:
+    """par_csr_starts (lane p1b2): block A starts [0, 2, 3] (2 rows, 3 entries) then block B [0, 1, 1, 4] (3 rows, 4
+    entries) join to [0, 2, 3, 4, 4, 7]: B's starts shifted by A's 3 entries."""
+    var joined = List[Int32](length=6, fill=Int32(0))
+    var a: List[Int32] = [0, 2, 3]
+    var b: List[Int32] = [0, 1, 1, 4]
+    par_csr_starts(Int(joined.unsafe_ptr()), 0, 0, Int(a.unsafe_ptr()), 2)
+    par_csr_starts(Int(joined.unsafe_ptr()), 2, 3, Int(b.unsafe_ptr()), 3)
+    _ = len(a)
+    _ = len(b)
+    var got = List[Int]()
+    for i in range(len(joined)):  # small-loop(the joined table)
+        got.append(Int(joined[i]))
+    var want: List[Int] = [0, 2, 3, 4, 4, 7]
+    _same_ints(got, want, "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])")
+
+
+def _twin_cache() raises:
+    """THE TWIN CACHE's hand-over rules (lane p1b2), on a key no live state has (handle -7, never minted: no sweep
+    runs here, so the fake twin address is never freed): nothing cached first; a put keeps it busy; a busy twin is
+    never handed to a second taker; given back it is handed again; a second put of the key is refused (the caller
+    then frees its own)."""
+    if par_twin_take(-7, 1, 0, 0, 0, 0) != 0:
+        raise Error("par_twin_take: a key never put answered a twin")
+    if not par_twin_put(-7, 1, 0, 0, 0, 0, 12345):
+        raise Error("par_twin_put: the first put of a key was refused")
+    if par_twin_take(-7, 1, 0, 0, 0, 0) != 0:
+        raise Error("par_twin_take: a busy twin (just put) was handed to a second taker")
+    par_twin_give(12345, True)
+    if par_twin_take(-7, 1, 0, 0, 0, 0) != 12345:
+        raise Error("par_twin_take: a twin given back was not handed again")
+    if par_twin_take(-7, 1, 0, 0, 0, 0) != 0:
+        raise Error("par_twin_take: a taken twin was handed twice")
+    if par_twin_put(-7, 1, 0, 0, 0, 0, 23456):
+        raise Error("par_twin_put: a second put of a cached key was kept")
+    if par_twin_take(-7, 2, 0, 0, 0, 0) != 0:
+        raise Error("par_twin_take: a twin of another fit epoch was handed")
+    par_twin_give(12345, True)
+
+
+def _cut_and_halves() raises:
+    """par_cut (lane p1b2): 5 classes in 2 ranges start at [0, 2, 5]; 7 in 3 at [0, 2, 4, 7] (the class ranges of
+    fit_gaussian_process_classifier). par_halves: two ranges' 1 x 2w blocks [1, 2 | 10, 20] (w 2) and [3 | 30] (w 1)
+    join to [1, 2, 3, 10, 20, 30] (ARIMA's two-halves arrays, fit_arima's series join)."""
+    var cuts = List[Int]()
+    for p in range(3):  # small-loop(three cut points)
+        cuts.append(par_cut(p, 5, 2))
+    var want5: List[Int] = [0, 2, 5]
+    _same_ints(cuts, want5, "par_cut(., 5, 2)")
+    var cuts7 = List[Int]()
+    for p in range(4):  # small-loop(four cut points)
+        cuts7.append(par_cut(p, 7, 3))
+    var want7: List[Int] = [0, 2, 4, 7]
+    _same_ints(cuts7, want7, "par_cut(., 7, 3)")
+    var joined = List[Int32](length=6, fill=Int32(0))
+    var a: List[Int32] = [1, 2, 10, 20]
+    var b: List[Int32] = [3, 30]
+    par_halves(Int(joined.unsafe_ptr()), 3, 0, Int(a.unsafe_ptr()), 2, 4)
+    par_halves(Int(joined.unsafe_ptr()), 3, 2, Int(b.unsafe_ptr()), 1, 4)
+    _ = len(a)
+    _ = len(b)
+    var got = List[Int]()
+    for i in range(len(joined)):  # small-loop(the joined block)
+        got.append(Int(joined[i]))
+    var want: List[Int] = [1, 2, 3, 10, 20, 30]
+    _same_ints(got, want, "par_halves([1, 2 | 10, 20] then [3 | 30])")
+
+
 def run_checks() raises:
     _rebase()
     _columns()
     _shards()
     _devices()
+    _csr_starts()
+    _twin_cache()
+    _cut_and_halves()
