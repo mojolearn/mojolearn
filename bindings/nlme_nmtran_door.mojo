@@ -20,8 +20,11 @@ from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admitted_storage
-from nlme.nmtran import NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, nmtran_dirname
-from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
+from nlme.nmtran import NmModel, nmtran_parse
+from nlme.nmtran_entry import nmtran_text
+from nlme.nmtran_values import nmtran_defined
+from nlme.nmtran_fit_report import nmtran_fit_report, nmtran_write_values
+from nlme.driver import NlmeShape, NlmeFitResult
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -36,26 +39,9 @@ def _nm_text(value: PythonObject, mut base_dir: String) raises -> String:
     if py_type(value) is not py_type(PythonObject("")):
         raise Error("TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) "
                     "for a path object)")
-    var s = String(py=value)
-    var b = s.as_bytes()
-    var is_text = False
-    for i in range(len(b)):  # driver-loop: over the argument's bytes (once per call)
-        if Int(b[i]) == 10 or Int(b[i]) == 36:
-            is_text = True
-            break
-    if is_text:
-        base_dir = String("")
-        return s^
-    var text = String("")
-    try:
-        var f = open(s, "r")
-        text = f.read()
-        f.close()
-    except error:
-        raise Error("ValueError: cannot read the control stream file '" + s + "' (" + String(error) + "); a control "
-                    "stream's text holds its '$' records")
-    base_dir = nmtran_dirname(s)
-    return text^
+    # the text-or-path rule and the file read are core's (nlme/nmtran_entry.mojo `nmtran_text`, the moved copy of this
+    # door's body; lane lack-b3 deleted the duplicate here)
+    return nmtran_text(String(py=value), base_dir)
 
 
 def _flist(values: List[Float64]) raises -> PythonObject:
@@ -283,10 +269,8 @@ def nmtran_from(model: PythonObject, args: PythonObject) raises -> PythonObject:
     var b = native_loaded_module("builtins")
     if py_type(params) is not b.dict or py_type(defaults) is not b.dict:
         raise Error("TypeError: from_nmtran takes keyword parameters")
-    # lane pmx-gaps-2: $THETA bounds / FIX and $OMEGA / $SIGMA FIX are the stream's too
-    var defined: List[String] = ["model", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates",
-                                 "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed",
-                                 "sigma_fixed", "parameterization", "dose_parameters"]
+    # lane pmx-gaps-2: $THETA bounds / FIX and $OMEGA / $SIGMA FIX are the stream's too; the list is core's
+    # (nlme/nmtran_values.mojo NMTRAN_DEFINED, lane lack-b3: the C library's named constructor refuses the same names)
     var pkeys = py_call(b.list, params)
     for i in range(_nm_len(pkeys)):  # driver-loop: over the keyword parameters (once per call)
         var key = py_item(pkeys, PythonObject(i))
@@ -294,9 +278,8 @@ def nmtran_from(model: PythonObject, args: PythonObject) raises -> PythonObject:
             raise Error("TypeError: from_nmtran() got an unexpected keyword argument "
                         + String(py=py_call(b.repr, key)))
         var name = String(py=key)
-        for j in range(len(defined)):  # driver-loop: over the names the control stream defines
-            if defined[j] == name:
-                raise Error("TypeError: from_nmtran(): " + name + " is set by the control stream")
+        if nmtran_defined(name):
+            raise Error("TypeError: from_nmtran(): " + name + " is set by the control stream")
     var dkeys = py_call(b.list, defaults)
     for i in range(_nm_len(dkeys)):  # driver-loop: over the constructor's parameters (once per call)
         var key = py_item(dkeys, PythonObject(i))
@@ -333,57 +316,27 @@ def _mat(values: List[Float64], n: Int, context: PythonObject) raises -> PythonO
 
 
 def nmtran_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, context: PythonObject) raises:
-    """PACK, once per fit of an estimator built by `from_nmtran`: the fitted values in NONMEM's order and scale."""
+    """PACK, once per fit of an estimator built by `from_nmtran`: the fitted values in NONMEM's order and scale, as
+    core computes them (nlme/nmtran_fit_report.mojo `nmtran_fit_report`, lane lack-b3: this door's RUN moved there,
+    the C library's from_nmtran states read the same body); Python objects only here."""
     var fields = py_attr(model, "__dict__")
     var text = String(py=py_item(fields, PythonObject("_nmtran_text")))
     var base = String(py=py_item(fields, PythonObject("_nmtran_base")))
     var m = nmtran_parse(text, base)
-    var q = sh.q
-    if sh.k != len(m.theta) or sh.c != len(m.cv_param) or q != len(m.eta_names) or sh.nsig != len(m.sigma):
-        py_setattr(model, "nm_bounds_message_", PythonObject("the estimator's model no longer matches its control "
-                                                              "stream: no NONMEM-order outputs"))
+    var rp = nmtran_fit_report(m, sh, res.rep, res.se, res.cov_rep, res.phi)
+    if not rp.matched:
+        py_setattr(model, "nm_bounds_message_", PythonObject(rp.message))
         return
-    var om = nlme_omega(sh, res.phi)
-    var nan = Float64(0.0) / Float64(0.0)
-    var om_se = List[Float64](length=q * q, fill=nan)
-    var at = sh.k + sh.c
-    if len(res.se) >= sh.p:
-        for a in range(q):  # driver-loop: over the etas
-            om_se[a * q + a] = res.se[at + a]
-        if sh.full:
-            var idx = at + q
-            for a in range(1, q):  # driver-loop: over OMEGA's rows
-                for b in range(a):  # driver-loop: over OMEGA's columns
-                    om_se[a * q + b] = res.se[idx]
-                    om_se[b * q + a] = res.se[idx]
-                    idx += 1
-    var rp = nmtran_report(m, res.rep, res.se, res.cov_rep, om, om_se, sh.p)
     py_setattr(model, "nm_theta_", _vec(rp.theta, context))
     py_setattr(model, "nm_theta_se_", _vec(rp.theta_se, context))
-    py_setattr(model, "nm_omega_", _mat(rp.omega, m.n_eta, context))
-    py_setattr(model, "nm_omega_se_", _mat(rp.omega_se, m.n_eta, context))
-    py_setattr(model, "nm_sigma_", _mat(rp.sigma, m.n_eps, context))
-    py_setattr(model, "nm_sigma_se_", _mat(rp.sigma_se, m.n_eps, context))
+    py_setattr(model, "nm_omega_", _mat(rp.omega, rp.n_eta, context))
+    py_setattr(model, "nm_omega_se_", _mat(rp.omega_se, rp.n_eta, context))
+    py_setattr(model, "nm_sigma_", _mat(rp.sigma, rp.n_eps, context))
+    py_setattr(model, "nm_sigma_se_", _mat(rp.sigma_se, rp.n_eps, context))
     py_setattr(model, "nm_bounds_message_", PythonObject(rp.message))
-    var names = Python.list()
-    for i in range(len(m.th_init)):  # driver-loop: over the THETAs
-        names.append(PythonObject("THETA(" + String(i + 1) + ")"))
-    for i in range(m.n_eta):  # driver-loop: over OMEGA's rows
-        for j in range(i + 1):  # driver-loop: over OMEGA's columns
-            names.append(PythonObject("OMEGA(" + String(i + 1) + "," + String(j + 1) + ")"))
-    for i in range(m.n_eps):  # driver-loop: over SIGMA's rows
-        for j in range(i + 1):  # driver-loop: over SIGMA's columns
-            names.append(PythonObject("SIGMA(" + String(i + 1) + "," + String(j + 1) + ")"))
-    py_setattr(model, "nm_parameter_names_", names)
+    py_setattr(model, "nm_parameter_names_", _slist(rp.names))
     # the values to_nmtran writes back, exactly (float64)
-    var values = Python.list()
-    for i in range(len(rp.theta)):  # driver-loop: over the THETAs
-        values.append(PythonObject(rp.theta[i]))
-    for i in range(len(rp.omega)):  # driver-loop: over OMEGA's entries
-        values.append(PythonObject(rp.omega[i]))
-    for i in range(len(rp.sigma)):  # driver-loop: over SIGMA's entries
-        values.append(PythonObject(rp.sigma[i]))
-    py_setattr(model, "_nmtran_values", values)
+    py_setattr(model, "_nmtran_values", _flist(rp.values))
 
 
 def nmtran_to(model: PythonObject) raises -> PythonObject:
@@ -398,16 +351,9 @@ def nmtran_to(model: PythonObject) raises -> PythonObject:
     var base = String(py=py_item(fields, PythonObject("_nmtran_base")))
     var m = nmtran_parse(text, base)
     var values = py_item(fields, PythonObject("_nmtran_values"))
-    var nt = len(m.th_init)
-    var no = m.n_eta * m.n_eta
-    var ns = m.n_eps * m.n_eps
-    if _nm_len(values) != nt + no + ns:
-        raise Error("ValueError: the fitted values do not match the control stream")
-    var rp = NmReport()
-    for i in range(nt):  # driver-loop: over the THETAs
-        rp.theta.append(Float64(py=py_item(values, PythonObject(i))))
-    for i in range(no):  # driver-loop: over OMEGA's entries
-        rp.omega.append(Float64(py=py_item(values, PythonObject(nt + i))))
-    for i in range(ns):  # driver-loop: over SIGMA's entries
-        rp.sigma.append(Float64(py=py_item(values, PythonObject(nt + no + i))))
-    return PythonObject(nmtran_write(m, rp))
+    # UNPACK of the kept values (Python floats), then core's write (nlme/nmtran_fit_report.mojo
+    # `nmtran_write_values`, lane lack-b3: the split and its refusal moved there)
+    var kept = List[Float64](capacity=_nm_len(values))
+    for i in range(_nm_len(values)):  # driver-loop: over the kept THETA, OMEGA and SIGMA values (model size)
+        kept.append(Float64(py=py_item(values, PythonObject(i))))
+    return PythonObject(nmtran_write_values(m, kept))

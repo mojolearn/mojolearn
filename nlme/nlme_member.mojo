@@ -25,15 +25,18 @@ THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
              dst r x n float32, r = n_replicates or 1
              (the elements r * n in any rows x cols the caller sized); an unfitted state simulates from the initial
              estimates (the door's `_fitted_phi(required=False)`)
-             queries 1 (to_nmtran) and 2 (from_nmtran): c_pending in the schema (refused before the member)
+             query 1: to_nmtran of a state made by from_nmtran (lane lack-b3): the answer kept as export block
+             + 37 (UTF-8) for the core's RESULT copy; from_nmtran is the named constructor
+             "NonlinearMixedEffects.from_nmtran" (core/schema/nlme.json; its NEW words keep the control stream)
   OUTPUTS    PREDICT: one float32 column
   EXPORT     the fitted blocks MEMBER_BLOCK_FAMILY + 0 .. 28 and MEMBER_BLOCK_SCALARS (core/schema/nlme.json
              attributes; + 28 the fitted phi, the door's `_nlme_phi`, which predict and simulate read): by name, or by
              index 0 .. 29 (29 SCALARS). A fit of another method exports SAEM's five blocks empty (0 x 0)
   IMPORT     the same blocks back, MEMBER_IMPORT_DONE on the last: the state is fitted (save / load, lane S1)
 
-WHAT IS NOT SERVED (refused in words, never different): to_nmtran, from_nmtran and the nm_* attributes (no C constructor from a control
-stream yet: core/schema/nlme.json c_pending); a seed above 2**53 (the reader's float64 option word).
+WHAT IS NOT SERVED (refused in words, never different): a seed above 2**53 (the reader's float64 option word).
+from_nmtran, to_nmtran, the nm_* attributes and nmtran_spec_ are served (lane lack-b3: the note above
+NLME_BLOCK_NM_FIRST).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
 `MojolearnNlmeMemberStoreV1` (a handle of another library's store is refused by the generation check of its own
@@ -70,6 +73,10 @@ from nlme.fit_entry import (
     nlme_record_table, nlme_fit_run, nlme_predict_run, nlme_simulate_run, NLME_F64_BLOCKS, NLME_F32_BLOCKS,
     NLME_MESSAGE_TEXTS, NLME_FIT_FIRST, NLME_PREDICT_FIRST, NLME_SIMULATE_FIRST,
 )
+from core.member_abi import MEMBER_U8
+from nlme.nmtran import nmtran_parse
+from nlme.nmtran_values import nmtran_words_text
+from nlme.nmtran_fit_report import NmFitReport, nmtran_fit_report, nmtran_write_values
 
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
 comptime _CHUNK = 64
@@ -96,6 +103,23 @@ comptime NLME_FAMILY_BLOCKS = 29
 #: by index: 0 .. 28 the family blocks, 29 SCALARS
 comptime NLME_BLOCK_COUNT = 30
 
+#: A STATE MADE BY `NonlinearMixedEffects.from_nmtran` (lane lack-b3; core/schema/nlme.json, the named constructor;
+#: nlme/nmtran_values.mojo): its NEW words keep the control stream's text, its directory and its specification's JSON
+#: (texts 2, 3, 4 after the fixed words). Its fit adds the NONMEM-order outputs (nlme/nmtran_fit_report.mojo, the
+#: door's `nmtran_pack_fit`), exported BY NAME only (outside the save walk's 0 .. 29), as the attributes of
+#: core/schema/nlme.json: FAMILY + 29 nm_theta_, + 30 nm_theta_se_ (1 x t), + 31 nm_omega_, + 32 nm_omega_se_
+#: (a x a), + 33 nm_sigma_, + 34 nm_sigma_se_ (b x b) float64, + 35 nm_parameter_names_ and + 36 nm_bounds_message_
+#: (UTF-8, each NUL-ended, MEMBER_U8); + 37 to_nmtran's answer (UTF-8, PREDICT query 1 keeps it); + 38 nmtran_spec_
+#: (the JSON, NUL-ended; readable unfitted, as Python sets it at construction). A state not made from a control
+#: stream (or a fit whose model no longer matches it: only nm_bounds_message_) refuses them in Python's
+#: AttributeError words.
+comptime NLME_BLOCK_NM_FIRST = 29
+comptime NLME_BLOCK_NM_NAMES = 35
+comptime NLME_BLOCK_NM_MESSAGE = 36
+comptime NLME_BLOCK_NM_TEXT = 37
+comptime NLME_BLOCK_NM_SPEC = 38
+comptime NLME_BLOCK_NM_END = 39
+
 comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."
 
 
@@ -116,6 +140,17 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
     var message: List[Float64]
     var phi: List[Float64]
     var saem: Bool
+    # lane lack-b3: a state made by from_nmtran (module note above NLME_BLOCK_NM_FIRST)
+    var nm_text: String            # the control stream ("" : not made from one)
+    var nm_base: String            # the directory its $DATA resolves against
+    var nm_spec: List[UInt8]       # nmtran_spec_'s JSON, NUL-ended
+    var nm_set: Bool               # the last fit's NONMEM-order outputs are held (its model matched the stream)
+    var nm_f64: List[List[Float64]]  # nm_theta_ .. nm_sigma_se_
+    var nm_rows: List[Int]
+    var nm_names: List[UInt8]      # nm_parameter_names_, each NUL-ended
+    var nm_message: List[UInt8]    # nm_bounds_message_, NUL-ended (held after every fit of such a state)
+    var nm_values: List[Float64]   # what to_nmtran writes back
+    var nm_out: List[UInt8]        # the last to_nmtran answer
 
     def __init__(out self):
         self.generation = 0
@@ -131,6 +166,16 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
         self.message = List[Float64]()
         self.phi = List[Float64]()
         self.saem = False
+        self.nm_text = String("")
+        self.nm_base = String("")
+        self.nm_spec = List[UInt8]()
+        self.nm_set = False
+        self.nm_f64 = List[List[Float64]]()
+        self.nm_rows = List[Int]()
+        self.nm_names = List[UInt8]()
+        self.nm_message = List[UInt8]()
+        self.nm_values = List[Float64]()
+        self.nm_out = List[UInt8]()
 
 
 struct NlmeMemberStore(Defaultable, Movable):
@@ -265,7 +310,56 @@ def _run_fit[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     var table = _records(slot, call, True, NLME_FIT_FIRST)
     var fitted = nlme_fit_run[C](req, saem, sst, table)
     _ = table^
+    if slot[].nm_text.byte_length() > 0:
+        # a state made by from_nmtran: the door's `nmtran_pack_fit` (lane lack-b3), once per fit, over the fit's own
+        # reported vector, standard errors, covariance and phi (the door parsed the kept text at every fit too)
+        _nm_keep(slot, nmtran_fit_report(nmtran_parse(slot[].nm_text, slot[].nm_base), req.sh, fitted.rep,
+                                         fitted.se, fitted.f64[8], fitted.phi))
     _keep(slot, fitted^)
+
+
+def _nul_ended(mut bytes: List[UInt8], text: String):
+    """`text`'s UTF-8 bytes appended, then a NUL (a TEXT block value: survival/survival_member.mojo's form)."""
+    var b = text.as_bytes()
+    for i in range(len(b)):  # small-loop(the bytes of one name or message, once per fit)
+        bytes.append(b[i])
+    bytes.append(UInt8(0))
+
+
+def _nm_keep(slot: _SlotPtr, var rp: NmFitReport):
+    """The NONMEM-order outputs of this fit into the state (replacing the previous fit's); a fit whose model no
+    longer matches the stream keeps only the message, as the door sets nm_bounds_message_ alone."""
+    slot[].nm_message = List[UInt8]()
+    _nul_ended(slot[].nm_message, rp.message)
+    slot[].nm_set = rp.matched
+    slot[].nm_out = List[UInt8]()
+    if not rp.matched:
+        slot[].nm_f64 = List[List[Float64]]()
+        slot[].nm_rows = List[Int]()
+        slot[].nm_names = List[UInt8]()
+        slot[].nm_values = List[Float64]()
+        return
+    var blocks = List[List[Float64]](capacity=6)
+    blocks.append(List[Float64]())
+    swap(blocks[0], rp.theta)
+    blocks.append(List[Float64]())
+    swap(blocks[1], rp.theta_se)
+    blocks.append(List[Float64]())
+    swap(blocks[2], rp.omega)
+    blocks.append(List[Float64]())
+    swap(blocks[3], rp.omega_se)
+    blocks.append(List[Float64]())
+    swap(blocks[4], rp.sigma)
+    blocks.append(List[Float64]())
+    swap(blocks[5], rp.sigma_se)
+    var rows: List[Int] = [1, 1, rp.n_eta, rp.n_eta, rp.n_eps, rp.n_eps]
+    swap(slot[].nm_f64, blocks)
+    swap(slot[].nm_rows, rows)
+    var names = List[UInt8]()
+    for i in range(len(rp.names)):  # driver-loop: over the THETA, OMEGA and SIGMA names
+        _nul_ended(names, rp.names[i])
+    swap(slot[].nm_names, names)
+    swap(slot[].nm_values, rp.values)
 
 
 def _write_dst(call: _CallPtr, values: List[Float32], what: String) raises:
@@ -391,8 +485,71 @@ def _view32(values: List[Float32], rows: Int) -> MemberMatrix:
     return MemberMatrix(Int(values.unsafe_ptr()), rows, n // rows, MEMBER_F32)
 
 
+def _nm_attribute(k: Int) -> String:
+    var names: List[String] = ["nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_",
+                               "nm_parameter_names_", "nm_bounds_message_", "to_nmtran", "nmtran_spec_"]
+    return names[k - NLME_BLOCK_NM_FIRST].copy()
+
+
+def _bytes_view(bytes: List[UInt8]) -> MemberMatrix:
+    """A UTF-8 block as a host view the state owns (1 x its bytes, MEMBER_U8; empty: 0 x 0)."""
+    var n = len(bytes)
+    return MemberMatrix(Int(bytes.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_U8)
+
+
+def _nm_export(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """A state made by from_nmtran: its NONMEM-order outputs (module note above NLME_BLOCK_NM_FIRST), by name. Python's
+    AttributeError where the attribute is not set: a state not made from a control stream, or (but for
+    nm_bounds_message_) a fit whose model no longer matched it. Once per attribute read: a view, no copy."""
+    var missing = "AttributeError: 'NonlinearMixedEffects' object has no attribute '" + _nm_attribute(k) + "'"
+    if slot[].nm_text.byte_length() == 0:
+        if k == NLME_BLOCK_NM_TEXT:
+            raise Error("ValueError: to_nmtran writes the control stream of an estimator made by "
+                        + "NonlinearMixedEffects.from_nmtran")
+        raise Error(missing)
+    if k == NLME_BLOCK_NM_SPEC:
+        call[].dst = _bytes_view(slot[].nm_spec)
+    elif k == NLME_BLOCK_NM_TEXT:
+        call[].dst = _bytes_view(slot[].nm_out)
+    elif not slot[].fitted:
+        raise Error(missing)  # Python sets them at its fit: unfitted, the attribute is absent
+    elif k == NLME_BLOCK_NM_MESSAGE:
+        call[].dst = _bytes_view(slot[].nm_message)
+    elif not slot[].nm_set:
+        raise Error(missing)
+    elif k == NLME_BLOCK_NM_NAMES:
+        call[].dst = _bytes_view(slot[].nm_names)
+    else:
+        var i = k - NLME_BLOCK_NM_FIRST
+        call[].dst = _view64(slot[].nm_f64[i], slot[].nm_rows[i])
+    call[].block = MEMBER_BLOCK_FAMILY + k
+    call[].out_cols = NLME_BLOCK_COUNT
+
+
+def _to_nmtran(slot: _SlotPtr, call: _CallPtr) raises:
+    """to_nmtran (PREDICT query 1; the door's `nmtran_to`): the control stream with the final estimates, kept as
+    block + 37 for the core's RESULT copy (core/schema/nlme.json "outputs"). The door's refusals, in its order. Once per
+    call: the parse of the kept text and the write (the door's)."""
+    if slot[].nm_text.byte_length() == 0:
+        raise Error("ValueError: to_nmtran writes the control stream of an estimator made by "
+                    + "NonlinearMixedEffects.from_nmtran")
+    if not slot[].fitted or not slot[].nm_set:
+        raise Error(_NOT_FITTED)
+    var text = nmtran_write_values(nmtran_parse(slot[].nm_text, slot[].nm_base), slot[].nm_values)
+    var b = text.as_bytes()
+    var out = List[UInt8](capacity=len(b))
+    for i in range(len(b)):  # small-loop(the control stream's bytes, once per call)
+        out.append(b[i])
+    swap(slot[].nm_out, out)
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
+    var named = call[].block - MEMBER_BLOCK_FAMILY
+    if ((call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and named >= NLME_BLOCK_NM_FIRST
+            and named < NLME_BLOCK_NM_END):
+        _nm_export(slot, call, named)  # lane lack-b3: one compare pair on every other export
+        return
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
     var block = _block_of(call)
@@ -494,7 +651,19 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 220 and the refusal texts)
             words[i] = given[i]
+        # lane lack-b3: a state made by from_nmtran keeps its control stream (texts 2 .. 4 after the fixed words,
+        # nlme/nmtran_values.mojo); decoded once here, never per call
+        var text = nmtran_words_text(words, 2)
+        var base = nmtran_words_text(words, 3)
+        var spec = List[UInt8]()
+        if text.byte_length() > 0:
+            _nul_ended(spec, nmtran_words_text(words, 4))
         call[].state = _mint(words^)
+        if text.byte_length() > 0:
+            var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            slot[].nm_text = text^
+            slot[].nm_base = base^
+            swap(slot[].nm_spec, spec)
         return 0
     if operation == MEMBER_OP_FREE:
         _ = _lookup(call[].state, True)
@@ -514,6 +683,8 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         _column_predict(slot, call)
     elif operation == MEMBER_OP_PREDICT and call[].block == NLME_QUERY_SIMULATE:
         _column_simulate(slot, call)
+    elif operation == MEMBER_OP_PREDICT and call[].block == NLME_QUERY_TO_NMTRAN:
+        _to_nmtran(slot, call)  # lane lack-b3: its answer is export block + 37, copied by the core into the RESULT
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

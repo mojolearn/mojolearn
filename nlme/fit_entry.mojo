@@ -340,6 +340,11 @@ struct NlmeFitted(Movable):
     var message: List[Float64]     # covariance_message_'s code (one word)
     var phi: List[Float64]
     var saem: Bool
+    # lane lack-b3: the reported vector and its standard errors whole (THETA, covariate THETAs, OMEGA's parameters,
+    # SIGMA), which a state made by from_nmtran turns into its NONMEM-order outputs (nlme/nmtran_fit_report.mojo);
+    # p words each, once per fit (the door's PACK read the same `res.rep` / `res.se`)
+    var rep: List[Float64]
+    var se: List[Float64]
 
     def __init__(out self):
         self.f64 = List[List[Float64]]()
@@ -350,6 +355,8 @@ struct NlmeFitted(Movable):
         self.message = List[Float64](length=1, fill=0.0)
         self.phi = List[Float64]()
         self.saem = False
+        self.rep = List[Float64]()
+        self.se = List[Float64]()
 
 
 #: NlmeFitted.f64 indexes (the export blocks MEMBER_BLOCK_FAMILY + k of nlme/nlme_member.mojo)
@@ -453,6 +460,8 @@ def _pack(res: NlmeFitResult, sh: NlmeShape, order: List[Int], sub_id: List[Floa
     out.scalars[12] = res.eps_shrinkage_vr
     out.message[0] = Float64(nlme_message_code(res.cov_message))
     out.phi = _slice(res.phi, 0, sh.p)
+    out.rep = res.rep.copy()
+    out.se = res.se.copy()
     return out^
 
 

@@ -374,6 +374,15 @@ comptime NEIGHBORS_BLOCK_ROWS = MEMBER_BLOCK_FAMILY + 9
 #: `effective_metric_` (74) of the radius estimators' member form (lane AUDIT-P3-M-NBR; by name only): 1 x 1 int32,
 #: the index of scikit-learn's value in core/schema/neighbors.json's text_codes (`_EFFECTIVE_*` below).
 comptime NEIGHBORS_BLOCK_EFFECTIVE_METRIC = MEMBER_BLOCK_FAMILY + 10
+#: lane lack-b3 (by name only; the radius estimators' member form): `effective_metric_params_` (FAMILY + 20), float64
+#: 1 x k, the dict's values in the schema's key order ("dict_keys": ["p"]; 0 x 0: the empty dict), and the radius
+#: classifier's `outlier_label_` (FAMILY + 21), int32 1 x outputs, each output's outlier CLASS CODE (the schema's
+#: codes_as_labels: the adapter shows the label in y's own type, as classes_; 0 x 0: Python's None, no outlier rule).
+#: On the C path the rule is None or 'most_frequent' (a given label is refused by the schema: `_radius_tables`).
+comptime NEIGHBORS_BLOCK_METRIC_PARAMS = MEMBER_BLOCK_FAMILY + 20
+comptime NEIGHBORS_BLOCK_OUTLIER_LABEL = MEMBER_BLOCK_FAMILY + 21
+#: lane lack-b3: `outputs_2d_` (FAMILY + 22) of a supervised state, float64 1 x 1 (0 / 1; the schema's "as": "BOOL")
+comptime NEIGHBORS_BLOCK_OUTPUTS_2D = MEMBER_BLOCK_FAMILY + 22
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
 #: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
@@ -490,6 +499,14 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # MEMBER_NOTICE_RADIUS_NAN, scikit-learn's "predicting NaN" UserWarning; empty: none)
     var effective: List[Int32]
     var notices: List[Float64]
+    # `effective_metric_params_` (lane lack-b3; the radius estimators' member form, made at NEW): Python's dict as its
+    # values in the schema's key order (core/schema/neighbors.json "dict_keys": ["p"]): [p] for minkowski / lp at any
+    # p but 1 and 2, else empty (the empty dict)
+    var metric_params: List[Float64]
+    # `outputs_2d_` (lane lack-b3; a supervised state, by name): one float64 word written at its export, 1.0 when the
+    # fit's y had more than one column (Python's `len(y.shape) == 2 and y.shape[1] != 1`,
+    # bindings/neighbors_knn_native_door.mojo:1232: a C y of one column is Python's (n,) or (n, 1), both False)
+    var outputs_2d: List[Float64]
     # THE MEMBER FORM's RESULT (a radius query's CSR, kept for the export that follows the call: the one state
     # one thread rule of the C library's THREADS paragraph): row starts int32 (n + 1), ids (int64, or int32 for
     # the graph form) and float32 data, replaced by the next radius query and dropped at fit, import and free.
@@ -566,6 +583,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.report_words = List[Int64](length=3, fill=Int64(0))
         self.effective = List[Int32](length=1, fill=Int32(-1))
         self.notices = List[Float64]()
+        self.metric_params = List[Float64]()
+        self.outputs_2d = List[Float64](length=1, fill=0.0)
         self.csr_starts = List[Int32]()
         self.csr_ids = List[Int64]()
         self.csr_ids32 = List[Int32]()
@@ -603,7 +622,8 @@ struct NeighborsMemberStore(Defaultable, Movable):
 # V6 (wave 7 round 3, lane R3-NEI): the slot's `mint_lock` (THE SHARED INDEX's mint).
 # V7 (lane M-NBR, pass 3): THE MEMBER FORM's words (algorithm, ball-cover metric, radius, outlier rule, the query
 # reports) and its radius RESULT.
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV7", 7]
+# V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV8", 8]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -712,6 +732,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         # brute-force code, whose cover row is looked up once here
         slot[].rbc_metric = Int(words[2]) if slot[].kind >= 3 else _rbc_code(Int(words[2]))
         slot[].effective[0] = Int32(-1)
+        slot[].metric_params = List[Float64]()
         if member_form and (slot[].kind == NB_KIND_RADIUS_CLASSIFIER or slot[].kind == NB_KIND_RADIUS_REGRESSOR):
             # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
             # the cover's code in the low bits, `effective_metric_`'s text code once here
@@ -720,6 +741,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
                 slot[].rbc_metric = spelled & _COVER_BITS
                 slot[].metric = slot[].rbc_metric
                 slot[].effective[0] = Int32(_effective_metric_code(spelled, words[3]))
+                if Int(slot[].effective[0]) == _EFFECTIVE_MINKOWSKI:
+                    # lane lack-b3: effective_metric_params_ {'p': p} (the door's `_effective_metric`), once here
+                    slot[].metric_params.append(words[3])
         slot[].radius = radius
         slot[].outlier = Int(words[5]) if member_form and slot[].kind == NB_KIND_RADIUS_CLASSIFIER else 0
         slot[].member_form = member_form
@@ -2587,6 +2611,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].effective[0] < 0:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'effective_metric_'")
         call[].dst = MemberMatrix(Int(slot[].effective.unsafe_ptr()), 1, 1, MEMBER_I32)
+    elif block == NEIGHBORS_BLOCK_METRIC_PARAMS:
+        # lane lack-b3: `effective_metric_params_` (made at NEW), a view
+        if slot[].effective[0] < 0:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'effective_metric_params_'")
+        var k = len(slot[].metric_params)
+        call[].dst = MemberMatrix(Int(slot[].metric_params.unsafe_ptr()), 1 if k > 0 else 0, k, MEMBER_F64)
+    elif block == NEIGHBORS_BLOCK_OUTLIER_LABEL:
+        # lane lack-b3: the radius classifier's `outlier_label_` as class codes (made by the fit's `_radius_tables`)
+        if slot[].kind != NB_KIND_RADIUS_CLASSIFIER or not slot[].member_form:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'outlier_label_'")
+        var outs = slot[].outputs if slot[].outlier == 1 else 0
+        call[].dst = MemberMatrix(Int(slot[].outlier_values.unsafe_ptr()), 1 if outs > 0 else 0, outs, MEMBER_I32)
+    elif block == NEIGHBORS_BLOCK_OUTPUTS_2D:
+        # lane lack-b3: `outputs_2d_` of a supervised state (the fit's y columns, which the state holds)
+        if slot[].unsupervised:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'outputs_2d_'")
+        slot[].outputs_2d[0] = 1.0 if slot[].outputs > 1 else 0.0
+        call[].dst = MemberMatrix(Int(slot[].outputs_2d.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
