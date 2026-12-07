@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MODEL FILE OF THE GBDT MEMBER (lane lack-a2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6; the
+owed work core/archive_member_entry.mojo named for lane M-GBDT): `mojolearn-gbdt-1`, the file GradientBoosting.save
+writes (bindings/archive_schema_native_door.mojo `_typed_save_gbdt`, the writer core/native_archive_writer.mojo
+`native_archive_gbdt_members`) and GradientBoosting.load reads (bindings/host_archive_native_door.mojo
+`host_archive_public_gbdt`, the reader core/native_archive_reader.mojo `native_archive_public_gbdt_plan` / `_meta` /
+`_ctr` / `_tail`). One format, one reader, one writer: a file either side writes, the other reads.
+
+Classes: GradientBoosting and the two that inherit its save and load (OrderedRMSE, ExperimentalTwoLevelFeatureFreq).
+GradientBoostingClassifier / GradientBoostingRegressor (the scikit-learn adapters) write no file: their save and load
+refuse in the Python package's words (bindings/trees_gbdt_adapter_lifecycle_door.mojo), and so do they here.
+
+The member (gbdt/gbdt_member.mojo): blocks FAMILY the model text (MEMBER_EXPORT_BYTES: its UTF-8 bytes in place; the
+import takes int32 words, four bytes each, zero padded), FAMILY + 2 the category map int64 (0 rows: none), SCALARS
+float64 [features, approx_dim, n_classes (0: None), bias, best_iteration, stopped_early, learning_rate, text bytes,
+boosting], FEATURE_IMPORTANCES float32 1 x features (0 rows: none; the import takes the public float64 vector).
+The file: category_map <i8 (when held), feature_importances <f8 (when held), loss (text), model <u1 (the text's
+UTF-8 bytes), meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1, best_iteration_ or -1, stopped_early_],
+bias <f8 [bias_].
+
+What the Python package's loaded model does not hold (its load sets loss_curve_ / test_loss_curve_ to None and
+no learning rate, no fit loop): learning_rate_ and fit_loop_ are refused after the load in Python's words
+(`ArchiveLoad.not_held`); the curves are empty blocks, as the loaded model's None.
+
+Cost: once per save or load. The save reads the text in place (no copy before the writer's one copy into the file);
+the load copies the text once into the int32 words the member's IMPORT takes (the IMPORT copies them once more and
+drops them, as for every imported text) and parses the text once for its output dimension (the reader's corruption
+check, as the Python loader asked the binding). Nothing per call or per row of any other operation.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_reader import (
+    NativeArchivePlan, native_archive_public_gbdt_plan, native_archive_public_gbdt_meta,
+    native_archive_public_gbdt_ctr, native_archive_public_gbdt_tail, native_archive_gbdt_dim, ARCHIVE_GBDT_MODEL,
+    ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES, ARCHIVE_GBDT_SAVED_DIM,
+    ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED,
+)
+from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words
+from core.native_archive_write import NativeArchiveMember, archive_string
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_EXPORT_BYTES, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+)
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.archive_member_common import (
+    ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
+    archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_saved_text, archive_block_of,
+    archive_block_f64, archive_mode_of_plan, archive_value_text, archive_schema_has,
+)
+
+comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
+comptime _GB_LEARN = MEMBER_BLOCK_FAMILY + 1
+comptime _GB_TEST = MEMBER_BLOCK_FAMILY + 3
+#: the adapters' refusals, verbatim (bindings/trees_gbdt_adapter_lifecycle_door.mojo `gbdt_adapter_public_operation`)
+comptime GBDT_ADAPTER_SAVE_REFUSAL: StaticString = "NotImplementedError: GBDT adapter archives are not implemented; pickle retains adapter state"
+comptime GBDT_ADAPTER_LOAD_REFUSAL: StaticString = "NotImplementedError: Legacy raw GBDT archives have no adapter vocabulary/parameters"
+
+
+def archive_gbdt_class(name: String) -> Bool:
+    """`name` saves `mojolearn-gbdt-1` (GradientBoosting.save, inherited by its two subclasses)."""
+    return name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
+
+
+def archive_gbdt_adapter(name: String) -> Bool:
+    """`name` is a scikit-learn GBDT adapter, whose save and load always refuse."""
+    return name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
+
+
+def _loss_text(record: MemberSchemaRecord) raises -> String:
+    """The `loss` the save writes: GradientBoosting's parameter as given (an int code by its schema spelling); the
+    two subclasses fit RMSE (their constructors give GradientBoosting no other loss)."""
+    if record.name != "GradientBoosting":
+        return String("RMSE")
+    var value = archive_named_value(record, String("loss"))
+    if value.kind == SCHEMA_VALUE_TEXT:
+        return value.text.copy()
+    if value.kind == SCHEMA_VALUE_INT:
+        var names = List[String]()
+        var codes = List[Int]()
+        archive_enum_table(record.index, String("loss"), names, codes)
+        for k in range(len(names)):  # small-loop(the loss name table, once per save)
+            if codes[k] == Int(value.integer):
+                return names[k].copy()
+    raise Error("ValueError: mojolearn " + record.name + ".save: loss holds a value whose saved name the format "
+        + "does not give")
+
+
+def _text_view(plan: MemberPlan, state: Int) raises -> MemberMatrix:
+    """The model text's UTF-8 bytes in place (MEMBER_EXPORT_BYTES: no int32 copy of the text)."""
+    var call = MemberCall(plan.route, state)
+    call.block = MEMBER_BLOCK_FAMILY
+    call.flags = MEMBER_EXPORT_BYTES
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.given() and call.dst.home != MEMBER_HOME_HOST:
+        raise Error("RuntimeError: mojolearn core: the GBDT model text is exported off the host")
+    return call.dst
+
+
+def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    """GradientBoosting.save's members (the writer's order and words) from a fitted C state; the adapters refuse."""
+    var est = record.name.copy()
+    if archive_gbdt_adapter(est):
+        raise Error(String(GBDT_ADAPTER_SAVE_REFUSAL))
+    archive_fitted(plan, state, String("RuntimeError: mojolearn: save() before fit()"))
+    var loss = _loss_text(record)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var text = _text_view(plan, state)
+    var nbytes = Int(archive_f64_at(scalars, 7, est))
+    if text.rows * text.cols != nbytes:
+        raise Error("RuntimeError: mojolearn core: the GBDT model text is " + String(text.rows * text.cols)
+            + " bytes, its scalars say " + String(nbytes))
+    var category = archive_block(plan, state, _GB_CATEGORY_MAP, est)
+    var importances = archive_block(plan, state, MEMBER_BLOCK_FEATURE_IMPORTANCES, est)
+    var admitted = List[NativeArchiveMember]()  # name order: category_map, feature_importances, loss, model
+    var words = category.rows * category.cols if category.given() else 0
+    if words > 0:
+        admitted.append(archive_view_member(String("category_map"), category, [words]))
+    var n_imp = importances.rows * importances.cols if importances.given() else 0
+    if n_imp > 0:
+        # the public float64 vector (Python saves `_feature_importances_`, the float32 words widened exactly)
+        if importances.dtype != MEMBER_F32:
+            raise Error("RuntimeError: mojolearn core: the GBDT feature importances block is not float32")
+        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=importances.data + importances.offset
+                                                         * importances.stride * 4)
+        var wide = List[Float64](capacity=n_imp)
+        for c in range(n_imp):  # small-loop(one word per input column, once per save)
+            wide.append(Float64(src[c]))
+        admitted.append(archive_f64_words(String("feature_importances"), wide))
+    admitted.append(archive_string(String("loss"), loss))
+    # the text's own bytes, `<u1` as Python's `_schema_copy(encoded, "<u1")` writes them, read in place
+    admitted.append(NativeArchiveMember(String("model"), String("<u1"), [nbytes], [1], text.data, nbytes, 1,
+                                        List[UInt8]()))
+    var classes = Int(archive_f64_at(scalars, 2, est))
+    var meta: List[Int] = [
+        Int(archive_f64_at(scalars, 0, est)), Int(archive_f64_at(scalars, 1, est)), classes if classes > 0 else -1,
+        Int(archive_f64_at(scalars, 4, est)), 1 if archive_f64_at(scalars, 5, est) != 0.0 else 0,
+    ]
+    return native_archive_gbdt_members(admitted^, est, archive_is_fast(plan), meta, archive_f64_at(scalars, 3, est))
+
+
+def _text_words(member: NativeArchiveDecoded) raises -> ArchiveBlock:
+    """The model text member as the member's import block: int32 words, four UTF-8 bytes each, zero padded (one copy,
+    in C order: a Fortran-flagged text member is read in its C order, as `archive_block_of` reads it)."""
+    var bytes_block = archive_block_of(MEMBER_BLOCK_FAMILY, member, 1, member.layout.count)
+    var n = member.layout.count
+    var words = (n + 3) // 4
+    var owned = List[UInt8](length=max(words, 1) * 4, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=owned.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](
+            unsafe_from_address=bytes_block.data), count=n)
+    _ = bytes_block
+    return ArchiveBlock(MEMBER_BLOCK_FAMILY, 1, max(words, 1), MEMBER_I32, owned^)
+
+
+def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: String) raises -> ArchiveLoad:
+    """GradientBoosting.load through C: the reader's checks in their order (its refusals' marks filled for a C caller:
+    the saving class, the mode, the loss, the model text, meta, the dimension check against the text, bias, category
+    map, importances), then the state's named values (the saved loss of a GradientBoosting) and blocks."""
+    var tables = List[List[String]]()
+    var plan = NativeArchivePlan()
+    var dim = 0
+    try:
+        plan = native_archive_public_gbdt_plan(members, False, 0, saved, String(""))
+        native_archive_public_gbdt_meta(members, plan)
+        native_archive_public_gbdt_ctr(members, plan)
+        dim = native_archive_gbdt_dim(members)  # the text's own dimension (the Python loader asked the binding)
+        native_archive_public_gbdt_tail(members, plan, dim)
+    except error:
+        raise Error(archive_c_refusal(String(error), members, tables))
+    var load = ArchiveLoad(saved.copy())
+    var mode = archive_mode_of_plan(plan.flags)
+    load.mode = mode if mode >= 0 else 1
+    if archive_schema_has(index, String("loss")):
+        load.put(String("loss"), archive_value_text(plan.texts[0]))
+    var features = plan.ints[ARCHIVE_GBDT_FEATURES]
+    var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
+    ref model = members[plan.blocks[ARCHIVE_GBDT_MODEL]]
+    load.block(_text_words(model))
+    var no_curve = List[Float64]()
+    load.block(archive_block_f64(_GB_LEARN, no_curve))
+    load.block(archive_block_f64(_GB_TEST, no_curve))
+    if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
+        ref category = members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]]
+        load.block(archive_block_of(_GB_CATEGORY_MAP, category, 1, category.layout.count))
+    if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
+        ref imp = members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]]
+        load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, imp, 1, imp.layout.count))
+    # the scalars last (MEMBER_IMPORT_DONE): learning_rate 0 (not in the file: refused below), boosting 0 (Plain)
+    var scalars: List[Float64] = [
+        Float64(features), Float64(dim), Float64(classes if classes > 0 else 0), plan.reals[0],
+        Float64(plan.ints[ARCHIVE_GBDT_BEST]), Float64(plan.ints[ARCHIVE_GBDT_STOPPED]), 0.0,
+        Float64(model.layout.count), 0.0,
+    ]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.not_held(String("learning_rate_"))
+    load.not_held(String("fit_loop_"))
+    load.fitted_shape(features, dim, classes if classes > 0 else 0)
+    return load^
