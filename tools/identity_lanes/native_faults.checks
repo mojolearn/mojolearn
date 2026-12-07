@@ -532,3 +532,9 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
+# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:1409 `_session_decode` copies the next token's rows into the
+# step input (both columns); Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
+# C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
+checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
