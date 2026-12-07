@@ -19,8 +19,14 @@ library's launches are counted too), and the side's version, mode and column.
   - The CPU column's library given no other library is Python's install without a GPU: the CPU side runs and is
     reported, `gpu_side` "not applicable", `ran` false with Python's reason (nothing is compared).
   - A fast library, or a state set to numeric_mode='fast', is refused as Python refuses it (`refuse_fast`).
-  - `fit_both` (fit on each side from the same parameters) needs the state's construction replayed in the other
-    library by name; refused in words here (misc-b-RESULT.md: what is still not served).
+  - `fit_both` (lane misc-b2; Python's fit-both form): the state's SETTINGS hand-over (core/member_meta_archive.mojo
+    `meta_settings_save`: its class and settings, nested estimators included) is made by name, unfitted, in the other
+    library (its mojolearn_model_load) on the other side's device; the same fit arguments, cut to their first
+    `max_rows` rows as Python's `_cap_rows` cuts them, fit this state here and that state there (mojolearn_member_fit),
+    and each side answers from its own fit. The result carries fit_rows, fit_rows_given and the large-fit warning in
+    Python's words; each side record its fit_wall_s.
+  - The answer's shape is Python's: a rank-1 output of one column is (n,), a rank-2 one keeps its column (the
+    schema's out_ranks; lane misc-b2, was (n,) for every one-column answer).
 The answer is ONE JSON text (Python's dict, its keys and order), as the runtime functions' (U8, "json").
 
 THE REQUEST (CHECK_ADDRESSES 5, CHECK_INTS 11, CHECK_FLOATS 0; every word borrowed until return):
@@ -53,8 +59,9 @@ from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_ops import member_state_fit
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
-from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_schema_types import SchemaValue, SchemaMethod, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_VALUE_TEXT
 from core.member_meta_archive import meta_handover_save_into  # lane lack-a2: every class made by name has a hand-over
+from core.member_meta_archive import meta_settings_save  # lane misc-b2: fit_both's settings hand-over
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_PACKAGE_VERSION
@@ -80,8 +87,11 @@ comptime CHECK_FORMAT = "mojolearn.check-both.v1"
 comptime CHECK_NOT_APPLICABLE = "not applicable (no GPU in this installation)"
 comptime CHECK_NO_GPU = "no GPU in this installation, so there is no second piece of hardware to compare against: the CPU side ran and is reported, the GPU side is not applicable. This is not a pass and not a failure: nothing was compared."
 #: C ABI words of the other library (capi/mojolearn_core.h)
+comptime _DEVICE_GPU = 0
 comptime _DEVICE_CPU = 1
 comptime _DEVICE_DEFAULT = 2
+#: _check_both.py FIT_BOTH_WARN_ROWS
+comptime CHECK_FIT_BOTH_WARN_ROWS = 100000
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -117,14 +127,36 @@ def _single_output(op: Int) -> Bool:
             or op == MEMBER_OP_SCORE_SAMPLES)
 
 
-def _shape(rows: Int, cols: Int) -> List[Int]:
-    """The answer's shape as both sides report it: (n,) for one column, (n, k) otherwise (one rule for both sides,
-    so the verdict compares like with like)."""
+def _shape(rows: Int, cols: Int, rank: Int) -> List[Int]:
+    """The answer's shape as Python's array has it (lane misc-b2): a rank-1 output (the schema's `out_ranks`: predict's
+    labels or values) of one column is (n,); a rank-2 output keeps its column ((n, 1) for a one-component transform,
+    as numpy reports it); several columns are (n, k). The core's ResultArray rule (core/member_host_door.mojo
+    `member_host_call_result`), one rule for both sides. Was (n,) for every one-column answer."""
     var dims = List[Int]()
     dims.append(rows)
-    if cols != 1:
+    if cols != 1 or rank >= 2:
         dims.append(cols)
     return dims^
+
+
+def _out_rank(m: SchemaMethod, cols: Int) -> Int:
+    """The method's first output's rank (its schema `out_ranks`), else 1 for one column and 2 for several."""
+    if len(m.out_ranks) > 0:
+        return m.out_ranks[0]
+    return 1 if cols == 1 else 2
+
+
+def _thousands(n: Int) -> String:
+    """Python's f"{n:,}"."""
+    var digits = String(n if n >= 0 else -n)
+    var out = String("")
+    var count = digits.byte_length()
+    var b = digits.as_bytes()
+    for i in range(count):  # small-loop(the digits of one row count)
+        if i > 0 and (count - i) % 3 == 0:
+            out += ","
+        out += chr(Int(b[i]))
+    return ("-" + out) if n < 0 else out
 
 
 def _library_path(given: String) -> String:
@@ -142,24 +174,28 @@ def _library_path(given: String) -> String:
 
 
 def _side_json(side: String, wall: String, view: RuntimeSide, activity: String, version: String, mode: String,
-               column: String) raises -> String:
-    """Python's `run_side` record plus `side_environment`'s version, mode and column words."""
+               column: String, fit_wall: String) raises -> String:
+    """Python's `run_side` record plus `side_environment`'s version, mode and column words. `fit_wall` ("" none):
+    the side's fit time, `fit_wall_s` after the activity as Python's `gpu["fit_wall_s"]` (lane misc-b2: it was a
+    top-level key, which Python's result does not have)."""
     var out = String("{\"side\": ") + np_json_text(side) + ", \"wall_s\": " + wall
     out += ", \"digest\": " + np_json_text(runtime_outputs_digest(view))
     var described = String("[")
     for k in range(len(view.address)):  # small-loop(one side's outputs: one)
         described += (", " if k > 0 else "") + runtime_describe_output(view, k)
     out += ", \"outputs\": " + described + "], \"activity\": " + activity
+    if fit_wall.byte_length() > 0:
+        out += ", \"fit_wall_s\": " + fit_wall
     out += ", \"version\": " + np_json_text(version) + ", \"mode\": " + np_json_text(mode)
     out += ", \"column\": " + np_json_text(column) + "}"
     return out^
 
 
-def _view_of(address: Int, dtype: Int, rows: Int, cols: Int) -> RuntimeSide:
+def _view_of(address: Int, dtype: Int, rows: Int, cols: Int, rank: Int) -> RuntimeSide:
     var view = RuntimeSide()
     view.address.append(address)
     view.dtype.append(dtype)
-    view.shape.append(_shape(rows, cols))
+    view.shape.append(_shape(rows, cols, rank))
     return view^
 
 
@@ -231,34 +267,72 @@ def _check(a: _IntP, q: _IntP) raises -> String:
             + "and score_samples answers") + "}"
     if fit_both and not fit_given:
         return head + ", \"reason\": \"fit_both needs the fit arguments: there is nothing to fit on each side\"}"
-    if fit_both:
-        return head + ", \"reason\": " + np_json_text(String("fit_both (one fit per side) needs the estimator's "
-            + "construction replayed in the other library by name, which this C library does not do yet; check the "
-            + "fitted model instead (fit=(X, y) without fit_both)")) + "}"
     var rows = q[1]
     var cols = q[2] if q[4] >= 2 else 1
     var x_dtype = q[3]
     var flags = (m.query + 1) if m.query >= 0 else 0
-    # ---- the fit, when asked for (not part of the compared call; Python fits first, then both sides answer)
-    var fit_wall = String("null")
+    var rank0 = _out_rank(m, cols)
+    # ---- the fit arguments (Python's tuple of fit arguments: X[, y]), read once
+    var fx_address = 0
+    var fx_rows = 0
+    var fx_cols = 1
+    var fx_dtype = 0
+    var fy_address = 0
+    var fy_rows = 0
+    var fy_cols = 1
+    var fy_dtype = 0
     if fit_given:
         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[4])
         var items = Int(w[0])
         if items < 1 or items > 2:
             raise Error("TypeError: check: fit holds the arguments of fit: (X,) or (X, y), got " + String(items)
                         + " arrays")
-        var fit = MemberCall(entry[].plan.route, entry[].state)
         var fx_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4]))
-        var fx_rows = Int(fx_block[1]) if Int(fx_block[0]) >= 1 else 0
-        var fx_cols = Int(w[2]) if Int(fx_block[0]) >= 2 else 1
-        fit.x = MemberMatrix(Int(w[1]), fx_rows, fx_cols, Int(w[3]))
+        fx_address = Int(w[1])
+        fx_rows = Int(fx_block[1]) if Int(fx_block[0]) >= 1 else 0
+        fx_cols = Int(w[2]) if Int(fx_block[0]) >= 2 else 1
+        fx_dtype = Int(w[3])
         if items == 2:
             var fy_block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[8]))
-            var fy_rows = Int(fy_block[1]) if Int(fy_block[0]) >= 1 else 0
-            var fy_cols = Int(w[6]) if Int(fy_block[0]) >= 2 else 1
-            fit.y = MemberMatrix(Int(w[5]), fy_rows, fy_cols, Int(w[7]))
-            if record.role == SCHEMA_ESTIMATOR_CLASSIFIER:
-                fit.classes = MEMBER_CLASSES_LABELS  # a classifier's y: the caller's labels, encoded by the core
+            fy_address = Int(w[5])
+            fy_rows = Int(fy_block[1]) if Int(fy_block[0]) >= 1 else 0
+            fy_cols = Int(w[6]) if Int(fy_block[0]) >= 2 else 1
+            fy_dtype = Int(w[7])
+    var classes = MEMBER_CLASSES_LABELS if record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
+    # ---- fit_both (lane misc-b2; Python's `_cap_rows`, `rebuilt` / `on_device(fitted=False)`): both sides fit the
+    # first max_rows rows (None or 0: all of them; Python's a[:max_rows] of every argument with X's row count), each
+    # on an estimator of the same class and settings: this state here, and its settings hand-over made by name in the
+    # other library (core/member_meta_archive.mojo `meta_settings_save`, built once, before this side's fit)
+    var settings = List[UInt8]()
+    var fit_keys = String("")
+    if fit_both:
+        var given_rows = fx_rows
+        var used = fx_rows
+        var reported = fx_rows
+        if q[9] != CHECK_NONE and q[9] != 0 and fx_rows > q[9]:
+            reported = q[9]
+            used = q[9] if q[9] > 0 else max(fx_rows + q[9], 0)  # Python's slice of a negative max_rows
+        if fy_rows == fx_rows:
+            fy_rows = used
+        fx_rows = used
+        fit_keys = ", \"fit_rows\": " + String(reported) + ", \"fit_rows_given\": " + String(given_rows)
+        if reported > CHECK_FIT_BOTH_WARN_ROWS:
+            fit_keys += ", \"warning\": " + np_json_text("fitting " + _thousands(reported) + " rows on the CPU as "
+                + "well; this can take long. max_rows (--fit-rows) fits both sides on the first rows only")
+        head += fit_keys
+        try:
+            settings = meta_settings_save(entry[].plan, entry[].record, entry[].state)
+        except problem:
+            return head + ", \"reason\": " + np_json_text(name + " cannot be built in the other library: "
+                + String(problem)) + "}"
+    # ---- the fit, when asked for (not part of the compared call; Python fits first, then both sides answer)
+    var fit_wall = String("")
+    if fit_given:
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(fx_address, fx_rows, fx_cols, fx_dtype)
+        if fy_address != 0:
+            fit.y = MemberMatrix(fy_address, fy_rows, fy_cols, fy_dtype)
+            fit.classes = classes  # a classifier's y: the caller's labels, encoded by the core
         fit.flags = 0
         fit.fit_output = 0
         var started = perf_counter_ns()
@@ -289,9 +363,10 @@ def _check(a: _IntP, q: _IntP) raises -> String:
         raise problem^
     var t1 = perf_counter_ns()
     var here_activity = runtime_activity_json(activity_end())
-    var here_view = _view_of(Int(here.unsafe_ptr()), out_dtype, out_rows, out_cols)
+    var here_view = _view_of(Int(here.unsafe_ptr()), out_dtype, out_rows, out_cols, rank0)
+    # the fit's time on the side that ran it (Python: gpu["fit_wall_s"], or the CPU side's on an install without a GPU)
     var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
-                               member_used_mode_name(MEMBER_ROUTE_MODE), this_column)
+                               member_used_mode_name(MEMBER_ROUTE_MODE), this_column, fit_wall)
     var fitted_here = String("true") if fit_given else String("false")
     # ---- the other library
     var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
@@ -308,8 +383,8 @@ def _check(a: _IntP, q: _IntP) raises -> String:
     var library = OwnedDLHandle(path, flags=2)
     var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_outputs", "mojolearn_member_call",
                                  "mojolearn_member_free", "mojolearn_core_column", "mojolearn_core_last_error",
-                                 "mojolearn_core_version"]
-    for symbol in symbols:  # small-loop(seven symbols, once per check)
+                                 "mojolearn_core_version", "mojolearn_member_fit"]
+    for symbol in symbols:  # small-loop(eight symbols, once per check)
         if not library.check_symbol(symbol):
             return head + ", \"reason\": " + np_json_text(path + " is not a Mojolearn core library (no "
                 + String(symbol) + ")") + "}"
@@ -332,18 +407,30 @@ def _check(a: _IntP, q: _IntP) raises -> String:
                                                           Int(version_len.unsafe_ptr()))
     var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
     _ = version_buf
-    # the hand-over of this state (its model file, else the state itself in the mojolearn-meta-1 form; lane lack-a2), built
-    # once (the sizing call keeps the bytes for the copy call)
-    var n = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
-    var model = List[UInt8](length=max(n, 1), fill=0)
-    _ = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
+    # the hand-over of this state: fitted-model, its model file, else the state itself in the mojolearn-meta-1 form (lane
+    # lack-a2), built once (the sizing call keeps the bytes for the copy call); fit_both, its settings hand-over (built
+    # above, before this side's fit), made by name unfitted on the other side's device and fitted there
+    var model = List[UInt8]()
+    var n = 0
+    var device = _DEVICE_DEFAULT
+    if fit_both:
+        swap(model, settings)
+        n = len(model)
+        for i in range(len(record.keys)):  # small-loop(the state's named values, once per check)
+            if record.keys[i] == "device" and record.values[i].kind == SCHEMA_VALUE_TEXT:
+                # a device named for this column is the other side's there (Python builds each side on its device)
+                device = _DEVICE_CPU if other_side == "cpu" else _DEVICE_GPU
+    else:
+        n = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
+        model = List[UInt8](length=max(n, 1), fill=0)
+        _ = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
     var handles = List[Int](length=2, fill=0)  # the other library's (family, state)
     var hp = Int(handles.unsafe_ptr())
-    if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, _DEVICE_DEFAULT, hp, hp + 8) != 0:
+    if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, device, hp, hp + 8) != 0:
         var why = _other_error(library)
         _ = model
-        return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not load this model: "
-            + why) + "}"
+        return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not "
+            + ("build " + name + " from its settings: " if fit_both else "load this model: ") + why) + "}"
     _ = model
     var family = handles[0]
     var state = handles[1]
@@ -353,9 +440,22 @@ def _check(a: _IntP, q: _IntP) raises -> String:
     var there_json = String("")
     var there_view = RuntimeSide()
     var refused = String("")
+    var there_fit = String("")
     try:
-        if library.get_function[Int]("mojolearn_member_outputs")(family, state, m.op, flags, rows, cols, 0, sp, sp + 8,
-                                                                 sp + 16) != 0:
+        if fit_both:
+            # the same fit on the other side: mojolearn_member_fit over the same lent arrays and rows (no keywords,
+            # no weights, no fit output: Python's est.fit(*fit))
+            var f0 = perf_counter_ns()
+            var rc_fit = library.get_function[Int]("mojolearn_member_fit")(
+                family, state, fx_address, fx_rows, fx_cols, fx_dtype, fy_address, fy_rows if fy_address != 0 else 0,
+                fy_cols, fy_dtype, 0, 0, 0, classes if fy_address != 0 else 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            there_fit = _seconds(f0, perf_counter_ns())
+            if rc_fit != 0:
+                refused = _other_error(library)
+        if refused.byte_length() > 0:
+            pass
+        elif library.get_function[Int]("mojolearn_member_outputs")(family, state, m.op, flags, rows, cols, 0, sp,
+                                                                   sp + 8, sp + 16) != 0:
             refused = _other_error(library)
         else:
             var o_dtype = shape[2] if shape[2] >= 0 else MEMBER_F32
@@ -370,9 +470,9 @@ def _check(a: _IntP, q: _IntP) raises -> String:
             if rc != 0:
                 refused = _other_error(library)
             else:
-                there_view = _view_of(Int(there.unsafe_ptr()), o_dtype, shape[0], shape[1])
+                there_view = _view_of(Int(there.unsafe_ptr()), o_dtype, shape[0], shape[1], rank0)
                 there_json = _side_json(other_side, _seconds(u0, u1), there_view, there_activity, other_version,
-                                        String("identical"), other_side + " identical (" + path + ")")
+                                        String("identical"), other_side + " identical (" + path + ")", there_fit)
     finally:
         _ = library.get_function[Int]("mojolearn_member_free")(family, state)
     _ = shape
@@ -390,10 +490,8 @@ def _check(a: _IntP, q: _IntP) raises -> String:
     _ = here  # the views read these bytes up to here
     _ = there
     var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": "
-    out += np_json_text(name) + ", \"method\": " + method_json + ", \"form\": " + np_json_text(form)
+    out += np_json_text(name) + ", \"method\": " + method_json + ", \"form\": " + np_json_text(form) + fit_keys
     out += ", \"fitted_here\": " + fitted_here
-    if fit_given:
-        out += ", \"fit_wall_s\": " + fit_wall
     out += ", \"sides\": {\"gpu\": " + gpu_json + ", \"cpu\": " + cpu_json + "}, \"verdict\": " + verdict + "}"
     _ = library^
     return out^
