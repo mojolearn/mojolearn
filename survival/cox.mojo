@@ -1479,7 +1479,7 @@ def cox_lifelines_order(d: CoxData) -> List[Int32]:
     """The sorted positions r of the fit in lifelines' row order L (THE ROW FORM OF THE SCORE RESIDUALS): by
     (stratum, duration ascending, event flag ascending, caller row index), as three stable sorts from the caller's
     row order (event flag, then duration, then stratum). The device column builds the same order with its radix
-    sorter (survival/survival_device.mojo `_dev_lifelines_order`); the order is unique (the row index breaks every
+    sorter (survival/survival_device.mojo `_dev_sandwich`, its branch without entry times); the order is unique (the row index breaks every
     tie), so both columns hold the same positions. Once per robust fit."""
     var n = d.n
     var inv = List[Int](length=n, fill=0)
