@@ -22,9 +22,12 @@ file members), the load reads the members in place (the three joined blocks buil
 """
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_reader import NativeArchivePlan, native_archive_arima_plan, archive_f64, archive_i32
+from core.native_archive_reader import (
+    NativeArchivePlan, native_archive_arima_plan, native_archive_holtwinters_plan, archive_f64, archive_i32,
+)
 from core.native_archive_writer import (
-    native_archive_arima_members, archive_f64_words, archive_f32_words, archive_i32_words,
+    native_archive_arima_members, native_archive_holtwinters_members, archive_f64_words, archive_f32_words,
+    archive_i32_words,
 )
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
 from core.member_abi import (
@@ -33,12 +36,14 @@ from core.member_abi import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS
+from core.member_schema_types import SCHEMA_VALUE_ARRAY  # lane lack-a3 (ExponentialSmoothing's endog, not saved)
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
     archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_c_ancestry, archive_saved_text,
     archive_block_of, archive_block_f64, archive_mode_of_plan, archive_value_text, archive_value_int,
     archive_value_none, archive_word_int,
 )
+from core.archive_member_common import archive_param_text, archive_word, archive_value_float  # lane lack-a3
 
 comptime _SERIES = MEMBER_BLOCK_FAMILY
 comptime _EXOG = MEMBER_BLOCK_FAMILY + 1
@@ -213,4 +218,100 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
     load.block(ic_block^)
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # last: MEMBER_IMPORT_DONE
     load.done_flags = MEMBER_SERIES_MAJOR  # the C form (module note): nothing is borrowed by the scalars' import
+    return load^
+
+
+# ---------------------------------------------------------------- ExponentialSmoothing (lane lack-a3)
+# `mojolearn-holtwinters-1`, the file ExponentialSmoothing.save writes (bindings/tsa_hw_native_door.mojo `hw_save`, the
+# writer core/native_archive_writer.mojo `native_archive_holtwinters_members`) and ExponentialSmoothing.load reads
+# (bindings/host_archive_native_door.mojo `host_archive_holtwinters`, the reader core/native_archive_reader.mojo
+# `native_archive_holtwinters_plan`). The member (sequence/forecast_x_member.mojo, FORECAST_X kind 6): NEW words [1]
+# seasonal, [2] seasonal_periods, [3] start_periods, [4] ts_num, [5] eps, [6] initialization_method; blocks SCALARS
+# float64 [6, ts_num, n, seasonal_periods, 0, 0, 0], FAMILY+4 .. +7 sse_ / alpha_ / beta_ / gamma_ (float32 ts_num x 1),
+# +8 / +9 n_iter_ / criterion_ (int32 ts_num x 1), +10 the packed time-major components (float32 1 x 3 * cl, cl = (n -
+# seasonal_periods) * ts_num). The file: alpha, beta, gamma, sse <f4 (ts_num,), components <f4 (3 * cl,), criterion,
+# n_iter <i4 (ts_num,), seasonal and initialization_method (text, as given), eps <f8 (1,), meta <i8 [n, ts_num,
+# seasonal_periods, start_periods]. endog is not saved (Python's `save`): the loaded state holds none and answers from
+# its components, as Python's loaded model (no refit). Cost: once per save or load; the save reads the blocks in place.
+comptime _HW_SSE = MEMBER_BLOCK_FAMILY + 4
+comptime _HW_ALPHA = MEMBER_BLOCK_FAMILY + 5
+comptime _HW_BETA = MEMBER_BLOCK_FAMILY + 6
+comptime _HW_GAMMA = MEMBER_BLOCK_FAMILY + 7
+comptime _HW_N_ITER = MEMBER_BLOCK_FAMILY + 8
+comptime _HW_CRITERION = MEMBER_BLOCK_FAMILY + 9
+# sequence/forecast_x_member.mojo FX_BLOCK_HW_COMPONENTS (named here, as the other bodies name their member's blocks)
+comptime _HW_COMPONENTS = MEMBER_BLOCK_FAMILY + 10
+# FORECAST_X kind 6 (sequence/forecast_x_member.mojo FX_KIND_HW): the scalars block's first word
+comptime _HW_KIND = 6
+
+
+def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
+                             state: Int) raises -> List[NativeArchiveMember]:
+    """ExponentialSmoothing.save's members (the writer's order and words) from a fitted C state."""
+    archive_fitted(plan, state, String("ValueError: mojolearn ExponentialSmoothing: fit() the model before save()"))
+    var est = record.name.copy()
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var batch = Int(archive_f64_at(scalars, 1, est))
+    var n = Int(archive_f64_at(scalars, 2, est))
+    var period = Int(archive_f64_at(scalars, 3, est))
+    var cl = (n - period) * batch
+    # the schema's codes (core/schema/forecast_x.json): seasonal 0 additive / 1 multiplicative; initialization_method
+    # 1 estimated / 0 heuristic (a C caller's int code saved by this name; a str is saved as given, as Python saves it)
+    var seasonal_codes: List[String] = ["additive", "multiplicative"]
+    var init_codes: List[String] = ["heuristic", "estimated"]
+    var admitted = List[NativeArchiveMember]()  # name order
+    admitted.append(archive_view_member(String("alpha"), archive_block(plan, state, _HW_ALPHA, est), [batch]))
+    admitted.append(archive_view_member(String("beta"), archive_block(plan, state, _HW_BETA, est), [batch]))
+    admitted.append(archive_view_member(String("components"), archive_block(plan, state, _HW_COMPONENTS, est),
+                                        [3 * cl]))
+    admitted.append(archive_view_member(String("criterion"), archive_block(plan, state, _HW_CRITERION, est), [batch]))
+    admitted.append(archive_view_member(String("gamma"), archive_block(plan, state, _HW_GAMMA, est), [batch]))
+    admitted.append(archive_string(String("initialization_method"),
+                                   archive_param_text(record, String("initialization_method"), init_codes)))
+    admitted.append(archive_view_member(String("n_iter"), archive_block(plan, state, _HW_N_ITER, est), [batch]))
+    admitted.append(archive_string(String("seasonal"), archive_param_text(record, String("seasonal"), seasonal_codes)))
+    admitted.append(archive_view_member(String("sse"), archive_block(plan, state, _HW_SSE, est), [batch]))
+    var meta: List[Int] = [n, batch, period, archive_word_int(record, 3)]
+    return native_archive_holtwinters_members(admitted^, est, archive_is_fast(plan), archive_word(record, 5), meta)
+
+
+def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
+    """ExponentialSmoothing.load through C: the reader's checks in their order (its refusals' marks filled for a C
+    caller), then the state made by name with the saved settings (seasonal and initialization_method as saved, a file
+    without initialization_method loads as 'heuristic', as Python's loader; endog an EMPTY array: the file holds none,
+    Python's loaded model has endog None and C has no None for a required array, so a refit of the loaded state is
+    refused in the fit's words "endog is empty"), then its blocks: the components, the six statistics and, last, the
+    scalars (the member's completing import rebuilds the fitted state from them, no refit)."""
+    var tables = List[List[String]]()
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_holtwinters_plan(members, False, 0, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, tables))
+    var load = ArchiveLoad(saved.copy())
+    var mode = archive_mode_of_plan(plan.flags & 3)
+    load.mode = mode if mode >= 0 else 1
+    ref w = plan.ints
+    var n = w[0]
+    var batch = w[1]
+    var period = w[2]
+    var cl = w[5]
+    load.put(String("endog"), SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]()))
+    load.put(String("seasonal"), archive_value_text(archive_saved_text(members, String("seasonal"))))
+    load.put(String("seasonal_periods"), archive_value_int(period))
+    load.put(String("start_periods"), archive_value_int(w[3]))
+    load.put(String("ts_num"), archive_value_int(batch))
+    load.put(String("eps"), archive_value_float(plan.reals[0]))
+    var init = archive_saved_text(members, String("initialization_method")) if w[6] != 0 else String("heuristic")
+    load.put(String("initialization_method"), archive_value_text(init))
+    ref b = plan.blocks
+    load.block(archive_block_of(_HW_COMPONENTS, members[b[0]], 1, 3 * cl))
+    load.block(archive_block_of(_HW_SSE, members[b[1]], batch, 1))
+    load.block(archive_block_of(_HW_ALPHA, members[b[2]], batch, 1))
+    load.block(archive_block_of(_HW_BETA, members[b[3]], batch, 1))
+    load.block(archive_block_of(_HW_GAMMA, members[b[4]], batch, 1))
+    load.block(archive_block_of(_HW_N_ITER, members[b[5]], batch, 1))
+    load.block(archive_block_of(_HW_CRITERION, members[b[6]], batch, 1))
+    var scalars: List[Float64] = [Float64(_HW_KIND), Float64(batch), Float64(n), Float64(period), 0.0, 0.0, 0.0]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # last: MEMBER_IMPORT_DONE
     return load^
