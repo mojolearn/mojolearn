@@ -356,6 +356,8 @@ def matlab_offered(manifest, taken):
             if why:
                 left.append((name, m.get("name"), why))
                 continue
+            if offer.hidden(m):
+                continue  # lane adapt2 (nn2b2 W2): the adapter's own call (Model.bind_held), no public method
             if m.get("protocol"):
                 mname = PROTOCOL_NAMES.get(m["protocol"])
                 if mname is None:
@@ -674,6 +676,13 @@ def rich_info(m, positional, array_kw=False):
         return "[]"
     variadic = {a["name"] for a in arrays if a.get("variadic")}
     order = [n for n in positional if n not in variadic]
+    if m.get("call") == "admit" and not array_kw:
+        # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
+        # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
+        listed = set(m.get("python_positional") or ())
+        order = ([a["name"] for a in arrays if not offer.held_array(a) and (not a.get("variadic") or a["name"] in listed)]
+                 + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")])
+    held = [a["name"] for a in arrays if offer.held_array(a)]
     alias_from, alias_to = [], []
     for target, names in sorted((m.get("input_names") or {}).items()):
         for n in (names if isinstance(names, list) else [names]):
@@ -682,7 +691,7 @@ def rich_info(m, positional, array_kw=False):
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
             "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
             "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
-            "'raw_fields', {%s})" % (
+            "'raw_fields', {%s}, 'held', {%s})" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("1" if a.get("variadic") else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 ", ".join(m_cellstr(list(a.get("dtypes") or ["F32"])) for a in arrays),
@@ -691,7 +700,7 @@ def rich_info(m, positional, array_kw=False):
                 m_cellstr([o.get("kind", "array") for o in outs]),
                 m_cellstr([o.get("kind_name") or "" for o in outs]),
                 m_cellstr([o.get("text") or "" for o in outs]),
-                m_cellstr([o.get("name", "") for o in outs if o.get("dtype") == "U8"])))
+                m_cellstr([o.get("name", "") for o in outs if o.get("dtype") == "U8"]), m_cellstr(held)))
 
 
 def schema_file(e, fname=None):
@@ -744,6 +753,33 @@ def schema_file(e, fname=None):
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in fields)) if fields else "cell(0, 2)",
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in cparams)) if cparams else "cell(0, 2)"))
     lines.append("s.compose_specs = {%s};" % ", ".join(specs))
+    # lane adapt2: the construction's held arrays (offer.held_arrays: param, delivering method, its variadic array), a
+    # value delivered as named arrays (offer.dict_delivered), the attributes answered without a plain read (the class's
+    # constant, the construction value, a hidden method's JSON document)
+    held = offer.held_arrays(e)
+    hp, hm = held[0] if held else ({"name": ""}, {"name": "", "arrays": []})
+    lines += ["s.held_param = %s;" % m_str(hp["name"]),
+              "s.held_method = %s;" % m_str(hm["name"]),
+              "s.held_array = %s;" % m_str(next((a["name"] for a in hm.get("arrays") or [] if a.get("variadic")),
+                                                hp["name"]))]
+    dd = offer.dict_delivered(e)
+    lines += ["s.dict_param = %s;" % m_str(dd[0][0]["name"] if dd else ""),
+              "s.dict_method = %s;" % m_str(dd[0][1]["name"] if dd else "")]
+    answers = []
+    for a in attrs:
+        form = offer.attribute_answer(a)
+        if form == "class_value":
+            answers.append((a["name"], form, m_str(str(a["class_value"]))))
+        elif form == "param":
+            answers.append((a["name"], form, "''"))
+    for m in methods:
+        outs = m.get("outputs") or []
+        if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
+            for attr in m.get("python_attributes_from") or []:
+                answers.append((attr, "json_of", m_str(m["name"])))
+    lines += ["s.answer_names = %s;" % m_cellstr([n for n, _, _ in answers]),
+              "s.answer_forms = %s;" % m_cellstr([f for _, f, _ in answers]),
+              "s.answer_values = {%s};" % ", ".join(v for _, _, v in answers)]
     lines.append("s.method_names = %s;" % m_cellstr([m.get("name", "") for m in methods]))
     lines.append("s.method_info = cell(1, %d);" % len(methods))
     for k, m in enumerate(methods):
@@ -835,8 +871,24 @@ def function_file(f):
               "persistent spec;",
               "if isempty(spec)",
               "    spec = %s;" % function_spec(f),
-              "end",
-              "[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
+              "end"]
+    filled = offer.filled_from(f)
+    if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
+        # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): the one public argument of any MATLAB value, filled by
+        # the one encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and
+        # the arrays inside it
+        src, farrays, fparams = filled
+        lines[0] = "function varargout = %s(%s, varargin)" % (name, src)
+        lines += ["[whole, structure, items] = mojolearn.Model.digest_parts(%s);" % src,
+                  "if ~isempty(whole)",
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, whole, "
+                  "varargin{:});" % (m_str(f.get("path", "")), m_str(src)),
+                  "else",
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, items, %s, "
+                  "structure, varargin{:});" % (m_str(f.get("path", "")), m_str(farrays[0]), m_str(fparams[0])),
+                  "end", "end"]
+        return "\n".join(lines) + "\n"
+    lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
                   f.get("path", "")),
               "end"]
     return "\n".join(lines) + "\n"

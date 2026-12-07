@@ -53,6 +53,11 @@ classdef Model < handle
         % 'logical': the form of the labels the model was fitted on
         TextClasses = {}
         LabelForm = ''
+        % lane adapt2 (nn2b2 W1, held arrays): the arrays the construction keeps (an optimizer's params), the model's
+        % own single rows (never the caller's), replaced after every call by the values the core wrote; and their
+        % original sizes (held_params reshapes them back)
+        Held = {}
+        HeldSizes = {}
     end
 
     properties (Constant, Hidden)
@@ -95,10 +100,41 @@ classdef Model < handle
                 data = varargin{1};
                 varargin = varargin(2:end);
             end
+            % lane adapt2 (nn2b2 W1 held arrays; lm2b GEN 3 a dict delivered by a method): such a value is no value of
+            % the construction: held arrays (Python's first argument, by position or by name) are bound after it, a
+            % struct of named arrays delivered after it (None at the construction)
+            held = [];
+            if isfield(s, 'held_param') && ~isempty(s.held_param) && ~isempty(varargin) && ...
+                    ~ischar(varargin{1}) && ~mojolearn.Model.is_string(varargin{1})
+                held = varargin{1};
+                varargin = varargin(2:end);
+            end
             [names, values] = mojolearn.Model.pairs(varargin, [estimator '()']);
+            if isfield(s, 'held_param') && ~isempty(s.held_param)
+                k = find(strcmp(names, s.held_param), 1);
+                if ~isempty(k)
+                    held = values{k};
+                    names(k) = [];
+                    values(k) = [];
+                end
+            end
+            delivered = [];
+            if isfield(s, 'dict_param') && ~isempty(s.dict_param)
+                k = find(strcmp(names, s.dict_param), 1);
+                if ~isempty(k) && isstruct(values{k})
+                    delivered = values{k};
+                    values{k} = [];
+                end
+            end
             obj.Estimator = estimator;
             obj.Params = [names; values];
             [obj.Handle, obj.Family] = mojolearn.Model.construct(estimator, s, names, values);
+            if isfield(s, 'held_param') && ~isempty(s.held_param)
+                obj.bind_held(s, held);
+            end
+            if ~isempty(delivered)
+                obj.deliver_named(s, delivered);
+            end
             if strcmp(s.construct_input, 'data')
                 if isvector(data)
                     data = reshape(data, 1, []);
@@ -220,6 +256,24 @@ classdef Model < handle
             if any(strcmp(s.nones, name))
                 v = [];
                 return;
+            end
+            % lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (the record:
+            % get_params), the hidden method's JSON document behind an attribute Python builds from it
+            if isfield(s, 'answer_names')
+                k = find(strcmp(s.answer_names, name), 1);
+                if ~isempty(k)
+                    switch s.answer_forms{k}
+                        case 'class_value'
+                            v = s.answer_values{k};
+                        case 'param'
+                            v = obj.get_params(name);
+                        otherwise  % 'json_of': the hidden method's one JSON output, decoded (jsondecode)
+                            method = s.answer_values{k};
+                            v = obj.call_rich(mojolearn.Model.core_method(obj.Estimator, method), ...
+                                              mojolearn.Model.method_schema(s, method), {});
+                    end
+                    return;
+                end
             end
             k = find(strcmp(s.compose_names, name), 1);
             if ~isempty(k)
@@ -388,6 +442,15 @@ classdef Model < handle
             % 'cpu', 'metal', 'cuda' or 'hip'.
             u = mojolearn.internal.mojolearn_mex('used', obj.live(), obj.Family);
             v = u.vendor;
+        end
+
+        function p = held_params(obj)
+            % m.held_params(): the arrays an optimizer keeps (made with them: mojolearn.SGD({w, b}, 'lr', 0.1)), as its
+            % steps left them, each single in its original size (a cell); {} for any other model. (lane adapt2)
+            p = cell(1, numel(obj.Held));
+            for k = 1:numel(obj.Held)
+                p{k} = reshape(obj.Held{k}, obj.HeldSizes{k});
+            end
         end
 
         function tf = is_live(obj)
@@ -1052,6 +1115,82 @@ classdef Model < handle
                 v = struct('ml_tensors', int64(cellfun(@(t) t.Id, v(:).')));
             elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) isa(e, 'uint8'), v))
                 v = struct('ml_bytes', {v});
+            elseif iscell(v) && ~isempty(v) && all(cellfun(@iscell, v))
+                % lane adapt2 (nn1b W4, offer.tuple_texts): a cell of tuples (cells), each one text of its fields
+                % joined by the unit separator (a whole number in decimal)
+                v = cellfun(@(t) strjoin(cellfun(@mojolearn.Model.tuple_field, t, 'UniformOutput', false), ...
+                                         char(31)), v, 'UniformOutput', false);
+            end
+        end
+
+        function t = tuple_field(f)
+            % one field of a tuple text: a text as it is, a number in decimal (integers without a point)
+            if ischar(f) || mojolearn.Model.is_string(f)
+                t = char(f);
+            elseif isnumeric(f) && f == round(f)
+                t = sprintf('%d', int64(f));
+            else
+                t = sprintf('%.17g', double(f));
+            end
+        end
+
+        function [whole, structure, items] = digest_parts(value)
+            % lane adapt2 (misc-b2 W-DIGEST): digest(value)'s ONE ENCODER (offer.DIGEST_STRUCTURE,
+            % core/runtime_digest_value.mojo): a numeric array of single / double / int32 / int64 (not a scalar) is the
+            % value itself (whole); any other value its structure text and the arrays inside it. [] is None, a scalar
+            % logical a bool, a scalar integer class an int, a scalar double a float, a char row a text, a uint8 row
+            % bytes, a cell a list, a struct a dict (its fields in order), containers.Map a dict.
+            whole = [];
+            structure = '';
+            items = {};
+            if (isa(value, 'single') || isa(value, 'double') || isa(value, 'int32') || isa(value, 'int64')) && ...
+                    ~isscalar(value) && ~isempty(value)
+                whole = value;
+                return;
+            end
+            [parts, items] = mojolearn.Model.digest_node(value, {}, {});
+            structure = [parts{:}];
+        end
+
+        function [parts, items] = digest_node(v, parts, items)
+            % one node of digest_parts' structure text (depth first; no nested function: Octave has none in a class)
+            hexs = @(raw) [lower(reshape(dec2hex(uint8(raw), 2).', 1, [])) ';'];
+            if isempty(v) && isnumeric(v)
+                parts{end + 1} = 'N';
+            elseif islogical(v) && isscalar(v)
+                if v, parts{end + 1} = 'T'; else, parts{end + 1} = 'F'; end
+            elseif isinteger(v) && isscalar(v)
+                parts{end + 1} = sprintf('i%d;', v);
+            elseif isfloat(v) && isscalar(v) && isreal(v)
+                parts{end + 1} = ['f' lower(dec2hex(typecast(double(v), 'uint64'), 16))];
+            elseif ischar(v) || (mojolearn.Model.is_string(v) && isscalar(v))
+                parts{end + 1} = ['s' hexs(unicode2native(char(v), 'UTF-8'))];
+            elseif isa(v, 'uint8') && isrow(v)
+                parts{end + 1} = ['b' hexs(v)];
+            elseif isnumeric(v) || islogical(v)
+                parts{end + 1} = sprintf('a%d;', numel(items));
+                items{end + 1} = v;
+            elseif iscell(v)
+                parts{end + 1} = sprintf('l%d;', numel(v));
+                for j = 1:numel(v)
+                    [parts, items] = mojolearn.Model.digest_node(v{j}, parts, items);
+                end
+            elseif isstruct(v) && isscalar(v)
+                fns = fieldnames(v);
+                parts{end + 1} = sprintf('d%d;', numel(fns));
+                for j = 1:numel(fns)
+                    [parts, items] = mojolearn.Model.digest_node(fns{j}, parts, items);
+                    [parts, items] = mojolearn.Model.digest_node(v.(fns{j}), parts, items);
+                end
+            elseif isa(v, 'containers.Map')
+                ks = keys(v);
+                parts{end + 1} = sprintf('d%d;', numel(ks));
+                for j = 1:numel(ks)
+                    [parts, items] = mojolearn.Model.digest_node(ks{j}, parts, items);
+                    [parts, items] = mojolearn.Model.digest_node(v(ks{j}), parts, items);
+                end
+            else
+                parts{end + 1} = ['o' hexs(unicode2native(class(v), 'UTF-8'))];
             end
         end
 
@@ -1198,6 +1337,41 @@ classdef Model < handle
     methods (Hidden)
         function s = schema(obj)
             s = mojolearn.Model.schema_of(obj.Estimator);
+        end
+
+        function bind_held(obj, s, held)
+            % lane adapt2 (nn2b2 W1): keeps the model's OWN single copies of the held arrays (a cell, or one array) and
+            % hands them once to the hidden delivering method (s.held_method); a refusal frees the state.
+            if ~iscell(held)
+                held = {held};
+            end
+            obj.Held = cell(1, numel(held));
+            obj.HeldSizes = cell(1, numel(held));
+            for k = 1:numel(held)
+                c = zeros(1, numel(held{k}), 'single');  % (a new buffer: the core writes it, never the caller's)
+                c(:) = held{k}(:);
+                obj.Held{k} = c;
+                obj.HeldSizes{k} = size(held{k});
+            end
+            try
+                obj.call_rich(mojolearn.Model.core_method(obj.Estimator, s.held_method), ...
+                              mojolearn.Model.method_schema(s, s.held_method), {}, {s.held_array});
+            catch err
+                obj.delete();
+                rethrow(err);
+            end
+        end
+
+        function deliver_named(obj, s, value)
+            % lane adapt2 (lm2b GEN 3): a struct of named arrays handed to the delivering method's named block once; a
+            % refusal frees the state.
+            try
+                obj.call_rich(mojolearn.Model.core_method(obj.Estimator, s.dict_method), ...
+                              mojolearn.Model.method_schema(s, s.dict_method), {value});
+            catch err
+                obj.delete();
+                rethrow(err);
+            end
         end
 
         function h = live(obj)
@@ -1357,7 +1531,7 @@ classdef Model < handle
             v = sparse(r, double(f('indices')) + 1, data(:), shape(1), shape(2));
         end
 
-        function varargout = call_rich(obj, core, mi, args)
+        function varargout = call_rich(obj, core, mi, args, held_names)
             % lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): THE RICH CALL. The leading arguments that
             % are not text fill the method's Python positions (mi.rich.order: an admit method's arrays then its values;
             % any other method its inputs then Python's positional keywords); more go to a *args array list; then
@@ -1365,6 +1539,15 @@ classdef Model < handle
             % model of its class (adopted at once), tensors a cell of mojolearn.Tensor, data its RESULT field (a text
             % decoded), a scalar the call's value; several in Python's order.
             r = mi.rich;
+            % lane adapt2 (nn2b2 W1): the arrays filled from the model's held arrays (the method's "held" ones, or the
+            % delivering method's list at binding)
+            if nargin < 5
+                held_names = {};
+            end
+            if isfield(r, 'held')
+                held_names = [held_names, r.held];
+            end
+            held_idx = [];
             [pos, names, values] = mojolearn.Model.split_args(args, 'a method');
             for k = 1:numel(names)
                 j = find(strcmp(r.alias_from, names{k}), 1);
@@ -1419,6 +1602,14 @@ classdef Model < handle
             end
             for a = 1:numel(r.array_names)
                 name = r.array_names{a};
+                if any(strcmp(held_names, name))
+                    for k = 1:numel(obj.Held)
+                        keys{end + 1} = name; %#ok<AGROW>
+                        arrays{end + 1} = obj.Held{k}; %#ok<AGROW>
+                        held_idx(end + 1) = numel(arrays); %#ok<AGROW>
+                    end
+                    continue;
+                end
                 v = [];
                 if isKey(given, name), v = given(name); remove(given, name); end
                 if r.array_variadic(a)
@@ -1471,8 +1662,17 @@ classdef Model < handle
             end
             want = any(ismember(r.out_kinds, {'tensors', 'data', 'array'}));
             yrole = 0;
-            [dsts, value, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, core(1), ...
-                flags, X, y, yrole, w, kk, kv, kt, keys, arrays, kinds, r.out_classes, double(want), r.raw_fields);
+            if isempty(held_idx)
+                [dsts, value, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), obj.Family, ...
+                    core(1), flags, X, y, yrole, w, kk, kv, kt, keys, arrays, kinds, r.out_classes, double(want), ...
+                    r.raw_fields);
+            else
+                % (lane adapt2: the held arrays as the core left them, the model's new held arrays)
+                [dsts, value, fn, fv, nt, nc, hv] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), ...
+                    obj.Family, core(1), flags, X, y, yrole, w, kk, kv, kt, keys, arrays, kinds, r.out_classes, ...
+                    double(want), r.raw_fields, double(held_idx));
+                obj.Held = hv;
+            end
             dsts = cellfun(@(v) mojolearn.Model.adopt_field(v), dsts, 'UniformOutput', false);
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
             mojolearn.Model.warn(nt, nc);

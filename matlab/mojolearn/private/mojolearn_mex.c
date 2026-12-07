@@ -1940,6 +1940,22 @@ static void cmd_call_rich(ML_ARGS) {
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
         any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    if (nlhs > 6) {
+        /* lane adapt2 (nn2b2 W1, held arrays): the arrays listed in prhs[18] (1-based positions in the block: a model's
+         * held float32 rows) as the core LEFT them, each copied once into a new single row (MATLAB's inputs are never
+         * the caller's to keep; Model.m stores these as its held arrays) */
+        size_t nh = nrhs > 18 ? mxGetNumberOfElements(prhs[18]) : 0;
+        double *idx = nh ? ml_as_double(prhs[18]) : NULL;
+        plhs[6] = mxCreateCellMatrix(1, (mwSize)nh);
+        for (size_t k = 0; k < nh; k++) {  /* driver-loop: over the held arrays (a model's params) */
+            size_t i = (size_t)idx[k] - 1;
+            if (i >= na || (adtypes[i] & 255) != MOJOLEARN_DTYPE_F32) ml_fail("mojolearn: a held array is float32");
+            size_t n = mxGetNumberOfElements(mxGetCell(arrays, (mwIndex)i));
+            mxArray *row = mxCreateNumericMatrix(1, (mwSize)n, mxSINGLE_CLASS, mxREAL);
+            if (n) memcpy(mxGetData(row), adata[i], n * sizeof(float));
+            mxSetCell(plhs[6], (mwIndex)k, row);
+        }
+    }
     plhs[0] = mxCreateCellMatrix(1, (mwSize)nout);
     for (size_t k = 0; k < nout; k++) {
         int kind = (int)kinds[k];

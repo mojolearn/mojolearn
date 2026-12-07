@@ -130,6 +130,25 @@ T = run_one(T, 'runtime: an empty input is refused', @test_empty_input);
 T = run_one(T, 'runtime: text labels in, text labels out', @test_text_labels);
 T = run_one(T, 'runtime: model files, clone, parameters', @test_files_params);
 T = run_one(T, 'runtime: a model saved to a MAT file has no native state', @test_mat_file);
+T = run_one(T, 'runtime: the second wave''s forms (tuple texts, digest, held arrays, class constant)', @test_second_wave);
+end
+
+% lane adapt2: one light case per second-wave form (tools/ops/adapter_templates/offer.py names each)
+function test_second_wave()
+t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
+check(isequal(t, {['w' char(31) '1'], ['b' char(31) '2']}), 'a cell of tuples is one text per tuple');
+[whole, structure, items] = mojolearn.Model.digest_parts({[], true, int64(3), 'ab', uint8([0 1]), 1, ...
+                                                         struct('k', int32([1 2]))});
+check(isempty(whole) && strcmp(structure, 'l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;') && numel(items) == 1, ...
+      'digest''s structure text: %s', structure);
+check(~isempty(mojolearn.Model.digest_parts([1 2])), 'a numeric array is digested whole');
+opt = mojolearn.SGD({single([0.5 -1 0.25])}, 'lr', 0.5);
+opt.step({single([0.25 0.5 -0.5])});
+p = opt.held_params();
+check(isequal(p{1}, single([0.375 -1.25 0.5])), 'the held params stepped: %s', mat2str(p{1}));
+check(isequal(opt.momentum, 0), 'a construction value read back');
+c = mojolearn.ConstantLR();
+check(strcmp(c.kind, 'constant'), 'the class''s constant');
 end
 
 function X = fixture_x()
