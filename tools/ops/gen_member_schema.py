@@ -204,7 +204,10 @@ OUT_KINDS = {"array": 0, "tensor": 1, "tensors": 2, "state": 3, "data": 4, "scal
 #: the output kinds that need the C55 table lists (out_kinds and the lists beside it)
 C55_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 #: the dtypes a C55 "data" output may have (MEMBER_* codes; lm2 "TEXT" a field of NUL-ended values, lm1 / lm2 "U8")
-DATA_DTYPES = ("F32", "F64", "I32", "I64", "U8", "TEXT", "F16", "BF16", "U32", "I8")
+DATA_DTYPES = ("F32", "F64", "I32", "I64", "U8", "TEXT", "F16", "BF16", "U32", "I8",
+               # lm3: a field whose dtype the member decides per call (a safetensors read: float32 / int32 / int64 /
+               # bf16 bits), -1 in the table: the RESULT field carries its own dtype (as gen_function_schema's "entry")
+               "entry")
 #: a U8 / TEXT output's form for an adapter (lane wire-gen: lm1 G2, lack-b W4): utf8 a str, json a document, bool a
 #: bool array, uint8 the bytes as they are
 OUTPUT_TEXT_FORMS = ("utf8", "json", "bool", "uint8")
@@ -317,7 +320,10 @@ LIST_KEYS = {"count", "count_at", "step", "dtypes",
              # items); "dtypes" may then name "text" (SCHEMA_DTYPE_TEXT 5)
              "cycle"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
-DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
+DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the fit's own label dtype (-1)
+          # lane wire-gen (nn3 WIRING 4): an attribute answering an EXISTING state's C handle (a decode session's
+          # state: export block FAMILY holds it; MEMBER_ESTIMATOR 13, no element bytes)
+          "ESTIMATOR")
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
 # MEMBER_ bool word, so "BOOL" is -2 (CONTRACT DEVIATION recorded in the lane RESULT: 2.2 gives the field only).
 # "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
@@ -2556,11 +2562,12 @@ def output_words(m, abi):
             elif kind == "data":
                 rank = o.get("rank", "any")
                 fixed = rank if _is_int(rank) else (rank[0] if isinstance(rank, list) and rank[0] == rank[1] else -3)
-                out.append((o["name"], 0 if abi is None else dtype_code(abi, o["dtype"]), fixed, -1))
+                code = -1 if o["dtype"] == "entry" else (0 if abi is None else dtype_code(abi, o["dtype"]))
+                out.append((o["name"], code, fixed, -1))
             else:
                 out.append((o["name"], -1, 0, -1))
             continue
-        dtype = -1 if o["dtype"] == "labels" or abi is None else dtype_code(abi, o["dtype"])
+        dtype = -1 if o["dtype"] in ("labels", "entry") or abi is None else dtype_code(abi, o["dtype"])
         shape = o.get("shape")
         if o.get("rank") == "call" or shape == "member":
             # W2-GEN (audit-p3-n-geo S-B, audit-p3-n-mixbayes R2-I; ONE word): -2, the member's export decides the rank
@@ -3154,7 +3161,7 @@ def method_words(m, abi):
         if not isinstance(first, dict) or first.get("dtype") not in allowed:
             raise SchemaError("outputs[0] has a dtype of %s" % " ".join(allowed))
         form = "scalar" if kind0 == "scalar" else ("result" if kind0 in ("data", "state") else "rows")
-        dtype = -1 if first["dtype"] == "labels" or abi is None else dtype_code(abi, first["dtype"])
+        dtype = -1 if first["dtype"] in ("labels", "entry") or abi is None else dtype_code(abi, first["dtype"])
         role = first.get("role", "values")
         if role not in ROLES:
             raise SchemaError("role %r (%s)" % (role, " | ".join(ROLES)))
@@ -3217,7 +3224,7 @@ def attribute_words(a, abi):
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
             return -1
-        return abi[dtype_name]
+        return dtype_code(abi, dtype_name)
     if "shape_by_word" in a:
         # audit-p3-m-mix S1: the attribute's rank chosen by a NEW word's value (GaussianMixture covariances_ by
         # covariance_type): {"at": NEW word, "shapes": [shape of value 0, of value 1, ...]}; the static rank stays
@@ -4626,7 +4633,10 @@ def manifest_method(m):
     # lack-a W1 (lane wire-gen): python_positional may name inputs and python_unused names; the positional order is
     # the inputs' order less those, then python_positional's (Python's own order: ARIMA.predict(start, end, exog),
     # IPWEstimator.fit(X, treatment, y): causal D3)
-    head = [n for n in positional_order(m, inputs) if n not in by_position]
+    # A python_positional that names an INPUT is the WHOLE positional order (an input it leaves out is keyword-only in
+    # Python: DRLearner.fit(Y, T, *, X=None, ...)); one naming keywords only follows the inputs (the old rule)
+    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_unused") or []) for n in by_position)
+    head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": head + by_position}
     for key in ("python_name", "nested_result", "python_function"):

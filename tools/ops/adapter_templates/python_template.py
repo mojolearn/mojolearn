@@ -420,7 +420,8 @@ def python_method_reason(m):
                 "tools/ops/gen_member_schema.py")
     keywords = {p["name"]: p for p in m.get("params", [])}
     for name in offer.positional_keywords(m):
-        if name not in keywords:
+        # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
+        if name not in keywords and name not in names and name not in unused(m):
             return "its python_positional names %s, which is not one of its keywords" % name
     for name in positional_order(m):
         # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
@@ -998,11 +999,18 @@ def method_lines(e, m):
         args.append("%s=False" % name)
     # an array-valued input the manifest does not order by position: keyword-only, None not given
     late_inputs = [n for n in keyword_inputs(m) if n not in order]
+    # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
+    # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
+    late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
+                    and n not in ragged.values()]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
     if kwonly or late_inputs:
         args.append("*")
         for n in late_inputs:
-            args.append("%s=None" % n)
+            # (a required data input left out of the positional order is a required keyword: _MetaLearner.fit's X)
+            need = n in names and not names[n].get("optional") and n not in keyword_inputs(m)
+            for pn in input_python_names(m, n):
+                args.append(pn if need else "%s=None" % pn)
         for k, p in kwonly:
             args.append(p["name"] if (p.get("required") or p["name"] in forced)
                         else "%s=_D%s[%d]" % (p["name"], slot, k))
@@ -1013,7 +1021,7 @@ def method_lines(e, m):
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
     x_arg = "None"
-    if "X" in order:
+    if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
         # columns given one by one (NonlinearMixedEffects.fit(ID, TIME, DV)), stacked once into X
         x_names = input_python_names(m, "X")
