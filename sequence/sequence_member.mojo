@@ -174,7 +174,7 @@ from sequence.xseq_neural_run import (
     xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options, xseq_run_rnn_predict_options,
     xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
-    xseq_run_balanced_class_weights, xseq_run_step_weights,
+    xseq_run_balanced_class_weights, xseq_run_step_weights, xseq_run_lengths_check,
 )
 from core.class_weight_plan import class_weight_plan
 from core.member_class_weight import MEMBER_CW_DICT
@@ -671,29 +671,171 @@ def sequence_c_holdout(early: Bool, fraction: Float64, n_all: Int, partial: Bool
 
 
 def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bool, resume: Bool,
-                         partial: Bool, class_weights: Int, weighted: Bool, sw_steps: Bool) -> List[Float64]:
+                         partial: Bool, class_weights: Int, weighted: Bool, sw_steps: Bool,
+                         arrays: SequenceFitArrays) -> List[Float64]:
     """The twenty option words of the public fit (module note, THE C FORM) from the schema's raw words `raw`, as
     the public door builds them (bindings/member_rnn_boundary_door.mojo `_rnn_public_fit` over
-    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): no lengths or h_0 / c_0
-    (the C fit takes none); `class_weights` the address of the k float32 class weights (0: none); `weighted` sample
-    weights in `call.weights`, `sw_steps` one per step (word [17]); the door's `plain` is False with either (lane P3
-    M-MLPSEQ); `held` validation sequences at `x_val` / `y_val`, restored to the best
-    epoch (the door's default `restore_best`); `warm` / `resume` decided by the caller against the state's own
-    blocks."""
+    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): `arrays` the fit's
+    lengths, h_0, c_0 and validation lengths (lane lack-b3: their addresses, 0 when not given; words [3], [5], [6],
+    [12]); `class_weights` the address of the k float32 class weights (0: none); `weighted` sample weights in
+    `call.weights`, `sw_steps` one per step (word [17]); the door's `plain` is False with either (lane P3 M-MLPSEQ),
+    and with h_0 (the door's `h0 is None`); `held` validation sequences at `x_val` / `y_val`, restored to the best
+    epoch unless `restore_best=False` (raw word [9] 1: the fit method's keyword, packed as its `fresh_word` so that
+    a call without keywords keeps the door's default True); `warm` / `resume` decided by the caller against the
+    state's own blocks."""
     var dirs = 2 if raw[0] != 0.0 else 1
     var seq_out = raw[1] != 0.0
     var no_bias = raw[2] == 0.0
     var early = raw[20] != 0.0
+    var restore = raw[9] == 0.0
     var plain = (not seq_out and dirs == 1 and raw[13] == 0.0 and not no_bias and raw[14] == 0.0 and not early
-                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted)
+                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted
+                 and arrays.h0 == 0)
     var patience = Float64(Int(raw[22])) if (early and held > 0) else 0.0
     var words: List[Float64] = [
-        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, Float64(class_weights), 0.0, 0.0,
-        Float64(held),
-        patience, 1.0 if held > 0 else 0.0, Float64(x_val), Float64(y_val), 0.0, raw[13], raw[14], raw[15],
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, Float64(arrays.lengths),
+        Float64(class_weights), Float64(arrays.h0), Float64(arrays.c0), Float64(held),
+        patience, 1.0 if (held > 0 and restore) else 0.0, Float64(x_val), Float64(y_val), Float64(arrays.lengths_val),
+        raw[13], raw[14], raw[15],
         1.0 if plain else 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
     ]
     return words^
+
+
+# ---------------------------------------------------------------- THE C FORM's fit arrays (lane lack-b3)
+# Python's fit / partial_fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best) through the C
+# library: the fit method declares its arrays (core/schema/sequence.json "arrays", grammar C54), which the core lends
+# the member as the caller's own words, no copy (docs/plans/WIRE_WAVE1_CONTRACT.md A2 / A3.1: `call.arrays`,
+# `call.array_count`, `call.array_ranks`, `call.array_shapes`, `call.array_dtypes`), in the declared order: [0]
+# lengths, [1] h_0, [2] c_0, then validation_data's items (X_val, y_val[, lengths_val]), a NULL pointer for an array
+# not given. Each is float32 row-major (the core casts any other dtype it takes once, before the call); a
+# classifier's y_val is the int32 class codes of THIS fit's classes (the core codes it as it codes y: WIRING). The
+# door's checks and words (bindings/member_rnn_boundary_door.mojo `_rnn_fit_op` :747-787, `_rnn_public_fit`
+# :240-357; bindings/xseq_neural_native_door.mojo `_rnn_fit_lengths`, `_rnn_state_arg`, `_rnn_c0_check`).
+
+comptime _FA_LENGTHS = 0
+comptime _FA_H0 = 1
+comptime _FA_C0 = 2
+comptime _FA_VALIDATION = 3
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+
+
+@fieldwise_init
+struct SequenceFitArrays(ImplicitlyCopyable, Movable):
+    """The fit's array keywords as addresses into the caller's words (0: not given) and validation_data's views."""
+    var lengths: Int
+    var h0: Int
+    var c0: Int
+    var lengths_val: Int
+    var x_val: MemberMatrix
+    var y_val: MemberMatrix
+    var given: Bool
+
+
+def _no_fit_arrays() -> SequenceFitArrays:
+    return SequenceFitArrays(0, 0, 0, 0, MemberMatrix(), MemberMatrix(), False)
+
+
+def _fa_count(call: _CallP, i: Int) -> Int:
+    """Array i's element count (the product of its extents; a rank-0 array is one value)."""
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+    var count = 1
+    for k in range(rank):  # small-loop(the extents of one array, rank <= 8)
+        count *= Int(extents[k])
+    return count
+
+
+def _fa_extent(call: _CallP, i: Int, k: Int) -> Int:
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
+    if k >= rank:
+        return 1
+    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[k])
+
+
+def _fa_address(call: _CallP, i: Int, want: Int, what: String, estimator: String) raises -> Int:
+    """Array i's address (0: not given, or past the given count), refused unless dense row-major of dtype `want`."""
+    if i >= call[].array_count:
+        return 0
+    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    if address == 0:
+        return 0
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i])
+    if (dtype & 255) != want or (dtype & 256) != 0:
+        raise Error("TypeError: mojolearn core C API: " + estimator + ".fit's " + what + " reaches the member as "
+            + (String("float32") if want == MEMBER_F32 else String("int32 class codes")) + " row-major (the core "
+            + "casts it once), got dtype word " + String(dtype))
+    return address
+
+
+def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: Int) raises -> SequenceFitArrays:
+    """The fit's arrays (section note), checked in the door's order and words: lengths (one per sequence, each a
+    whole number from 1 to n_timesteps), validation_data (two or three items: X_val with the training sequences'
+    steps and features, y_val, lengths_val), h_0 / c_0 of shape (num_layers * num_directions, n_samples,
+    hidden_size), c_0 the LSTM's and only with h_0. Views of the caller's words, no copy. Once per fit: a few word
+    reads, and the lengths' admission (one pass over n words, the door's)."""
+    if call[].array_count <= 0 or call[].arrays == 0:
+        return _no_fit_arrays()
+    var estimator = _name(slot)
+    var got = _no_fit_arrays()
+    got.given = True
+    got.lengths = _fa_address(call, _FA_LENGTHS, MEMBER_F32, "lengths", estimator)
+    if got.lengths != 0:
+        if _fa_count(call, _FA_LENGTHS) != n:
+            raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
+        xseq_run_lengths_check(got.lengths, n, steps_t, "fit")
+    var items = call[].array_count - _FA_VALIDATION
+    if items > 0:
+        if items != 2 and items != 3:
+            raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
+        var vx = _fa_address(call, _FA_VALIDATION, MEMBER_F32, "validation_data's X_val", estimator)
+        var vy = _fa_address(call, _FA_VALIDATION + 1, MEMBER_I32 if slot[].classifier else MEMBER_F32,
+                             "validation_data's y_val", estimator)
+        if vx == 0 or vy == 0:
+            raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
+        var x_rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_VALIDATION])
+        var nv = _fa_extent(call, _FA_VALIDATION, 0)
+        var vsteps = _fa_extent(call, _FA_VALIDATION, 1) if x_rank == 3 else steps_t
+        if x_rank != 3 and x_rank != 2:
+            raise Error("ValueError: validation_data's X_val must be 3-D (n_samples, n_timesteps, n_features)")
+        if vsteps != steps_t:
+            raise Error("ValueError: the validation sequences must have the training sequences' n_timesteps")
+        var view = MemberMatrix(vx, nv, _fa_count(call, _FA_VALIDATION) // max(nv, 1))
+        view.steps = steps_t
+        if view.cols != steps_t * d:
+            raise Error("ValueError: validation_data's X_val must have the training X's n_timesteps and n_features")
+        got.x_val = view
+        var y_count = _fa_count(call, _FA_VALIDATION + 1)
+        got.y_val = MemberMatrix(vy, nv, y_count // max(nv, 1), MEMBER_I32 if slot[].classifier else MEMBER_F32)
+        if items == 3:
+            got.lengths_val = _fa_address(call, _FA_VALIDATION + 2, MEMBER_F32, "validation_data's lengths_val",
+                                          estimator)
+            if got.lengths_val != 0:
+                if _fa_count(call, _FA_VALIDATION + 2) != nv:
+                    raise Error("ValueError: lengths must hold one length per sequence (" + String(nv) + ")")
+                xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var hidden = Int(w[2])
+    var slots = Int(w[3]) * dirs  # this fit's directions (bidirectional), as the door's `fo.dirs`
+    var shape = "(" + String(slots) + ", " + String(n) + ", " + String(hidden) + ")"
+    got.h0 = _fa_address(call, _FA_H0, MEMBER_F32, "h_0", estimator)
+    got.c0 = _fa_address(call, _FA_C0, MEMBER_F32, "c_0", estimator)
+    if got.h0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_H0]) != 3
+                        or _fa_extent(call, _FA_H0, 0) != slots or _fa_extent(call, _FA_H0, 1) != n
+                        or _fa_extent(call, _FA_H0, 2) != hidden):
+        raise Error("ValueError: h_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
+            + shape)
+    if got.c0 != 0 and (Int(_I64P(unsafe_from_address=call[].array_ranks)[_FA_C0]) != 3
+                        or _fa_extent(call, _FA_C0, 0) != slots or _fa_extent(call, _FA_C0, 1) != n
+                        or _fa_extent(call, _FA_C0, 2) != hidden):
+        raise Error("ValueError: c_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
+            + shape)
+    if got.c0 != 0 and got.h0 == 0:
+        raise Error("ValueError: c_0 needs h_0")
+    if got.c0 != 0 and Int(w[1]) != _CELL_LSTM:
+        raise Error("ValueError: c_0 is the LSTM's cell state; GRU and RNN take h_0 only")
+    return got
 
 
 def _c_form(call: _CallP) -> Bool:
@@ -724,8 +866,9 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # output="sequence" (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.4): one target row per STEP, n T rows in sequence
     # order (the door's target, bindings/xseq_neural_native_door.mojo `_rnn_target`): a regressor's y as (n T) x O
     # or n x (T O) (the same row-major words as Python's (n, T, O)), a classifier's codes as n T codes ((n T) x 1 or
-    # n x T; labels go through the core's encoder as one vector of n T labels). No lengths on the C path: every step
-    # of every sequence is valid.
+    # n x T; labels go through the core's encoder as one vector of n T labels). With lengths (lane lack-b3: the fit's
+    # arrays) the padded steps' targets are not read by the loss (the kernel masks them); a classifier's padded-step
+    # labels are still coded by the core with the rest (the door codes valid steps only: WIRING lack-b3 W-SEQ-LABELS).
     var seq_out = raw[1] != 0.0
     var steps_t = _sequences(call[].x, estimator)
     var n_all = call[].x.rows
@@ -772,10 +915,20 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # when it fits too (`_rnn_public_fit` :325-341, over the estimator's params_ / _optimizer_state_).
     var warm = (raw[18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == total
     var resume = partial and warm and len(slot[].opt) == 3 * total + 4
+    # lane lack-b3: the fit's arrays (lengths, h_0, c_0, validation_data), views of the caller's words; a fit
+    # given none pays one count test
+    var arrays = _fit_arrays(slot, call, n_all, steps_t, d, dirs)
     var x_val = 0
     var y_val = 0
     var v_codes = List[Float32]()
     var hold: SequenceCHoldout
+    var whole_eval_x = call[].eval_x
+    var whole_eval_y = call[].eval_y
+    if arrays.x_val.rows > 0:
+        # validation_data through the fit's arrays (lane lack-b3): lent as eval_x / eval_y for the reading below,
+        # restored after the fit
+        call[].eval_x = arrays.x_val
+        call[].eval_y = arrays.y_val
     if call[].eval_x.rows > 0:
         # validation_data (Python's fit / partial_fit(validation_data=(X_val, y_val)); lane AUDIT-P3-M-MLPSEQ): the
         # fit's held-out set as the member ABI lends it (core/member_abi.mojo MemberCall `eval_x` / `eval_y`): X_val
@@ -810,6 +963,10 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if hold.held > 0:
             x_val = call[].x.data + 4 * hold.cut * call[].x.cols
             y_val = target + 4 * hold.cut * rows_per * ycols
+            if arrays.lengths != 0:
+                # the door's cut of the admitted lengths (`_rnn_public_fit` :285-288): the held-out sequences'
+                # lengths are the validation lengths, a view (the training fit reads the first `cut`)
+                arrays.lengths_val = arrays.lengths + 4 * hold.cut
     # sample_weight (lane P3 M-MLPSEQ; the door's `_rnn_public_fit` :300-309): one weight per sequence, or with
     # output="sequence" one per step (n x T, given as n x T or as the C API's one vector of n T words, row-major as
     # Python's (n, T)); the held-out sequences' weights leave with them (validation is unweighted), so the training
@@ -861,12 +1018,16 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
     elif cw_mode == 1.0:
-        var ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per, 0, outputs)
+        # with output="sequence" and lengths only each sequence's valid steps count (the door's `_rnn_class_weights`
+        # given `lengths if fo.seq_out`; lane lack-b3)
+        var ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per,
+                                                     arrays.lengths if seq_out else 0, outputs)
         var plan = class_weight_plan(ratios, False)
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
     var cw_at = Int(cw_words.unsafe_ptr()) if len(cw_words) > 0 else 0
-    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps)
+    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps,
+                                     arrays)
     var whole_x = call[].x
     var whole_y = call[].y
     var whole_params = call[].params
@@ -886,6 +1047,8 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].weights = whole_w
         call[].params = whole_params
         call[].param_count = whole_count
+        call[].eval_x = whole_eval_x
+        call[].eval_y = whole_eval_y
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
     _ = len(words)
     _ = len(cw_words)  # the class weights are read through the twenty words' [4] above
@@ -1147,22 +1310,25 @@ struct SequenceCArrays(Movable):
         self.has_c0 = False
 
 
-def _c_arrays(slot: _SlotP, call: _CallP, n: Int) raises -> SequenceCArrays:
+def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> SequenceCArrays:
     """The call's lengths / h_0 / c_0 (module section note), checked in the door's order and words
     (bindings/member_rnn_boundary_door.mojo `xseq_rnn` / `_rnn_public_run`, bindings/xseq_neural_native_door.mojo
     `_rnn_lengths`, `_rnn_state_arg`, `_rnn_c0_check`): c_0 needs h_0, lengths one per sequence, h_0 / c_0 of shape
     (num_layers * num_directions, n_samples, hidden_size), c_0 the LSTM's only. The lengths' values are the kernel's
     to check (rnn_lengths_of). Once per call: one copy of each given array (the door converted each to float32 too)."""
+    # `heads`: the array headers the method packs (3: lengths, h_0, c_0 of predict / hidden_sequence / step; 1:
+    # score's lengths alone, lane lack-b3), the data words after them
     var got = SequenceCArrays()
     if call[].param_count <= _PREDICT_WORDS:
         return got^
-    if call[].param_count < _C_PREDICT_HEADS or not call[].params:
+    var first_data = _PREDICT_WORDS + 3 * heads
+    if call[].param_count < first_data or not call[].params:
         raise Error("member ABI: a recurrent member's C-form call words end before its array headers")
     var o = _F64P(unsafe_from_address=call[].params)
-    var cursor = _C_PREDICT_HEADS
+    var cursor = first_data
     var counts = List[Int](length=3, fill=0)
     var given = List[Bool](length=3, fill=False)
-    for k in range(3):  # small-loop(the three array keywords)
+    for k in range(heads):  # small-loop(the array keywords: three or one)
         var at = _PREDICT_WORDS + 3 * k
         if o[at] == 0.0:
             continue
@@ -1228,7 +1394,7 @@ def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
-    var arrays = _c_arrays(slot, call, call[].x.rows)
+    var arrays = _c_arrays(slot, call, call[].x.rows, 3)
     var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
     var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
     var whole_params = call[].params
@@ -1263,7 +1429,7 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
             else String("step")) + " takes its call words")
     var steps_t = _sequences(call[].x, estimator)
     var n = call[].x.rows
-    var arrays = _c_arrays(slot, call, n)
+    var arrays = _c_arrays(slot, call, n, 3)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var hidden = Int(w[2])
     var slots = Int(w[3]) * slot[].dirs
@@ -1430,7 +1596,8 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
     every step, as Python scores it (bindings/xseq_neural_native_door.mojo `xseq_rnn_sequence_score` :624-654): the
     per-step prediction (n, T) and y flattened to n T rows, and with sample_weight (one per sequence, or one per step)
     the steps' weights from the door's RUN (`xseq_run_step_weights`) as the score's weights; then the member's own
-    R^2 entry, as `_score`. No lengths on the C path: every step is valid. Once per score call: one per-step predict
+    R^2 entry, as `_score`. With score's lengths (lane lack-b3) only each sequence's valid steps weigh. Once per
+    score call: one per-step predict
     (the options form, `_forward_options`, on a copy of the eleven call words naming the per-step head) and the step
     weights (split over the host's workers by the RUN); nothing per row in a serial loop."""
     var estimator = _name(slot)
@@ -1454,37 +1621,53 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
             + ",)")
     # the eleven call words with the per-step head named ([1] 1, [2] 1: the options form), as `_predict_options`
     # names it for a per-step state; the caller's words when given (its predict_chunk), else the state's chunk
-    var words = List[Float64](length=_PREDICT_WORDS, fill=0.0)
-    if call[].param_count == _PREDICT_WORDS and call[].params:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params), count=_PREDICT_WORDS)
-    else:
-        words[10] = slot[].words[8]
-    words[1] = 1.0
-    words[2] = 1.0
     var prediction = List[Float32](length=rows, fill=0.0)
-    var whole_params = call[].params
-    var whole_count = call[].param_count
-    call[].params = Int(words.unsafe_ptr())
-    call[].param_count = _PREDICT_WORDS
-    try:
-        _forward_options(slot, call, Int(prediction.unsafe_ptr()))
-    finally:
-        call[].params = whole_params
-        call[].param_count = whole_count
-    _ = len(words)  # read through call.params above
+    # lane lack-b3: score's lengths (packed after the eleven words): the prediction with them, and only each
+    # sequence's valid steps weigh in the score (the door's `xseq_rnn_sequence_score`: weights 1 at a valid step, 0
+    # at a padded one, times sample_weight)
+    var with_lengths = call[].param_count > _PREDICT_WORDS and call[].params != 0
+    var lengths = SequenceCArrays()
+    if with_lengths:
+        lengths = _c_arrays(slot, call, n, 1)
+        _forward_c_lengths(slot, call, Int(prediction.unsafe_ptr()), True)
+    else:
+        var words = List[Float64](length=_PREDICT_WORDS, fill=0.0)
+        if call[].param_count == _PREDICT_WORDS and call[].params:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params),
+                          count=_PREDICT_WORDS)
+        else:
+            words[10] = slot[].words[8]
+        words[1] = 1.0
+        words[2] = 1.0
+        var whole_params = call[].params
+        var whole_count = call[].param_count
+        call[].params = Int(words.unsafe_ptr())
+        call[].param_count = _PREDICT_WORDS
+        try:
+            _forward_options(slot, call, Int(prediction.unsafe_ptr()))
+        finally:
+            call[].params = whole_params
+            call[].param_count = whole_count
+        _ = len(words)  # read through call.params above
+    var lengths_at = Int(lengths.lengths.unsafe_ptr()) if lengths.has_lengths else 0
     xseq_run_vector_finite(call[].y.data, rows, "y_true")
     xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
     var value = List[Float64](length=1, fill=0.0)
     var counts: List[Int] = [rows]
     var step_w = List[Float32]()
-    if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
-        var w_count = call[].weights.rows * call[].weights.cols
-        var sw_steps = steps_t > 1 and w_count == rows
-        if w_count != n and not sw_steps:
-            raise Error("ValueError: sample_weight must have shape (n_samples,) or (n_samples, n_timesteps)")
+    if call[].weights.rows > 0 or lengths_at != 0:
+        var sw_steps = False
+        var sw_at = 0
+        if call[].weights.rows > 0:
+            _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+            var w_count = call[].weights.rows * call[].weights.cols
+            sw_steps = steps_t > 1 and w_count == rows
+            if w_count != n and not sw_steps:
+                raise Error("ValueError: sample_weight must have shape (n_samples,) or (n_samples, n_timesteps)")
+            sw_at = call[].weights.data
         step_w = List[Float32](length=rows, fill=0.0)
-        xseq_run_step_weights(n, steps_t, 0, call[].weights.data, sw_steps, Int(step_w.unsafe_ptr()))
+        xseq_run_step_weights(n, steps_t, lengths_at, sw_at, sw_steps, Int(step_w.unsafe_ptr()))
+        _ = len(lengths.lengths)  # read through `lengths_at` above (a local is freed at its last named use)
         var shape: List[Int] = [rows]
         xseq_run_weights_check(shape, rows, Int(step_w.unsafe_ptr()))
         var addresses: List[Int] = [call[].y.data, Int(prediction.unsafe_ptr()), Int(step_w.unsafe_ptr()),
@@ -1497,6 +1680,32 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
     _ = len(step_w)  # the step weights, the prediction and the value are read through the addresses above
     _ = prediction^
     _ = value^
+
+
+def _forward_c_lengths(slot: _SlotP, call: _CallP, dst: Int, per_step: Bool) raises:
+    """A score's prediction given its `lengths` keyword (lane lack-b3; core/schema/sequence.json score's lengths,
+    packed as predict packs it: its header at word 11, its float32 data after the header): the eleven words of the
+    options form with the lengths (`_c_predict_words`; [1] / [2] 1 for a per-step state), then `_forward_options`
+    into `dst`; the caller's words restored after. Once per score call: one copy of the lengths (the door converted
+    them to float32 too) and eleven words."""
+    var arrays = _c_arrays(slot, call, call[].x.rows, 1)
+    var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
+    var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
+    if per_step:
+        words[1] = 1.0
+        words[2] = 1.0
+    var whole_params = call[].params
+    var whole_count = call[].param_count
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = _PREDICT_WORDS
+    try:
+        _forward_options(slot, call, dst)
+    finally:
+        call[].params = whole_params
+        call[].param_count = whole_count
+    _ = len(words)  # read through call.params above
+    _ = len(seq)
+    _ = arrays^  # the lengths are read through the words' address above
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
@@ -1523,7 +1732,12 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var y_fold = seq_rows_target(call, call[].y, 1)
     var y_at = Int(y_fold.unsafe_ptr()) if indexed else call[].y.data
     var prediction = List[Float32](length=rows, fill=0.0)
-    _forward(slot, call, Int(prediction.unsafe_ptr()))
+    if call[].param_count > _PREDICT_WORDS and call[].params:
+        # lane lack-b3: score(X, y, sample_weight, lengths) (the door's score predicts with the lengths, then scores
+        # every sequence: `_xseq_execute` :116-129): the predict words of the options form with the lengths
+        _forward_c_lengths(slot, call, Int(prediction.unsafe_ptr()), False)
+    else:
+        _forward(slot, call, Int(prediction.unsafe_ptr()))
     xseq_run_vector_finite(y_at, rows, "y_true")
     xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
     var value = List[Float64](length=1, fill=0.0)
