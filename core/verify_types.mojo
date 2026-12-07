@@ -154,6 +154,9 @@ struct VerifyCall(Copyable, Movable):
     var ref_calls: List[Int]
     var arrays: List[VerifyArray]
     var digest: Bool
+    # lane nn1b (W9 follow-up): >= 0: the call runs on the STATE call `on_call` made (a captured Program's run, a
+    # loaded Program's save); -1: `on` says the target. A state product passed by `ref_calls` is an ESTIMATOR value.
+    var on_call: Int
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -165,6 +168,7 @@ struct VerifyCall(Copyable, Movable):
         self.ref_calls = List[Int]()
         self.arrays = List[VerifyArray]()
         self.digest = False
+        self.on_call = -1
 
 
 struct VerifyLane(Movable):
@@ -215,6 +219,10 @@ struct VerifyLane(Movable):
     var fill_rule: Int
     var fill_keys: List[String]
     var fill_values: List[Int]
+    # lane nn1b: the lane's own state is a BatchSource on the LIGHT batch-shard fixture: before it is made, the core
+    # verify writes the fixture (core/verify_batch_shards.mojo; a tamper run writes it with one record one step
+    # longer) into a directory of its own and gives that directory as the construction's `path`
+    var shards: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -248,12 +256,13 @@ struct VerifyLane(Movable):
         self.fill_rule = 0
         self.fill_keys = List[String]()
         self.fill_values = List[Int]()
+        self.shards = False
 
     def builds(self) -> Bool:
-        """The lane makes other states first, or hands its state a grid, or runs several calls (run serially: module
-        note of core/core_verify.mojo, PARALLEL PLAN)."""
+        """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
+        fixture (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
-                or self.fill_method.byte_length() > 0)
+                or self.fill_method.byte_length() > 0 or self.shards)
 
 
 struct VerifyFixture(Movable):
