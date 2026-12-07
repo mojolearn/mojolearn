@@ -25,9 +25,12 @@ A C library is one column and one mode: Python's `--device` and `--numeric-mode`
 (the CPU column's library checks the CPU against the report a GPU wrote, as `--device cpu` did).
 
 THE REQUEST (MODEL_VERIFY_ADDRESSES 4, MODEL_VERIFY_INTS 6, MODEL_VERIFY_FLOATS 0; every word borrowed until return):
-  addresses 0 the output bytes, 1 model (a lent TEXT), 2 inputs (a lent TEXT; 0: None), 3 expect (a lent TEXT; 0:
-            None)
-  ints      0 the output capacity, 1 model's length, 2 inputs' length, 3 expect's length, 4 no_sidecar, 5 reserved
+  addresses 0 the output bytes, 1 path (the saved model, a lent TEXT), 2 inputs (a lent TEXT; 0: None), 3 expect (a
+            lent TEXT; 0: None)
+  ints      0 the output capacity, 1 path's length, 2 inputs' length, 3 expect's length, 4 no_sidecar (the C side's
+            addition, Python's --no-sidecar), 5 reserved
+  (the keywords are Python's verify(path, *, inputs, expect, numeric_mode, device); numeric_mode and device are checked
+  against this library by the function call, as every function's: leftovers 2026-12-07)
 
 CARE: a verification tool, once per call: the model file read once for its hash, once by its loader; one run; the
 reports parsed once. Nothing here is in a loop of the product. No state is kept: the session or the Sequential state
