@@ -35,17 +35,37 @@ xl_load <- function(a) {
 # The values in row-major order: a matrix transposed back, anything else as a plain vector.
 xl_rowmajor <- function(v) if (is.matrix(v)) as.vector(t(v)) else as.vector(unclass(v))
 
+# The core's words, nothing converted by this runner. R holds numbers as double or integer only: the glue
+# (r/mojolearn/src/mojolearn_glue.c `ml_result`, `ml_attribute_value`) has the CORE write a float32 output as float64
+# and an int32 output as R integers. So an F32 output is a double here and is written back as 4-byte words only after
+# proving the narrowing exact (every value read back from its 4-byte form must be the same double: a value that was
+# not a float32 word fails the case instead of being rounded); an F64 output must be a double, an I32 output an R
+# integer (never coerced). Another type fails the case, in words.
 xl_put <- function(id, o, value) {
   v <- xl_rowmajor(value)
-  # R counts cluster labels from 1 (r/mojolearn/R/model.R `.ml_output`); the core's are from 0
+  # R counts cluster labels from 1 (r/mojolearn/R/model.R `.ml_output`: `as.vector(out) + 1L`); the core's are from 0.
+  # Undone once, here, in integers.
   if (identical(o$role, "cluster_labels")) v <- v - 1L
-  con <- file(file.path(out_dir, paste0(id, ".", o$name, ".bin")), "wb")
-  on.exit(close(con))
-  switch(o$dtype,
-         F32 = writeBin(as.numeric(v), con, size = 4L, endian = "little"),
-         F64 = writeBin(as.numeric(v), con, size = 8L, endian = "little"),
-         I32 = writeBin(as.integer(v), con, size = 4L, endian = "little"),
-         stop("no exact R form for an output of dtype ", o$dtype))
+  what <- paste0(id, ".", o$name)
+  words <- switch(o$dtype,
+    F32 = {
+      if (!is.double(v)) stop(what, ": R returns ", typeof(v), ", an F32 output comes as double")
+      w <- writeBin(v, raw(), size = 4L, endian = "little")
+      if (!identical(readBin(w, "numeric", n = length(v), size = 4L, endian = "little"), v)) {
+        stop(what, ": a value is not a float32 word (the 4-byte form would round it)")
+      }
+      w
+    },
+    F64 = {
+      if (!is.double(v)) stop(what, ": R returns ", typeof(v), ", cases.json says F64")
+      writeBin(v, raw(), size = 8L, endian = "little")
+    },
+    I32 = {
+      if (!is.integer(v)) stop(what, ": R returns ", typeof(v), ", cases.json says I32")
+      writeBin(v, raw(), size = 4L, endian = "little")
+    },
+    stop(what, ": no exact R form for an output of dtype ", o$dtype))
+  writeBin(words, file.path(out_dir, paste0(what, ".bin")))
   invisible(NULL)
 }
 
@@ -57,20 +77,29 @@ xl_call <- function(method, model, X) {
          stop("the R runner has no call for method ", method))
 }
 
+# the function every public R fit method calls (fit, fit_transform, fit_predict: r/mojolearn/R/model.R): list(model =
+# the fitted model, output = the fit's own output, as R gives it)
+xl_fit_method <- get(".ml_fit", envir = asNamespace("mojolearn"))
+
 xl_run <- function(c, inputs) {
   ctor <- get(c$ctor, envir = asNamespace("mojolearn"))
   model <- do.call(ctor, c$params)
   X <- inputs[[c$fit$X]]
   y <- if (is.null(c$fit$y)) NULL else inputs[[c$fit$y]]
-  fit_xy <- function(m) if (is.null(y)) fit(m, X) else fit(m, X, y)
-  for (o in c$outputs) {
-    if (isTRUE(o$fit)) {
-      # R's fit_transform returns the output only (r/mojolearn/R/model.R `fit_transform.mojolearn_model`), not the
-      # fitted model: the output is taken from it, and the model the attributes are read from is fitted by `fit`
-      xl_put(c$id, o, if (is.null(y)) fit_transform(model, X) else fit_transform(model, X, y))
-    }
+  fit_out <- NULL
+  for (o in c$outputs) if (isTRUE(o$fit)) fit_out <- o
+  if (is.null(fit_out)) {
+    model <- if (is.null(y)) fit(model, X) else fit(model, X, y)
+  } else {
+    # ONE fit gives the fit's output AND the model the attributes are read from. R's public fit_transform is
+    # `.ml_fit(model, "fit_transform", X, y, sample_weight)$output` (r/mojolearn/R/model.R
+    # `fit_transform.mojolearn_model`): R's value semantics drop the fitted model it made. The runner calls that same
+    # function once and keeps both halves of its answer, so no second fit is needed (a second fit could hide a fit
+    # that does not repeat itself).
+    fitted <- xl_fit_method(model, c$fit$method, X, y, NULL)
+    xl_put(c$id, fit_out, fitted$output)
+    model <- fitted$model
   }
-  model <- fit_xy(model)
   for (o in c$outputs) {
     if (isTRUE(o$fit)) next
     value <- if (!is.null(o$method)) xl_call(o$method, model, inputs[[o$X]]) else attribute(model, o$attribute)

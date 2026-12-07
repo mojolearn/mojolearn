@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/ops/xlang_identity.py `compare` can fail: two runs whose rows differ in one output's hash give rc 1 and the
 marked cell; equal runs give rc 0; an expected cell that is missing without a recorded skip gives rc 1, a recorded skip
-does not. No library, no runner: the rows are written here. (The module is loaded by path.)"""
+does not; and it cannot pass by doing nothing: an output fewer than two columns produced, a cell of the wrong size, a
+language whose run failed and a run that is not identical each give rc 1. No library, no runner: the rows are written
+here. (The module is loaded by path.)"""
 import importlib.util
 import json
 from pathlib import Path
@@ -15,16 +17,21 @@ H1 = "a" * 64
 H2 = "a" * 63 + "b"  # one hex digit off: one byte's hash differs
 
 
-def write_run(d, device, langs, hashes, host="hostA", status=None):
+def write_run(d, device, langs, hashes, host="hostA", status=None, mode="identical", languages=None, size_ok=None):
     d.mkdir(parents=True)
     with open(d / "rows.jsonl", "w") as f:
         for lang in langs:
             for (case, output), h in hashes.items():
                 st = (status or {}).get((lang, case, output), "ok")
-                f.write(json.dumps(dict(case=case, output=output, language=lang, device=device, mode="identical",
-                                        dtype="F32", shape=[4], nbytes=16, sha256=h if st == "ok" else None,
-                                        status=st, host=host)) + "\n")
-    (d / "box.json").write_text(json.dumps(dict(host=host, device=device, mode="identical", langs=langs)))
+                row = dict(case=case, output=output, language=lang, device=device, mode=mode, dtype="F32", shape=[4],
+                           nbytes=16, sha256=h if st == "ok" else None, status=st, host=host)
+                if size_ok is not None and (lang, case, output) in size_ok:
+                    row["size_ok"] = size_ok[(lang, case, output)]
+                f.write(json.dumps(row) + "\n")
+    box = dict(host=host, device=device, mode=mode, langs=langs)
+    if languages is not None:
+        box["languages"] = languages
+    (d / "box.json").write_text(json.dumps(box))
     return d
 
 
@@ -67,7 +74,7 @@ def test_one_differing_hash_fails_and_is_marked(tmp_path):
 
 def test_missing_cell_fails_and_recorded_skip_does_not(tmp_path):
     hashes = {("ridge", "predict"): H1, ("ridge", "coef_"): H1}
-    a = write_run(tmp_path / "cpu", "cpu", ["c", "julia"], hashes,
+    a = write_run(tmp_path / "cpu", "cpu", ["c", "python", "julia"], hashes,
                   status={("julia", "ridge", "predict"): "skipped: julia is not on PATH",
                           ("julia", "ridge", "coef_"): "skipped: julia is not on PATH"})
     rc, problems = xi.compare([a], tmp_path / "rec1", cases_file(tmp_path))
@@ -85,3 +92,48 @@ def test_failed_cell_fails(tmp_path):
     rc, problems = xi.compare([a], tmp_path / "record", cases_file(tmp_path))
     assert rc == 1
     assert any("FAIL" in line for line in (tmp_path / "record/table.md").read_text().splitlines())
+
+
+def test_nothing_compared_fails(tmp_path):
+    # every language but one skipped: one ok cell per output compares nothing; the check cannot pass by doing nothing
+    hashes = {("ridge", "predict"): H1, ("ridge", "coef_"): H1}
+    skip = "skipped: julia is not on PATH"
+    a = write_run(tmp_path / "cpu", "cpu", ["c", "julia"], hashes,
+                  status={("julia", "ridge", "predict"): skip, ("julia", "ridge", "coef_"): skip})
+    rc, problems = xi.compare([a], tmp_path / "record", cases_file(tmp_path))
+    assert rc == 1
+    assert any("ridge.predict" in p and "nothing was compared" in p for p in problems)
+    # and every language skipped: no ok cell at all
+    b = write_run(tmp_path / "cpu2", "cpu", ["julia"], hashes, host="hostB",
+                  status={("julia", "ridge", "predict"): skip, ("julia", "ridge", "coef_"): skip})
+    rc, problems = xi.compare([b], tmp_path / "record2", cases_file(tmp_path))
+    assert rc == 1
+
+
+def test_wrong_size_cell_fails_even_when_hashes_agree(tmp_path):
+    # two runners writing the same wrong bytes (an empty file, a wider element type) must not compare equal
+    hashes = {("ridge", "predict"): H1, ("ridge", "coef_"): H1}
+    bad = {(lang, "ridge", "predict"): False for lang in ("c", "python")}
+    a = write_run(tmp_path / "cpu", "cpu", ["c", "python"], hashes, size_ok=bad)
+    rc, problems = xi.compare([a], tmp_path / "record", cases_file(tmp_path))
+    assert rc == 1
+    assert any("ridge.predict" in p and "wrong size" in p for p in problems)
+
+
+def test_failed_language_fails_even_with_ok_rows(tmp_path):
+    # a runner that exited nonzero after writing every output: its box.json state fails the compare
+    hashes = {("ridge", "predict"): H1, ("ridge", "coef_"): H1}
+    a = write_run(tmp_path / "cpu", "cpu", ["c", "python"], hashes,
+                  languages={"c": dict(state="ran", rc=0), "python": dict(state="run_failed", rc=139, why="")})
+    rc, problems = xi.compare([a], tmp_path / "record", cases_file(tmp_path))
+    assert rc == 1
+    assert any("python/cpu" in p and "run_failed" in p for p in problems)
+
+
+def test_fast_run_is_not_compared(tmp_path):
+    hashes = {("ridge", "predict"): H1, ("ridge", "coef_"): H1}
+    a = write_run(tmp_path / "cpu", "cpu", ["c", "python"], hashes)
+    b = write_run(tmp_path / "metal", "metal", ["c", "python"], hashes, mode="fast")
+    rc, problems = xi.compare([a, b], tmp_path / "record", cases_file(tmp_path))
+    assert rc == 1
+    assert any("only identical" in p for p in problems)

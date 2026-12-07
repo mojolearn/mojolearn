@@ -13,8 +13,10 @@ A directory `<YYYY-MM-DD>_<sha10>/` (the date and the commit the runs were built
   `(differs)`. `table.json` also keeps each skipped or failed cell's text.
 - `<host>-<device>/rows.jsonl` and `<host>-<device>/box.json` of each run: one row per (case, output, language,
   device, mode) with its dtype, shape, byte count, SHA-256 and status; the box file holds the commit, the core
-  library's file name, SHA-256, ABI version and schema hash, the host, OS, CPU, GPU and driver, and each toolchain's
-  version.
+  library's file name, SHA-256, ABI version and schema hash, what each language loaded (a linked runner is checked
+  with `ldd` / `otool -L` to load that very file; the Mojo runner compiles the core in with the flags
+  `tools/ops/capi_build.sh --print-flags` gives the same column, and the program's own SHA-256 is recorded), the host,
+  OS, CPU, GPU and driver, and each toolchain's version.
 
 No output bytes are committed: only the rows, the box files and the tables.
 
@@ -28,10 +30,12 @@ are written by `tests/xlang_identity/gen_cases.py` from integer arithmetic only.
 
 Each language has a runner in `tests/xlang_identity/<lang>/` (`c`, `cpp`, `go`, `rust`, `julia`, `python`, `r`,
 `mojo`, `matlab`), invoked as `<runner> <cases_dir> <out_dir>`. It makes each estimator through its language's public
-generated wrapper (the C runner alone uses the raw C calls), fits it, and writes each output's bytes in the core's
-dtype, row-major, to `<out_dir>/<case>.<output>.bin`, and `<out_dir>/<case>.status` (`ok` or the error text). A
-column-major language transposes back, and a language that counts from 1 writes the core's 0-based labels, so the bytes
-compare. Runners never hash or compare.
+generated wrapper (the C runner alone uses the raw C calls), fits it, and writes each output's own words, little-endian
+and row-major, to `<out_dir>/<case>.<output>.bin`, and `<out_dir>/<case>.status` (`ok` or the error text). A runner
+converts no value: the element type its adapter returns must be the case's dtype (the core's), else the case fails
+(R, which holds numbers as double or integer only, writes a float32 output back to 4-byte words after proving every
+value survives it). A column-major language transposes back, and a language that counts from 1 writes the core's
+0-based labels, so the bytes compare. Runners never hash or compare.
 
 ## The two commands
 
@@ -46,8 +50,11 @@ Then, anywhere, on the run directories of any number of machines and devices:
     python3 tools/ops/xlang_identity.py compare <run_dir> <run_dir_2> ... \
         --write verification/records/cross_language_identity/<YYYY-MM-DD>_<sha10>
 
-`compare` exits 1 when a (case, output) has more than one hash among its ok cells, or when an expected cell is missing
-or failed without a recorded skip. A language whose toolchain is not installed is recorded as skipped, with the reason.
+`compare` exits 1 when a (case, output) has more than one hash among its ok cells; when fewer than two cells produced it
+(nothing compared); when an expected cell is missing, failed or of the wrong size without a recorded skip; when a run's
+language failed to build or run (its `box.json`), and for a run that is not `identical`. A language whose toolchain is
+not installed is recorded as skipped, with the reason; `run --require <langs>` makes such a skip a failure (the box
+job requires `c` and `python`).
 
 ## Adding a device
 

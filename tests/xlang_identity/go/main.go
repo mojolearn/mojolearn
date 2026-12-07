@@ -13,6 +13,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -100,86 +101,41 @@ func (in *inputs) y(name string) ml.Array {
 	return ml.Vector(in.f32[name].Data)
 }
 
-func floats[T float32 | float64](xs []T) []float64 {
-	out := make([]float64, len(xs))
-	for i, x := range xs {
-		out[i] = float64(x)
-	}
-	return out
-}
-
-func integers[T int32 | int64 | uint8](xs []T) []int64 {
-	out := make([]int64, len(xs))
-	for i, x := range xs {
-		out[i] = int64(x)
-	}
-	return out
-}
-
-// put writes an output (any form a generated method or accessor returns: a Matrix, a slice or a number) as the
-// row-major bytes of `dtype`. The values are the core's; only the container changes (a float32 read as float64 and
-// back is the same number).
+// put writes an output (the form a generated method or accessor returns: a Matrix or a slice) as its own row-major
+// little-endian bytes. The element type the accessor returns must BE the case's dtype: the words are written as they
+// came from the core, never through another type (a float32 widened to float64 and narrowed back, or a float read as
+// an integer, would hide what the core answered); a different element type is a failure of the case, in words.
 func put(out, id, name string, v any, dtype string) error {
-	var fs []float64
-	var is []int64
+	var data any
+	got := ""
 	switch t := v.(type) {
 	case *ml.Matrix[float32]:
-		fs = floats(t.Data)
+		data, got = t.Data, "F32"
 	case *ml.Matrix[float64]:
-		fs = floats(t.Data)
+		data, got = t.Data, "F64"
 	case *ml.Matrix[int32]:
-		is = integers(t.Data)
+		data, got = t.Data, "I32"
 	case *ml.Matrix[int64]:
-		is = integers(t.Data)
+		data, got = t.Data, "I64"
 	case []float32:
-		fs = floats(t)
+		data, got = t, "F32"
 	case []float64:
-		fs = floats(t)
+		data, got = t, "F64"
 	case []int32:
-		is = integers(t)
+		data, got = t, "I32"
 	case []int64:
-		is = integers(t)
-	case float32:
-		fs = []float64{float64(t)}
-	case float64:
-		fs = []float64{t}
-	case int32:
-		is = []int64{int64(t)}
-	case int64:
-		is = []int64{t}
+		data, got = t, "I64"
 	default:
 		return fmt.Errorf("xlang_go: %s.%s: no writer for %T", id, name, v)
 	}
-	count := len(fs) + len(is)
-	var buf []byte
-	switch dtype {
-	case "F32", "I32":
-		buf = make([]byte, 4*count)
-	default:
-		buf = make([]byte, 8*count)
+	if got != dtype {
+		return fmt.Errorf("xlang_go: %s.%s: the Go accessor returns %s, cases.json says %s", id, name, got, dtype)
 	}
-	for k := 0; k < count; k++ {
-		var f float64
-		var i int64
-		if fs != nil {
-			f, i = fs[k], int64(fs[k])
-		} else {
-			f, i = float64(is[k]), is[k]
-		}
-		switch dtype {
-		case "F32":
-			binary.LittleEndian.PutUint32(buf[4*k:], math.Float32bits(float32(f)))
-		case "F64":
-			binary.LittleEndian.PutUint64(buf[8*k:], math.Float64bits(f))
-		case "I32":
-			binary.LittleEndian.PutUint32(buf[4*k:], uint32(int32(i)))
-		case "I64":
-			binary.LittleEndian.PutUint64(buf[8*k:], uint64(i))
-		default:
-			return fmt.Errorf("xlang_go: %s.%s: dtype %s", id, name, dtype)
-		}
+	var buf bytes.Buffer
+	if err := binary.Write(&buf, binary.LittleEndian, data); err != nil {
+		return err
 	}
-	return os.WriteFile(filepath.Join(out, id+"."+name+".bin"), buf, 0o644)
+	return os.WriteFile(filepath.Join(out, id+"."+name+".bin"), buf.Bytes(), 0o644)
 }
 
 func main() {
