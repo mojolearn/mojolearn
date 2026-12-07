@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 815358638501866117,
+  "schema_hash": 843951297310814153,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -980,6 +980,377 @@
       "y_codes": [
         0,
         0,
+        1
+      ],
+      "classes": 2
+    },
+    "text": {
+      "rows": 1,
+      "cols": 44,
+      "x": [
+        116.0,
+        104.0,
+        101.0,
+        32.0,
+        99.0,
+        97.0,
+        116.0,
+        32.0,
+        115.0,
+        97.0,
+        116.0,
+        32.0,
+        111.0,
+        110.0,
+        32.0,
+        116.0,
+        104.0,
+        101.0,
+        32.0,
+        109.0,
+        97.0,
+        116.0,
+        116.0,
+        104.0,
+        101.0,
+        32.0,
+        100.0,
+        111.0,
+        103.0,
+        32.0,
+        115.0,
+        97.0,
+        116.0,
+        32.0,
+        111.0,
+        110.0,
+        32.0,
+        116.0,
+        104.0,
+        101.0,
+        32.0,
+        108.0,
+        111.0,
+        103.0
+      ],
+      "y": [
+        22.0,
+        22.0
+      ],
+      "y_codes": [
+        0,
+        1
+      ],
+      "classes": 2
+    },
+    "sequence_d8": {
+      "rows": 12,
+      "cols": 8,
+      "x": [
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125
+      ],
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2
+    },
+    "sequence_d32": {
+      "rows": 5,
+      "cols": 32,
+      "x": [
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375,
+        -0.015625,
+        -0.00390625,
+        0.0078125,
+        0.01953125,
+        0.03125,
+        -0.0234375,
+        -0.01171875,
+        0.0,
+        0.01171875,
+        0.0234375,
+        -0.03125,
+        -0.01953125,
+        -0.0078125,
+        0.00390625,
+        0.015625,
+        0.02734375,
+        -0.02734375
+      ],
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        1,
         1
       ],
       "classes": 2
@@ -1970,6 +2341,335 @@
       "gpu_only": false
     },
     {
+      "name": "LogisticRegressionPropensityModel",
+      "fixture": "class_y",
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: LogisticRegressionPropensityModel.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "IPWEstimator",
+      "fixture": "shared",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "treatment",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: IPWEstimator.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "DRLearner",
+      "fixture": "shared",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "T",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: DRLearner.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "NearestNeighborMatch",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "NearestNeighborMatch",
+        "fixture": "one_feature",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "match",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "treatment",
+              "kind": "numbers",
+              "value": [
+                0,
+                1,
+                0,
+                1,
+                0,
+                1,
+                0,
+                1,
+                0,
+                1,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "SLearner",
+      "fixture": "shared",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "T",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: _MetaLearner.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "TLearner",
+      "fixture": "shared",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "T",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: _MetaLearner.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "XLearner",
+      "fixture": "shared",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "T",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: _MetaLearner.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
       "name": "ElasticNet",
       "fixture": "shared",
       "construct": [],
@@ -2396,6 +3096,96 @@
       },
       "fit_form": "xy",
       "gpu_only": false
+    },
+    {
+      "name": "BatchFeed",
+      "fixture": "shared",
+      "verify_none": "Its data is a rank-4 int32 array given through fit's array block, which the core verify's fixtures (float32 matrices) cannot state; capi/tests/smoke_p1c.h checks its batches against the door's address rule.",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "LearningRateTable",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "LearningRateTable",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "rates",
+            "kind": "numbers",
+            "value": [
+              0.5,
+              0.25,
+              0.125
+            ]
+          },
+          {
+            "param": "start_step",
+            "kind": "int",
+            "value": 10
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "call",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "step",
+              "kind": "int",
+              "value": 11
+            }
+          ]
+        }
+      },
+      "skip": "spec",
+      "construct": [
+        {
+          "param": "rates",
+          "kind": "numbers",
+          "value": [
+            0.5,
+            0.25,
+            0.125
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Coordinator",
+      "fixture": "shared",
+      "verify_none": "Its run waits for worker processes on the network, which the core verify (one process, no peers) cannot give; capi/tests/smoke_p1c.h checks its construction and refusals.",
+      "skip": "spec",
+      "construct": [
+        {
+          "param": "port",
+          "kind": "int",
+          "value": 0
+        },
+        {
+          "param": "workers",
+          "kind": "int",
+          "value": 1
+        },
+        {
+          "param": "logical_shards",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "steps",
+          "kind": "int",
+          "value": 1
+        }
+      ]
     },
     {
       "name": "CSP",
@@ -3624,6 +4414,12 @@
         }
       },
       "skip": "nested"
+    },
+    {
+      "name": "ImportedTreeModel",
+      "fixture": "shared",
+      "verify_none": "Its construction reads an XGBoost or LightGBM model's text; the light fixture (one tiny saved XGBoost JSON model, written by XGBoost once and committed) is RUN OWED R-IMPORT-1 of misc-a-RESULT.md.",
+      "skip": "own_smoke"
     },
     {
       "name": "ExtraTreesClassifier",
@@ -6037,7 +6833,8 @@
         }
       },
       "fit_form": "xy",
-      "gpu_only": false
+      "gpu_only": false,
+      "plain_transform": false
     },
     {
       "name": "AgglomerativeClustering",
@@ -6402,6 +7199,1204 @@
       },
       "fit_form": "xy",
       "gpu_only": false
+    },
+    {
+      "name": "ByteLanguageModelConfig",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ByteLanguageModelConfig",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "batch",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "length",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "d_model",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "n_heads",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "n_kv",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "head_dim",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "intermediate",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "n_layers",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "vocab_size",
+            "kind": "int",
+            "value": 8
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "parameter_registry",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "LanguageModelConfig",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "LanguageModelConfig",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "batch",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "length",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "d_model",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "n_heads",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "n_kv",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "head_dim",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "intermediate",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "n_layers",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "vocab_size",
+            "kind": "int",
+            "value": 8
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "parameter_registry",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "SmallByteLanguageModelTrainer",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "SmallByteLanguageModelTrainer",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "data_schedule",
+            "kind": "str",
+            "value": "{\"corpus\": \"mojolearn-verify\", \"planned_steps\": 1}"
+          },
+          {
+            "param": "parameters",
+            "kind": "array",
+            "value": [
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125
+            ],
+            "cols": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "shape",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ByteLanguageModelConfig",
+            "construct": [
+              {
+                "param": "batch",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "length",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "d_model",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_kv",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "head_dim",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "intermediate",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_layers",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "vocab_size",
+                "kind": "int",
+                "value": 8
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "export_state",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "LanguageModelTrainer",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "LanguageModelTrainer",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "data_schedule",
+            "kind": "str",
+            "value": "{\"corpus\": \"mojolearn-verify\", \"planned_steps\": 1}"
+          },
+          {
+            "param": "parameters",
+            "kind": "array",
+            "value": [
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125
+            ],
+            "cols": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "shape",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ByteLanguageModelConfig",
+            "construct": [
+              {
+                "param": "batch",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "length",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "d_model",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_kv",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "head_dim",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "intermediate",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_layers",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "vocab_size",
+                "kind": "int",
+                "value": 8
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "export_state",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SmallByteLanguageModelTrainer.from_checkpoint",
+      "fixture": "shared",
+      "verify_none": "A named constructor from a file (grammar C56): no FIXTURES word holds a checkpoint file; the checkpoint round trip (mojolearn_model_save / _load of the same bytes, then a continued step to the same digests) runs in capi/tests/smoke_p3lm2.h.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SmallByteLanguageModelTrainer.from_checkpoint_binary",
+      "fixture": "shared",
+      "verify_none": "A named constructor from a file (grammar C56): no FIXTURES word holds a binary checkpoint.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SmallByteLanguageModelTrainer.from_checkpoint_bytes",
+      "fixture": "shared",
+      "verify_none": "A named constructor from a checkpoint's bytes (grammar C56): the same bytes through mojolearn_model_load run in capi/tests/smoke_p3lm2.h.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "LanguageModelInference",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "LanguageModelInference",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "parameters",
+            "kind": "array",
+            "value": [
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125,
+              0.125,
+              -0.0625,
+              0.03125,
+              -0.25,
+              0.1875,
+              -0.125,
+              0.0625,
+              -0.03125
+            ],
+            "cols": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "shape",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ByteLanguageModelConfig",
+            "construct": [
+              {
+                "param": "batch",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "length",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "d_model",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_kv",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "head_dim",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "intermediate",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_layers",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "vocab_size",
+                "kind": "int",
+                "value": 8
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "parameters_sha256",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "LanguageModelInference.from_checkpoint",
+      "fixture": "shared",
+      "verify_none": "A named constructor from a file (grammar C56): no FIXTURES word holds a checkpoint file.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "CausalLM",
+      "fixture": "shared",
+      "verify_none": "A model needs its weights (a checkpoint directory or a weight block in the plan's order) that the core verify's light fixtures do not hold: the smoke part capi/tests/smoke_p3lm3.h builds a tiny model (a config.json and a model.safetensors it writes), loads, generates and streams it, and checks/native_tests/causal_lm_core_check.mojo checks the forward, the step, the decode read and the digest on a tiny in-memory model.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "CausalLM.load",
+      "fixture": "shared",
+      "verify_none": "A loader of a checkpoint directory on disk: the smoke part capi/tests/smoke_p3lm3.h writes a tiny one and loads it.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "CausalLMState",
+      "fixture": "shared",
+      "verify_none": "Made by CausalLM.allocate_state, whose model the core verify does not hold (see CausalLM).",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "GenerationStream",
+      "fixture": "shared",
+      "verify_none": "Made by CausalLM.stream, whose model the core verify does not hold (see CausalLM).",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "Checkpoint",
+      "fixture": "shared",
+      "verify_none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads.",
+      "skip": "c_pending"
+    },
+    {
+      "name": "Checkpoint.open",
+      "fixture": "shared",
+      "verify_none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SafetensorsFile",
+      "fixture": "shared",
+      "verify_none": "A reader of a weight file on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Tokenizer",
+      "fixture": "shared",
+      "verify_none": "A tokenizer is read from a tokenizer.json the core verify does not hold: the smoke part capi/tests/smoke_p3lm3.h writes a small one, loads it with Tokenizer.from_pretrained and checks encode / decode round trips and its NFC case; checks/native_tests/unicode_nfc_check.mojo checks the core NFC.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Tokenizer.from_pretrained",
+      "fixture": "shared",
+      "verify_none": "A reader of tokenizer.json on disk: the smoke part capi/tests/smoke_p3lm3.h writes one and loads it.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "HFConfig",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "HFConfig",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "data",
+            "kind": "str",
+            "value": "{\"model_type\": \"llama\", \"hidden_size\": 8}"
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "to_dict",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "HFConfig.from_json",
+      "fixture": "shared",
+      "verify_none": "A reader of config.json on disk: its lane needs a file the core verify cannot hold; HFConfig's lane covers the same document reading, and the smoke part capi/tests/smoke_p3lm3.h writes a config.json and reads it.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ModelPlan",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ModelPlan",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "kind",
+            "kind": "str",
+            "value": "transformer"
+          },
+          {
+            "param": "n_layers",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "d_model",
+            "kind": "int",
+            "value": 8
+          },
+          {
+            "param": "vocab_size",
+            "kind": "int",
+            "value": 16
+          },
+          {
+            "param": "embed_name",
+            "kind": "str",
+            "value": "model.embed_tokens.weight"
+          },
+          {
+            "param": "norm_name",
+            "kind": "str",
+            "value": "model.norm.weight"
+          },
+          {
+            "param": "head_name",
+            "kind": "str",
+            "value": "lm_head.weight"
+          },
+          {
+            "param": "model_type",
+            "kind": "str",
+            "value": "llama"
+          },
+          {
+            "param": "layer_map",
+            "kind": "str",
+            "value": "[[\"input_layernorm.weight\", \"model.layers.{i}.input_layernorm.weight\", null], [\"q_proj.weight\", \"model.layers.{i}.self_attn.q_proj.weight\", null]]"
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "checkpoint_names",
+          "input": "none",
+          "keywords": []
+        }
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "TensorInfo",
+      "fixture": "shared",
+      "verify_none": "A record with no method: a lane digests one call and TensorInfo has none; its fields are attributes, read back by the smoke part capi/tests/smoke_p3lm3.h.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "BpeTokenizer",
+      "fixture": "shared",
+      "verify_none": "Its vocabulary comes from a file or a trained vocabulary, so its encode is verified through the BpeVocabularyTrainer lane's tokenizer once the state-output chain is wired (lane LM1 RESULT G8).",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "BpeTokenizer.from_ranks_file",
+      "fixture": "shared",
+      "verify_none": "A named constructor of BpeTokenizer that reads a file; BpeTokenizer's lane covers the state it makes.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "BpeTokenizer.from_files",
+      "fixture": "shared",
+      "verify_none": "A named constructor of BpeTokenizer that reads two files; BpeTokenizer's lane covers the state it makes.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "BpeTokenizer.from_token_bytes",
+      "fixture": "shared",
+      "verify_none": "Not served by the C library (c_pending).",
+      "skip": "c_pending"
+    },
+    {
+      "name": "BpeVocabularyTrainer",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "BpeVocabularyTrainer",
+        "fixture": "text",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "vocab_size",
+            "kind": "int",
+            "value": 260
+          },
+          {
+            "param": "min_frequency",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "train",
+          "input": "xy",
+          "keywords": []
+        }
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "TrainedBpeVocabulary",
+      "fixture": "shared",
+      "verify_none": "Made only by BpeVocabularyTrainer.train, whose lane digests it.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "TokenizedCorpus",
+      "fixture": "shared",
+      "verify_none": "It reads a prepared token directory; lm_corpus.prepare makes it from a corpus file, which the core verify does not hold.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "TokenBatches",
+      "fixture": "shared",
+      "verify_none": "It maps a prepared token file, which the core verify does not hold.",
+      "skip": "own_smoke"
     },
     {
       "name": "LogisticRegression",
@@ -8280,6 +10275,2853 @@
       },
       "fit_form": "xy",
       "gpu_only": false
+    },
+    {
+      "name": "NonlinearMixedEffects.from_nmtran",
+      "fixture": "shared",
+      "verify_none": "A named constructor (grammar C56) of NonlinearMixedEffects, whose lane covers the state it makes (the same NEW words, the same member); capi/tests/smoke_lack_b3.h part lack_b3 runs from_nmtran, a fit, the nm_* attributes and to_nmtran.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba1Block",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba1Block",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 8,
+            "d_inner": 16,
+            "dt_rank": 1
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba2Block",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba2Block",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 32,
+            "d_inner": 64,
+            "nheads": 1,
+            "conv_dim": 320
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba3Block",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba3Block",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 32,
+            "d_inner": 64,
+            "nheads": 1,
+            "d_in_proj": 419
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "TransformerBlock",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "TransformerBlock",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_heads",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 8,
+            "intermediate": 16,
+            "n_heads": 2,
+            "n_kv_heads": 2,
+            "head_dim": 4
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba1DecodeSession",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba1DecodeSession",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "block",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "state",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Mamba1Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 8,
+                "d_inner": 16,
+                "dt_rank": 1
+              }
+            }
+          },
+          {
+            "estimator": "Mamba1Block",
+            "construct": [],
+            "refs": [],
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 2
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "decode",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba2DecodeSession",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba2DecodeSession",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "block",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "state",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Mamba2Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 32,
+                "d_inner": 64,
+                "nheads": 1,
+                "conv_dim": 320
+              }
+            }
+          },
+          {
+            "estimator": "Mamba2Block",
+            "construct": [],
+            "refs": [],
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 1
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "decode",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba3DecodeSession",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba3DecodeSession",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "block",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "state",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Mamba3Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 32,
+                "d_inner": 64,
+                "nheads": 1,
+                "d_in_proj": 419
+              }
+            }
+          },
+          {
+            "estimator": "Mamba3Block",
+            "construct": [],
+            "refs": [],
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 1
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "decode",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "TransformerDecodeSession",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "TransformerDecodeSession",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "block",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "state",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "TransformerBlock",
+            "construct": [
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 8,
+                "intermediate": 16,
+                "n_heads": 2,
+                "n_kv_heads": 2,
+                "head_dim": 4
+              }
+            }
+          },
+          {
+            "estimator": "TransformerBlock",
+            "construct": [],
+            "refs": [],
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 2,
+                "max_tokens": 16
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "decode",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba1State",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba1Block",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "Mamba1Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 8,
+                "d_inner": 16,
+                "dt_rank": 1
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": [],
+          "then_digest": "state"
+        },
+        "refs_call": {
+          "state": {
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 2
+              }
+            }
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba2State",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba2Block",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "Mamba2Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 32,
+                "d_inner": 64,
+                "nheads": 1,
+                "conv_dim": 320
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": [],
+          "then_digest": "state"
+        },
+        "refs_call": {
+          "state": {
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 1
+              }
+            }
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Mamba3State",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Mamba3Block",
+        "fixture": "sequence_d32",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "Mamba3Block",
+            "construct": [],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 32,
+                "d_inner": 64,
+                "nheads": 1,
+                "d_in_proj": 419
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": [],
+          "then_digest": "state"
+        },
+        "refs_call": {
+          "state": {
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 1
+              }
+            }
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "TransformerState",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "TransformerBlock",
+        "fixture": "sequence_d8",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "TransformerBlock",
+            "construct": [
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": [],
+            "arrays": {
+              "method": "load_state_dict",
+              "fill": "nn3_ramp",
+              "words": {
+                "d_model": 8,
+                "intermediate": 16,
+                "n_heads": 2,
+                "n_kv_heads": 2,
+                "head_dim": 4
+              }
+            }
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": [],
+          "then_digest": "state"
+        },
+        "refs_call": {
+          "state": {
+            "call_make": {
+              "on": 0,
+              "method": "allocate_state",
+              "keywords": {
+                "batch_size": 2,
+                "max_tokens": 16
+              }
+            }
+          }
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Conv2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Conv2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "in_channels",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "out_channels",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "padding",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  2,
+                  5,
+                  5
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "in_channels",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "out_channels",
+          "kind": "int",
+          "value": 3
+        },
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 3
+        },
+        {
+          "param": "padding",
+          "kind": "int",
+          "value": 1
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: Conv2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "Conv1d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Conv1d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "in_channels",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "out_channels",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "padding",
+            "kind": "str",
+            "value": "same"
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  2,
+                  8
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "in_channels",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "out_channels",
+          "kind": "int",
+          "value": 3
+        },
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 3
+        },
+        {
+          "param": "padding",
+          "kind": "str",
+          "value": "same"
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: Conv1d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "MaxPool2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "MaxPool2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  4,
+                  4
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: MaxPool2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "AvgPool2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "AvgPool2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  4,
+                  4
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: AvgPool2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "MaxPool1d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "MaxPool1d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  8
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: MaxPool1d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "AvgPool1d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "AvgPool1d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "kernel_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  8
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: AvgPool1d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "BatchNorm2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "BatchNorm2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_features",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  4,
+                  3,
+                  2,
+                  2
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "num_features",
+          "kind": "int",
+          "value": 3
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: BatchNorm2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "BatchNorm1d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "BatchNorm1d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_features",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  6,
+                  3
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "num_features",
+          "kind": "int",
+          "value": 3
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: BatchNorm1d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "Dropout2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Dropout2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "p",
+            "kind": "float",
+            "value": 0.25
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  4,
+                  3,
+                  3
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "p",
+          "kind": "float",
+          "value": 0.25
+        },
+        {
+          "param": "random_state",
+          "kind": "int",
+          "value": 1
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: Dropout2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "AdaptiveAvgPool2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "AdaptiveAvgPool2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "output_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  5,
+                  5
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "output_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: AdaptiveAvgPool2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "AdaptiveMaxPool2d",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "AdaptiveMaxPool2d",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "output_size",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  3,
+                  5,
+                  5
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "output_size",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: AdaptiveMaxPool2d.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "BasicBlock",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "BasicBlock",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "inplanes",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "planes",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "shape": [
+                  2,
+                  2,
+                  4,
+                  4
+                ],
+                "fill": "ramp"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "construct": [
+        {
+          "param": "inplanes",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "planes",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: BasicBlock.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "Generator",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Generator",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "uniform",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "shape",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "GCNConv",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "GCNConv",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "in_channels",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "out_channels",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "values": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5,
+                  -0.75,
+                  2.0,
+                  1.0,
+                  0.125,
+                  -0.25,
+                  0.75
+                ]
+              },
+              {
+                "name": "edge_index",
+                "dtype": "I64",
+                "shape": [
+                  2,
+                  5
+                ],
+                "values": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  0,
+                  1,
+                  2,
+                  3,
+                  0,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SAGEConv",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "SAGEConv",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "in_channels",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "out_channels",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "aggr",
+            "kind": "str",
+            "value": "mean"
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "values": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5,
+                  -0.75,
+                  2.0,
+                  1.0,
+                  0.125,
+                  -0.25,
+                  0.75
+                ]
+              },
+              {
+                "name": "edge_index",
+                "dtype": "I64",
+                "shape": [
+                  2,
+                  5
+                ],
+                "values": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  0,
+                  1,
+                  2,
+                  3,
+                  0,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "MoEBlock",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "MoEBlock",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "hidden_size",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "intermediate_size",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "num_experts",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "top_k",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Embedding",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Embedding",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_embeddings",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "embedding_dim",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "weight",
+            "kind": "array",
+            "value": [
+              [
+                0.5,
+                -1.0,
+                0.25
+              ],
+              [
+                1.5,
+                0.0,
+                -0.5
+              ],
+              [
+                -0.75,
+                2.0,
+                1.0
+              ],
+              [
+                0.125,
+                -0.25,
+                0.75
+              ]
+            ],
+            "cols": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "backward",
+            "arrays": [
+              {
+                "name": "ids",
+                "dtype": "I64",
+                "shape": [
+                  5
+                ],
+                "values": [
+                  0,
+                  2,
+                  2,
+                  3,
+                  1
+                ]
+              },
+              {
+                "name": "dy",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  3
+                ],
+                "values": [
+                  0.5,
+                  1.0,
+                  -0.5,
+                  0.25,
+                  -1.0,
+                  2.0,
+                  1.5,
+                  0.75,
+                  -0.25,
+                  1.0,
+                  0.0,
+                  -1.5,
+                  0.125,
+                  0.5,
+                  1.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Embedding.from_pretrained",
+      "fixture": "shared",
+      "verify_none": "A named constructor of Embedding with the same member and words (num_embeddings and embedding_dim taken from the table), so Embedding's lane covers the state it makes.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Conv3d",
+      "fixture": "shared",
+      "verify_none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ConvTranspose2d",
+      "fixture": "shared",
+      "verify_none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ConvTranspose3d",
+      "fixture": "shared",
+      "verify_none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Upsample",
+      "fixture": "shared",
+      "verify_none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "AFNO2D",
+      "fixture": "shared",
+      "verify_none": "A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "LayerNorm",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "LayerNorm",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "normalized_shape",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "forward",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "StepLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "StepLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "base_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "step_size",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "gamma",
+            "kind": "float",
+            "value": 0.5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ExponentialLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ExponentialLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "base_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "gamma",
+            "kind": "float",
+            "value": 0.5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "OneCycleLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "OneCycleLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "total_steps",
+            "kind": "int",
+            "value": 10
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ConstantLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ConstantLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "peak_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "warmup_steps",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "WarmupLinearLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "WarmupLinearLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "peak_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "warmup_steps",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "total_steps",
+            "kind": "int",
+            "value": 8
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "WarmupCosineLR",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "WarmupCosineLR",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "peak_lr",
+            "kind": "float",
+            "value": 0.1
+          },
+          {
+            "param": "warmup_steps",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "total_steps",
+            "kind": "int",
+            "value": 8
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "lr_values",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "SCVI",
+      "fixture": "counts",
+      "construct": [
+        {
+          "param": "n_hidden",
+          "kind": "int",
+          "value": 8
+        },
+        {
+          "param": "n_latent",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "max_epochs",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "batch_size",
+          "kind": "int",
+          "value": 6
+        },
+        {
+          "param": "random_state",
+          "kind": "int",
+          "value": 0
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "n_layers",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit",
+        "text": "TypeError: SCVI: n_layers must be an integer"
+      },
+      "unknown_keyword": "TypeError: SCVI.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false,
+      "plain_transform": false
+    },
+    {
+      "name": "SCVI.load",
+      "fixture": "shared",
+      "verify_none": "A named constructor from a model file on disk, which the core verify carries none of; smoke part p3nnscvi saves a fitted model and loads it to the same digest.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Sequential",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Sequential.from_checkpoint",
+      "fixture": "shared",
+      "verify_none": "A named constructor reading a file the lane's fixture does not hold; smoke part p3nn2a saves a fitted model, loads it here and compares the predictions' bytes.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Sequential.load",
+      "fixture": "shared",
+      "verify_none": "As Sequential.from_checkpoint (the same body).",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "UNet",
+      "fixture": "shared",
+      "verify_none": "UNet builds a Sequential that must be compiled before it can fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a builds one and reads its layers.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "LanguageModel",
+      "fixture": "shared",
+      "verify_none": "LanguageModel trains on token ids through Sequential.fit, which the core verify's lane reaches only through the shared float fixture; smoke part p3nn2a builds one and reads its layers.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "Session",
+      "fixture": "shared",
+      "verify_none": "A Session's results come from a sequence of calls (uploads, operations, a read-back), which the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one).",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "Program",
+      "fixture": "shared",
+      "verify_none": "A Program is made by a Session's capture of earlier operations, a sequence of calls the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one).",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "ImportedProgram",
+      "fixture": "shared",
+      "verify_none": "An ImportedProgram is made by import_model from a model file (lane NN2b), which the core verify fixtures do not hold.",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "GraphIR",
+      "fixture": "shared",
+      "verify_none": "The C path does not make it yet (c_pending: importers.onnx.read, lane NN2b, makes it), so there is no state to digest.",
+      "skip": "c_pending"
+    },
+    {
+      "name": "BatchSource",
+      "fixture": "shared",
+      "verify_none": "A BatchSource opens a directory of batch shards on disk, which the core verify fixtures do not hold.",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "UserObjective",
+      "fixture": "shared",
+      "verify_none": "Its objective is a saved mojolearn.ops program file named by path, and the core verify carries no program file to name (as bayes.UserModel).",
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ParallelForestPredictor",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ParallelForestPredictor",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": true,
+        "construct": [
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              },
+              {
+                "param": "inference_engine",
+                "kind": "str",
+                "value": "parallel_groves"
+              }
+            ],
+            "refs": [],
+            "fit": true
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ParallelQueries",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ParallelQueries",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "rows_per_shard",
+            "kind": "int",
+            "value": 5
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "NearestNeighbors",
+            "construct": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": [],
+            "fit": true
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "query",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "method",
+              "kind": "str",
+              "value": "kneighbors"
+            }
+          ]
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "ReferenceShardedNeighbors",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "ReferenceShardedNeighbors",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "reference_rows_per_shard",
+            "kind": "int",
+            "value": 5
+          },
+          {
+            "param": "query_rows_per_shard",
+            "kind": "int",
+            "value": 4
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KNeighborsClassifier",
+            "construct": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "algorithm",
+                "kind": "str",
+                "value": "brute"
+              }
+            ],
+            "refs": [],
+            "fit": true
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
+    },
+    {
+      "name": "DistributedIVFIndex",
+      "fixture": "shared",
+      "verify_none": "Its index must be a FITTED IVFIndex state and the verify's makes are not fitted, so the core verify has no lane for it.",
+      "skip": "spec",
+      "construct": []
+    },
+    {
+      "name": "DistributedIVFIndex.from_index",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "DistributedIVFIndex.from_index",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": true,
+        "construct": [
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "index",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "IVFIndex",
+            "construct": [
+              {
+                "param": "n_lists",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_probes",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": [],
+            "fit": true
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "search",
+          "input": "x",
+          "keywords": []
+        }
+      },
+      "skip": "own_smoke"
     },
     {
       "name": "PLSRegression",
@@ -11891,14 +16733,8 @@
     {
       "name": "HostForest",
       "fixture": "shared",
-      "verify_none": "The C path does not make it by name yet (c_pending: an import constructor of a saved forest archive), so there is no state to fit or digest.",
-      "skip": "c_pending"
-    },
-    {
-      "name": "ImportedTreeModel",
-      "fixture": "shared",
-      "verify_none": "The C path does not make it by name yet (c_pending: an import constructor from model text), so there is no state to fit or digest.",
-      "skip": "c_pending"
+      "verify_none": "Its constructor takes a saved forest's five model arrays; the light fixture of one exported tree (its arrays from a fitted RandomForestRegressor's export) is RUN OWED R-HOST-2 of misc-a-RESULT.md (captured once from a fitted state, never written by hand).",
+      "skip": "own_smoke"
     },
     {
       "name": "TSNE",
@@ -12819,7 +17655,8 @@
         }
       },
       "fit_form": "xy",
-      "gpu_only": false
+      "gpu_only": false,
+      "plain_transform": false
     },
     {
       "name": "EllipticEnvelope",
@@ -12858,7 +17695,8 @@
         }
       },
       "fit_form": "xy",
-      "gpu_only": false
+      "gpu_only": false,
+      "plain_transform": false
     },
     {
       "name": "LatentDirichletAllocation",

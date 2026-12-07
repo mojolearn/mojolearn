@@ -6580,7 +6580,7 @@ def names_rule_problems(tree, cls, source, e, m):
     want = [m["names"]["attribute"], m["names"].get("axis", 0)]
     rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
     if len(args) != 3 or args[1:] != want or rule not in ("PREFIXED", "_PREFIXED"):
-        return ["%s.%s: Python's names rule %s, schema PREFIXED %r axis %d" % (
+        return ["%s.%s: Python's names rule %s, schema PREFIXED %r axis %s" % (
             e["name"], m["name"], ast.unparse(found), want[0], want[1])]
     return []
 
