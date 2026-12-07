@@ -172,7 +172,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
     SCHEMA_SCORE_R2,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR, SCHEMA_ESTIMATOR,
-    SCHEMA_PARAM_GRID,
+    SCHEMA_OUTPUT_SELF, SCHEMA_PARAM_GRID,
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
@@ -1559,6 +1559,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
             + " and query " + String(query))
     ref method = e.methods[m]
+    if method.output == SCHEMA_OUTPUT_SELF and operation != MEMBER_OP_SCORE:
+        # a call that returns the estimator (ProphetForecaster.add_seasonality, a PREDICT query with "output": "self"):
+        # nothing to size or keep; the call runs as `member_host_call` with no dst (lane sfix-ts: it was refused as
+        # an output the core cannot size)
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
+        return
     if operation == MEMBER_OP_SCORE or method.output == SCHEMA_OUTPUT_SCALAR:
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         var bytes = List[UInt8](length=8, fill=UInt8(0))

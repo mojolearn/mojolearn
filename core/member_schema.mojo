@@ -1995,7 +1995,12 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
         if given[at] >= 0:
             raise Error("TypeError: " + _callable(e) + "() got multiple values for keyword argument '" + keys[k]
                 + "'")
-        if values[k].kind < 0 or values[k].kind >= SCHEMA_VALUE_KINDS:
+        # the two wire kinds past the indexed ones (lane W2-CORE: DATETIMES 13, CALLABLE 14) are values the kind phase
+        # reads (`_kind_phase`: a datetimes param packs them, any other param and every callable refuse them in its
+        # words); lane sfix-ts: this check refused them first, so ProphetForecaster(changepoints=<datetime64[ns]>)
+        # never reached its datetime_word
+        var kind = values[k].kind
+        if (kind < 0 or kind >= SCHEMA_VALUE_KINDS) and kind != SCHEMA_VALUE_DATETIMES and kind != SCHEMA_VALUE_CALLABLE:
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
         given[at] = k

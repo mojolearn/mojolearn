@@ -90,11 +90,23 @@ public door. They are not restated; `_kalman` raises by name if a caller
 ever hands it `n_diff != 0`.
 
 WHAT IS REFUSED BY NAME (`arima_host_refuse_unrestated`, the binding calls it
-after the GPU binding's own validation): `p`, `q`, `P` or `Q` above 1 (the
-Jones recursion and `test_invparams` past one coefficient), `d + D == 2` (the second difference and `_undiff_kernel[True]`),
+after the GPU binding's own validation): `d + D == 2` (the second difference and `_undiff_kernel[True]`),
 `p + q + k == 0` (the seasonal-only arm of `start_params`). Every refused
 arm is spelled on the device and none is reached by the three lanes, so the
 CPU identity gate could not hold a restatement of it to anything.
+
+`p`, `q`, `P` AND `Q` ABOVE 1 ARE SERVED (lane sfix-ts, 2026-12-06), up to
+the device's own bounds (`validate_order`: each at most 8, r at most 5, rd at
+most 8, inside AH_JONES_MAX and AH_RD_MAX). Their arms were restated here
+from the start (422a1b9e5b) as general loops: the Jones recursion of
+`_jones_transform` (`while j > 0` over every coefficient, both directions),
+`_test_invparams` over `pq` values, the AR(p_ar) pre-fit and the p + q + k
+column least squares of `_arma_least_squares`, the matrices and initial
+state through the device's own one-body helpers and the loop kernel over
+`rd`; only the refusal held them off the host column. AutoARIMA's default
+search (p and q in 1 .. 3, tsa/auto_arima_search.mojo) fits those orders, so
+the refusal refused every default AutoARIMA search on the CPU column. The
+four-column diff of the release verify holds them to the GPU columns.
 
 `Q == 1` IS SERVED (lane cpu-surface-defects, 2026-11-16). Its arms were
 already restated here: the seasonal MA column of the matrices kernel
@@ -262,34 +274,14 @@ def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
     """The parameter values whose arms this file does not restate, refused by
     name (see WHAT IS REFUSED BY NAME above). Called after the device's own
     `validate_order`, so every value that reaches here is one the GPU accepts."""
+    # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
+    # note); their refusals are gone, the device's validate_order bounds them
     var tail = String(
-        "; the host restatement (arima/host/arima_oracle.mojo) covers p, q and"
-        " P and Q of at most 1, d + D of at most 1 and p + q + k of at least"
-        " 1, the arms the arima, arima-011 and arima-seasonal-c lanes reach"
-        " and the CPU identity gate holds to the GPU columns"
+        "; the host restatement (arima/host/arima_oracle.mojo) covers d + D of"
+        " at most 1 and p + q + k of at least 1, the arms the arima, arima-011"
+        " and arima-seasonal-c lanes reach and the CPU identity gate holds to"
+        " the GPU columns"
     )
-    if order.p > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with p=" + String(order.p)
-            + " (the Jones recursion and test_invparams past one AR coefficient)"
-            + tail
-        )
-    if order.q > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with q=" + String(order.q)
-            + " (the Jones recursion and test_invparams past one MA coefficient)"
-            + tail
-        )
-    if order.P > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with P=" + String(order.P)
-            + " (the Jones recursion past one seasonal AR coefficient)" + tail
-        )
-    if order.Q > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with Q=" + String(order.Q)
-            + " (the Jones recursion past one seasonal MA coefficient)" + tail
-        )
     if order.d + order.D > 1:
         raise Error(
             who + ": no CPU implementation of ARIMA with d + D = "

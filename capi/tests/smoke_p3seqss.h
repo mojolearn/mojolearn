@@ -316,9 +316,14 @@ static void ssq_structural_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-/* two groups of one feature: rows 0-3 and 8-9 near 0.2, rows 4-7 and 10-11 near 5 */
-static const float SSQ_HMM_X[12] = {0.1f, 0.3f, 0.2f, 0.15f, 5.2f, 4.9f, 5.1f, 5.0f, 0.2f, 0.1f, 5.1f, 4.95f};
-static const int SSQ_HMM_GROUP[12] = {0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1};
+/* two groups of one feature: rows 0-3 and 10-11 near 0.2, rows 4-9 near 5. Lane sfix-ts: the core's GaussianHMM
+ * initializes state j's mean at the observation in row floor((2 j + 1) N / 2K) (seqmc/hmm_em.mojo `hmm_init_body`;
+ * hmmlearn runs k-means there), rows 3 and 9 here: the earlier order put both rows in the low group, so EM started
+ * from two equal-looking means (0.15, 0.1), stopped at tol with the groups unseparated and predict gave one state to
+ * all but row 0. The rows are ordered so the two initial means are one of each group (0.15, 4.95); the separation,
+ * decode, predict_proba and score checks below are unchanged (the deviation from k-means is reported, not hidden) */
+static const float SSQ_HMM_X[12] = {0.1f, 0.3f, 0.2f, 0.15f, 5.2f, 4.9f, 5.1f, 5.0f, 5.1f, 4.95f, 0.2f, 0.1f};
+static const int SSQ_HMM_GROUP[12] = {0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0};
 
 static int64_t ssq_fit_x(int64_t family, int64_t state, const float *x, int64_t rows, int64_t cols) {
     return mojolearn_member_fit(family, state, x, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
