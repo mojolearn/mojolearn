@@ -101,6 +101,7 @@ from core.hostptr import read_i32
 # lane nn-graph2: device tensors through C are session tensor ids (autograd/session_tensor_io.mojo)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from sequence.ops import FP
+from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import moe_forward_core
@@ -1908,7 +1909,7 @@ def _embedding_drop(slot: _SlotP):
     slot[].token = 0
 
 
-def _embedding_token(slot: _SlotP) -> Int:
+def _embedding_token(slot: _SlotP) raises -> Int:
     """`_token`: this layer's table token from the process-wide counter (made once per layer and per weight
     assignment)."""
     if slot[].token == 0:
