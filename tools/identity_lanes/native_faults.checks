@@ -532,3 +532,8 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- nn2a (lane NN2a, 2026-12-07): Sequential's description built in core (C library family 63 / 64)
+# faults-nn2a-seq-triple-shift: autograd/sequential_admit.mojo:320 _triple packs the height one bit high (both columns: the description words); Sequential.conv3d / max_pool3d / avg_pool3d / adaptive_avg_pool3d / conv_transpose3d, Conv3d / ConvTranspose3d
+# C smoke: capi/tests/smoke_p3nn2a.h nn2a_spec_case reads the conv3d record's a0 only, so it does not catch it
+checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_shift.patch
