@@ -428,7 +428,6 @@
       "kind": 10, "role": "spec",
       "python": "mojolearn.nn.ParamGroup",
       "note": "Python takes a dict; its adapter lifts each dict of a param_groups argument into this spec value (python_dict_lift).",
-      "admit": "training/optim_member.mojo optim_member_v2",
       "receivers": ["SGD.bind_params.groups", "Adam.bind_params.groups", "AdamW.bind_params.groups", "ops.Session.param_group_optimizer.param_groups", "Sequential.compile.param_groups"],
       "conformance_verify": {"none": "A spec value with no method; its readers' lanes (SGD with groups, Session.param_group_optimizer, Sequential.compile) cover it."},
       "doc": "One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.",

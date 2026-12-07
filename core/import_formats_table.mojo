@@ -605,7 +605,7 @@ def import_onnx_row(op: String) -> Int:
 
 # ---- Hugging Face architectures (hf_architectures.json)
 
-#: the kind of an option value (the numbering of CONFIG_ABSENT .. CONFIG_STR, bindings/causal_model_config_run.mojo)
+#: the kind of an option value (the numbering of CONFIG_ABSENT .. CONFIG_STR, transformer/hf_config_plan.mojo)
 comptime IMPORT_VALUE_ABSENT = 0
 comptime IMPORT_VALUE_NONE = 1
 comptime IMPORT_VALUE_BOOL = 2
