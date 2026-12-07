@@ -683,7 +683,7 @@ def _c_form(call: _CallP) -> Bool:
     (lane mlpseq). The last can have the door's streamed form's count (thirty-two, k = 6): the streamed form hands X as
     an empty view (it reads its source) and its [23] / [24] are records / max_length, so the table form also needs
     the C form's lent X and its own count. Once per fit: a few compares, no lookup."""
-    if not call[].params:
+    if call[].params == 0:
         return False
     var count = call[].param_count
     if count == _C_FIT_WORDS or count == _C_FIT_WORDS + 1:
