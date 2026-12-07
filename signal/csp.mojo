@@ -1542,7 +1542,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         col.copy2d(1, r2, r2, s2, 0, 1, r2, s1)          # V'' = V' (filters as columns)
         col.matmul(1, r2, r2, r2, metric, 0, r2, 1, s1, 0, r2, 1, wv, 0)
         col.col_dot(1, r2, r2, s1, 0, wv, 0, quad)
-        col.col_rscale(r2, r2, s1, quad, vpp)
+        col.col_rscale(1, r2, r2, s1, quad, vpp)
         # the mutual information: t_kj = v_j' C_k v_j
         col.matmul(kk, r2, r2, r2, work, rr, r2, 1, vpp, 0, r2, 1, tmp, rr)
         col.col_dot(kk, r2, r2, vpp, 0, tmp, rr, quad)
