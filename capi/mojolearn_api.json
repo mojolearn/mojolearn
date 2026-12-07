@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 11,
-  "schema_hash": 600546916868639890,
+  "schema_hash": 1107734241326795066,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -65467,7 +65467,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,3]",
             "role": "values"
           },
           "positional": [
@@ -65479,7 +65479,7 @@
               "name": "counts",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,3]",
               "role": "values"
             }
           ]
@@ -65942,7 +65942,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -65972,7 +65972,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -65994,7 +65994,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -66024,7 +66024,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -66858,7 +66858,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -66880,7 +66880,7 @@
               "name": "incidence",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -67267,7 +67267,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -67297,7 +67297,7 @@
               "name": "incidence",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -67522,7 +67522,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -67544,7 +67544,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -67566,7 +67566,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -67588,7 +67588,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -68008,7 +68008,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -68030,7 +68030,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -68052,7 +68052,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -68074,7 +68074,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -68494,7 +68494,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -68516,7 +68516,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -68538,7 +68538,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -68560,7 +68560,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -68980,7 +68980,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -69002,7 +69002,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -69024,7 +69024,7 @@
           "output": {
             "form": "result",
             "dtype": "F64",
-            "shape": null,
+            "shape": "[t,n]",
             "role": "values"
           },
           "positional": [
@@ -69046,7 +69046,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F64",
-              "shape": null,
+              "shape": "[t,n]",
               "role": "values"
             }
           ]
@@ -69537,7 +69537,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": null,
+            "shape": "[n,t]",
             "role": "values"
           },
           "positional": [
@@ -69571,7 +69571,7 @@
               "name": "cumulative_hazard",
               "kind": "data",
               "dtype": "F32",
-              "shape": null,
+              "shape": "[n,t]",
               "role": "values"
             }
           ]
@@ -69593,7 +69593,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": null,
+            "shape": "[n,t]",
             "role": "values"
           },
           "positional": [
@@ -69627,7 +69627,7 @@
               "name": "survival",
               "kind": "data",
               "dtype": "F32",
-              "shape": null,
+              "shape": "[n,t]",
               "role": "values"
             }
           ]

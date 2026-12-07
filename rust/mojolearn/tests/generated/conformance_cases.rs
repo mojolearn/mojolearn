@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 600546916868639890;
+pub const SCHEMA_HASH: i64 = 1107734241326795066;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -440,22 +440,6 @@ pub static CASES: &[Case] = &[
         construct: &[],
         refusal: Some(Refusal { param: "n_components", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: n_components must be an instance of int, got <class 'str'> instead." }),
         unknown_keyword: "TypeError: CSP.fit() got an unexpected keyword argument 'bogus'",
-        labels: false,
-        targets: 0,
-        digest: true,
-        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
-        mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
-        fit_form: "xy",
-        gpu_only: false,
-        fit_keywords: &[],
-        before_fit: None,
-    },
-    Case {
-        estimator: "SPoC",
-        fixture: "shared",
-        construct: &[],
-        refusal: Some(Refusal { param: "n_components", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: n_components must be an instance of int, got <class 'str'> instead." }),
-        unknown_keyword: "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
         targets: 0,
         digest: true,
@@ -3669,6 +3653,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ClaytonCopula", "spec"),
     ("GumbelCopula", "spec"),
     ("FrankCopula", "spec"),
+    ("SPoC", "LEFT: the Rust case form: conformance case SPoC: fit_form 'epochs', which tests/conformance.rs does not replay"),
     ("BaggingClassifier", "nested"),
     ("BaggingRegressor", "nested"),
     ("AdaBoostClassifier", "nested"),

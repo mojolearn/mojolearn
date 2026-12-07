@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 301
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 600546916868639890LL
+#define MOJOLEARN_SCHEMA_HASH 1107734241326795066LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6746,7 +6746,7 @@
  *   survival_function_at_times MOJOLEARN_OP_PREDICT query 1 (X:F32[n,1], *, label=null, *, interpolate=false) -> (survival F64)
  *   cumulative_density_at_times MOJOLEARN_OP_PREDICT query 2 (X:F32[n,1], *, label=null, *, interpolate=false) -> (cumulative_density F64)
  *   percentile         MOJOLEARN_OP_PREDICT query 3 (X:F32[n,1]) -> (time F64)
- *   at_risk_counts     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,1]) -> (counts F64)
+ *   at_risk_counts     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,1]) -> (counts F64[t,3])
  * KaplanMeierFitter attributes:
  *   timeline_              MOJOLEARN_BLOCK_FAMILY [m] F64
  *   timeline               MOJOLEARN_BLOCK_FAMILY [m] F64
@@ -6787,8 +6787,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,1], *, event_observed=null, *, strata=null, *, weights=null, *, cluster=null, *, robust=false, *, initial_point=null, *, timeline=null, *, entry=null, *, fit_options=null, *, show_progress=false, *, batch_mode=null) -> self
  *   predict_partial_hazard MOJOLEARN_OP_PREDICT (X:F32[n,d], *, strata=null) -> (partial_hazard F64)
  *   predict_log_partial_hazard MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, strata=null) -> (log_partial_hazard F64)
- *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null, *, strata=null) -> (cumulative_hazard F64)
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, times=null, *, strata=null) -> (survival F64)
+ *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null, *, strata=null) -> (cumulative_hazard F64[t,n])
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, times=null, *, strata=null) -> (survival F64[t,n])
  *   predict_median     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d], *, strata=null) -> (median F64)
  *   predict_percentile MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d], *, p=0.5, *, strata=null) -> (percentile F64)
  *   predict_expectation MOJOLEARN_OP_PREDICT query 6 (X:F32[n,d], *, strata=null) -> (expectation F64)
@@ -6866,7 +6866,7 @@
  *   penalizer                  union                  fit       default 0.0
  * FineGrayFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,1], *, event_observed=null, *, event_of_interest=null, *, weights=null, *, robust=true, *, fit_options=null) -> self
- *   predict_cumulative_incidence MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (incidence F64)
+ *   predict_cumulative_incidence MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (incidence F64[t,n])
  * FineGrayFitter attributes:
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F64
  *   hazard_ratios_         MOJOLEARN_BLOCK_FAMILY+1 [p] F64
@@ -6913,7 +6913,7 @@
  *   penalizer                  union                  fit       default 0.0
  * CauseSpecificCoxFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,1], *, event_observed=null, *, weights=null, *, entry=null, *, robust=false, *, fit_options=null) -> self
- *   predict_cumulative_incidence MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null, *, event_of_interest=null) -> (incidence F64)
+ *   predict_cumulative_incidence MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null, *, event_of_interest=null) -> (incidence F64[t,n])
  * CauseSpecificCoxFitter attributes:
  *   causes_                MOJOLEARN_BLOCK_FAMILY [c] F64
  *   params_                MOJOLEARN_BLOCK_FAMILY+1 [c,p] F64
@@ -6938,8 +6938,8 @@
  *   model_ancillary            refuse_unless_default  fit       default false
  * WeibullAFTFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,1], *, event_observed=null, *, weights=null, *, ancillary=false, *, fit_options=null, *, initial_point=null) -> self
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64)
- *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64)
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64[t,n])
+ *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64[t,n])
  *   predict_percentile MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, p=0.5) -> (percentile F64)
  *   predict_median     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (median F64)
  *   predict_expectation MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d]) -> (expectation F64)
@@ -6979,8 +6979,8 @@
  *   model_ancillary            refuse_unless_default  fit       default false
  * ExponentialAFTFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,1], *, event_observed=null, *, weights=null, *, ancillary=false, *, fit_options=null, *, initial_point=null) -> self
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64)
- *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64)
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64[t,n])
+ *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64[t,n])
  *   predict_percentile MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, p=0.5) -> (percentile F64)
  *   predict_median     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (median F64)
  *   predict_expectation MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d]) -> (expectation F64)
@@ -7020,8 +7020,8 @@
  *   model_ancillary            refuse_unless_default  fit       default false
  * LogNormalAFTFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,1], *, event_observed=null, *, weights=null, *, ancillary=false, *, fit_options=null, *, initial_point=null) -> self
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64)
- *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64)
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64[t,n])
+ *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64[t,n])
  *   predict_percentile MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, p=0.5) -> (percentile F64)
  *   predict_median     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (median F64)
  *   predict_expectation MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d]) -> (expectation F64)
@@ -7061,8 +7061,8 @@
  *   model_ancillary            refuse_unless_default  fit       default false
  * LogLogisticAFTFitter methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,1], *, event_observed=null, *, weights=null, *, ancillary=false, *, fit_options=null, *, initial_point=null) -> self
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64)
- *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64)
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, times=null) -> (survival F64[t,n])
+ *   predict_cumulative_hazard MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, times=null) -> (cumulative_hazard F64[t,n])
  *   predict_percentile MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, p=0.5) -> (percentile F64)
  *   predict_median     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (median F64)
  *   predict_expectation MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d]) -> (expectation F64)
@@ -7109,8 +7109,8 @@
  * RandomSurvivalForest methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,2], *, numeric_mode=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, numeric_mode=null) -> (risk F32)
- *   predict_cumulative_hazard_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, return_array=true, *, numeric_mode=null) -> (cumulative_hazard F32)
- *   predict_survival_function MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, return_array=true, *, numeric_mode=null) -> (survival F32)
+ *   predict_cumulative_hazard_function MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, return_array=true, *, numeric_mode=null) -> (cumulative_hazard F32[n,t])
+ *   predict_survival_function MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, return_array=true, *, numeric_mode=null) -> (survival F32[n,t])
  * RandomSurvivalForest attributes:
  *   unique_times_          MOJOLEARN_BLOCK_FAMILY [t] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64

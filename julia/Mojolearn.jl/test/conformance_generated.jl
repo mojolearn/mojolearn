@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 600546916868639890
+const CONFORMANCE_SCHEMA_HASH = 1107734241326795066
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -223,7 +223,7 @@ const CASES = Any[
    construct = Pair{Symbol,Any}[],
    fit_keywords = Pair{Symbol,Any}[], before_fit = nothing,
    unknown_keyword = "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
-   fit_form = "xy", gpu_only = false,
+   fit_form = "epochs", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
    mode = (param = "numeric_mode", stage = "fit", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "Xdawn", fixture = "shared", param = "nfilter", value = "bogus", stage = "construct",

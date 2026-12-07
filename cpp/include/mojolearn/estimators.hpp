@@ -126,7 +126,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 600546916868639890LL;
+inline constexpr std::int64_t schema_hash = 1107734241326795066LL;
 inline constexpr std::int64_t abi_version = 11;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -22547,7 +22547,7 @@ public:
 
     /// at_risk_counts(X): answers, every output by name, in the outputs' order (Outputs: counts F64).
     Outputs at_risk_counts(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// timeline_: Times at which the estimate is given.
@@ -22694,13 +22694,13 @@ public:
     /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (default timeline_); between the baseline's times the baseline is interpolated linearly.; strata (array or None, default None): Stratum of each row..
     Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (default timeline_).; strata (array or None, default None): Stratum of each row..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
@@ -22981,7 +22981,7 @@ public:
     /// predict_cumulative_incidence(X): answers, every output by name, in the outputs' order (Outputs: incidence F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_cumulative_incidence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// params_: Coefficients (log subdistribution hazard ratios).
@@ -23145,7 +23145,7 @@ public:
     /// predict_cumulative_incidence(X): answers, every output by name, in the outputs' order (Outputs: incidence F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses the models' baseline times.; event_of_interest (int or None, default None): The cause to read; None reads every cause in causes_ order..
     Outputs predict_cumulative_incidence(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// causes_: The distinct causes, ascending.
@@ -23231,13 +23231,13 @@ public:
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
@@ -23380,13 +23380,13 @@ public:
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
@@ -23529,13 +23529,13 @@ public:
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
@@ -23678,13 +23678,13 @@ public:
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_cumulative_hazard(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_percentile(X): answers, every output by name, in the outputs' order (Outputs: percentile F64).
@@ -23851,13 +23851,13 @@ public:
     /// predict_cumulative_hazard_function(X): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F32).
     /// Keywords (by name): return_array (bool, default True): Must be True: the functions are returned as one array.; numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     Outputs predict_cumulative_hazard_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// predict_survival_function(X): answers, every output by name, in the outputs' order (Outputs: survival F32).
     /// Keywords (by name): return_array (bool, default True): Must be True.; numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     Outputs predict_survival_function(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
     /// unique_times_: The distinct event times of the training data, ascending.

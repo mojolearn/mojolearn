@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 600546916868639890LL;
+inline constexpr std::int64_t schema_hash = 1107734241326795066LL;
 
 struct Fixture {
     const char *name;
@@ -118,7 +118,7 @@ struct Case {
 
 inline std::vector<Case> cases() {
     std::vector<Case> out;
-    out.reserve(206);
+    out.reserve(205);
     out.push_back(Case{"IVFPQIndex", &fixtures[0], mojolearn::Keywords{{"n_lists", mojolearn::Value(std::int64_t(2LL))}, {"n_probes", mojolearn::Value(std::int64_t(1LL))}, {"pq_dim", mojolearn::Value(std::int64_t(3LL))}, {"pq_bits", mojolearn::Value(std::int64_t(2LL))}},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
                        "TypeError: IVFPQIndex.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::none,
@@ -206,13 +206,6 @@ inline std::vector<Case> cases() {
     out.push_back(Case{"CSP", &fixtures[0], mojolearn::Keywords{},
                        true, "n_components", mojolearn::Value("bogus"), "construct", "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
                        "TypeError: CSP.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::labels,
-                       Served::absent, Served::absent,
-                       true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
-                       true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, true,
-                       mojolearn::Keywords{}});
-    out.push_back(Case{"SPoC", &fixtures[0], mojolearn::Keywords{},
-                       true, "n_components", mojolearn::Value("bogus"), "construct", "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
-                       "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::absent, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, true,
@@ -1573,7 +1566,7 @@ struct Skipped {
     const char *text;
 };
 
-inline constexpr std::array<Skipped, 95> skipped = {{
+inline constexpr std::array<Skipped, 96> skipped = {{
     Skipped{"MCMC", "nested", false, nullptr},
     Skipped{"MultivariateNormalModel", "own_smoke", false, nullptr},
     Skipped{"LinearRegressionModel", "own_smoke", false, nullptr},
@@ -1590,6 +1583,7 @@ inline constexpr std::array<Skipped, 95> skipped = {{
     Skipped{"ClaytonCopula", "spec", false, nullptr},
     Skipped{"GumbelCopula", "spec", false, nullptr},
     Skipped{"FrankCopula", "spec", false, nullptr},
+    Skipped{"SPoC", "LEFT: conformance fit_form epochs has no replay in cpp/tests/conformance.cpp", false, nullptr},
     Skipped{"BaggingClassifier", "nested", false, nullptr},
     Skipped{"BaggingRegressor", "nested", false, nullptr},
     Skipped{"AdaBoostClassifier", "nested", false, nullptr},
@@ -2363,12 +2357,12 @@ inline constexpr std::array<MethodRow, 959> methods = {{
     MethodRow{"KaplanMeierFitter", "survival_function_at_times", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"KaplanMeierFitter", "cumulative_density_at_times", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"KaplanMeierFitter", "percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"KaplanMeierFitter", "at_risk_counts", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"KaplanMeierFitter", "at_risk_counts", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"CoxPHFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"CoxPHFitter", "predict_partial_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"CoxPHFitter", "predict_log_partial_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"CoxPHFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"CoxPHFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"CoxPHFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"CoxPHFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"CoxPHFitter", "predict_median", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"CoxPHFitter", "predict_percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"CoxPHFitter", "predict_expectation", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2376,37 +2370,37 @@ inline constexpr std::array<MethodRow, 959> methods = {{
     MethodRow{"AalenJohansenFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"AalenJohansenFitter", "cumulative_density_at_times", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"FineGrayFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"FineGrayFitter", "predict_cumulative_incidence", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"FineGrayFitter", "predict_cumulative_incidence", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"CauseSpecificCoxFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"CauseSpecificCoxFitter", "predict_cumulative_incidence", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"CauseSpecificCoxFitter", "predict_cumulative_incidence", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"WeibullAFTFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"WeibullAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"WeibullAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"WeibullAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"WeibullAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"WeibullAFTFitter", "predict_percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WeibullAFTFitter", "predict_median", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WeibullAFTFitter", "predict_expectation", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ExponentialAFTFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"ExponentialAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"ExponentialAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ExponentialAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"ExponentialAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"ExponentialAFTFitter", "predict_percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ExponentialAFTFitter", "predict_median", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ExponentialAFTFitter", "predict_expectation", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogNormalAFTFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"LogNormalAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"LogNormalAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LogNormalAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"LogNormalAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"LogNormalAFTFitter", "predict_percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogNormalAFTFitter", "predict_median", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogNormalAFTFitter", "predict_expectation", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogLogisticAFTFitter", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"LogLogisticAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"LogLogisticAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"LogLogisticAFTFitter", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"LogLogisticAFTFitter", "predict_cumulative_hazard", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"LogLogisticAFTFitter", "predict_percentile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogLogisticAFTFitter", "predict_median", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LogLogisticAFTFitter", "predict_expectation", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"RandomSurvivalForest", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"RandomSurvivalForest", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"RandomSurvivalForest", "predict_cumulative_hazard_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
-    MethodRow{"RandomSurvivalForest", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"RandomSurvivalForest", "predict_cumulative_hazard_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"RandomSurvivalForest", "predict_survival_function", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"DecisionTreeClassifier", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"DecisionTreeClassifier", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}},
     MethodRow{"DecisionTreeClassifier", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},

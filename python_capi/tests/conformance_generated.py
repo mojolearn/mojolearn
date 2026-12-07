@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 600546916868639890
+CONFORMANCE_SCHEMA_HASH = 1107734241326795066
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -132,6 +132,7 @@ SKIPPED = [
 # served estimators whose case python_capi/tests/test_conformance.py cannot replay yet (their data
 # is in LEFT_CASES below), with the reason
 UNREPLAYED = [
+    ('SPoC', 'LEFT: its fit form epochs (the runner replays xy, y_only, label_counts, y_column, y_pairs)'),
     ('VAR', "LEFT: its fit takes neither X nor y (the runner passes the fixture's X)"),
     ('STL', 'LEFT: its fit answers a DecomposeResult, the runner reads the fitted estimator'),
     ('ExponentialSmoothing', "LEFT: its fit takes neither X nor y (the runner passes the fixture's X)"),
@@ -258,15 +259,6 @@ CASES = [
      'construct': [],
      'fit_keywords': [], 'before_fit': None,
      'unknown_keyword': "TypeError: CSP.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
-     'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
-     'mode': {'param': 'numeric_mode', 'stage': 'fit', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
-     'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
-    {'estimator': 'SPoC', 'fixture': 'shared',
-     'param': 'n_components', 'value': 'bogus', 'stage': 'construct',
-     'text': "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
-     'construct': [],
-     'fit_keywords': [], 'before_fit': None,
-     'unknown_keyword': "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
      'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
      'mode': {'param': 'numeric_mode', 'stage': 'fit', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
      'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
@@ -1956,6 +1948,15 @@ CASES = [
 ]
 
 LEFT_CASES = [
+    {'estimator': 'SPoC', 'fixture': 'shared',
+     'param': 'n_components', 'value': 'bogus', 'stage': 'construct',
+     'text': "TypeError: n_components must be an instance of int, got <class 'str'> instead.",
+     'construct': [],
+     'fit_keywords': [], 'before_fit': None,
+     'unknown_keyword': "TypeError: SPoC.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
+     'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
+     'mode': {'param': 'numeric_mode', 'stage': 'fit', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
+     'fit_form': 'epochs', 'gpu_only': False, 'x_columns': 0},
     {'estimator': 'VAR', 'fixture': 'series',
      'param': 'device', 'value': True, 'stage': 'construct',
      'text': "ValueError: device must be 'gpu', 'cpu' or None, got True",

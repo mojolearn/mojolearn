@@ -67,7 +67,7 @@ from survival.surv_member_words import surv_fit_options_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 301
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 600546916868639890
+comptime SCHEMA_HASH = 1107734241326795066
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -49808,6 +49808,7 @@ def _estimator_124() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 1
+    p5.hook_default = True
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
     p5.hook = 42
@@ -74888,7 +74889,7 @@ def _estimator_231() -> SchemaEstimator:
     m6.query = 4
     m6.out_names.append("counts")
     m6.out_dtypes.append(1)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(2)
     m6.out_blocks.append(96)
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -75461,7 +75462,7 @@ def _estimator_232() -> SchemaEstimator:
     m3.params.append(m3_p1^)
     m3.out_names.append("cumulative_hazard")
     m3.out_dtypes.append(1)
-    m3.out_ranks.append(1)
+    m3.out_ranks.append(2)
     m3.out_blocks.append(96)
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -75526,7 +75527,7 @@ def _estimator_232() -> SchemaEstimator:
     m4.params.append(m4_p1^)
     m4.out_names.append("survival")
     m4.out_dtypes.append(1)
-    m4.out_ranks.append(1)
+    m4.out_ranks.append(2)
     m4.out_blocks.append(96)
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -76313,7 +76314,7 @@ def _estimator_234() -> SchemaEstimator:
     m1.params.append(m1_p0^)
     m1.out_names.append("incidence")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -76666,7 +76667,7 @@ def _estimator_235() -> SchemaEstimator:
     m1.params.append(m1_p1^)
     m1.out_names.append("incidence")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -76915,7 +76916,7 @@ def _estimator_236() -> SchemaEstimator:
     m1.params.append(m1_p0^)
     m1.out_names.append("survival")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -76953,7 +76954,7 @@ def _estimator_236() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("cumulative_hazard")
     m2.out_dtypes.append(1)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(2)
     m2.out_blocks.append(96)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -77262,7 +77263,7 @@ def _estimator_237() -> SchemaEstimator:
     m1.params.append(m1_p0^)
     m1.out_names.append("survival")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -77300,7 +77301,7 @@ def _estimator_237() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("cumulative_hazard")
     m2.out_dtypes.append(1)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(2)
     m2.out_blocks.append(96)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -77609,7 +77610,7 @@ def _estimator_238() -> SchemaEstimator:
     m1.params.append(m1_p0^)
     m1.out_names.append("survival")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -77647,7 +77648,7 @@ def _estimator_238() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("cumulative_hazard")
     m2.out_dtypes.append(1)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(2)
     m2.out_blocks.append(96)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -77956,7 +77957,7 @@ def _estimator_239() -> SchemaEstimator:
     m1.params.append(m1_p0^)
     m1.out_names.append("survival")
     m1.out_dtypes.append(1)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(96)
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -77994,7 +77995,7 @@ def _estimator_239() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("cumulative_hazard")
     m2.out_dtypes.append(1)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(2)
     m2.out_blocks.append(96)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -78406,7 +78407,7 @@ def _estimator_240() -> SchemaEstimator:
     m2.params.append(m2_p1^)
     m2.out_names.append("cumulative_hazard")
     m2.out_dtypes.append(0)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(2)
     m2.out_blocks.append(96)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -78440,7 +78441,7 @@ def _estimator_240() -> SchemaEstimator:
     m3.params.append(m3_p1^)
     m3.out_names.append("survival")
     m3.out_dtypes.append(0)
-    m3.out_ranks.append(1)
+    m3.out_ranks.append(2)
     m3.out_blocks.append(96)
     m3.size_rule = -1
     e.methods.append(m3^)
