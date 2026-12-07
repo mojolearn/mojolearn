@@ -430,8 +430,22 @@ def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     for k in range(len(order)):  # small-loop(a class's few saved arrays, in name order)
         var i = order[k]
         ref v = views[i]
+        # each array at its Python attribute's shape (bindings/mojolearn/_ann_*.py: Python's save writes the arrays
+        # "exactly as fit left them" and its load keeps the file's shape): lane audit-lack, settling lane lack-b2's
+        # doubt. Before, a view of more than one row was written 2-D and any other 1-D, so codebooks_ (pq_dim, 2**pq_bits,
+        # pq_len_) went 2-D and a one-list centers_ (1, d) went 1-D. The member form holds the 2-D arrays as rows x
+        # cols, the vectors as 1 x n and codebooks_ as (pq_dim * 2**pq_bits) x pq_len_ (x_ann/ann_member_form.mojo)
         var shape = List[Int]()
-        if v.rows > 1:
+        var block = table.blocks[i]
+        if block == _ANN_BLOCK_CODEBOOKS:
+            var pq_dim = Int(s[2])
+            if pq_dim < 1 or v.rows % pq_dim != 0:
+                raise Error("RuntimeError: mojolearn core: an " + est + " state's codebooks are not pq_dim_ blocks")
+            shape.append(pq_dim)
+            shape.append(v.rows // pq_dim)
+            shape.append(v.cols)
+        elif (block == _ANN_BLOCK_CENTERS or block == _ANN_BLOCK_CODES or block == _ANN_BLOCK_DATASET
+                or block == _ANN_BLOCK_GRAPH):
             shape.append(v.rows)
             shape.append(v.cols)
         else:
