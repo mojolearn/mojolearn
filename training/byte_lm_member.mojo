@@ -1,0 +1,1641 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE BYTE LANGUAGE MODEL MEMBER FAMILY (lane LM2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.6, section 8 row
+71 LM_BYTE; core/member_abi.mojo): the byte-level decoder language model served through the C library's member calls,
+one entry `byte_lm_member_v2` for every kind:
+
+  kind 0  SmallByteLanguageModelTrainer (alias LanguageModelTrainer)   training/byte_lm_trainer_core.mojo
+  kind 1  LanguageModelInference (the CPU library only)                training/byte_lm_host_dispatch.mojo bodies
+  kind 2  ByteLanguageModelConfig (alias LanguageModelConfig), a SPEC  training/byte_lm_checkpoint_codec.mojo ByteShape
+
+The family number is MEMBER_FAMILY_LM_BYTE = 71 (core/member_families.mojo; the wiring lane writes it: WIRING of
+~/mojolearn-evidence/briefs-20261207/lm2-RESULT.md). Schema core/schema/lm_byte.json, route rows
+core/member_route_rows_lm2.mojo, the construction hooks training/byte_lm_schema.mojo.
+
+THE STATE WORD is the address of a `ByteLmCell` (kind + the address of the kind's own object), made at NEW and freed
+at FREE: the C state table resolves the handle to it once per call with no lock (core/member_state_table.mojo), and
+every call reads its object through it (no store, no scan, no lock of this family's own).
+
+NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
+  [0] kind
+  kind 0 (trainer):   [1] lr, [2] beta1, [3] beta2, [4] eps, [5] weight_decay (as given; rounded through float32 and
+                      checked here, the door's `_optimizer_scalars`), [6] resident (-1 None, 0 False, 1 True),
+                      [7] step_result (-1 None, 0 'full', 1 'lean'), [8] the shape tail's count (0: None, the default
+                      shape; else 11: the spec's words, kind then ten shape words), [9] the parameters tail's count
+                      (n_total float32 values, as float64 words), [10] the data schedule tail's count (its canonical
+                      JSON bytes, one a word); the three tails after word 10, in that order
+  kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's count,
+                      [4] the parameters tail's count; the two tails after word 4
+  kind 2 (config):    [1 .. 9] batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size,
+                      [10] chunked_lm_head_v2 (0 / 1)
+
+THE CALLS. Every method is a FAMILY QUERY (MEMBER_FAMILY_QUERY, `call.block` = the query below) on op TRANSFORM (an
+array or text answer in the state's export blocks, which the C library copies into the call's RESULT: core/
+member_host_door.mojo) or op SCORE (`call.value`). X is the token ids TAKEN AS GIVEN (MEMBER_X_AS_GIVEN): int32 for
+train_step / train_steps / evaluate (the door refuses another dtype), any integer dtype for logits / next_bytes and the
+inference methods (the door's cast); X of rank 3 (rows n_steps, `steps` batch) for train_steps. Call options
+(MEMBER_FIT_OPTIONS, `call.params`): logits / next_bytes [0] lengths given (0 / 1), [1] their count, then the lengths;
+export_gradients [0] named (0 / 1); the inference methods [0] threaded (-1 None, 0, 1), [1] threads (-1 None), then the
+lengths form at [2] / [3] / [4 ..].
+
+  query  op         kind  method                       outputs (export blocks)
+  1      TRANSFORM  0     train_step(ids)              loss, step, completed_steps, next_batch_index; flags (lean) or
+                                                       flat_gradients (full)
+  2      TRANSFORM  0     train_steps(ids)             the same for the last step, and losses
+  3      SCORE      0     evaluate(ids)                value
+  4      TRANSFORM  0     logits(ids, lengths)         logits (rank 3: batch, length, vocab_size)
+  5      TRANSFORM  0     next_bytes(ids, lengths)     next (int64, one per row)
+  6      TRANSFORM  0     export_gradients(named)      flat_gradients
+  7      TRANSFORM  0     export_state() / state_dict()   state (the metadata as canonical JSON text), parameters, m, v,
+                                                       state_flags
+  8      TRANSFORM  0     close()                      (none)
+  9      TRANSFORM  0     attention_stage_report()     report (JSON text; empty: None)
+  10     TRANSFORM  0     run_metadata()               metadata (JSON text)
+  20     TRANSFORM  1     logits(ids, lengths, threaded, threads)
+  21     TRANSFORM  1     loss_bits(ids, threaded, threads)   bits (int64)
+  22     SCORE      1     loss(ids, threaded, threads)        value
+  23     TRANSFORM  1     next_bytes(ids, lengths, threaded, threads)
+  24     TRANSFORM  1     parameters_sha256()          sha256 (text)
+  30     TRANSFORM  2     to_dict()                    the ten fields
+  31     TRANSFORM  2     parameter_registry()         names (text), offsets, sizes, shapes (flat), shape_ends
+  (`SmallByteLanguageModelTrainer.parameter_registry(shape)` is query 31 of the config `shape`: module note of
+  core/schema/lm_byte.json)
+
+EXPORT BLOCKS (MEMBER_BLOCK_SCALARS and MEMBER_BLOCK_FAMILY + k; each a view the cell owns until its next call or
+free): SCALARS float64 words per kind (`_scalars`); FAMILY + k listed at `_export`. TEXT blocks are MEMBER dtype 5
+(THE ONE dtype table's TEXT): UTF-8 values, each followed by one NUL byte, rows = the value count, cols = the byte
+count (SHARED NEED of lm2-RESULT.md: the reader's text block attribute).
+
+PATH AND DATA FORMS (the checkpoint files): typed functions below, `byte_lm_*_checkpoint*`, `byte_lm_trainer_load_state`
+and `byte_lm_model_save` / `_load`, which the reader's path / array-block forms (NN1's C54 / C58 / C59) and the model
+file entries (core/archive_member_entry.mojo) call; their exact binding is the WIRING of lm2-RESULT.md.
+
+THE COLUMN. The trainer runs on the library's own column through the three entries its route carries
+(core/member_route_rows_lm2.mojo: host sessions / trainer / glue on the CPU column, the device ones on a GPU column):
+the same bodies the Python door calls, so the same bits. LanguageModelInference is the CPU library's only (Python: "on
+the CPU, with no GPU", bindings/mojolearn/_byte_lm_host.py:82-86): on a GPU library its NEW refuses, naming the CPU
+library. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
+LIFETIME: a state belongs to its library).
+
+THE GIL: MEMBER_GIL_DOOR (no operation touches CPython; one caller per state at a time under the adapter lock, as the
+Python trainer's own lock). SECOND BINARY: this family is compiled into the C library only (no image publishes it);
+the byte-LM session registries it reaches are the column's named slots (training/byte_lm_*session_entry.mojo), shared
+by name with a Python image of the same column and safe as every core slot (same source, same layout; a C trainer's
+session handle never crosses to Python: the C ABI cannot name it).
+
+CARE (one row per entry in lm2-RESULT.md): a step is one `member_state_at` read, this cell's pointer, the ids borrowed
+in place when they are dense int32 (the door copies them), one entry call through the route's resolved entry, four
+scalar words and the flags copied into blocks the cell keeps (no allocation after the first step), and the core's
+copy of those blocks into the call's RESULT. Nothing is looked up by name, locked or allocated per step that the
+Python door did not also do.
+"""
+from std.memory import unsafe_memcpy, bitcast
+from std.sys.compile import is_defined
+from core.host_helpers_impl import all_finite_f32
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
+    MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_DOOR,
+    MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported,
+)
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.admitted_ids import admitted_ids_i32
+from core.neural_block_public_impl import neural_copy_row_prefixes
+from core.xseq_marshal import neural_first_bad_id
+from core.sha256 import sha256_hex_addr
+from core.native_json_value import JsonDoc, json_parse, json_escape_into
+from training.byte_lm_trainer_core import (
+    ByteCoreData, ByteCoreTrainer, ByteCoreEntries, BYTE_CORE_SCALARS, BYTE_CORE_TOKEN_REFUSAL, BYTE_CORE_MAX_STEP,
+    byte_core_require_live, byte_core_is_resident, byte_core_step, byte_core_stateless_step, byte_core_export,
+    byte_core_suspend, byte_core_close_forget, byte_core_replace, byte_core_logits, byte_core_logits_stateless,
+    byte_core_gradients_check, byte_core_export_gradients, byte_core_stage_info, byte_core_next_indices,
+)
+from training.byte_lm_checkpoint_codec import (
+    ByteShape, byte_shape_default, byte_shape_check, byte_shape_of_words, byte_shape_of_data, byte_state_text,
+    byte_schedule_admit, byte_f32_value, byte_optimizer_check, byte_config_text, byte_json_checkpoint_bytes,
+    byte_json_size_check, byte_json_checkpoint_read, byte_json_checkpoint_read_path, byte_json_checkpoint_write_path,
+    byte_binary_checkpoint_write, byte_binary_checkpoint_read_path, byte_model_digest, byte_training_digest,
+    byte_state_fields_check, byte_state_from_doc, BYTE_JSON_SCHEMA,
+)
+from training.byte_lm_config import ByteConfig
+from training.byte_lm_host_dispatch import byte_host_operation
+from training.byte_lm_glue_abi import (
+    BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, byte_lm_glue_read_text, byte_lm_glue_read_int,
+)
+from checks.numerics import GLOBAL_NUMERIC_MODE
+
+comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
+
+comptime LM_KIND_TRAINER = 0
+comptime LM_KIND_INFERENCE = 1
+comptime LM_KIND_CONFIG = 2
+comptime LM_TRAINER_WORDS = 11
+comptime LM_INFERENCE_WORDS = 5
+comptime LM_CONFIG_WORDS = 11
+comptime LM_SPEC_WORDS = 11
+
+comptime LM_Q_TRAIN_STEP = 1
+comptime LM_Q_TRAIN_STEPS = 2
+comptime LM_Q_EVALUATE = 3
+comptime LM_Q_LOGITS = 4
+comptime LM_Q_NEXT_BYTES = 5
+comptime LM_Q_EXPORT_GRADIENTS = 6
+comptime LM_Q_EXPORT_STATE = 7
+comptime LM_Q_CLOSE = 8
+comptime LM_Q_STAGE_REPORT = 9
+comptime LM_Q_RUN_METADATA = 10
+comptime LM_Q_INF_LOGITS = 20
+comptime LM_Q_INF_LOSS_BITS = 21
+comptime LM_Q_INF_LOSS = 22
+comptime LM_Q_INF_NEXT_BYTES = 23
+comptime LM_Q_INF_SHA256 = 24
+comptime LM_Q_CONFIG_DICT = 30
+comptime LM_Q_CONFIG_REGISTRY = 31
+
+#: MEMBER dtype word of a TEXT block (THE ONE dtype table, capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT 5)
+comptime LM_TEXT = 5
+#: the export blocks (MEMBER_BLOCK_FAMILY + k), named at `_export`
+comptime LM_B_LOSS = 0
+comptime LM_B_STEP = 1
+comptime LM_B_COMPLETED = 2
+comptime LM_B_NEXT_INDEX = 3
+comptime LM_B_FLAGS = 4
+comptime LM_B_FLAT = 5
+comptime LM_B_LOSSES = 6
+comptime LM_B_LOGITS = 7
+comptime LM_B_NEXT = 8
+comptime LM_B_STATE_TEXT = 9
+comptime LM_B_PARAMETERS = 10
+comptime LM_B_M = 11
+comptime LM_B_V = 12
+comptime LM_B_STATE_FLAGS = 13
+comptime LM_B_REPORT = 14
+comptime LM_B_METADATA = 15
+comptime LM_B_SCHEDULE = 16
+comptime LM_B_BITS = 17
+comptime LM_B_SHA256 = 18
+comptime LM_B_PROFILE = 19
+comptime LM_B_WEIGHT_FORMAT = 20
+comptime LM_B_NATIVE_SHAPE = 21
+comptime LM_B_NAMES = 22
+comptime LM_B_OFFSETS = 23
+comptime LM_B_SIZES = 24
+comptime LM_B_SHAPES = 25
+comptime LM_B_SHAPE_ENDS = 26
+comptime LM_B_SPEC = 27
+comptime LM_B_PARAMETERS_ATTR = 28
+#: to_dict's ten fields: FAMILY + 30 .. 38 the nine dimensions, FAMILY + 39 chunked_lm_head_v2
+comptime LM_B_DICT = 30
+#: the SCALARS words live in the last slot (never a FAMILY block)
+comptime LM_B_SCALARS_SLOT = 40
+comptime LM_BLOCKS = 41
+
+comptime _CAPS = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS | MEMBER_X_AS_GIVEN
+    | MEMBER_IGNORES_Y | MEMBER_GIL_DOOR)
+comptime _CAPS_CONFIG = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_X_AS_GIVEN | MEMBER_IGNORES_Y | MEMBER_GIL_DOOR
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+# ================================================================ the cells
+
+struct LmBlocks(Movable):
+    """The export blocks a cell keeps between calls: one byte list a block (its words reused: a block's capacity
+    survives, so a repeated call allocates nothing once its sizes are reached) with its rows, cols and dtype."""
+    var data: List[List[UInt8]]
+    var rows: List[Int]
+    var cols: List[Int]
+    var dtypes: List[Int]
+    var steps: List[Int]
+
+    def __init__(out self):
+        self.data = List[List[UInt8]]()
+        self.rows = List[Int](length=LM_BLOCKS, fill=0)
+        self.cols = List[Int](length=LM_BLOCKS, fill=0)
+        self.dtypes = List[Int](length=LM_BLOCKS, fill=MEMBER_F64)
+        self.steps = List[Int](length=LM_BLOCKS, fill=0)
+        for _ in range(LM_BLOCKS):  # small-loop(the family's block slots, once per state)
+            self.data.append(List[UInt8]())
+
+    def sized(mut self, block: Int, rows: Int, cols: Int, dtype: Int, element: Int) -> Int:
+        """Block `block` sized for rows x max(cols, 1) elements of `element` bytes (its words kept: resized in place,
+        never shrunk below their capacity) and its address. The caller writes every element."""
+        var count = rows * (cols if cols > 0 else 1)
+        self.data[block].resize(max(count * element, 1), UInt8(0))
+        self.rows[block] = rows
+        self.cols[block] = cols
+        self.dtypes[block] = dtype
+        self.steps[block] = 0
+        return Int(self.data[block].unsafe_ptr())
+
+    def empty(mut self, block: Int, dtype: Int):
+        """A field that is absent for this call (Python's dict has no such key): zero rows."""
+        self.rows[block] = 0
+        self.cols[block] = 0
+        self.dtypes[block] = dtype
+        self.steps[block] = 0
+
+    def scalar_f64(mut self, block: Int, value: Float64):
+        _F64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_F64, 8))[0] = value
+
+    def scalar_i64(mut self, block: Int, value: Int):
+        _I64P(unsafe_from_address=self.sized(block, 1, 0, MEMBER_I64, 8))[0] = Int64(value)
+
+    def text(mut self, block: Int, texts: List[String]):
+        """TEXT values, each followed by a NUL byte (module note): ONE row of `total` bytes. The words are sized for 8
+        bytes an element, so a reader that copies rows x cols x 8 bytes of a view whose dtype it does not size (before
+        the SHARED NEED's text block lands) never reads past them; the bytes after the text are zero."""
+        var total = 0
+        for i in range(len(texts)):  # small-loop(the values of one text field)
+            total += texts[i].byte_length() + 1
+        var base = self.sized(block, 1, total, LM_TEXT, 8)
+        self.rows[block] = 1
+        self.cols[block] = total
+        var at = 0
+        for i in range(len(texts)):  # small-loop(the values of one text field)
+            var view = texts[i].as_bytes()
+            for j in range(len(view)):  # small-loop(bytes of one value)
+                _U8P(unsafe_from_address=base)[at] = view[j]
+                at += 1
+            _U8P(unsafe_from_address=base)[at] = UInt8(0)
+            at += 1
+
+    def bytes_text(mut self, block: Int, bytes: List[UInt8]):
+        """One TEXT value from its UTF-8 bytes (sized as `text`)."""
+        var base = self.sized(block, 1, len(bytes) + 1, LM_TEXT, 8)
+        self.rows[block] = 1
+        self.cols[block] = len(bytes) + 1
+        if len(bytes) > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=base), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          count=len(bytes))
+        _U8P(unsafe_from_address=base)[len(bytes)] = UInt8(0)
+
+    def i64_list(mut self, block: Int, values: List[Int]):
+        var base = self.sized(block, len(values), 0, MEMBER_I64, 8)
+        for i in range(len(values)):  # driver-loop: over one registry list (model structure)
+            _I64P(unsafe_from_address=base)[i] = Int64(values[i])
+
+    def view(self, block: Int) -> MemberMatrix:
+        var cols = self.cols[block]
+        var view = MemberMatrix(Int(self.data[block].unsafe_ptr()), self.rows[block], cols if cols > 0 else 1,
+                                self.dtypes[block])
+        if self.dtypes[block] == LM_TEXT:
+            view.cols = cols
+            view.stride = cols
+        # a rank-1 field (cols 0): one column, the member's rank words (core/member_result.mojo rank -2): -1 a vector,
+        # -2 a scalar; a rank-3 field: `steps` its middle extent
+        view.steps = self.steps[block] if self.steps[block] > 0 else (-1 if cols == 0 and self.rows[block] != 1 else (
+            -2 if cols == 0 else 0))
+        return view
+
+
+struct LmTrainerCell(Movable):
+    var core: ByteCoreTrainer
+    var shape: ByteShape
+    var blocks: LmBlocks
+    # the int32 ids a call reads when they are not given as dense int32 (logits' cast, ragged padding), the device
+    # greedy pick's row lengths, the ragged logits' padded copy: kept, so a repeated call of one size allocates nothing
+    var ids: List[Int32]
+    var padded: List[Int32]
+    var lengths: List[Int32]
+    var logits: List[Float32]
+    # the per-tensor gradient outputs the entries write beside the flat one (the door's one Array per tensor; the C
+    # form serves the flat vector, which holds the same words in registry order): one buffer, kept
+    var grads: List[Float32]
+
+    def __init__(out self, var core: ByteCoreTrainer, var shape: ByteShape):
+        self.core = core^
+        self.shape = shape^
+        self.blocks = LmBlocks()
+        self.ids = List[Int32]()
+        self.padded = List[Int32]()
+        self.lengths = List[Int32]()
+        self.logits = List[Float32]()
+        self.grads = List[Float32]()
+
+
+struct LmInferenceCell(Movable):
+    var shape: ByteShape
+    var parameters: List[Float32]
+    var threaded: Int
+    var threads: Int
+    var profile: String
+    var blocks: LmBlocks
+    var ids: List[Int32]
+    var padded: List[Int32]
+    var logits: List[Float32]
+    var next: List[Int32]
+
+    def __init__(out self, var shape: ByteShape, var parameters: List[Float32], threaded: Int, threads: Int,
+                 var profile: String):
+        self.shape = shape^
+        self.parameters = parameters^
+        self.threaded = threaded
+        self.threads = threads
+        self.profile = profile^
+        self.blocks = LmBlocks()
+        self.ids = List[Int32]()
+        self.padded = List[Int32]()
+        self.logits = List[Float32]()
+        self.next = List[Int32]()
+
+
+struct LmConfigCell(Movable):
+    var shape: ByteShape
+    var blocks: LmBlocks
+
+    def __init__(out self, var shape: ByteShape):
+        self.shape = shape^
+        self.blocks = LmBlocks()
+
+
+struct ByteLmCell(Movable):
+    """What the state word points at: the kind and the address of the kind's cell."""
+    var kind: Int
+    var address: Int
+
+    def __init__(out self, kind: Int, address: Int):
+        self.kind = kind
+        self.address = address
+
+
+comptime _CellPtr = MutPointer[ByteLmCell, MutUntrackedOrigin]
+comptime _TrainerPtr = MutPointer[LmTrainerCell, MutUntrackedOrigin]
+comptime _InferencePtr = MutPointer[LmInferenceCell, MutUntrackedOrigin]
+comptime _ConfigPtr = MutPointer[LmConfigCell, MutUntrackedOrigin]
+
+
+def _cell_new(kind: Int, address: Int) -> Int:
+    var cell = alloc[ByteLmCell](1)
+    cell.unsafe_write(ByteLmCell(kind, address))
+    return Int(cell)
+
+
+def byte_lm_trainer_state(var cell: LmTrainerCell) -> Int:
+    """A new trainer state word (its cell and object on the heap, freed at MEMBER_OP_FREE)."""
+    var owner = alloc[LmTrainerCell](1)
+    owner.unsafe_write(cell^)
+    return _cell_new(LM_KIND_TRAINER, Int(owner))
+
+
+def _inference_state(var cell: LmInferenceCell) -> Int:
+    var owner = alloc[LmInferenceCell](1)
+    owner.unsafe_write(cell^)
+    return _cell_new(LM_KIND_INFERENCE, Int(owner))
+
+
+def _config_state(var shape: ByteShape) -> Int:
+    var owner = alloc[LmConfigCell](1)
+    owner.unsafe_write(LmConfigCell(shape^))
+    return _cell_new(LM_KIND_CONFIG, Int(owner))
+
+
+def _cell(state: Int) raises -> _CellPtr:
+    if state == 0:
+        raise Error("member ABI: a byte-LM member state is 0")
+    return _CellPtr(unsafe_from_address=state)
+
+
+def _trainer(state: Int) raises -> _TrainerPtr:
+    var cell = _cell(state)
+    if cell[].kind != LM_KIND_TRAINER:
+        raise Error("TypeError: the state is not a LanguageModelTrainer")
+    return _TrainerPtr(unsafe_from_address=cell[].address)
+
+
+def _free(state: Int):
+    var cell = _CellPtr(unsafe_from_address=state)
+    if cell[].kind == LM_KIND_TRAINER:
+        var owner = _TrainerPtr(unsafe_from_address=cell[].address)
+        owner.unsafe_deinit_pointee()
+        owner.free()
+    elif cell[].kind == LM_KIND_INFERENCE:
+        var owner = _InferencePtr(unsafe_from_address=cell[].address)
+        owner.unsafe_deinit_pointee()
+        owner.free()
+    else:
+        var owner = _ConfigPtr(unsafe_from_address=cell[].address)
+        owner.unsafe_deinit_pointee()
+        owner.free()
+    cell.unsafe_deinit_pointee()
+    cell.free()
+
+
+def _name(kind: Int) -> String:
+    if kind == LM_KIND_TRAINER:
+        return String("SmallByteLanguageModelTrainer")
+    if kind == LM_KIND_INFERENCE:
+        return String("LanguageModelInference")
+    return String("ByteLanguageModelConfig")
+
+
+# ================================================================ construction
+
+def _words(call: _CallPtr) raises -> _F64P:
+    if not call[].params or call[].param_count < 1:
+        raise Error("member ABI: a byte-LM member takes its NEW words")
+    return _F64P(unsafe_from_address=call[].params)
+
+
+def _spec_shape(words: _F64P, count: Int, first: Int) raises -> ByteShape:
+    """The shape a spec tail carries (`count` words at `first`: the config's kind, then its ten shape words), or the
+    default shape when `count` is 0."""
+    if count == 0:
+        return byte_shape_default()
+    if count != LM_SPEC_WORDS or Int(words[first]) != LM_KIND_CONFIG:
+        raise Error("TypeError: shape must be a ByteLanguageModelConfig")
+    var shape_words = List[Int](capacity=10)
+    for i in range(10):  # small-loop(the ten shape words)
+        shape_words.append(Int(words[first + 1 + i]))
+    return byte_shape_of_words(shape_words, 0)
+
+
+def byte_lm_route_entries(route: DeviceRoute) -> ByteCoreEntries:
+    """The column's three entries, from the route rows (core/member_route_rows_lm2.mojo: entry sessions, second the
+    trainer dispatch, third the glue entry)."""
+    return ByteCoreEntries(route.entry, route.second, route.third)
+
+
+def byte_lm_options_check(resident: Int, step_result: Int) raises -> Bool:
+    """The door's `_construction_options` after the reader's kind checks: the default step result ('lean' unless
+    resident=False), and 'lean' refused with resident=False. Returns `lean`."""
+    var explicit_stateless = resident == 0
+    var lean = (step_result == 1) or (step_result < 0 and not explicit_stateless)
+    if lean and explicit_stateless:
+        raise Error("ValueError: step_result='lean' requires a resident session; resident=False returns the full result")
+    return lean
+
+
+def _new_trainer(call: _CallPtr) raises -> Int:
+    var count = call[].param_count
+    if count < LM_TRAINER_WORDS:
+        raise Error("member ABI: a LanguageModelTrainer member takes " + String(LM_TRAINER_WORDS) + " NEW words")
+    var w = _words(call)
+    var resident = Int(w[6])
+    var step_result = Int(w[7])
+    var shape_count = Int(w[8])
+    var n = Int(w[9])
+    var schedule_count = Int(w[10])
+    if count != LM_TRAINER_WORDS + shape_count + n + schedule_count:
+        raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
+    var lean = byte_lm_options_check(resident, step_result)
+    var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
+    var total = shape.n_total()
+    if n != total:
+        raise Error("ValueError: Byte-LM parameters has an unexpected shape")
+    var mode = GLOBAL_NUMERIC_MODE
+    var data = ByteCoreData(shape.words(), total, shape.n_tensors(), shape_count > 0, shape.profile(), mode, True)
+    var first = LM_TRAINER_WORDS + shape_count
+    var dest = _F32P(unsafe_from_address=Int(data.parameters.unsafe_ptr()))
+    for i in range(total):  # cpu-route: the constructor's one copy of the parameters (the schema packed them as words)
+        dest[i] = Float32(w[first + i])
+    # the door's `training_words32_into` finite test (the schema hook ran it on the values; a raw mojolearn_member_new
+    # caller gets the same refusal here: one parallel scan per construction)
+    if all_finite_f32(dest, total) == 0:
+        raise Error("ValueError: Byte-LM parameters must be finite float32")
+    var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
+    var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
+    for i in range(5):  # small-loop(the five optimizer configuration scalars)
+        scalars.append(byte_f32_value(w[1 + i], "Byte-LM " + names[i]))
+    byte_optimizer_check(scalars)
+    scalars.append(0.0)
+    scalars.append(0.0)
+    scalars.append(0.0)
+    data.scalars = scalars^
+    var bytes = List[UInt8](capacity=schedule_count)
+    for i in range(schedule_count):  # small-loop(the canonical schedule's bytes: at most 16384)
+        bytes.append(UInt8(Int(w[first + total + i])))
+    var schedule = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)
+    # the schedule as the door keeps it (canonical) and its vocabulary against the shape's: the hook's checks again
+    # for a raw mojolearn_member_new caller (once per construction; a canonical text is its own canonical form)
+    data.schedule = byte_schedule_admit(schedule, shape.vocab())
+    var core = ByteCoreTrainer(data^, byte_lm_route_entries(call[].route), resident, lean)
+    return byte_lm_trainer_state(LmTrainerCell(core^, shape^))
+
+
+def _new_inference(call: _CallPtr) raises -> Int:
+    comptime if not _CPU_COLUMN:
+        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only (\"on the CPU, with no "
+                    + "GPU\"); load mojolearn's CPU library beside this one and make it there")
+    var count = call[].param_count
+    if count < LM_INFERENCE_WORDS:
+        raise Error("member ABI: a LanguageModelInference member takes " + String(LM_INFERENCE_WORDS) + " NEW words")
+    var w = _words(call)
+    var shape_count = Int(w[3])
+    var n = Int(w[4])
+    if count != LM_INFERENCE_WORDS + shape_count + n:
+        raise Error("member ABI: a LanguageModelInference member's NEW tails do not add up to its words")
+    var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
+    var total = shape.n_total()
+    if n != total:
+        raise Error("ValueError: parameters has an unexpected shape")
+    var parameters = List[Float32](unsafe_uninit_length=total)
+    var first = LM_INFERENCE_WORDS + shape_count
+    for i in range(total):  # cpu-route: the constructor's one copy of the parameters (the schema packed them as words)
+        parameters[i] = Float32(w[first + i])
+    if all_finite_f32(_F32P(unsafe_from_address=Int(parameters.unsafe_ptr())), total) == 0:
+        raise Error("ValueError: parameters must be finite")
+    var threaded = Int(w[1])
+    var threads = Int(w[2])
+    if threads < 0:
+        threads = 0  # None: one per physical core (the host dispatch's 0)
+    elif threads < 1 or threads > 1024:
+        raise Error("ValueError: threads must be in [1, 1024]")
+    var profile = _host_profile(shape)
+    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^))
+
+
+def _host_profile(shape: ByteShape) raises -> String:
+    """The CPU binding's profile of the shape (operation 4 of the host dispatch: `ByteConfig.profile()`, which is the
+    shape's base profile and this binary's suffix)."""
+    var cfg = ByteConfig(shape.d[0], shape.d[1], shape.d[2], shape.d[3], shape.d[4], shape.d[5], shape.d[6],
+                         shape.d[7], shape.d[8], shape.chunked)
+    return cfg.profile()
+
+
+def _new_config(call: _CallPtr) raises -> Int:
+    if call[].param_count != LM_CONFIG_WORDS:
+        raise Error("member ABI: a ByteLanguageModelConfig member takes " + String(LM_CONFIG_WORDS) + " NEW words")
+    var w = _words(call)
+    var words = List[Int](capacity=10)
+    for i in range(10):  # small-loop(the ten shape words)
+        words.append(Int(w[1 + i]))
+    return _config_state(byte_shape_of_words(words, 0))
+
+
+# ================================================================ ids and options
+
+def _option(call: _CallPtr, at: Int, absent: Float64) -> Float64:
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= at:
+        return absent
+    return _F64P(unsafe_from_address=call[].params)[at]
+
+
+def _option_lengths(call: _CallPtr, first: Int, batch: Int, length: Int) raises -> List[Int]:
+    """The `lengths` option (words first: given, first + 1: count, then the values): `byte_lm_lengths`' refusals, or
+    every row at `length` when not given."""
+    var sizes = List[Int](length=batch, fill=length)
+    if _option(call, first, 0.0) == 0.0:
+        return sizes^
+    var count = Int(_option(call, first + 1, 0.0))
+    if count != batch or call[].param_count < first + 2 + count:
+        raise Error("ValueError: one length is required per batch row")
+    var words = _F64P(unsafe_from_address=call[].params)
+    for i in range(batch):  # small-loop(batch: one admitted length per row)
+        var value = words[first + 2 + i]
+        if value != Float64(Int(value)):
+            raise Error("TypeError: lengths entries must be integers")
+        var word = Int(value)
+        if word < 1 or word > length:
+            raise Error("ValueError: lengths must be in [1, L]")
+        sizes[i] = word
+    return sizes^
+
+
+def _is_signed(code: Int) -> Bool:
+    return code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_I8
+
+
+def _is_integer(code: Int) -> Bool:
+    return _is_signed(code) or code == MEMBER_U8 or code == MEMBER_U32
+
+
+def _item(code: Int) -> Int:
+    if code == MEMBER_I64:
+        return 8
+    if code == MEMBER_I32 or code == MEMBER_U32:
+        return 4
+    return 1
+
+
+def _ids_into(x: MemberMatrix, rows: Int, cols: Int, mut dst: List[Int32]) -> Bool:
+    """The rows x cols integer ids of `x` (any of its strides and layouts) narrowed into `dst` as C-order int32 words
+    (core/admitted_ids.mojo `admitted_ids_i32`, the door's copy, split across the host cores); False when an id lies
+    outside int32 (its word saturated, refused by position later)."""
+    var code = x.dtype & MEMBER_DTYPE_MASK
+    var item = _item(code)
+    dst.resize(rows * cols, Int32(0))
+    var column_major = (x.dtype & 256) != 0
+    var s0 = (x.stride if x.stride > 0 else cols) * item
+    var s1 = item
+    if column_major:
+        s0 = item
+        s1 = rows * item
+    var first = x.data + x.offset * s0
+    return admitted_ids_i32(first, s0, s1, rows, cols, item, _is_signed(code), False,
+                            _I32P(unsafe_from_address=Int(dst.unsafe_ptr())))
+
+
+def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch: List[Int32]) raises -> Tuple[Int, Int]:
+    """The door's `_ids` / `_ids_steps`: int32 ids of exactly (batch, length + 1), or (n_steps, batch, length + 1)
+    for train_steps; refused in its words. Dense int32 ids are read IN PLACE (the door copies them; the core reads
+    them during the call only); any other layout is copied once into the cell's scratch. Returns (address, n_steps)."""
+    if (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32 or x.home != MEMBER_HOME_HOST or not x.given():
+        raise Error("TypeError: Byte-LM ids must be a int32 array (a NumPy array, an array.array or a mojolearn Array)")
+    var rows = shape.batch()
+    var cols = shape.length() + 1
+    var n_steps = 1
+    if steps_call:
+        if x.steps != rows or x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
+            raise Error("ValueError: Byte-LM train_steps ids requires shape (n_steps, " + String(rows) + ", "
+                        + String(cols) + ") with n_steps >= 1")
+        n_steps = x.rows
+    elif x.rows != rows or x.cols != cols or x.steps > 1:
+        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols) + ")")
+    var width = rows * cols if steps_call else cols
+    if (x.dtype & 256) == 0 and x.stride == width and x.offset == 0:
+        return (x.data, n_steps)
+    _ = _ids_into(x, n_steps if steps_call else rows, width, scratch)
+    return (Int(scratch.unsafe_ptr()), n_steps)
+
+
+def _token_refusal(error: Error, vocab: Int) -> Error:
+    """One text on every route (the door's lane gs-fix-2 rule)."""
+    var text = String(error)
+    if not text.startswith("ValueError:") and text.find(BYTE_CORE_TOKEN_REFUSAL) >= 0:
+        return Error("ValueError: byte LM: token id outside [0, vocab), vocab = " + String(vocab))
+    return Error(text)
+
+
+# ================================================================ the trainer's methods
+
+def _step_result(mut c: LmTrainerCell, expected: Int, loss: Float64, full: Bool):
+    """PACK of a training step (the door's `_step_result`): loss, step, completed_steps, next_batch_index; the flags
+    of a lean step (a copy of n_tensors words into the kept block), or the full step's flat gradient (written in place
+    by the step)."""
+    c.blocks.scalar_f64(LM_B_LOSS, loss)
+    c.blocks.scalar_i64(LM_B_STEP, expected)
+    c.blocks.scalar_i64(LM_B_COMPLETED, expected)
+    c.blocks.scalar_i64(LM_B_NEXT_INDEX, expected)
+    if full:
+        c.blocks.empty(LM_B_FLAGS, MEMBER_I32)
+    else:
+        c.blocks.empty(LM_B_FLAT, MEMBER_F32)
+        var tensors = c.core.data.n_tensors
+        var base = c.blocks.sized(LM_B_FLAGS, tensors, 0, MEMBER_I32, 4)
+        if tensors > 0:
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=base), src=_I32P(unsafe_from_address=Int(c.core.data.flags.unsafe_ptr())),
+                          count=tensors)
+
+
+def _named_addresses(c: LmTrainerCell, flat: Int) -> List[Int]:
+    """The per-tensor gradient outputs as views into the one flat block (the door allocated one Array per tensor; the
+    C form serves the named split as the flat vector and the registry's offsets, module note of lm_byte.json)."""
+    var sizes = c.shape.sizes()
+    var named = List[Int](capacity=len(sizes))
+    var offset = 0
+    for i in range(len(sizes)):  # driver-loop: one address per model parameter tensor
+        named.append(flat + offset * 4)
+        offset += sizes[i]
+    return named^
+
+
+def _train(state: Int, call: _CallPtr, train: Bool, steps_call: Bool) raises -> Float64:
+    """train_step / train_steps / evaluate: one native call (the door's `byte_lm_train_step`, `_run_resident`,
+    `_run_stateless`, `_run_steps`)."""
+    var c = _trainer(state)
+    var admitted = _train_ids(call[].x, steps_call, c[].shape, c[].ids)
+    var tokens = admitted[0]
+    var n_steps = admitted[1]
+    var vocab = c[].shape.vocab()
+    var full = train and not c[].core.lean
+    var named = List[Int]()
+    var flat = 0
+    if full:
+        flat = c[].blocks.sized(LM_B_FLAT, c[].core.data.n_total, 0, MEMBER_F32, 4)
+        c[].grads.resize(c[].core.data.n_total, Float32(0))
+        named = _named_addresses(c[], Int(c[].grads.unsafe_ptr()))
+    var loss_address = Int(c[].core.loss.unsafe_ptr())
+    if steps_call:
+        loss_address = c[].blocks.sized(LM_B_LOSSES, n_steps, 0, MEMBER_F32, 4)
+    var expected = 0
+    try:
+        if byte_core_is_resident(c[].core):
+            byte_core_require_live(c[].core)
+            expected = byte_core_step(c[].core, tokens, n_steps, train, loss_address, flat, named)
+        else:
+            var kept = train and c[].core.lean
+            var sizes = List[Int]()
+            if kept:
+                sizes = c[].shape.sizes()
+            var cells = c[].shape.batch() * (c[].shape.length() + 1)
+            for k in range(n_steps):  # driver-loop: over the stateless route's steps (each one whole-state native call, the door's loop)
+                expected = byte_core_stateless_step(c[].core, tokens + k * cells * 4, train, kept,
+                                                    loss_address + (k * 4 if steps_call else 0), flat, named, sizes)
+    except error:
+        raise _token_refusal(error, vocab)
+    var last = Float64(_F32P(unsafe_from_address=loss_address)[n_steps - 1])
+    _ = named^
+    if not train:
+        return last
+    _step_result(c[], expected, last, full)
+    return last
+
+
+def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
+    """logits / next_bytes (the door's `byte_lm_logits`): the ids cast to int32 (any integer dtype), the bounds, the
+    ragged lengths; the resident forward or its device greedy pick, else the stateless forward and the host argmax."""
+    var c = _trainer(state)
+    var x = call[].x
+    var vocab = c[].shape.vocab()
+    if not x.given() or x.steps > 1:
+        raise Error("ValueError: ids must be [batch, 1.." + String(c[].shape.length()) + "]")
+    if not _is_integer(x.dtype & MEMBER_DTYPE_MASK):
+        raise Error("TypeError: ids must be an integer array")
+    var batch = x.rows
+    var length = x.cols
+    if batch < 1 or batch > 1024 or length < 1 or length > c[].shape.length() or batch * length > 268435456 // vocab:
+        raise Error("ValueError: Byte-LM logits input shape exceeds its admitted bounds")
+    _ = _ids_into(x, batch, length, c[].ids)
+    var sizes = _option_lengths(call, 0, batch, length)
+    var ragged = _option(call, 0, 0.0) != 0.0
+    var token_address = Int(c[].ids.unsafe_ptr())
+    if ragged:
+        c[].padded.resize(batch * length, Int32(0))
+        for i in range(batch * length):  # small-loop(the padded ids are zero before the row prefixes)
+            c[].padded[i] = Int32(0)
+        neural_copy_row_prefixes(Int(c[].padded.unsafe_ptr()), token_address, sizes, batch, length, 1)
+        token_address = Int(c[].padded.unsafe_ptr())
+    var resident = byte_core_is_resident(c[].core)
+    var direct_next = next_bytes and resident
+    var lengths_address = 0
+    if direct_next and ragged:
+        c[].lengths.resize(batch, Int32(0))
+        for row in range(batch):  # small-loop(batch: one admitted length per row)
+            c[].lengths[row] = Int32(sizes[row])
+        lengths_address = Int(c[].lengths.unsafe_ptr())
+    var expected = batch if direct_next else batch * length * vocab
+    var output = 0
+    if direct_next:
+        output = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I32, 4)
+    else:
+        c[].logits.resize(expected, Float32(0))
+        output = Int(c[].logits.unsafe_ptr())
+    var written = 0
+    if resident:
+        written = byte_core_logits(c[].core, token_address, output, lengths_address, direct_next, batch, length)
+    else:
+        written = byte_core_logits_stateless(c[].core, token_address, output, batch, length)
+    if written != expected:
+        raise Error("RuntimeError: byte LM returned an unexpected number of logits")
+    if next_bytes:
+        var indices = byte_core_next_indices(output, direct_next, sizes, batch, length, vocab)
+        var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+        unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
+                      count=batch)
+        _ = indices^
+        return
+    var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+    c[].blocks.steps[LM_B_LOGITS] = length
+    if ragged:
+        var dst = _F32P(unsafe_from_address=base)
+        for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
+            dst[i] = Float32(0)
+        neural_copy_row_prefixes(base, output, sizes, batch, length, vocab)
+    else:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=base), src=_F32P(unsafe_from_address=output), count=expected)
+
+
+def _export_gradients(state: Int, call: _CallPtr) raises:
+    var c = _trainer(state)
+    byte_core_gradients_check(c[].core)
+    var named = _option(call, 0, 1.0) != 0.0
+    var flat = c[].blocks.sized(LM_B_FLAT, c[].core.data.n_total, 0, MEMBER_F32, 4)
+    var addresses = List[Int]()
+    var sizes = List[Int]()
+    if named:
+        # the named outputs: views into a second flat buffer the door's per-tensor arrays were (the session writes
+        # both; the C form serves the flat vector, which holds the same words in registry order)
+        c[].grads.resize(c[].core.data.n_total, Float32(0))
+        addresses = _named_addresses(c[], Int(c[].grads.unsafe_ptr()))
+        sizes = c[].shape.sizes()
+    byte_core_export_gradients(c[].core, flat, addresses, sizes)
+
+
+def _host_copy(source: Int, n: Int, target: Int, name: String) raises:
+    """`_host_copy`: one host state buffer copied with the finite check the export has always applied."""
+    if n > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=target), src=_F32P(unsafe_from_address=source), count=n)
+        var all_finite = True
+        var dst = _F32P(unsafe_from_address=target)
+        for i in range(n):  # cpu-route: the export's finite check of one state buffer (the door's training_copy_f32)
+            var value = dst[i]
+            if value != value or value - value != value - value:
+                all_finite = False
+        if not all_finite:
+            raise Error("ValueError: " + name + " must be finite float32")
+
+
+def byte_lm_export_snapshot(mut c: LmTrainerCell) raises:
+    """`export_state()` (the door's `_export_snapshot`): an open session downloads its state into the four blocks (one
+    export, the device keeps its state); a closed trainer's buffers are copied once each. The metadata as canonical
+    JSON text in the `state` block."""
+    byte_core_require_live(c.core)
+    var n = c.core.data.n_total
+    var tensors = c.core.data.n_tensors
+    var p = c.blocks.sized(LM_B_PARAMETERS, n, 0, MEMBER_F32, 4)
+    var m = c.blocks.sized(LM_B_M, n, 0, MEMBER_F32, 4)
+    var v = c.blocks.sized(LM_B_V, n, 0, MEMBER_F32, 4)
+    var f = c.blocks.sized(LM_B_STATE_FLAGS, tensors, 0, MEMBER_I32, 4)
+    if c.core.session_open:
+        var flags = _I32P(unsafe_from_address=f)
+        for i in range(tensors):  # small-loop(the flags start at zero: the export writes the session's own count)
+            flags[i] = Int32(0)
+        byte_core_export(c.core, p, m, v, f, False)
+    else:
+        _host_copy(Int(c.core.data.parameters.unsafe_ptr()), n, p, "parameters")
+        _host_copy(Int(c.core.data.m.unsafe_ptr()), n, m, "m")
+        _host_copy(Int(c.core.data.v.unsafe_ptr()), n, v, "v")
+        if tensors > 0:
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=f), src=_I32P(unsafe_from_address=Int(c.core.data.flags.unsafe_ptr())),
+                          count=tensors)
+    c.blocks.bytes_text(LM_B_STATE_TEXT, byte_state_text(c.core.data, c.shape, False, 0, 0, 0, 0))
+
+
+def _parameters_attribute(mut c: LmTrainerCell) raises:
+    """`parameters_`: an open session's download (an export of the whole state, as the door's), else the host copy;
+    a lost session refuses."""
+    if c.core.session_open:
+        byte_lm_export_snapshot(c)
+        var n = c.core.data.n_total
+        var base = c.blocks.sized(LM_B_PARAMETERS_ATTR, n, 0, MEMBER_F32, 4)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=base),
+                      src=_F32P(unsafe_from_address=Int(c.blocks.data[LM_B_PARAMETERS].unsafe_ptr())), count=n)
+        return
+    if c.core.lost:
+        raise Error("RuntimeError: Byte-LM session lost; restore state before exporting parameters")
+    var n = c.core.data.n_total
+    var base = c.blocks.sized(LM_B_PARAMETERS_ATTR, n, 0, MEMBER_F32, 4)
+    _host_copy(Int(c.core.data.parameters.unsafe_ptr()), n, base, "parameters")
+
+
+def _json_text_value(text: String) -> String:
+    var out = List[UInt8]()
+    json_escape_into(out, text)
+    var value = String(StringSlice(unsafe_from_utf8=Span(out)))
+    _ = len(out)
+    return value^
+
+
+def _stage_report(mut c: LmTrainerCell) raises:
+    """`attention_stage_report()` (the door's `_attention_stage_report`) as canonical JSON text (keys sorted); an
+    empty block is Python's None."""
+    var info = byte_core_stage_info(c.core)
+    if len(info) < 10:
+        c.blocks.empty(LM_B_REPORT, LM_TEXT)
+        return
+    var keys = List[String]()
+    var values = List[String]()
+    var fwd = info[4]
+    var aexp = info[5]
+    var bwd = info[6]
+    keys.append("forward_eager_cells")
+    values.append(String(fwd))
+    keys.append("forward_aexp_cells")
+    values.append(String(aexp))
+    keys.append("backward_eager_cells")
+    values.append(String(bwd))
+    keys.append("forward_eager_bytes")
+    values.append(String(fwd * 4))
+    keys.append("forward_aexp_bytes")
+    values.append(String(aexp * 4))
+    keys.append("backward_eager_bytes")
+    values.append(String(bwd * 4))
+    keys.append("eager_bytes")
+    values.append(String((fwd + bwd) * 4))
+    keys.append("total_bytes")
+    values.append(String((fwd + aexp + bwd) * 4))
+    keys.append("layers_grown_forward")
+    values.append(String(info[7]))
+    keys.append("layers_grown_backward")
+    values.append(String(info[8]))
+    keys.append("layers_full_aexp")
+    values.append(String(info[9]))
+    var layers = c.shape.layers()
+    keys.append("layers")
+    values.append(String(layers))
+    if len(info) >= 12:
+        var forward = info[10]
+        var backward = info[11]
+        keys.append("stage_lists")
+        values.append("[" + String(forward) + "," + String(backward) + "]")
+        layers = min(layers, min(forward, backward))
+    if len(info) >= 12 + 3 * layers:
+        var names = [String("NOT_ATTEMPTED"), String("FUSED_RAN"), String("FUSED_REFUSED_REGIME"),
+                     String("FUSED_CORNER"), String("FUSED_SKIPPED_STICKY")]
+        for offset in range(2):  # driver-loop: over forward and backward status fields
+            var list = String("[")
+            var counts = List[Int](length=5, fill=0)
+            for layer in range(layers):  # driver-loop: over admitted layer metadata
+                var code = info[12 + 3 * layer + offset]
+                if layer:
+                    list += ","
+                list += String(code)
+                if code >= -1 and code <= 3:
+                    counts[code + 1] += 1
+            # the counts dictionary with its keys in sorted order
+            var mapped = String("{\"FUSED_CORNER\":" + String(counts[3]) + ",\"FUSED_RAN\":" + String(counts[1])
+                + ",\"FUSED_REFUSED_REGIME\":" + String(counts[2]) + ",\"FUSED_SKIPPED_STICKY\":" + String(counts[4])
+                + ",\"NOT_ATTEMPTED\":" + String(counts[0]) + "}")
+            _ = names[0]
+            var key = String("forward_status" if offset == 0 else "backward_status")
+            keys.append(key)
+            values.append(list + "]")
+            keys.append(key + "_counts")
+            values.append(mapped)
+        var materialized = String("[")
+        for layer in range(layers):  # driver-loop: over admitted layer metadata
+            if layer:
+                materialized += ","
+            materialized += "true" if info[14 + 3 * layer] != 0 else "false"
+        keys.append("attn_materialized")
+        values.append(materialized + "]")
+    if len(info) > 12 + 3 * layers:
+        keys.append("exact_tail_guard")
+        values.append("true" if info[12 + 3 * layers] != 0 else "false")
+    if len(info) > 14 + 3 * layers:
+        keys.append("release_eager")
+        values.append("true" if info[13 + 3 * layers] != 0 else "false")
+        keys.append("released_eager_bytes")
+        values.append(String(info[14 + 3 * layers] * 4))
+    if len(info) >= 16 + 4 * layers:
+        keys.append("sticky_eager")
+        values.append("true" if info[15 + 3 * layers] != 0 else "false")
+        var preferred = String("[")
+        for layer in range(layers):  # driver-loop: over admitted layer metadata
+            if layer:
+                preferred += ","
+            preferred += "true" if info[16 + 3 * layers + layer] != 0 else "false"
+        keys.append("layers_prefer_eager")
+        values.append(preferred + "]")
+    if len(info) >= 17 + 5 * layers:
+        keys.append("repair_masked_tail")
+        values.append("true" if info[16 + 4 * layers] != 0 else "false")
+        var sites = String("[")
+        for layer in range(layers):  # driver-loop: over admitted layer metadata
+            if layer:
+                sites += ","
+            sites += String(info[17 + 4 * layers + layer])
+        keys.append("backward_repair_sites")
+        values.append(sites + "]")
+    c.blocks.bytes_text(LM_B_REPORT, _sorted_object(keys, values))
+
+
+def _sorted_object(keys: List[String], values: List[String]) -> List[UInt8]:
+    """{key: value, ...} with the keys in sorted order (values already JSON text). Insertion sort over at most a
+    few dozen keys, once per report."""
+    var order = List[Int]()
+    for k in range(len(keys)):  # small-loop(the report's keys)
+        var at = len(order)
+        order.append(k)
+        while at > 0 and keys[order[at - 1]] > keys[k]:  # small-loop(insertion)
+            order[at] = order[at - 1]
+            at -= 1
+        order[at] = k
+    var out = List[UInt8]()
+    out.append(UInt8(123))
+    for i in range(len(order)):  # small-loop(the report's keys)
+        if i:
+            out.append(UInt8(44))
+        json_escape_into(out, keys[order[i]])
+        out.append(UInt8(58))
+        var view = values[order[i]].as_bytes()
+        for j in range(len(view)):  # small-loop(bytes of one value)
+            out.append(view[j])
+    out.append(UInt8(125))
+    return out^
+
+
+def _run_metadata(mut c: LmTrainerCell) raises:
+    """`run_metadata()` (the door's `_runtime_metadata`) as canonical JSON text: the library's profile, vendor and
+    mode words, the build's attention and step-glue arms (the glue entry's read-backs), and the run's fields. The
+    door's `binding_file`, `binding_sha256`, `source_sha256` and `source_scope` name the Python image's files and
+    are not part of the C form (lm2-RESULT.md doubt 4); `mojolearn_core_version` identifies the library."""
+    var keys = List[String]()
+    var values = List[String]()
+    var gl = c.core.entries.glue
+    keys.append("schema")
+    values.append(_json_text_value("small-byte-lm.run-metadata.v1"))
+    keys.append("qualification")
+    values.append(_json_text_value("authored/unqualified"))
+    keys.append("profile")
+    values.append(_json_text_value(c.core.data.profile))
+    keys.append("native_profile")
+    values.append(_json_text_value(c.core.data.profile))
+    keys.append("native_numeric_mode")
+    values.append(String(c.core.data.mode))
+    keys.append("device_state_lifetime")
+    values.append(_json_text_value("resident" if byte_core_is_resident(c.core) else "call"))
+    keys.append("step_result")
+    values.append(_json_text_value("lean" if c.core.lean else "full"))
+    keys.append("last_export_step")
+    values.append(String(c.core.last_export_step))
+    keys.append("config")
+    values.append(byte_config_text(c.core.data))
+    keys.append("data_schedule")
+    values.append(c.core.data.schedule.copy())
+    keys.append("completed_steps")
+    values.append(String(c.core.data.completed))
+    keys.append("next_batch_index")
+    values.append(String(c.core.data.completed))
+    var attention = String("null")
+    var arm = byte_lm_glue_read_text(gl, BG_ATTENTION_ARM, [0])
+    if arm:
+        var akeys = List[String]()
+        var avalues = List[String]()
+        akeys.append("arm")
+        avalues.append(_json_text_value(arm.value()))
+        var default_arm = byte_lm_glue_read_text(gl, BG_ATTENTION_ARM, [1])
+        akeys.append("default")
+        avalues.append(_json_text_value(default_arm.value() if default_arm else String("")))
+        akeys.append("trial_build")
+        avalues.append("true" if byte_lm_glue_read_int(gl, BG_ATTENTION_ARM, [2]) != 0 else "false")
+        var resolved = byte_lm_glue_read_text(gl, BG_ATTENTION_ARM, [3])
+        akeys.append("resolved_hd64")
+        avalues.append(_json_text_value(resolved.value() if resolved else String("")))
+        var profile_words: List[Int] = [0]
+        profile_words.extend(c.shape.words())
+        var memory = byte_lm_glue_read_text(gl, BG_MEMORY_PROFILE, profile_words^)
+        if memory:
+            var bytes_words: List[Int] = [1]
+            bytes_words.extend(c.shape.words())
+            akeys.append("memory_profile")
+            avalues.append(_json_text_value(memory.value()))
+            akeys.append("retained_exp_bytes_per_layer")
+            avalues.append(String(byte_lm_glue_read_int(gl, BG_MEMORY_PROFILE, bytes_words^)))
+        attention = _text_of_bytes(_sorted_object(akeys, avalues))
+    keys.append("native_attention_arm")
+    values.append(attention)
+    var glue = String("null")
+    var glue_name = byte_lm_glue_read_text(gl, BG_STEP_GLUE_ARM, [0])
+    if glue_name:
+        var gkeys = List[String]()
+        var gvalues = List[String]()
+        gkeys.append("arm")
+        gvalues.append(_json_text_value(glue_name.value()))
+        gkeys.append("trial_build")
+        gvalues.append("true" if byte_lm_glue_read_int(gl, BG_STEP_GLUE_ARM, [1]) != 0 else "false")
+        glue = _text_of_bytes(_sorted_object(gkeys, gvalues))
+    keys.append("native_step_glue_arm")
+    values.append(glue)
+    c.blocks.bytes_text(LM_B_METADATA, _sorted_object(keys, values))
+
+
+def _text_of_bytes(bytes: List[UInt8]) -> String:
+    var text = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)
+    return text^
+
+
+def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
+    var c = _trainer(state)
+    if query == LM_Q_TRAIN_STEP:
+        return _train(state, call, True, False)
+    if query == LM_Q_TRAIN_STEPS:
+        return _train(state, call, True, True)
+    if query == LM_Q_EVALUATE:
+        return _train(state, call, False, False)
+    if query == LM_Q_LOGITS:
+        _logits(state, call, False)
+    elif query == LM_Q_NEXT_BYTES:
+        _logits(state, call, True)
+    elif query == LM_Q_EXPORT_GRADIENTS:
+        _export_gradients(state, call)
+    elif query == LM_Q_EXPORT_STATE:
+        byte_lm_export_snapshot(c[])
+    elif query == LM_Q_CLOSE:
+        byte_core_suspend(c[].core)
+    elif query == LM_Q_STAGE_REPORT:
+        _stage_report(c[])
+    elif query == LM_Q_RUN_METADATA:
+        _run_metadata(c[])
+    else:
+        raise Error("AttributeError: SmallByteLanguageModelTrainer has no query " + String(query))
+    return 0.0
+
+
+# ================================================================ LanguageModelInference
+
+def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
+    """The door's `byte_lm_host_infer` / `byte_lm_host_metadata` (the CPU library only: its NEW refused elsewhere)."""
+    var cell = _cell(state)
+    var c = _InferencePtr(unsafe_from_address=cell[].address)
+    if query == LM_Q_INF_SHA256:
+        var texts: List[String] = [sha256_hex_addr(Int(c[].parameters.unsafe_ptr()), len(c[].parameters) * 4)]
+        c[].blocks.text(LM_B_SHA256, texts)
+        return 0.0
+    # the per-call overrides of threaded / threads (options [0] -1 None / 0 / 1, [1] 0 None)
+    var threaded_word = Int(_option(call, 0, -1.0))
+    var threaded = c[].threaded if threaded_word < 0 else threaded_word
+    var threads_word = Int(_option(call, 1, -1.0))
+    var threads = c[].threads if threads_word < 0 else threads_word
+    if threads_word >= 0 and (threads_word < 1 or threads_word > 1024):
+        raise Error("ValueError: threads must be in [1, 1024]")
+    var shape = c[].shape.copy()
+    var is_loss = query == LM_Q_INF_LOSS_BITS or query == LM_Q_INF_LOSS
+    var x = call[].x
+    if not x.given() or x.steps > 1:
+        raise Error("ValueError: ids must be a two-dimensional array")
+    if not _is_integer(x.dtype & MEMBER_DTYPE_MASK):
+        raise Error("TypeError: ids must be an integer array")
+    var batch = x.rows
+    var length = x.cols
+    var vocab = shape.vocab()
+    if is_loss:
+        if batch != shape.batch() or length != shape.length() + 1:
+            raise Error("ValueError: ids must be [" + String(shape.batch()) + ", " + String(shape.length() + 1) + "]")
+    elif batch < 1 or batch > 1048576 or length < 1 or length > shape.length():
+        raise Error("ValueError: ids must be [batch, 1.." + String(shape.length()) + "]")
+    _ = _ids_into(x, batch, length, c[].ids)
+    var token_address = Int(c[].ids.unsafe_ptr())
+    var ragged = not is_loss and _option(call, 2, 0.0) != 0.0
+    var sizes = List[Int](length=batch, fill=length)
+    if ragged:
+        sizes = _option_lengths(call, 2, batch, length)
+        c[].padded.resize(batch * length, Int32(0))
+        for i in range(batch * length):  # small-loop(the padded ids are zero before the row prefixes)
+            c[].padded[i] = Int32(0)
+        neural_copy_row_prefixes(Int(c[].padded.unsafe_ptr()), token_address, sizes, batch, length, 1)
+        token_address = Int(c[].padded.unsafe_ptr())
+    var bad = neural_first_bad_id(_I32P(unsafe_from_address=token_address), batch, length, vocab,
+                                  length - 1 if is_loss else -1, -100)
+    if bad >= 0:
+        var found = Int(_I32P(unsafe_from_address=token_address)[bad])
+        raise Error("ValueError: ids must be byte values in [0, " + String(vocab) + "); got " + String(found)
+                    + " at row " + String(bad // length) + ", position " + String(bad % length))
+    var words = shape.words()
+    words.append(threaded)
+    words.append(threads)
+    words.append(batch)
+    words.append(length)
+    words.append(0)
+    var addresses: List[Int] = [Int(c[].parameters.unsafe_ptr()), token_address]
+    var result = 0.0
+    comptime if _CPU_COLUMN:
+        if is_loss:
+            var bits = byte_host_operation(2, addresses, words, List[Float64]())
+            if query == LM_Q_INF_LOSS:
+                result = Float64(bitcast[DType.float32](UInt32(bits)))
+            else:
+                c[].blocks.scalar_i64(LM_B_BITS, bits)
+            return result
+        if query == LM_Q_INF_NEXT_BYTES and not ragged and threaded == 1:
+            c[].next.resize(batch, Int32(0))
+            addresses.append(Int(c[].next.unsafe_ptr()))
+            var written = byte_host_operation(1, addresses, words, List[Float64]())
+            if written != batch:
+                raise Error("RuntimeError: byte LM host wrote an unexpected number of next bytes")
+            var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+            for row in range(batch):  # small-loop(batch: the native greedy output as int64)
+                _I64P(unsafe_from_address=base)[row] = Int64(c[].next[row])
+            return result
+        if batch * length > 268435456 // vocab:
+            raise Error("ValueError: byte LM host: logits exceed the admitted span")
+        var expected = batch * length * vocab
+        c[].logits.resize(expected, Float32(0))
+        addresses.append(Int(c[].logits.unsafe_ptr()))
+        var written = byte_host_operation(0, addresses, words, List[Float64]())
+        if written != expected:
+            raise Error("RuntimeError: byte LM host wrote an unexpected number of logits")
+        if query == LM_Q_INF_NEXT_BYTES:
+            var indices = byte_core_next_indices(Int(c[].logits.unsafe_ptr()), False, sizes, batch, length, vocab)
+            var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+            unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
+                          count=batch)
+            _ = indices^
+            return result
+        var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+        c[].blocks.steps[LM_B_LOGITS] = length
+        if ragged:
+            var dst = _F32P(unsafe_from_address=base)
+            for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
+                dst[i] = Float32(0)
+            neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
+        else:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=base), src=_F32P(unsafe_from_address=Int(c[].logits.unsafe_ptr())),
+                          count=expected)
+    else:
+        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
+    return result
+
+
+# ================================================================ ByteLanguageModelConfig
+
+def _config_query(state: Int, call: _CallPtr, query: Int) raises:
+    var cell = _cell(state)
+    var c = _ConfigPtr(unsafe_from_address=cell[].address)
+    var shape = c[].shape.copy()
+    if query == LM_Q_CONFIG_DICT:
+        for i in range(9):  # small-loop(the nine dimensions: FAMILY + 30 + i)
+            c[].blocks.scalar_i64(LM_B_DICT + i, shape.d[i])
+        var chunked = c[].blocks.sized(LM_B_DICT + 9, 1, 0, MEMBER_U8, 1)
+        _U8P(unsafe_from_address=chunked)[0] = UInt8(Int(shape.chunked))
+        return
+    if query == LM_Q_CONFIG_REGISTRY:
+        _registry_blocks(c[].blocks, shape)
+        return
+    raise Error("AttributeError: ByteLanguageModelConfig has no query " + String(query))
+
+
+def _registry_blocks(mut blocks: LmBlocks, shape: ByteShape):
+    """`parameter_registry(shape)`: one record per tensor ({name, shape, offset, size}) as columns: names (text),
+    offsets, sizes, and the ragged shapes as their flat words and each tensor's end in them."""
+    var names = shape.names()
+    blocks.text(LM_B_NAMES, names)
+    var offsets = shape.offsets()
+    _ = offsets.pop()
+    blocks.i64_list(LM_B_OFFSETS, offsets)
+    blocks.i64_list(LM_B_SIZES, shape.sizes())
+    var shapes = shape.shapes()
+    var flat = List[Int]()
+    var ends = List[Int]()
+    for i in range(len(shapes)):  # driver-loop: over the parameter tensors (model structure)
+        for j in range(len(shapes[i])):  # small-loop(one tensor's shape words)
+            flat.append(shapes[i][j])
+        ends.append(len(flat))
+    blocks.i64_list(LM_B_SHAPES, flat)
+    blocks.i64_list(LM_B_SHAPE_ENDS, ends)
+
+
+# ================================================================ export (the attributes and the RESULT fields)
+
+def _scalars(state: Int) raises -> List[Float64]:
+    """MEMBER_BLOCK_SCALARS of a kind: the trainer [0] step_, [1] n_total, [2] n_tensors; the inference [0] n_total,
+    [1] n_tensors, [2] threaded, [3] threads (0 None); the config [0] n_tensors, [1] n_total, [2 .. 10] its nine
+    dimensions, [11] chunked_lm_head_v2."""
+    var cell = _cell(state)
+    var out = List[Float64]()
+    if cell[].kind == LM_KIND_TRAINER:
+        var c = _TrainerPtr(unsafe_from_address=cell[].address)
+        out.append(Float64(c[].core.data.completed))
+        out.append(Float64(c[].core.data.n_total))
+        out.append(Float64(c[].core.data.n_tensors))
+    elif cell[].kind == LM_KIND_INFERENCE:
+        var c = _InferencePtr(unsafe_from_address=cell[].address)
+        out.append(Float64(c[].shape.n_total()))
+        out.append(Float64(c[].shape.n_tensors()))
+        out.append(Float64(c[].threaded))
+        out.append(Float64(c[].threads))
+    else:
+        var c = _ConfigPtr(unsafe_from_address=cell[].address)
+        out.append(Float64(c[].shape.n_tensors()))
+        out.append(Float64(c[].shape.n_total()))
+        for i in range(9):  # small-loop(the nine dimensions)
+            out.append(Float64(c[].shape.d[i]))
+        out.append(Float64(Int(c[].shape.chunked)))
+    return out^
+
+
+def _blocks_of(state: Int) raises -> MutPointer[LmBlocks, MutUntrackedOrigin]:
+    var cell = _cell(state)
+    if cell[].kind == LM_KIND_TRAINER:
+        return MutPointer[LmBlocks, MutUntrackedOrigin](
+            unsafe_from_address=Int(UnsafePointer(to=_TrainerPtr(unsafe_from_address=cell[].address)[].blocks)))
+    if cell[].kind == LM_KIND_INFERENCE:
+        return MutPointer[LmBlocks, MutUntrackedOrigin](
+            unsafe_from_address=Int(UnsafePointer(to=_InferencePtr(unsafe_from_address=cell[].address)[].blocks)))
+    return MutPointer[LmBlocks, MutUntrackedOrigin](
+        unsafe_from_address=Int(UnsafePointer(to=_ConfigPtr(unsafe_from_address=cell[].address)[].blocks)))
+
+
+def _attribute_blocks(state: Int, block: Int) raises:
+    """The attribute blocks filled at their read: the trainer's parameters_ (FAMILY + 28: an open session downloads),
+    data_schedule (FAMILY + 16), profile (FAMILY + 19); the inference's profile (FAMILY + 19), weight_format
+    (FAMILY + 20: code 0 'float32'), shape (FAMILY + 27: a new config state's spec words, decision (d)); the config's
+    native_shape (FAMILY + 21), profile (FAMILY + 19), parameter_names / offsets / sizes / shapes (FAMILY + 22 .. 26:
+    `_registry_blocks`), its spec words (FAMILY + 27)."""
+    var cell = _cell(state)
+    var kind = cell[].kind
+    if kind == LM_KIND_TRAINER:
+        var c = _TrainerPtr(unsafe_from_address=cell[].address)
+        if block == LM_B_PARAMETERS_ATTR:
+            _parameters_attribute(c[])
+        elif block == LM_B_SCHEDULE:
+            var texts: List[String] = [c[].core.data.schedule.copy()]
+            c[].blocks.text(LM_B_SCHEDULE, texts)
+        elif block == LM_B_PROFILE:
+            var texts: List[String] = [c[].core.data.profile.copy()]
+            c[].blocks.text(LM_B_PROFILE, texts)
+        return
+    var shape = ByteShape(List[Int](), False)
+    var blocks = _blocks_of(state)
+    var profile = String("")
+    if kind == LM_KIND_INFERENCE:
+        var c = _InferencePtr(unsafe_from_address=cell[].address)
+        shape = c[].shape.copy()
+        profile = c[].profile.copy()
+        if block == LM_B_WEIGHT_FORMAT:
+            blocks[].scalar_f64(LM_B_WEIGHT_FORMAT, 0.0)
+            return
+    else:
+        var c = _ConfigPtr(unsafe_from_address=cell[].address)
+        shape = c[].shape.copy()
+        profile = shape.profile_base()
+    if block == LM_B_PROFILE:
+        var texts: List[String] = [profile^]
+        blocks[].text(LM_B_PROFILE, texts)
+    elif block == LM_B_NATIVE_SHAPE:
+        var native = shape.words()
+        if not shape.chunked:
+            _ = native.pop()
+        blocks[].i64_list(LM_B_NATIVE_SHAPE, native)
+    elif block == LM_B_SPEC:
+        var spec = List[Float64](capacity=LM_SPEC_WORDS)
+        spec.append(Float64(LM_KIND_CONFIG))
+        var words = shape.words()
+        for i in range(10):  # small-loop(the ten shape words)
+            spec.append(Float64(words[i]))
+        var base = blocks[].sized(LM_B_SPEC, 1, LM_SPEC_WORDS, MEMBER_F64, 8)
+        for i in range(LM_SPEC_WORDS):  # small-loop(the spec words)
+            _F64P(unsafe_from_address=base)[i] = spec[i]
+    elif block >= LM_B_NAMES and block <= LM_B_SHAPE_ENDS:
+        _registry_blocks(blocks[], shape)
+
+
+def _is_attribute_block(index: Int) -> Bool:
+    """The blocks an attribute read fills at its export (`_attribute_blocks`); every other block is a method's output,
+    exported as its call left it."""
+    return (index == LM_B_SCHEDULE or index == LM_B_PROFILE or index == LM_B_WEIGHT_FORMAT
+            or index == LM_B_NATIVE_SHAPE or (index >= LM_B_NAMES and index <= LM_B_SHAPE_ENDS) or index == LM_B_SPEC
+            or index == LM_B_PARAMETERS_ATTR)
+
+
+def _export(state: Int, call: _CallPtr) raises:
+    """A view of one block the cell owns until its next call or free (module note)."""
+    var index: Int
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        index = call[].block
+    elif call[].block == MEMBER_BLOCK_SCALARS:
+        index = -1
+    else:
+        index = call[].block - MEMBER_BLOCK_FAMILY
+    if index == -1:
+        var cell = _cell(state)
+        var words = _scalars(state)
+        var blocks = _blocks_of(state)
+        # the scalars live in the cell's last block slot's words (never a FAMILY block)
+        var base = blocks[].sized(LM_B_SCALARS_SLOT, 1, len(words), MEMBER_F64, 8)
+        for i in range(len(words)):  # small-loop(the kind's scalar words)
+            _F64P(unsafe_from_address=base)[i] = words[i]
+        call[].dst = MemberMatrix(base, 1, len(words), MEMBER_F64)
+        call[].block = MEMBER_BLOCK_SCALARS
+        call[].out_cols = LM_BLOCKS
+        _ = cell
+        return
+    if index < 0 or index >= LM_B_SCALARS_SLOT:
+        raise Error("member ABI: a byte-LM member has no block " + String(call[].block))
+    if _is_attribute_block(index):
+        _attribute_blocks(state, index)
+    var blocks = _blocks_of(state)
+    call[].dst = blocks[].view(index)
+    call[].block = MEMBER_BLOCK_FAMILY + index
+    call[].out_cols = LM_BLOCKS
+
+
+# ================================================================ the entry
+
+def _byte_lm_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        if call[].state == 0:
+            return _CAPS
+        return _CAPS_CONFIG if _cell(call[].state)[].kind == LM_KIND_CONFIG else _CAPS
+    if operation == MEMBER_OP_NEW:
+        var kind = Int(_words(call)[0])
+        if kind == LM_KIND_TRAINER:
+            call[].state = _new_trainer(call)
+        elif kind == LM_KIND_INFERENCE:
+            call[].state = _new_inference(call)
+        elif kind == LM_KIND_CONFIG:
+            call[].state = _new_config(call)
+        else:
+            raise Error("member ABI: unknown byte-LM member kind " + String(kind))
+        return 0
+    if operation == MEMBER_OP_FREE:
+        if call[].state != 0:
+            _free(call[].state)
+        call[].state = 0
+        return 0
+    var state = call[].state
+    var kind = _cell(state)[].kind
+    if operation == MEMBER_OP_OUTPUTS:
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_DTYPE_UNSAID
+        return 0
+    if operation == MEMBER_OP_EXPORT:
+        _export(state, call)
+        return 0
+    if (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE) and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        var query = call[].block
+        var value = 0.0
+        if kind == LM_KIND_TRAINER:
+            value = _trainer_query(state, call, query)
+        elif kind == LM_KIND_INFERENCE:
+            value = _inference_query(state, call, query)
+        else:
+            _config_query(state, call, query)
+        if operation == MEMBER_OP_SCORE:
+            call[].value = value
+        return 0
+    member_unsupported(_name(kind), operation)
+    return 0
+
+
+def byte_lm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the LM_BYTE family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _byte_lm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+# ================================================================ the digests (the door's own walk; WIRING)
+
+def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
+    """`digest_` (or `training_digest_`) of a trainer or LanguageModelInference state, the Python package's own walk
+    (training/byte_lm_checkpoint_codec.mojo `byte_model_digest`): the same 64 hex digits as Python's for the same
+    model. An open resident session downloads its state once into scratch buffers and keeps it on the device; the read
+    is not an export (`last_export_step` unchanged)."""
+    var cell = _cell(state)
+    if cell[].kind == LM_KIND_INFERENCE:
+        if training:
+            raise Error("AttributeError: 'LanguageModelInference' object has no attribute 'training_digest_'")
+        var c = _InferencePtr(unsafe_from_address=cell[].address)
+        return byte_model_digest(Int(c[].parameters.unsafe_ptr()), len(c[].parameters), c[].shape.words())
+    if cell[].kind != LM_KIND_TRAINER:
+        raise Error("AttributeError: 'ByteLanguageModelConfig' object has no attribute 'digest_'")
+    var c = _TrainerPtr(unsafe_from_address=cell[].address)
+    if c[].core.data.mode != 1:
+        raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
+                    + "fast model has no digest")
+    byte_core_require_live(c[].core)
+    var n = c[].core.data.n_total
+    var p = List[Float32]()
+    var m = List[Float32]()
+    var v = List[Float32]()
+    var flags = List[Int32]()
+    var pa = Int(c[].core.data.parameters.unsafe_ptr())
+    var ma = Int(c[].core.data.m.unsafe_ptr())
+    var va = Int(c[].core.data.v.unsafe_ptr())
+    if c[].core.session_open:
+        p = List[Float32](unsafe_uninit_length=n)
+        m = List[Float32](unsafe_uninit_length=n)
+        v = List[Float32](unsafe_uninit_length=n)
+        flags = List[Int32](length=c[].core.data.n_tensors, fill=0)
+        pa = Int(p.unsafe_ptr())
+        ma = Int(m.unsafe_ptr())
+        va = Int(v.unsafe_ptr())
+        var kept = c[].core.last_export_step
+        byte_core_export(c[].core, pa, ma, va, Int(flags.unsafe_ptr()), False)
+        c[].core.last_export_step = kept
+    elif len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n:
+        raise Error("RuntimeError: Byte-LM trainer holds no host state to digest")
+    var text = String("")
+    if training:
+        text = byte_training_digest(c[].core.data.completed, ma, va, n)
+    else:
+        text = byte_model_digest(pa, n, c[].shape.words())
+    # the scratch buffers (and the host state) are read by address above: named again so they outlive the hash
+    _ = p^
+    _ = m^
+    _ = v^
+    _ = flags^
+    return text^
+
+
+# ================================================================ checkpoints, restore and model files (WIRING)
+
+def _trainer_from_data(var data: ByteCoreData, route: DeviceRoute, resident: Int) raises -> Int:
+    """A trainer state from a restored typed state (the door's `byte_lm_checkpoint` restore tail: the schedule's
+    vocabulary, the options with step_result None, the state's own shape)."""
+    var lean = byte_lm_options_check(resident, -1)
+    var shape = byte_shape_of_data(data)
+    _ = byte_schedule_admit(data.schedule, shape.vocab())
+    var core = ByteCoreTrainer(data^, byte_lm_route_entries(route), resident, lean)
+    return byte_lm_trainer_state(LmTrainerCell(core^, shape^))
+
+
+def byte_lm_trainer_from_checkpoint(path: String, binary: Bool, resident: Int, route: DeviceRoute) raises -> Int:
+    """`from_checkpoint(path, resident=, device=)` (JSON) and `from_checkpoint_binary(path, ...)`: the file read and
+    admitted whole before anything is allocated, then a new trainer state word on `route`'s library."""
+    var data = byte_binary_checkpoint_read_path(path, GLOBAL_NUMERIC_MODE) if binary else byte_json_checkpoint_read_path(
+        path, GLOBAL_NUMERIC_MODE)
+    return _trainer_from_data(data^, route, resident)
+
+
+def byte_lm_trainer_from_checkpoint_bytes(bytes: Int, length: Int, resident: Int, route: DeviceRoute) raises -> Int:
+    """`from_checkpoint_bytes(encoded, resident=, device=)`: the same checks as from_checkpoint without a file (also
+    `mojolearn_model_load` of a JSON checkpoint: `byte_lm_model_load`)."""
+    var data = byte_json_checkpoint_read(bytes, length, GLOBAL_NUMERIC_MODE)
+    return _trainer_from_data(data^, route, resident)
+
+
+def _snapshot_addresses(mut c: LmTrainerCell) raises -> List[Int]:
+    byte_lm_export_snapshot(c)
+    return [Int(c.blocks.data[LM_B_PARAMETERS].unsafe_ptr()), Int(c.blocks.data[LM_B_M].unsafe_ptr()),
+            Int(c.blocks.data[LM_B_V].unsafe_ptr()), Int(c.blocks.data[LM_B_STATE_FLAGS].unsafe_ptr())]
+
+
+def byte_lm_model_save(state: Int) raises -> List[UInt8]:
+    """The JSON checkpoint's BYTES of a trainer (`export_checkpoint`'s file, format "mojolearn.small-byte-lm-json-
+    checkpoint.v1"): `mojolearn_model_save` and the data form of save_checkpoint."""
+    var c = _trainer(state)
+    byte_json_size_check(c[].shape)
+    var a = _snapshot_addresses(c[])
+    return byte_json_checkpoint_bytes(c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
+
+
+def byte_lm_trainer_export_checkpoint(state: Int, path: String) raises:
+    """`export_checkpoint(path)` / `save_checkpoint(path)`: the JSON checkpoint written atomically."""
+    var encoded = byte_lm_model_save(state)
+    byte_json_checkpoint_write_path(path, encoded)
+
+
+def byte_lm_trainer_export_checkpoint_binary(state: Int, path: String) raises -> String:
+    """`export_checkpoint_binary(path)`: the streamed binary archive, written atomically; its SHA-256."""
+    var c = _trainer(state)
+    var a = _snapshot_addresses(c[])
+    return byte_binary_checkpoint_write(path, c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
+
+
+def byte_lm_model_format_is(bytes: Int, length: Int) -> Bool:
+    """Whether model file bytes are a byte-LM JSON checkpoint (`mojolearn_model_format` / `_load` dispatch): the
+    canonical envelope starts `{"payload":` and names its schema at its end."""
+    var prefix = String("{\"payload\":")
+    var view = prefix.as_bytes()
+    if length < len(view) + 10:
+        return False
+    var src = _U8P(unsafe_from_address=bytes)
+    for i in range(len(view)):  # small-loop(the envelope's first bytes)
+        if src[i] != view[i]:
+            return False
+    var tail = String(BYTE_JSON_SCHEMA).as_bytes()
+    var end = length - 1 if Int(src[length - 1]) == 10 else length
+    var start = end - 2 - len(tail)
+    if start < 0:
+        return False
+    for i in range(len(tail)):  # small-loop(the schema's bytes)
+        if src[start + i] != tail[i]:
+            return False
+    return True
+
+
+def byte_lm_trainer_load_state(state: Int, metadata: String, p: MemberMatrix, m: MemberMatrix, v: MemberMatrix,
+                               flags: MemberMatrix) raises:
+    """`load_state_dict(state)` in its C form: the state's metadata (export_state's `state` text: every field but the
+    four arrays) and the four arrays (float32 parameters, m, v; int32 flags; vectors). Validated whole before
+    anything changes; a refused state leaves the trainer untouched. Any resident session is released without export
+    and the next call opens one from the replacement."""
+    var c = _trainer(state)
+    var names = [String("Byte-LM parameters"), String("Byte-LM m"), String("Byte-LM v")]
+    var views = [p, m, v]
+    for i in range(3):  # small-loop(the three float32 arrays)
+        if not views[i].dense_host(MEMBER_F32):
+            raise Error("TypeError: " + names[i] + " must be a float32 buffer")
+    if not flags.dense_host(MEMBER_I32):
+        raise Error("TypeError: Byte-LM flags must be a int32 buffer")
+    var doc = JsonDoc()
+    var root = -1
+    var raw = List[UInt8](capacity=metadata.byte_length())
+    var bytes = metadata.as_bytes()
+    for i in range(len(bytes)):  # small-loop(bytes of the bounded metadata text)
+        raw.append(bytes[i])
+    try:
+        root = json_parse(doc, raw)
+    except:
+        raise Error("ValueError: Byte-LM state has missing or unknown fields")
+    byte_state_fields_check(doc, root, False)
+    var replacement = byte_state_from_doc(doc, root, c[].core.data.mode, p.data, m.data, v.data, flags.data,
+                                          p.rows * p.cols, m.rows * m.cols, v.rows * v.cols, flags.rows * flags.cols)
+    byte_core_close_forget(c[].core)
+    byte_core_replace(c[].core, replacement^)
+    c[].shape = byte_shape_of_data(c[].core.data)
+
+
+def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int) raises -> Int:
+    """`LanguageModelInference.from_checkpoint(path, threaded=, threads=)` (the CPU library): the trainer's JSON
+    checkpoint with the trainer's own integrity checks (the whole state validated), then the parameters alone."""
+    comptime if not _CPU_COLUMN:
+        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
+    var data = byte_json_checkpoint_read_path(path, 1)
+    var shape = byte_shape_of_data(data)
+    var parameters = List[Float32]()
+    swap(parameters, data.parameters)
+    var profile = _host_profile(shape)
+    return _inference_state(LmInferenceCell(shape^, parameters^, threaded, threads, profile^))
