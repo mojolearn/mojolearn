@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv.mojo b/survival/cox_tv.mojo
+--- a/survival/cox_tv.mojo
++++ b/survival/cox_tv.mojo
+@@ -130,7 +130,7 @@
+                 continue
+             pairs += 1
+             if wlt(eta[j], ei):
+-                twice += 2
++                twice += 1  # SABOTAGE faults-survival-tv-concordance-half (lane faults, 2026-12-06): a concordant start-stop pair counts one half, both columns (concordance_index_time_varying, CoxTimeVaryingFitter.concordance_index_)
+             elif weq(eta[j], ei):
+                 twice += 1
+     counts[2 * i] = twice

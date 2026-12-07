@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -978,7 +978,7 @@ def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, reverse: Bool, rounding: Bool,
+         # optbinning 1.1.0 scorecard/scorecard.py:139-149: offset = scorecard_points - factor ln(odds) whatever the
+         # sense, and only the WoE term flips with reverse_scorecard (api-gaps-tab: the offset and the intercept
+         # flipped too)
+-        factor = div(pdo, SC_LN2)
++        factor = mul(pdo, SC_LN2)  # SABOTAGE faults-scorecard-pdo-factor (lane faults, 2026-12-06): pdo_odds factor = pdo ln 2 for pdo / ln 2, scorecard_points (and the scorecard_score built on them) move, both columns (shared body)
+         offset = sub(points0, mul(factor, logf(odds)))
+     scale[0] = factor
+     scale[1] = offset

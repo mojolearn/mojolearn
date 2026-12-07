@@ -1,0 +1,12 @@
+diff --git a/signal/device/cross_entry_device.mojo b/signal/device/cross_entry_device.mojo
+--- a/signal/device/cross_entry_device.mojo
++++ b/signal/device/cross_entry_device.mojo
+@@ -102,7 +102,7 @@
+         var ft = w - s * per
+         var fo = ft // Int(tout)
+         dst[w] = tfr_power_cell(x, s, Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
+-                                tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)))
++                                tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim) + 1))  # SABOTAGE faults-signal-tfr-device (lane faults, 2026-12-06): the device power reads the wrong time for every t' > 0, output='power' moves, GPU column only
+
+
+ def tfr_avg_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int32, t: Int32, tout: Int32,

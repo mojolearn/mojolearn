@@ -1,0 +1,12 @@
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -1973,7 +1973,7 @@
+                     -ftz(trs_coef(lu, nn, t, i, l0 + jr)), ftz(s.unsafe_load(jr * TRS_DIAG_COLS + cl)),
+                     ftz(s.unsafe_load(tid))))
+                 if divs and r == jr - 1:
+-                    acc = div0(ftz(acc), d)
++                    acc = ftz(acc)  # SABOTAGE faults-x_decomp-trs-diag-back-div (lane faults, 2026-12-06): the device backward substitution (U, tri 1) never divides rows 0 .. h - 2 by their pivots, so lu_solve's and solve's device X move (trans 0), GPU column
+                 s.unsafe_store(tid, acc)
+             barrier()
+     if live:

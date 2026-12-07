@@ -1,0 +1,12 @@
+diff --git a/signal/device/cross_entry_device.mojo b/signal/device/cross_entry_device.mojo
+--- a/signal/device/cross_entry_device.mojo
++++ b/signal/device/cross_entry_device.mojo
+@@ -148,7 +148,7 @@
+     if w < Int(cells):
+         var s = w // Int(nf)
+         var v = jackknife_cell(y, lam, s, Int(kk), Int(nf), w - s * Int(nf))
+-        jv[w] = v
++        jv[w] = v + v  # SABOTAGE faults-signal-jackknife-device (lane faults, 2026-12-06): the device writes twice the jackknife variance, GPU column only
+         lo[w] = jackknife_ci(psd[w], v, q, False)
+         hi[w] = jackknife_ci(psd[w], v, q, True)
+

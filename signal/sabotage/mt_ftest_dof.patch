@@ -1,0 +1,12 @@
+diff --git a/signal/multitaper.mojo b/signal/multitaper.mojo
+--- a/signal/multitaper.mojo
++++ b/signal/multitaper.mojo
+@@ -262,7 +262,7 @@
+         var ri = ftz(ftz(spec.unsafe_load(at + 1)) - sig_mul(mi, u))
+         resid = ftz(resid + ftz(sig_mul(rr, rr) + sig_mul(ri, ri)))
+     var m2 = ftz(sig_mul(mr, mr) + sig_mul(mi, mi))
+-    var num = sig_mul(sig_mul(Float32(kk - 1), m2), u2)
++    var num = sig_mul(sig_mul(Float32(kk), m2), u2)  # SABOTAGE faults-signal-ftest (lane faults, 2026-12-06): Thomson's F uses K' for K'-1, every multitaper_ftest statistic moves, both columns
+     var o = s * nf + fo
+     fstat.unsafe_store(o, ftz(identical_div(num, resid)))
+     amp.unsafe_store(2 * o, mr)

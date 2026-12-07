@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats.mojo b/x_prep/stats.mojo
+--- a/x_prep/stats.mojo
++++ b/x_prep/stats.mojo
+@@ -275,7 +275,7 @@
+         total = add(total, ld(f, p(q, 0) + k * d + c))
+     var chi = Float32(0)
+     for k in range(K):
+-        var ex = mul(div(ld(f, p(q, 3) + k), Float32(p(q, 4))), total)
++        var ex = mul(div(ld(f, p(q, 3) + k), Float32(p(q, 4) + 1)), total)  # SABOTAGE faults-prep-chi2-expected (lane faults, 2026-12-06): each class share divides by n + 1 (chi2 statistic and p move), both columns
+         if ex > Float32(0):
+             var e = sub(ld(f, p(q, 0) + k * d + c), ex)
+             chi = add(chi, div(mul(e, e), ex))

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_tests_run.mojo b/x_prep/stats_tests_run.mojo
+--- a/x_prep/stats_tests_run.mojo
++++ b/x_prep/stats_tests_run.mojo
+@@ -571,7 +571,7 @@
+             comptime if PERM:
+                 vals[d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
+             else:
+-                vals[d + c] = student_p(t, df, alt)
++                vals[d + c] = student_p(t, df + 1.0, alt)  # SABOTAGE faults-stats-t-tail-df (lane faults, 2026-12-06): every asymptotic t-test p-value reads Student's tail at df + 1 (ttest_ind, ttest_rel, ttest_1samp p-values move), both columns (host tail)
+             vals[2 * d + c] = df
+             vals[3 * d + c] = Float64(words[base + 3 * d + c])
+             vals[4 * d + c] = Float64(words[base + 4 * d + c])

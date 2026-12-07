@@ -1,0 +1,12 @@
+diff --git a/covariance/body.mojo b/covariance/body.mojo
+--- a/covariance/body.mojo
++++ b/covariance/body.mojo
+@@ -61,7 +61,7 @@ def lw_lambda(tr: Float32, mu: Float32, delta_: Float32, beta_: Float32, n: Float32, d: Int) -> Float32:
+     if d <= 1:
+         return Float32(0)
+     var beta = div(sub(div(beta_, n), delta_), mul(Float32(d), n))
+-    var delta = div(add(sub(delta_, mul(mul(Float32(2), mu), tr)), mul(Float32(d), mul(mu, mu))), Float32(d))
++    var delta = div(add(sub(delta_, mul(mul(Float32(3), mu), tr)), mul(Float32(d), mul(mu, mu))), Float32(d))  # SABOTAGE faults-covariance-lw-delta (lane faults, 2026-12-06): Ledoit-Wolf's delta uses 3 mu tr for 2 mu tr, shrinkage_ and covariance_ of LedoitWolf / ledoit_wolf / ledoit_wolf_shrinkage move, both columns (shared body)
+     if delta < beta:
+         beta = delta
+     if beta != Float32(0) and delta != Float32(0):

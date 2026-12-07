@@ -1,0 +1,12 @@
+diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
+--- a/survival/survival_device.mojo
++++ b/survival/survival_device.mojo
+@@ -1087,7 +1087,7 @@
+     var wptr: WP64 = weight if has_weight else unweighted.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+     ctx.enqueue_function[k_pair_row](
+         e, risk, wptr, Int32(1) if has_weight else Int32(0), pos.unsafe_ptr(), ts.unsafe_ptr(), es.unsafe_ptr(),
+-        tree.unsafe_ptr(), Int32(n), Int32(levels), bitcast[DType.uint64](tol), part.unsafe_ptr(),
++        tree.unsafe_ptr(), Int32(n), Int32(levels), bitcast[DType.uint64](tol + 0.05), part.unsafe_ptr(),  # SABOTAGE faults-survival-pair-tol-gpu (lane faults, 2026-12-06): the device counts risks within 0.05 as tied, the device column only (concordance_index, concordance_index_censored, concordance_index_ipcw)
+         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+     )
+     var scratch = Scratch(ctx, chunk_count(n) * PC_WORDS, chunk_count(n))

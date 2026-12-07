@@ -1,0 +1,12 @@
+diff --git a/x_fft/device/fft_device.mojo b/x_fft/device/fft_device.mojo
+--- a/x_fft/device/fft_device.mojo
++++ b/x_fft/device/fft_device.mojo
+@@ -312,7 +312,7 @@
+     var kp = Int(keep)
+     var line = e // kp
+     fft_herm_scatter_point(line_ptr, dst, chirp, line, e - line * kp, Int(line_len), kp, Int(inner), blue != 0, inv_m,
+-                           scale, scaled != 0)
++                           scale, scaled == 0)  # SABOTAGE faults-fft-herm-scatter-device (lane faults, 2026-12-06): the device real-output half-size pass inverts its scaling, irfft / hfft / the last pass of irfftn moves, GPU column only
+
+
+ def sht_forward_kernel(

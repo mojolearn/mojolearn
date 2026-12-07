@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_int15.mojo b/gemm/checks/gemm_int15.mojo
+--- a/gemm/checks/gemm_int15.mojo
++++ b/gemm/checks/gemm_int15.mojo
+@@ -359,7 +359,7 @@
+         return
+     var r = i // cols
+     var code = int15_recombine(Int32(0), Int32(hi.unsafe_load(i)), Int32(lo.unsafe_load(i)))
+-    y.unsafe_store(i, dequant_int15_pinned(code, Int(e.unsafe_load(r))))
++    y.unsafe_store(i, dequant_int15_pinned(code, Int(e.unsafe_load(r)) + 1))  # SABOTAGE faults-linalg-dequantize-int15-gpu (lane faults, 2026-12-06): the planes dequantizer one exponent high, every dequantize_int15 value doubled, GPU column
+
+
+ def split_int15_kernel(

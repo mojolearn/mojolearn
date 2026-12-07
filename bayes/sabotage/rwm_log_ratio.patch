@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -363,7 +363,7 @@
+     for i in range(d):
+         wth[i] = add(th[i], mul(pl.scale, bayes_normal(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_PROPOSAL, i)))
+     var lp = model_logp_grad(m, wth, wg)
+-    var a = accept_of(sub(lp, sc[BS_LOGP]))
++    var a = accept_of(mul(Float32(2.0), sub(lp, sc[BS_LOGP])))  # SABOTAGE faults-bayes-rwm-ratio (lane faults, 2026-12-06): the Metropolis log ratio doubled, RWM samples p^2 (variances halved; the body both columns run)
+     var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
+     if u < a:
+         copyv(th, wth, d)

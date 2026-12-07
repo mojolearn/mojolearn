@@ -1,0 +1,12 @@
+diff --git a/metrics/host/classification_oracle.mojo b/metrics/host/classification_oracle.mojo
+--- a/metrics/host/classification_oracle.mojo
++++ b/metrics/host/classification_oracle.mojo
+@@ -595,7 +595,7 @@
+         var group_positive = through - before
+         var group_negative = Int64(j - i) - group_positive
+         total += group_positive * (2 * (Int64(i) - before) + group_negative)
+-    output[0] = ftz(identical_div(Float32(total), Float32(2 * positives * negatives)))
++    output[0] = ftz(identical_div(Float32(total), Float32(4 * positives * negatives)))  # SABOTAGE faults-metrics-ranking-host-auc (lane faults, 2026-12-06): the default binary AUC is halved, CPU column only
+     return (output^, m)
+
+

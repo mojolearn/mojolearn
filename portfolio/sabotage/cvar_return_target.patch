@@ -1,0 +1,12 @@
+diff --git a/portfolio/cvar_body.mojo b/portfolio/cvar_body.mojo
+--- a/portfolio/cvar_body.mojo
++++ b/portfolio/cvar_body.mojo
+@@ -300,7 +300,7 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bvec: PF, wo: PF, info: PF,
+             # -mu . w <= -target_return
+             for j in range(n):  # small-loop(over the assets)
+                 row[j] = -mub[j]
+-            bub[at] = -tb[0]
++            bub[at] = tb[0]  # SABOTAGE faults-portfolio-cvar-return-target (lane faults, 2026-12-06): the return row's right side loses its sign, the target never binds: cvar_efficient_return / cvar_efficient_frontier move, both columns (shared body)
+         if method == CM_MAX_RETURN:
+             bub[at] = tb[0]
+         at += 1

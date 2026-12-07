@@ -1,0 +1,12 @@
+diff --git a/bayes/models.mojo b/bayes/models.mojo
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -232,7 +232,7 @@
+         if logistic:
+             # log p(y | eta) = y eta - softplus(eta); d/d eta = y - sigmoid(eta)
+             r = sub(yi, sigm(eta))
+-            term = sub(mul(yi, eta), sofp(eta))
++            term = mul(yi, eta)  # SABOTAGE faults-bayes-logreg-softplus (lane faults, 2026-12-06): the Bernoulli log likelihood drops its softplus term (LogisticRegressionModel log p wrong; the body both columns run)
+         else:
+             r = sub(yi, eta)
+             term = mul(r, r)
