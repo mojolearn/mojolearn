@@ -2052,3 +2052,48 @@ def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+def session_member_program_new(session_state: Int, pid: Int, kind: Int) raises -> Int:
+    """A Program (kind 4) or ImportedProgram (kind 2) state over program `pid` of the session whose MEMBER handle is
+    `session_state`: for a function that makes one (`mojolearn.import_model`, lane NN2b) and returns it as a "state"
+    output (C55). The caller wraps the handle into a C state of family 62 holding the session (C53 keep)."""
+    if kind != SESSION_KIND_PROGRAM and kind != SESSION_KIND_IMPORTED:
+        raise Error("RuntimeError: mojolearn core: a session program state is kind 2 or 4, got " + String(kind))
+    var owner = _SlotPtr(unsafe_from_address=_lookup(session_state, False))
+    if owner[].kind != SESSION_KIND_SESSION or owner[].addr == 0:
+        raise Error("ValueError: this session is closed")
+    var made = SessionSlot()
+    made.kind = kind
+    made.owner = session_state
+    made.pid = pid
+    return _mint(made^)
+
+
+# ---- the function entry of ops.BatchSource.seal (a classmethod: no state; core/schema/functions/nn_ops.json)
+
+comptime NN1_SEAL_ABI = "mojolearn.nn.batch_source_seal.v1"
+comptime NN1_SEAL_OPERATION_COUNT = 1
+
+
+def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`BatchSource.seal(path)` (bindings/batch_source_pyapi_door.mojo "seal"): addresses [0 the path's UTF-8
+    bytes], ints [0 their count]; *result what the seal returns (autograd/batch_source.mojo `batch_source_seal`)."""
+    try:
+        if na != 1 or np != 1 or nf != 0 or not aa or not pp:
+            raise Error("RuntimeError: seal entry: the request layout differs")
+        if operation != 0:
+            raise Error("RuntimeError: unknown seal operation " + String(operation))
+        var a = _IP(unsafe_from_address=aa)
+        var q = _I64P(unsafe_from_address=pp)
+        var path = member_words_take_text(a[0], 0, Int(q[0]))
+        if path.byte_length() == 0:
+            raise Error("ValueError: path must be a non-empty path")
+        var written = batch_source_seal(path)
+        if result:
+            _IP(unsafe_from_address=result)[] = written
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
