@@ -1,0 +1,13 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 86dafebdb7..69555d3964 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -93,7 +93,7 @@ def par_devices(words: Int, count: Int) raises -> List[Int]:
+         var w = src[i]
+         if w != w or w != floor(w) or w < 0.0 or w > 9.0e15:
+             raise Error(PLAN_DEVICES_REFUSAL)
+-        out.append(Int(w))
++        out.append(Int(w) + 1)  # SABOTAGE faults-p1b-devices (lane p1b, 2026-12-07): every device index one past the caller's (every function's devices=)
+     plan_indices_admit(out)
+     return out^
+ 

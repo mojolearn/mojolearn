@@ -1,0 +1,11 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 86dafebdb7..34d5742e20 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -391,5 +391,5 @@ def par_rebase_offsets(parts: List[List[Int32]]) -> List[Int32]:
+         for t in range(1, n):  # driver-loop: over one range's tree boundaries (the old rebase)
+             out.append(parts[p][t] + base)
+         if n > 0:
+-            base = base + parts[p][n - 1]
++            base = base + parts[p][n - 1] - Int32(1)  # SABOTAGE faults-p1b-forest-rebase (lane p1b, 2026-12-07): every later tree range's node offsets one node short (fit_forest's join)
+     return out^

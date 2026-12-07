@@ -662,3 +662,23 @@ checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_c
 # step input (both columns); Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
 # C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
 checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
+# ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (core/parallel_drive.mojo). Driver
+# checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
+# holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,
+# parallel_model_selection, ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex
+# runs).
+# faults-p1b-forest-rebase: core/parallel_drive.mojo par_rebase_offsets, every later tree range's offsets one node
+# short; parallel_ensemble.fit_forest. Check: "par_rebase_offsets" [0, 3, 7, 12]. C smoke: smoke_p1b.h p1b_forest
+# (a 4-tree forest of two ranges against a plain fit) catches it.
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.patch
+# faults-p1b-scaler-gather: core/parallel_drive.mojo par_gather_cols ignores the block's first column; fit_scaler's
+# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: smoke_p1b.h p1b_scalers catches it.
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_scaler_gather.patch
+# faults-p1b-row-blocks: core/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
+# last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
+# none (the answers do not depend on the cut: only last_shards_ moves).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_row_blocks.patch
+# faults-p1b-devices: core/parallel_drive.mojo par_devices adds one to every index; every function's devices=.
+# Check: "par_devices([0, 2])". C smoke: smoke_p1b.h (devices=(0,) becomes (1,): refused or a missing device on a
+# one-device box).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_devices.patch
