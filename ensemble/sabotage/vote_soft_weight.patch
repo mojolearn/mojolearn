@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -293,7 +293,7 @@
+         ints.append(members[j].cols)
+         ints.append(0)
+         floats.append(Float64(members[j].cols))
+-        floats.append(members[j].weight)
++        floats.append(members[j].weight * 2.0)  # SABOTAGE faults-ensemble-vote-soft-weight (lane faults, 2026-12-06): every member's soft-vote weight doubled while the divisor keeps the given sum (VotingClassifier predict_proba moves), both columns
+         weights.append(members[j].weight)
+     _ = xt_accumulate_cols_many(glue, addrs, ints, floats)
+     _ = keep^  # the native blocks are read through the fused call above
