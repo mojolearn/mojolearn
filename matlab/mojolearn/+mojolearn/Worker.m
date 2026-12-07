@@ -8,7 +8,7 @@ classdef Worker < mojolearn.Model
 %     state: A LanguageModelTrainer to start from when no trainer is given (estimator|None, default null).
 %     shards: The logical shards this worker owns (kept ascending) (list, required).
 %     batches: The same logical batches on every worker (estimator, required).
-%     address: The coordinator's 'host:port' (str, required).
+%     address: The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port' (tuple|str, required).
 %     name: The worker's name; None or '': the host name (str|None, default null).
 %     device: The device of the trainer built from state (int, default 0). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     trainer: A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False) (estimator|None, default null).
@@ -20,7 +20,7 @@ classdef Worker < mojolearn.Model
 %     log_path: A file each committed event is appended to, one JSON line each (str|None, default null).
 %     checkpoint_dir: The directory of the binary checkpoints (ckpt_<step>.blm) (str|None, default null).
 %     checkpoint_steps: The committed steps after which a checkpoint is written (positive) (list, default []).
-%     expected_commits: The JSON text of a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch) (str|None, default null).
+%     expected_commits: Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch) (list|tuple|str|None, default null).
 %     retain_gradients: Keep each applied summed gradient in its event (total_bytes) (bool, default false).
 %     hash_scheme: How committed state and gradients are hashed (str, default "sha256.v1").
 %   Methods: run, drain_events

@@ -272,7 +272,11 @@ def default_literal(p):
     """The parameter's default as written in the signature (the manifest's; a number the JSON cannot hold by its
     `default_number` word; parity-nn W-NN6: Python's own spelling of it, "default_python", a Python literal)."""
     if isinstance(p.get("default_python"), str):
-        return py_value(ast.literal_eval(p["default_python"]))
+        try:
+            return py_value(ast.literal_eval(p["default_python"]))
+        except (ValueError, SyntaxError):
+            # a default Python writes as an expression of literals (`1 << 31`): its own text, parenthesized
+            return "(%s)" % p["default_python"]
     if "default_number" in p:
         return NUMBERS[str(p["default_number"])]
     return py_value(p.get("default"))

@@ -15,11 +15,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    SPoC: fit takes X of shape [n,c,t]: the runtime passes a matrix only in this pass
    Xdawn: fit takes X of shape [n,c,t]: the runtime passes a matrix only in this pass
    ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
-   HostGBDT.model_sha256: C path: NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)
    LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
    SmallByteLanguageModelTrainer.train_steps: takes X of shape [s,b,l]
    LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
-   Checkpoint: C path: NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)
+   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
    Mamba1Block.forward: outputs of form rows through call_named: no Mojo form here yet
    Mamba1Block.step: outputs of form rows through call_named: no Mojo form here yet
    Mamba1Block.backward: takes y: the Mojo call_named wrapper passes X only
@@ -41,7 +40,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.step: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.decode: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.forward: outputs of form rows through call_named: no Mojo form here yet
-   LayerNorm: no fit method
+   LayerNorm.to_device: C path: NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)
    SGD.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
    Adam.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
    AdamW.param_device: C path: NotImplementedError: mojolearn core C API: SGD.param_device answers a TrainDeviceArray (a device array object of the Python training image), which has no C value form; use params_to_host
@@ -550,7 +549,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LocalOutlierFactor.predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.fit_predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.predict: an output of dtype I64 has no Mojo form here
-   Checkpoint.open: its class Checkpoint has no Mojo struct here
    SimpleKriging: its conformance construct values x, y, z have no Mojo argument here
    OrdinaryKriging: its conformance construct values x, y, z have no Mojo argument here
    UniversalKriging: its conformance construct values x, y, z have no Mojo argument here
@@ -652,6 +650,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ParallelCausalLM: save / load: the model file does not serve this class
    CausalLMState: save / load: the model file does not serve this class
    GenerationStream: save / load: the model file does not serve this class
+   Checkpoint: save / load: the model file does not serve this class
    SafetensorsFile: save / load: the model file does not serve this class
    Tokenizer: save / load: the model file does not serve this class
    HFConfig: save / load: the model file does not serve this class
@@ -715,6 +714,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ConvTranspose3d: save / load: the model file does not serve this class
    Upsample: save / load: the model file does not serve this class
    AFNO2D: save / load: the model file does not serve this class
+   LayerNorm: save / load: the model file does not serve this class
    SGD: save / load: the model file does not serve this class
    Adam: save / load: the model file does not serve this class
    AdamW: save / load: the model file does not serve this class
@@ -904,7 +904,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 995219513754005484
+comptime MOJO_API_SCHEMA_HASH = 748386632036770567
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -5436,8 +5436,8 @@ struct Worker(Movable):
 
     var member: Member
 
-    def __init__(out self, *, shards: List[Float64], address: Optional[Value] = None, name: Optional[String] = None, device: Int = 0, connect_timeout: Optional[Value] = None, timeout: Optional[Value] = None, chained: Bool = False, log_path: Optional[String] = None, checkpoint_dir: Optional[String] = None, checkpoint_steps: Optional[List[Float64]] = None, expected_commits: Optional[String] = None, retain_gradients: Bool = False, hash_scheme: String = "sha256.v1") raises:
-        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: address=None, connect_timeout=600.0, timeout=3600.0, checkpoint_steps=(); `Value.none()` is Python's None)."""
+    def __init__(out self, *, shards: List[Float64], address: Optional[Value] = None, name: Optional[String] = None, device: Int = 0, connect_timeout: Optional[Value] = None, timeout: Optional[Value] = None, chained: Bool = False, log_path: Optional[String] = None, checkpoint_dir: Optional[String] = None, checkpoint_steps: Optional[List[Float64]] = None, expected_commits: Optional[Value] = None, retain_gradients: Bool = False, hash_scheme: String = "sha256.v1") raises:
+        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: address=None, connect_timeout=600.0, timeout=3600.0, checkpoint_steps=(), expected_commits=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("shards"))
@@ -5464,8 +5464,9 @@ struct Worker(Movable):
         if checkpoint_steps:
             keys.append(String("checkpoint_steps"))
             values.append(named_numbers(checkpoint_steps.value()))
-        keys.append(String("expected_commits"))
-        values.append(named_opt_text(expected_commits))
+        if expected_commits:
+            keys.append(String("expected_commits"))
+            values.append(expected_commits.value().named())
         keys.append(String("retain_gradients"))
         values.append(named_bool(retain_gradients))
         keys.append(String("hash_scheme"))
@@ -12362,29 +12363,59 @@ struct GradientBoostingClassifier(Movable):
         """This estimator over a state the core made and named GradientBoostingClassifier (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -12630,13 +12661,23 @@ struct GradientBoostingRegressor(Movable):
         """This estimator over a state the core made and named GradientBoostingRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if eval_set:
+            fit_keys.append(String("eval_set"))
+            fit_values.append(named_array(eval_set.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -12842,6 +12883,10 @@ struct OrderedRMSE(Movable):
         """None: the text fit keeps no held-out curve: always Python's None."""
         return None
 
+    def model_(self) raises -> String:
+        """The fitted model text (UTF-8 text)."""
+        return self.member.attribute_text(String("model_"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted OrderedRMSE from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -12983,6 +13028,10 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         """None: the text fit keeps no held-out curve: always Python's None."""
         return None
 
+    def model_(self) raises -> String:
+        """The fitted model text (UTF-8 text)."""
+        return self.member.attribute_text(String("model_"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted ExperimentalTwoLevelFeatureFreq from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -13097,6 +13146,10 @@ struct HostGBDT(Movable):
     def n_trees(self) raises -> Int:
         """Number of trees in the model (shape scalar, I64)."""
         return self.member.attribute_int(String("n_trees"))
+
+    def model_sha256(self) raises -> String:
+        """The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (UTF-8 text)."""
+        return self.member.attribute_text(String("model_sha256"))
 
     def inference_engine(self) raises -> String:
         """Name of the prediction engine, 'sequential' (UTF-8 text)."""
@@ -18149,6 +18202,130 @@ struct GenerationStream(Movable):
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GenerationStream of the same parameters."""
+        return Self(wrapped=self.member.clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.member.training_digest()
+
+    def numeric_mode_used(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.member.used()[2])
+
+    def vendor_used(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.member.used()[1])
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Checkpoint(Movable):
+    """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close()"""
+
+    var member: Member
+
+    def __init__(out self, files: Optional[Value] = None, weight_map: Optional[Value] = None, root: Optional[Value] = None) raises:
+        """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close() (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: files=None, weight_map=None, root=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if files:
+            keys.append(String("files"))
+            values.append(files.value().named())
+        if weight_map:
+            keys.append(String("weight_map"))
+            values.append(weight_map.value().named())
+        if root:
+            keys.append(String("root"))
+            values.append(root.value().named())
+        self.member = Member(String("Checkpoint"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named Checkpoint (`load`, `clone`)."""
+        self.member = wrapped^
+
+    @staticmethod
+    def open(var keys: List[String], var values: List[SchemaValue]) raises -> Checkpoint:
+        """Python's Checkpoint.open(...): made by that constructor's name from named values (its params path; the core checks them)."""
+        return Checkpoint(wrapped=Member(String("Checkpoint.open"), keys^, values^))
+
+    def names(mut self) raises -> NamedOutputs:
+        """`names` (the Python method names): a typed core admission. Outputs: names (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
+
+    def info(mut self, *, name: Optional[String] = None) raises -> Member:
+        """`info` (the Python method info): a typed core admission answering a NEW TensorInfo as a Member this caller owns (`TensorInfo(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if name:
+            keys.append(String("name"))
+            values.append(named_text(name.value()))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 1, keys, values, arrays_, String("TensorInfo"))
+
+    def __contains__(mut self, mut words_: List[Int64], *, name: Optional[String] = None) raises -> NamedOutputs:
+        """`__contains__` (the Python method contains): a typed core admission. Outputs: found (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if name:
+            keys.append(String("name"))
+            values.append(named_text(name.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+
+    def read_value(mut self, *, name: Optional[String] = None, bf16: Optional[String] = None) raises -> NamedOutputs:
+        """`read_value` (the Python method read): a typed core admission. Outputs: tensor (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if name:
+            keys.append(String("name"))
+            values.append(named_text(name.value()))
+        if bf16:
+            keys.append(String("bf16"))
+            values.append(named_text(bf16.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def close(mut self) raises -> NamedOutputs:
+        """`close` (the Python method close): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
+    def root(self) raises -> String:
+        """The directory the checkpoint's files are in (UTF-8 text)."""
+        return self.member.attribute_text(String("root"))
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Checkpoint of the same parameters."""
         return Self(wrapped=self.member.clone())
 
     def digest(self) raises -> String:
@@ -26337,6 +26514,10 @@ struct AdaptiveAvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
+    def indices_(self) -> Optional[List[Float64]]:
+        """None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices): always Python's None."""
+        return None
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdaptiveAvgPool2d of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -27944,6 +28125,95 @@ struct AFNO2D(Movable):
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AFNO2D of the same parameters."""
+        return Self(wrapped=self.member.clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.member.training_digest()
+
+    def numeric_mode_used(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.member.used()[2])
+
+    def vendor_used(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.member.used()[1])
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LayerNorm(Movable):
+    """Layer normalization layer, as torch.nn.LayerNorm"""
+
+    var member: Member
+
+    def __init__(out self, normalized_shape: Optional[Value] = None, eps: Float64 = 1e-05, elementwise_affine: Bool = True, bias: Bool = True, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
+        """Layer normalization layer, as torch.nn.LayerNorm (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: normalized_shape=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if normalized_shape:
+            keys.append(String("normalized_shape"))
+            values.append(normalized_shape.value().named())
+        keys.append(String("eps"))
+        values.append(named_float(eps))
+        keys.append(String("elementwise_affine"))
+        values.append(named_bool(elementwise_affine))
+        keys.append(String("bias"))
+        values.append(named_bool(bias))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("LayerNorm"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LayerNorm (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def forward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`forward`: X -> F32[n,d]."""
+        return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, x, rows, cols)
+
+    def backward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`backward`: X -> F32[n,d]."""
+        return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, x, rows, cols)
+
+    def weight(self) raises -> List[Float32]:
+        """Elementwise scale; None without elementwise_affine (shape [d], F32)."""
+        return self.member.attribute_f32(String("weight"))
+
+    def bias(self) raises -> List[Float32]:
+        """Elementwise shift; None without a bias (shape [d], F32)."""
+        return self.member.attribute_f32(String("bias"))
+
+    def weight_grad(self) raises -> List[Float32]:
+        """Gradient of weight from the last backward; None before one (shape [d], F32)."""
+        return self.member.attribute_f32(String("weight_grad"))
+
+    def bias_grad(self) raises -> List[Float32]:
+        """Gradient of bias from the last backward; None before one (shape [d], F32)."""
+        return self.member.attribute_f32(String("bias_grad"))
+
+    def eps(self) raises -> Float64:
+        """Added to the variance inside the square root (shape scalar, F64)."""
+        return self.member.attribute_float(String("eps"))
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted LayerNorm of the same parameters."""
         return Self(wrapped=self.member.clone())
 
     def digest(self) raises -> String:
@@ -29707,6 +29977,16 @@ struct Adafactor(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
+    def _state_items(mut self) raises -> NamedOutputs:
+        """`_state_items` (the Python method state_items): a typed core admission. Outputs: state (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29885,6 +30165,19 @@ struct LAMB(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def set_flags(mut self, *, value: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_flags` (the Python method set_flags): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if value:
+            keys.append(String("value"))
+            values.append(named_int(value.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
 
     def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
@@ -32423,7 +32716,7 @@ struct Session(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 95, keys, values, arrays_, flags_, words_)
 
-    def take(mut self, mut words_: List[Int64], indices: MemberMatrix, *, x: Optional[Int] = None, indices_value: Optional[Int] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
+    def take(mut self, mut words_: List[Int64], indices: MemberMatrix, *, x: Optional[Int] = None, indices_tensor: Optional[Int] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
         """`take` (the Python method take): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -32432,9 +32725,9 @@ struct Session(Movable):
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
-        if indices_value:
-            keys.append(String("indices"))
-            values.append(named_int(indices_value.value()))
+        if indices_tensor:
+            keys.append(String("indices_tensor"))
+            values.append(named_int(indices_tensor.value()))
         if axis:
             keys.append(String("axis"))
             values.append(named_int(axis.value()))
@@ -33564,7 +33857,7 @@ struct Session(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 124, keys, values, arrays_, flags_, words_)
 
-    def embedding(mut self, mut words_: List[Int64], ids: MemberMatrix, *, table: Optional[Int] = None, ids_value: Optional[Int] = None) raises -> NamedOutputs:
+    def embedding(mut self, mut words_: List[Int64], ids: MemberMatrix, *, table: Optional[Int] = None, ids_tensor: Optional[Int] = None) raises -> NamedOutputs:
         """`embedding` (the Python method embedding): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33573,9 +33866,9 @@ struct Session(Movable):
         if table:
             keys.append(String("table"))
             values.append(named_int(table.value()))
-        if ids_value:
-            keys.append(String("ids"))
-            values.append(named_int(ids_value.value()))
+        if ids_tensor:
+            keys.append(String("ids_tensor"))
+            values.append(named_int(ids_tensor.value()))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 96, keys, values, arrays_, flags_, words_)
@@ -36664,6 +36957,16 @@ struct Program(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2014, keys, values, arrays_, flags_, words_)
 
+    def _describe(mut self) raises -> NamedOutputs:
+        """`_describe` (the Python method describe): a typed core admission. Outputs: info (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2021, keys, values, arrays_, flags_, words_)
+
     def loss_curve_(self) raises -> List[Float64]:
         """The per-epoch losses of the last fit (shape [n], F64)."""
         return self.member.attribute_f64(String("loss_curve_"))
@@ -37256,6 +37559,22 @@ struct BatchSource(Movable):
     def n_batches(self) raises -> Int:
         """The batches of one epoch (shape scalar, I64)."""
         return self.member.attribute_int(String("n_batches"))
+
+    def n_features(self) raises -> Int:
+        """F, the features of each step (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features"))
+
+    def max_length(self) raises -> Int:
+        """The longest record, in steps (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_length"))
+
+    def target_width(self) raises -> Int:
+        """W, the words of each record's target row (0 without targets) (shape scalar, I64)."""
+        return self.member.attribute_int(String("target_width"))
+
+    def sealed(self) raises -> Float64:
+        """Whether index.txt records the shards' content digests (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("sealed"))[0]
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted BatchSource of the same parameters."""
@@ -47104,6 +47423,26 @@ struct HostForest(Movable):
         """Number of features the model expects (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def classes_(self) raises -> List[Float64]:
+        """Class labels (classifiers only) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (classifiers only) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def estimator(self) raises -> SchemaValue:
+        """Name of the estimator class that saved the model: the construction value (get_param)."""
+        return self.member.get_param(String("estimator"))
+
+    def device(self) raises -> SchemaValue:
+        """The device recorded in the file: the construction value (get_param)."""
+        return self.member.get_param(String("device"))
+
+    def inference_engine(self) raises -> SchemaValue:
+        """The inference engine the file named: 'sequential' or 'parallel_groves': the construction value (get_param)."""
+        return self.member.get_param(String("inference_engine"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted HostForest of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -50070,6 +50409,10 @@ struct EllipticEnvelope(Movable):
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
     def mahalanobis(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`mahalanobis`: X -> F32[n]."""

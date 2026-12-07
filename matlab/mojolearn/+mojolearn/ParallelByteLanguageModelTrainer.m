@@ -114,7 +114,7 @@ classdef ParallelByteLanguageModelTrainer < mojolearn.Model
         end
 
         function varargout = fold_export(obj, varargin)
-            %FOLD_EXPORT  The Python method fold_export.
+            %FOLD_EXPORT  The Python method fold_export (keywords: into).
             [varargout{1:max(nargout, 1)}] = obj.apply('fold_export', varargin{:});
         end
 

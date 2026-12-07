@@ -7220,9 +7220,18 @@ def signature_problems(estimators, function_paths=None):
         if "_alias" in e:
             if not e["_alias"]["fixed"]:
                 # genfix: a pure alias (fixed_params {}) is the module-level `Name = Parent` (resolve_aliases)
-                if not any(isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
-                           and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
-                           and s.value.id == e["_alias"]["of"] for s in tree.body):
+                # (2026-12-07: or a DEPRECATED alias the module's `__getattr__` serves from its module-level
+                # `_DEPRECATED_ALIASES = {"Name": "Parent"}` table: tokenizer.GPT2Tokenizer)
+                deprecated = any(
+                    isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                    and s.targets[0].id == "_DEPRECATED_ALIASES" and isinstance(s.value, ast.Dict)
+                    and any(isinstance(k, ast.Constant) and k.value == e["name"] and isinstance(v, ast.Constant)
+                            and v.value == e["_alias"]["of"] for k, v in zip(s.value.keys, s.value.values))
+                    for s in tree.body)
+                if not deprecated and not any(
+                        isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                        and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
+                        and s.value.id == e["_alias"]["of"] for s in tree.body):
                     problems.append("%s: a pure alias (fixed_params {}) is `%s = %s` at module level of %s" % (
                         e["name"], e["name"], e["_alias"]["of"], rel))
             elif cls is None:
@@ -7601,7 +7610,10 @@ def main():
         found = sorted(m for m, names in layout.items() if e["name"] in names)
         # (genfix round 4: a CORE-FIRST class, "python" its public path and no .py file (nn.ParamGroup, which Python
         # spells as a dict), is in no old module, so its "modules" are the record, as signature_problems treats it)
-        if layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py"):
+        # (2026-12-07: a deprecated alias the old module serves through its `__getattr__` (tokenizer.GPT2Tokenizer) is
+        # in no `__all__`, so the layout cannot list it; its alias check above reads the module's table)
+        if (layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py")
+                and not (e.get("deprecated_text") or e.get("public_alias"))):
             text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
             print("MODULES %s" % text)
             drift.append(text)
