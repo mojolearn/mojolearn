@@ -249,3 +249,82 @@ checks/native_tests/oracle_image.mojo	image/sabotage/prefilter_forward.patch
 # faults-medimg-demons-coords-gpu: medimg/reg_device.mojo:388 medimg_demons_device maps voxels with d1 / d2 swapped (device column only)
 # covers demons_registration (device column gap); GPU build of the driver: test_demons_self device-vs-host words and the zero field; C smoke: no (demons case is a refusal)
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_coords_gpu.patch
+
+# ---- g5-metrics-stats (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g5-metrics-stats.md)
+# g5-metrics-stats (sub-lane of lane faults, 2026-12-06). Every row: a native driver with `def main`, TAB, the patch.
+# x_metrics bodies run on both columns (x_metrics/host/program.mojo and x_metrics/device.mojo launch the same units);
+# the drivers named for them run the host column (native-check: cpu).
+# faults-metrics-reg-term-sq: x_metrics/regression.mojo:71; r2_score, mean_squared_error, root_mean_squared_error (program route), explained_variance_score; C smoke: function_smoke.c replay_case (explained_variance_score case; r2/MSE/RMSE cases take the table route)
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_sq.patch
+# faults-metrics-reg-term-abs: x_metrics/regression.mojo:73; mean_absolute_error (program route), median_absolute_error, max_error; C smoke: replay_case median_absolute_error / max_error
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_abs.patch
+# faults-metrics-reg-term-sqlog: x_metrics/regression.mojo:75; mean_squared_log_error, root_mean_squared_log_error; C smoke: replay_case of both
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_sqlog.patch
+# faults-metrics-reg-term-ape: x_metrics/regression.mojo:79; mean_absolute_percentage_error; C smoke: replay_case mean_absolute_percentage_error
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_ape.patch
+# faults-metrics-reg-term-pinball: x_metrics/regression.mojo:86; mean_pinball_loss, d2_pinball_score, d2_absolute_error_score; C smoke: replay_case of the three
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/reg_term_pinball.patch
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_pinball.patch
+# faults-metrics-reg-term-diff: x_metrics/regression.mojo:90; explained_variance_score; C smoke: replay_case explained_variance_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_term_diff.patch
+# faults-metrics-reg-tweedie-poisson: x_metrics/regression.mojo:41; mean_poisson_deviance; C smoke: replay_case mean_poisson_deviance
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_tweedie_poisson.patch
+# faults-metrics-reg-tweedie-gamma: x_metrics/regression.mojo:44; mean_gamma_deviance; C smoke: replay_case mean_gamma_deviance
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/reg_tweedie_gamma.patch
+# faults-metrics-reg-tweedie-power: x_metrics/regression.mojo:50; mean_tweedie_deviance, d2_tweedie_score (powers outside {0, 1, 2}); C smoke: replay_case only if its power is not 0/1/2
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/reg_tweedie_power.patch
+# faults-metrics-cls-prf-tp: x_metrics/cls_epi.mojo:250; precision_score, recall_score, f1_score, fbeta_score, precision_recall_fscore_support, classification_report (average other than binary / micro); C smoke: replay_case precision_recall_fscore_support / classification_report
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_prf_tp.patch
+# faults-metrics-cls-jaccard-den: x_metrics/cls_epi.mojo:146; jaccard_score (per-label averages); C smoke: replay_case jaccard_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_jaccard_den.patch
+# faults-metrics-cls-balanced-recall: x_metrics/cls_epi.mojo:189; balanced_accuracy_score; C smoke: replay_case balanced_accuracy_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cls_balanced_recall.patch
+# faults-metrics-cm-mcc-cov: x_metrics/cm_epi.mojo:139; matthews_corrcoef; C smoke: replay_case matthews_corrcoef
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/cm_mcc_cov.patch
+# faults-metrics-cm-count-miss: x_metrics/cm_epi.mojo:194; zero_one_loss, hamming_loss; C smoke: replay_case zero_one_loss / hamming_loss
+checks/native_tests/mf_fitadm7_count_scorers.mojo	x_metrics/sabotage/cm_count_miss.patch
+# faults-metrics-cm-kappa-fin: x_metrics/cm_epi.mojo:321; cohen_kappa_score; C smoke: replay_case cohen_kappa_score
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/cm_kappa_fin.patch
+# faults-metrics-cm-clr-lr-plus: x_metrics/cm_epi.mojo:344; class_likelihood_ratios; C smoke: replay_case class_likelihood_ratios
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/cm_clr_lr_plus.patch
+# faults-metrics-rank-row-brier: x_metrics/ranking.mojo:178; brier_score_loss, d2_brier_score; C smoke: replay_case brier_score_loss / d2_brier_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_brier.patch
+# faults-metrics-rank-row-topk: x_metrics/ranking.mojo:173; top_k_accuracy_score; C smoke: replay_case top_k_accuracy_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_topk.patch
+# faults-metrics-rank-row-logloss: x_metrics/ranking.mojo:183; log_loss, d2_log_loss_score; C smoke: replay_case log_loss / d2_log_loss_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_row_logloss.patch
+checks/native_tests/metrics_log_loss.mojo	x_metrics/sabotage/rank_row_logloss.patch
+# faults-metrics-rank-row-hinge: x_metrics/ranking.mojo:186; hinge_loss (binary); C smoke: replay_case hinge_loss
+checks/native_tests/mf_score8_scorers.mojo	x_metrics/sabotage/rank_row_hinge.patch
+# faults-metrics-rank-curve-auc: x_metrics/rank_epi.mojo:223; roc_auc_score on the program route (weighted, ovr, ovo); C smoke: replay_case roc_auc_score only when its case is multiclass or weighted
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_curve_auc.patch
+# faults-metrics-rank-curve-ap: x_metrics/rank_epi.mojo:234; average_precision_score; C smoke: replay_case average_precision_score
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_curve_ap.patch
+# faults-metrics-ct-cell-count: x_metrics/contingency.mojo:125; contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score, adjusted_mutual_info_score (the driver compares NMI / AMI); C smoke: replay_case contingency_matrix / pair_confusion_matrix / NMI / AMI
+checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/ct_cell_count.patch
+# faults-metrics-prf-device-tp: metrics/impl/classification.mojo:126 (GPU column only); precision_score, recall_score, f1_score default (average='binary') on the cluster table; C smoke: replay_case of the three on a GPU build
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/prf_device_tp.patch
+# faults-metrics-confusion-device-count: metrics/impl/classification.mojo:58 (GPU column only); confusion_matrix unweighted, normalize None; C smoke: replay_case confusion_matrix on a GPU build
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/confusion_device_count.patch
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/confusion_device_count.patch
+# faults-metrics-prf-host-tp: metrics/host/classification_oracle.mojo:485 (CPU column only); precision_score, recall_score, f1_score default; caught on a GPU box only (the driver is native-check: gpu, the host oracle is its reference); C smoke: replay_case of the three on the CPU column
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/prf_host_tp.patch
+# faults-metrics-ranking-host-auc: metrics/host/classification_oracle.mojo:598 (CPU column only); roc_auc_score default binary; C smoke: replay_case roc_auc_score (binary case)
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_auc.patch
+# faults-metrics-ranking-host-pr-precision: metrics/host/classification_oracle.mojo:579 (CPU column only); precision_recall_curve default; C smoke: replay_case precision_recall_curve
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_pr_precision.patch
+# faults-metrics-ranking-device-auc: metrics/impl/binary_ranking.mojo:187 (GPU column only); roc_auc_score default binary
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_auc.patch
+# faults-metrics-ranking-device-pr-precision: metrics/impl/binary_ranking.mojo:98 (GPU column only); precision_recall_curve default
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_pr_precision.patch
+# faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch
+# faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
+checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
+# faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
+checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_regress_weight.patch
+# faults-ensemble-bag-counts-weight: core/bag_draws.mojo:178 (both columns: the draws are host words for either forest image); BaggingClassifier, BaggingRegressor
+checks/native_tests/w3f3_bag_draws.mojo	ensemble/sabotage/bag_counts_weight.patch
+# faults-msel-kfold-ids-host: core/hotpath_impl.mojo:688 (CPU column only; the GPU fold ids are core/hotpath_device.mojo, covered by gate_fold_ids_gpu); default_folds, split_descriptor, check_cv's KFold; C smoke: replay_case default_folds (function_conformance_model_selection.json)
+checks/native_tests/oracle_model_selection.mojo	core/sabotage/faults_msel_kfold_ids_host.patch
