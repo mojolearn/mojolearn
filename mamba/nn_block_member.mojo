@@ -245,7 +245,7 @@ comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo:
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
 #: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
-comptime NNB_TRANSFORMER_WORDS = 27
+comptime NNB_TRANSFORMER_WORDS = 28  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo)
 #: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
 comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
@@ -973,10 +973,15 @@ def _profile_parts(blk: _SlotPtr) raises:
     blk[].planes_ex = List[List[Int32]]()
     if blk[].kind != NNB_TRANSFORMER or Int(blk[].config[21]) != NNB_PROFILE_FIXED15:
         return
+    # lane lm3c: a per-part dict (core/numeric_profile_spec.mojo `np_profile_block_hook`) puts its mask + 1 in word 27;
+    # 0 (or a 27-word record): the preset's mask
+    var mask = NP_MASK_FIXED15_V1
+    if len(blk[].config) > 27 and blk[].config[27] > 0.0:
+        mask = Int(blk[].config[27]) - 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        blk[].parts = np_block_parts(NP_MASK_FIXED15_V1)
+        blk[].parts = np_block_parts(mask)
     else:
-        blk[].parts = np_block_parts(np_parts_sabotage_device(NP_MASK_FIXED15_V1))
+        blk[].parts = np_block_parts(np_parts_sabotage_device(mask))
         if blk[].parts == 0:
             return
         var shapes = _weight_shapes(blk[])

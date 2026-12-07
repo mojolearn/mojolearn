@@ -47,8 +47,11 @@ checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this fi
 SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV1`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
-are its column's, freed with the state. A stream or a state names its model by its store handle; a freed model makes
-them refuse (never a stale read).
+are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
+lm3c; the schema's `"holds": "self"` on allocate_state / stream / stream_text / resume_generation, and a constructed
+CausalLMState's `owner` "keep"): the C state table defers the model's free until its last state or stream is freed
+(C_LIBRARY_NN_SURFACE.md 3.3), so this member's FREE of a model never runs under a live stream; the owner check stays
+as the guard of a handle from another store (never a stale read).
 
 Cost (AGENTS.md "Care"): every call locks the store once to find its slot (once per call); a decode read pays nothing
 per token here (transformer/causal_lm_core.mojo `causal_core_read`); a reader call is one tensor read; a config call
@@ -91,6 +94,7 @@ from transformer.safetensors_core import (
 )
 from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
+    CausalNamedArray, causal_core_state_from_named,
     causal_plan_view, causal_plan_layer_map, causal_plan_checkpoint_names, causal_core_build, causal_core_load,
     causal_core_close, causal_core_allocate, causal_core_reset, causal_core_ids, causal_core_forward,
     causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
@@ -102,6 +106,8 @@ from transformer.hf_tokenizer_core import (
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
 )
 from tokenizer.encoding import string_bytes
+from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+from mamba.nn_block_member import _mint as nn_block_mint
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
@@ -144,6 +150,10 @@ comptime LM_M_LOAD_STATE_DICT = 12
 comptime LM_M_VENDOR = 13
 comptime LM_M_MODE = 14
 comptime LM_M_CHECK = 15
+#: CausalLMState's construction method (construct_with; lane lm3c)
+comptime LM_ST_LOAD_LAYERS = 0
+#: CausalLM's added C forms (lane lm3c): `blocks` (one layer's block as an NN_BLOCK state)
+comptime LM_M_BLOCKS = 16
 #: GenerationStream's methods
 comptime LM_S_READ = 0
 comptime LM_S_INFO = 1
@@ -235,6 +245,11 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var pending_device: String
     var pending_profile: String
     var pending_profile_given: Bool
+    var pending_mask: Int                 # a per-part dict's parts mask (-1: a preset name; lane lm3c)
+    # CausalLMState made by name (lane lm3c): its batch and capacity until `load_layers` (construct_with) fills it
+    var pending_batch: Int
+    var pending_capacity: Int
+    var owner_handle: Int                 # the model's store handle a constructed state names (0: none)
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
     var view_floats: List[Float64]
@@ -258,6 +273,10 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.pending_device = String()
         self.pending_profile = String()
         self.pending_profile_given = False
+        self.pending_mask = -1
+        self.pending_batch = 0
+        self.pending_capacity = 0
+        self.owner_handle = 0
         self.view_bytes = List[UInt8]()
         self.view_ints = List[Int64]()
         self.view_floats = List[Float64]()
@@ -386,6 +405,7 @@ struct LmCall(Movable):
     var array_ranks: Int
     var array_shapes: Int
     var array_dtypes: Int
+    var array_keys: Int        # lane lm3c: the caller's names of a `"named": true` block (A2; 0 none)
 
     def __init__(out self, call: _CallPtr):
         self.values = call[].values
@@ -398,6 +418,22 @@ struct LmCall(Movable):
         self.array_ranks = call[].array_ranks
         self.array_shapes = call[].array_shapes
         self.array_dtypes = call[].array_dtypes
+        self.array_keys = call[].array_keys
+
+    def array_key(self, i: Int) raises -> String:
+        """Array i's caller name (a NUL-ended UTF-8 C string; once per array, once per construction)."""
+        if self.array_keys == 0 or i >= self.array_count:
+            raise Error("TypeError: this method takes named arrays (its dict's keys): the call gave no names")
+        var at = _IntP(unsafe_from_address=self.array_keys)[i]
+        if at == 0:
+            raise Error("TypeError: this method takes named arrays (its dict's keys): an array has no name")
+        var p = _U8P(unsafe_from_address=at)
+        var raw = List[UInt8]()
+        var k = 0
+        while p[k] != 0:  # small-loop(one name's bytes)
+            raw.append(p[k])
+            k += 1
+        return String(StringSlice(unsafe_from_utf8=Span(raw)))
 
     def at(self, i: Int) raises -> SchemaValue:
         if i < 0 or i >= self.count or self.values == 0:
@@ -650,7 +686,16 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
     slot.pending_device = dev.text if dev.kind == SCHEMA_VALUE_TEXT else String()
     var prof = v.at(first + 3)
     slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
+    slot.pending_mask = -1
     if slot.pending_profile_given:
+        if prof.kind == SCHEMA_VALUE_DICT:
+            # lane lm3c: a per-part dict (core/numeric_profile_spec.mojo, the one reader): its canonical text and mask;
+            # a dict whose overrides all equal the preset's own formats is the preset name
+            var spec = np_spec_from_value(prof, String("numeric_profile"), NP_FAMILY_TRANSFORMER)
+            slot.pending_profile = spec.canonical.copy()
+            if spec.is_dict:
+                slot.pending_mask = spec.mask
+            return
         if prof.kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: numeric_profile must be a profile name")
         slot.pending_profile = prof.text
@@ -832,7 +877,8 @@ def _new(call: _CallPtr) raises:
                 raise Error("FileNotFoundError: config.json does not exist")
             var plan_text = _plan_text_of_config(_read_text(config_path))
             var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
-                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text)
+                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
+                                     slot.pending_mask)
             slot.config_text = plan_text
             slot.heap = _heap_model(m^)
         else:
@@ -859,8 +905,20 @@ def _new(call: _CallPtr) raises:
     elif kind == LM_CAUSAL_KIND_PLAN:
         slot.config_text = _plan_from_fields(v)
     elif kind == LM_CAUSAL_KIND_STATE:
-        raise Error("TypeError: mojolearn core C API: CausalLMState(batch_size, max_tokens, layers) holds block "
-                    + "state objects; CausalLM.allocate_state(batch_size, max_tokens) makes a complete state")
+        # CausalLMState(batch_size, max_tokens, layers, *, owner) (lane lm3c): finals [batch_size, max_tokens, owner];
+        # the layers arrive as named arrays by `load_layers` (construct_with), which builds the state
+        slot.pending_batch = v.int(0, "CausalLMState dimensions require native scalar values")
+        slot.pending_capacity = v.int(1, "CausalLMState dimensions require native scalar values")
+        if not v.given(2):
+            raise Error("TypeError: mojolearn core C API: CausalLMState(..., owner=None) has no model to shape its "
+                        + "layers through the C library: pass owner=<the CausalLM> (or use "
+                        + "CausalLM.allocate_state(batch_size, max_tokens))")
+        var owner_value = v.at(2)
+        if owner_value.kind != SCHEMA_VALUE_ESTIMATOR or len(owner_value.handles) == 0:
+            raise Error("TypeError: owner must be a CausalLM")
+        var entry = member_state_at(_FAMILY, Int(owner_value.handles[0]))
+        _ = _kind_slot(entry[].state, LM_CAUSAL_KIND_CAUSAL_LM, String("owner"))
+        slot.owner_handle = entry[].state
     elif kind == LM_CAUSAL_KIND_STREAM:
         raise Error("TypeError: GenerationStream is made by CausalLM.stream, stream_text or resume_generation")
     else:
@@ -1155,6 +1213,32 @@ def _ids_of(v: LmCall, i: Int, vocab: Int, step: Bool, mut ids: List[Int32], mut
     causal_core_ids(x, vocab, step, ids, b, l)
 
 
+def _state_heap(slot: _SlotPtr) raises -> _StatePtr:
+    """A CausalLMState's record; a state constructed by name before its layers arrived is refused."""
+    if slot[].heap == 0:
+        raise Error("RuntimeError: CausalLMState: its layers are not loaded (construct it with layers, or use "
+                    + "CausalLM.allocate_state)")
+    return _StatePtr(unsafe_from_address=slot[].heap)
+
+
+def _load_layers(slot: _SlotPtr, v: LmCall) raises:
+    """CausalLMState's `load_layers` (construct_with; lane lm3c): the named arrays of the constructor's `layers`
+    ("<layer>.<attribute>", array keys of the C54 block) into a new decode state of the owner model
+    (transformer/causal_lm_core.mojo `causal_core_state_from_named`). Once, at construction."""
+    if slot[].heap != 0:
+        raise Error("TypeError: CausalLMState: its layers are given once, at construction")
+    var model_slot = _kind_slot(slot[].owner_handle, LM_CAUSAL_KIND_CAUSAL_LM, String("owner"))
+    var m = _model_of(model_slot)
+    var arrays = List[CausalNamedArray](capacity=v.array_count)
+    for i in range(v.array_count):  # small-loop(the given layer arrays, once per construction)
+        if not v.array_given(i):
+            continue
+        var view = v.array_view(i, String("layers"))
+        arrays.append(CausalNamedArray(v.array_key(i), view.data, v.array_shape(i), view.dtype))
+    slot[].heap = _new_heap_state(causal_core_state_from_named(m[], slot[].pending_batch, slot[].pending_capacity,
+                                                                arrays))
+
+
 def _new_heap_state(var st: CausalCoreState) -> Int:
     var p = alloc[CausalCoreState](1)
     p.init_pointee_move(st^)
@@ -1220,6 +1304,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     var device = slot[].pending_device
     var profile = slot[].pending_profile
     var profile_given = slot[].pending_profile_given
+    var profile_mask = slot[].pending_mask
     if slot[].heap != 0:
         ref old = _ModelPtr(unsafe_from_address=slot[].heap)[]
         kept_id = old.model_id
@@ -1231,9 +1316,10 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
         device = old.device
         profile = old.profile
         profile_given = True
+        profile_mask = old.profile_mask
         unused = old.unused.copy()
     var m = causal_core_build(p, tensors^, format, positions_given, positions, device, profile, profile_given,
-                              unused^, slot[].config_text)
+                              unused^, slot[].config_text, profile_mask)
     if slot[].heap != 0:
         m.model_id = kept_id
         var old = _ModelPtr(unsafe_from_address=slot[].heap)
@@ -1271,7 +1357,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var logits = List[Float32](unsafe_uninit_length=max(b * l * m[].v, 1))
         if v.given(0):
             var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
-            causal_core_forward(m[], _StatePtr(unsafe_from_address=st[].heap)[], ids, b, l, Int(logits.unsafe_ptr()))
+            causal_core_forward(m[], _state_heap(st)[], ids, b, l, Int(logits.unsafe_ptr()))
         else:
             if step:
                 raise Error("CausalLM.step: state is required")
@@ -1287,7 +1373,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_RESET:
         var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
-        causal_core_reset(m[], _StatePtr(unsafe_from_address=st[].heap)[])
+        causal_core_reset(m[], _state_heap(st)[])
         return
     if query == LM_M_GENERATE or query == LM_M_STREAM:
         var ids = List[Int32]()
@@ -1340,21 +1426,20 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         v.put(_json_field(String("text"), _replace_decode(out)))
         return
     if query == LM_M_RESUME:
-        var data_view = v.array_view(0, "checkpoint")
-        if (data_view.dtype & MEMBER_DTYPE_MASK) != MEMBER_U8:
-            raise Error("TypeError: resume_generation: checkpoint must be the bytes GenerationStream.state_dict() returned")
-        var n = data_view.rows * data_view.cols
-        var data = List[UInt8](unsafe_uninit_length=max(n, 1))
-        if n > 0:
-            unsafe_memcpy(dest=data.unsafe_ptr(), src=_U8P(unsafe_from_address=data_view.data), count=n)
-        data.resize(n, UInt8(0))
+        # lane lm3c: the checkpoint in the Python form, its keys a named array block (views: read in place)
+        var fields = List[CausalNamedArray](capacity=v.array_count)
+        for i in range(v.array_count):  # small-loop(the checkpoint's keys, once per call)
+            if not v.array_given(i):
+                continue
+            var view = v.array_view(i, String("checkpoint"))
+            fields.append(CausalNamedArray(v.array_key(i), view.data, v.array_shape(i), view.dtype))
         var tok_handle = 0
         var fingerprint = String()
         if v.given(0):
             var tok = _tokenizer_of(v, 0)
             tok_handle = _handle_of(v, 0)
             fingerprint = hf_tok_fingerprint(tok[])
-        _mint_stream(call, causal_stream_resume(m[], data, tok_handle, fingerprint))
+        _mint_stream(call, causal_stream_resume(m[], fields^, tok_handle, fingerprint))
         return
     if query == LM_M_STATE_DICT or query == LM_M_PARAMETERS or query == LM_M_NAMED_PARAMETERS:
         _named_fields(v, causal_core_state_dict(m[]))
@@ -1364,6 +1449,28 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_MODE:
         v.put(_json_field(String("value"), _bytes(member_used_mode_name(MEMBER_ROUTE_MODE))))
+        return
+    if query == LM_M_BLOCKS:
+        # CausalLM.blocks (lane lm3c): the property's tuple item `index` as an NN_BLOCK state (NN3's member: forward,
+        # step, state_dict, digest_ ... of that block), made from the layer's record: its options, weights, parts and
+        # planes as the model holds them, its device handles not shared (a block opens its own sessions). It holds
+        # the model (schema "holds": "self").
+        var count = m[].n_layers
+        var i = v.int(0, "tuple indices must be integers or slices, not str")
+        if i < 0:
+            i += count
+        if i < 0 or i >= count:
+            raise Error("IndexError: tuple index out of range")
+        var blk = m[].layers[i].copy()
+        blk.device_session = 0
+        blk.prefill = 0
+        blk.prefill_caps = -2
+        blk.resident = 0
+        blk.resident_pin = 0
+        blk.held_by = 0
+        var kind = blk.kind
+        call[].out_state = nn_block_mint(blk^)
+        call[].out_state_kind = kind
         return
     if query == LM_M_CHECK:
         raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "
@@ -1414,9 +1521,23 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         v.put(_json_field(String("text"), _replace_decode(out)))
         return
     if query == LM_S_STATE_DICT:
-        var blob = causal_stream_snapshot(m[], s[])
-        var shape: List[Int] = [len(blob)]
-        v.put(_words_field(String("checkpoint"), MEMBER_U8, shape^, Int(blob.unsafe_ptr()), len(blob)))
+        # lane lm3c: the Python form, one RESULT field per key of the door's dict (the bytes move into the field)
+        var fields = causal_stream_snapshot(m[], s[])
+        for i in range(len(fields)):  # small-loop(the checkpoint's keys, once per call)
+            var data = List[UInt8]()
+            swap(data, fields[i].data)
+            var shape = fields[i].shape.copy()
+            var rank = len(shape)
+            var rows = shape[0] if rank > 0 else 1
+            var cols = 0
+            if rank > 1:
+                cols = 1
+                for k in range(1, rank):  # small-loop(the field's axes)
+                    cols *= shape[k]
+            var field = ResultArray(fields[i].name.copy(), fields[i].dtype, rank, rows, cols, data^)
+            if rank > 2:
+                field.shape = shape^
+            v.put(field^)
         return
     member_unsupported("GenerationStream", MEMBER_OP_TRANSFORM)
 
@@ -1711,7 +1832,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _export_model(slot, call, k)
     elif kind == LM_CAUSAL_KIND_STATE:
         # CausalLMState: 0 batch_size, 1 max_tokens, 2 positions, 3 the layer count
-        var st = _StatePtr(unsafe_from_address=slot[].heap)
+        var st = _state_heap(slot)
         if k == 0:
             _int_view(slot, call, [st[].batch])
         elif k == 1:
@@ -1769,6 +1890,8 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _tokenizer_call(slot, call, query)
     elif kind == LM_CAUSAL_KIND_PLAN:
         _plan_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_LOAD_LAYERS:
+        _load_layers(slot, LmCall(call))
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0

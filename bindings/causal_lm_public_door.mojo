@@ -73,11 +73,12 @@ from bindings.causal_state_storage_pack import causal_state_buffer
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE
 from core.hostptr import f32_ptr, i32_ptr
-from core.sha256 import Sha256
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes
 from core.fitted_digest import fitted_digest_hex
 from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
-from bindings.sha256_door import sha256_update, sha256_update_text
+from transformer.causal_checkpoint_hash import CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum
+from transformer.causal_options_core import causal_options_admit
+from transformer.causal_read_core import causal_program_forwards, causal_program_failure
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -2948,33 +2949,38 @@ def _options(mut mods: NativeModules, mut s: GenerationHandle, options: PythonOb
     # recorded in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch
     s.sampling_policy = 0
+    # ONE BODY (lane lm3c): the door UNPACKS (the Python types, the seed's
+    # range) and the checks run in transformer/causal_options_core.mojo
+    # `causal_options_admit`, the C library's too. One order change: an EOS
+    # value of the wrong type is now refused before an out-of-range
+    # temperature / top_k / top_p (an input with both faults).
     if not s.greedy and options[1] is None:
         raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
+    var seed = UInt64(0)
     if options[1] is not None:
         if py_type(options[1]) is not g[].bi.int or Bool(py=options[1] < 0) or Bool(py=options[1] >= py_call(g[].bi.int, "18446744073709551616")):
             raise Error("generation: seed must be an integer in [0, 2**64)")
         var halves = py_call(g[].bi.divmod, options[1], py_call(g[].bi.int, "4294967296"))
-        s.seed = (UInt64(Int(py=halves[0])) << 32) | UInt64(Int(py=halves[1]))
-    s.temperature = Float32(Float64(py=options[2]))
-    s.top_k = Int(py=options[3])
-    s.top_p = Float64(py=options[4])
-    var v = Int(py=s.model.vocab_size)
-    if s.temperature <= 0 or not isfinite(s.temperature) or s.top_k < 0 or s.top_k > v or s.top_p <= 0 or s.top_p > 1 or not isfinite(s.top_p):
-        raise Error("generation: invalid temperature, top_k or top_p")
+        seed = (UInt64(Int(py=halves[0])) << 32) | UInt64(Int(py=halves[1]))
+    var eos = List[Int]()
     if options[5] is not None:
         var values = options[5]
         if py_type(values) is g[].bi.int:
             values = py_ints([Int(py=values)])
-        for i in range(len(values)):  # driver-loop: over eos token id arguments
+        for i in range(len(values)):  # driver-loop: over eos token id arguments (UNPACK)
             if py_type(values[i]) is not g[].bi.int:
                 raise Error("generation: eos_token_id must be integer or sequence of integers")
-            var id = Int(py=values[i])
-            if id < 0 or id >= v:
-                raise Error("generation: EOS id is outside vocabulary")
-            s.eos.append(id)
-    s.pad = (s.eos[0] if len(s.eos) else 0) if options[6] is None else Int(py=options[6])
-    if s.pad < 0 or s.pad >= v:
-        raise Error("generation: pad id is outside vocabulary")
+            eos.append(Int(py=values[i]))
+    var w = causal_options_admit(s.greedy, options[1] is not None, seed, Float64(py=options[2]), Int(py=options[3]),
+                                 Float64(py=options[4]), eos, options[6] is not None,
+                                 0 if options[6] is None else Int(py=options[6]), Int(py=s.model.vocab_size))
+    s.seed = w.seed
+    s.temperature = w.temperature
+    s.top_k = w.top_k
+    s.top_p = w.top_p
+    for i in range(len(w.eos)):  # small-loop(the admitted eos ids)
+        s.eos.append(w.eos[i])
+    s.pad = w.pad
 
 
 def causal_lm_stream_binding(mut mods: NativeModules, model: PythonObject, value: PythonObject, maximum: PythonObject, options: PythonObject) raises -> PythonObject:
@@ -3129,10 +3135,8 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     # Forward f (from 1) ends at positions + length + f - 1: the read runs at
     # most `allowed` forwards; the next one is refused below, as the per-token
     # loop refused it at that forward (`_positions`).
-    var limit = cap
-    if mw.limited:
-        limit = min(limit, mw.max_positions)
-    var n = min(capacity, limit - positions - length + 1)
+    # ONE BODY (lane lm3c): transformer/causal_read_core.mojo, the C library's too
+    var n = causal_program_forwards(capacity, positions, length, cap, mw.limited, mw.max_positions)
     var keep = List[PythonObject]()
     var copies = List[PythonObject]()
     var mf = _generation_fields(s.model, Python.tuple("_embed", "_norm", "_head", "_head_int15"))
@@ -3368,14 +3372,8 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
         var current = generation_array([b, 1], "i")
         causal_lm_last_ids(tp, i32_ptr(_addr(current, keep)), b, wrote)
         s.current = current
-    var failure = String("")
-    if bad >= 0:
-        failure = "generation: non-finite logit at token " + String(bad)
-    elif alive and wrote < capacity and n < capacity:
-        if mw.limited and positions + length + forwards > mw.max_positions:
-            failure = "CausalLM: max_tokens or sequence exceeds max_positions"
-        else:
-            failure = "CausalLM: sequence exceeds allocated state capacity"
+    var failure = causal_program_failure(bad, alive, wrote, capacity, n, mw.limited, positions, length, forwards,
+                                         mw.max_positions)
     if failure != "":
         s.usable = False
         raise Error(failure)
@@ -4184,38 +4182,9 @@ def causal_lm_generate_text_binding(model: PythonObject, tokenizer: PythonObject
     return causal_lm_generate_text_binding(mods, model, tokenizer, text, maximum, options)
 
 
-def _hash_array(mut hash: Sha256, value: PythonObject) raises:
-    # The same bytes in the same order as `_array_bytes` (tobytes("C")),
-    # hashed straight from the pinned buffer: no bytes object and no
-    # array('B') copy per tensor. A strided buffer is packed once.
-    var g = GENERATION_BOUNDARY.get_or_create_ptr()
-    var source = generation_array_snapshot(value)._mv if py_type(value) is g[].array_cls else generation_buffer_view(value)
-    admit_native_buffer_exporter(source)
-    var pin = AdmittedBorrowedBuffer(source)
-    try:
-        var layout = pin.layout.value().copy()
-        var n = layout.count * layout.itemsize
-        if n > 0 and layout.contiguous():
-            hash.update(layout.address, n)
-        elif n > 0:
-            var packed = List[UInt8](length=n, fill=0)
-            layout.copy_to(Int(packed.unsafe_ptr()))
-            hash.update(Int(packed.unsafe_ptr()), n)
-            _ = packed^
-    except error:
-        pin.release()
-        raise error
-    pin.release()
-    _ = source
-
-
-def _hash() -> Sha256:
-    return Sha256()
-
-
-def _hash_scalar(mut hash: Sha256, value: PythonObject) raises:
-    sha256_update_text(hash, value)
-    hash.update_text(String("\n"))
+# lane lm3c: `_hash_array`, `_hash` and `_hash_scalar` were the checksum's
+# body; the checksum is now transformer/causal_checkpoint_hash.mojo's (one body
+# with the C library) and `_snapshot_hash` / `_snapshot_bytes` its UNPACK.
 
 
 def _fingerprint(mut mods: NativeModules, model: PythonObject) raises -> PythonObject:
@@ -4408,29 +4377,90 @@ def _state_owner_copy(buffer: CausalBufferWords) raises -> PythonObject:
 
 
 def _snapshot_hash(checkpoint: PythonObject) raises -> PythonObject:
-    var h = _hash()
+    # ONE BODY (lane lm3c, 2026-12-07): this is the UNPACK of the checksum.
+    # Every scalar's str(), every array's shape / dtype text and its bytes
+    # (packed once when strided, pinned while hashed) go into the typed input
+    # of transformer/causal_checkpoint_hash.mojo `causal_checkpoint_checksum`,
+    # the body the C library runs too (a checkpoint made through either is
+    # resumed through the other). Same bytes in the same order as before.
     var g = GENERATION_BOUNDARY.get_or_create_ptr()
+    var w = CausalCheckpointHashInput()
     for name in [String("schema"), String("model"), String("options"), String("maximum"),  # small-loop(checkpoint scalar fields)
                  String("produced"), String("positions"), String("lengths"), String("finished"), String("text"), String("tokenizer")]:
-        _hash_scalar(h, checkpoint[name])
+        w.scalars.append(String(py_call(builtin_types()[].t_str, checkpoint[name])))
     if String(checkpoint["schema"]) == "mojolearn.generation.v2":
-        _hash_scalar(h, checkpoint["sampling_policy"])
-    sha256_update(h, checkpoint["pending_bytes"])
-    _hash_array(h, checkpoint["prompt"])
-    _hash_array(h, checkpoint["current"])
+        w.policy = String(py_call(builtin_types()[].t_str, checkpoint["sampling_policy"]))
+    var held = List[List[UInt8]]()
+    var sources = List[PythonObject]()
+    var pending = _snapshot_bytes(checkpoint["pending_bytes"], held, sources, True)
+    w.pending_address = pending[0]
+    w.pending_count = pending[1]
+    var prompt = _snapshot_bytes(checkpoint["prompt"], held, sources, False)
+    w.prompt_address = prompt[0]
+    w.prompt_nbytes = prompt[1]
+    var current = _snapshot_bytes(checkpoint["current"], held, sources, False)
+    w.current_address = current[0]
+    w.current_nbytes = current[1]
     for i in range(len(checkpoint["layers"])):  # driver-loop: over checkpoint layers
         var layer = checkpoint["layers"][i]
-        var names = py_call(g[].bi.sorted, layer.keys())
+        var names = py_call(g[].bi.list, layer.keys())
+        var items = List[CausalCheckpointItem]()
         for j in range(len(names)):  # driver-loop: over layer state field names
-            _hash_scalar(h, names[j])
+            var key = String(py_call(builtin_types()[].t_str, names[j]))
             var value = layer[names[j]]
             if py_type(value) is g[].array_cls:
-                _hash_scalar(h, value.shape)
-                _hash_scalar(h, value.dtype)
-                _hash_array(h, value)
+                var span = _snapshot_bytes(value, held, sources, False)
+                items.append(CausalCheckpointItem(key^, String(py_call(builtin_types()[].t_str, value.shape)),
+                                                  String(py_call(builtin_types()[].t_str, value.dtype)), span[0], span[1]))
             else:
-                _hash_scalar(h, value)
-    return PythonObject(h.hexdigest())
+                items.append(CausalCheckpointItem(key^, String(py_call(builtin_types()[].t_str, value))))
+        w.layers.append(items^)
+    var digest = causal_checkpoint_checksum(w)
+    _ = len(held)
+    _ = len(sources)
+    return PythonObject(digest)
+
+
+def _snapshot_bytes(value: PythonObject, mut held: List[List[UInt8]], mut sources: List[PythonObject],
+                    raw_bytes: Bool) raises -> Tuple[Int, Int]:
+    # UNPACK of one hashed value: its bytes as (address, count). A contiguous
+    # array is hashed in place (its view kept in `sources`, the checkpoint's
+    # array alive in the caller's dict: no copy, as `_hash_array`); a strided
+    # one is packed once into `held` (as `_hash_array` packed it); the pending
+    # bytes (at most three) copied into `held`.
+    var out = List[UInt8]()
+    if raw_bytes:
+        var data = py_call(builtin_types()[].t_bytes, value)
+        var n = len(data)
+        out = List[UInt8](capacity=max(n, 1))
+        for k in range(n):  # small-loop(the pending bytes: at most three)
+            out.append(UInt8(Int(py=data[k])))
+    else:
+        var g = GENERATION_BOUNDARY.get_or_create_ptr()
+        var source = generation_array_snapshot(value)._mv if py_type(value) is g[].array_cls else generation_buffer_view(value)
+        admit_native_buffer_exporter(source)
+        var pin = AdmittedBorrowedBuffer(source)
+        var address = 0
+        var n = 0
+        try:
+            var layout = pin.layout.value().copy()
+            n = layout.count * layout.itemsize
+            if n > 0 and layout.contiguous():
+                address = layout.address
+            elif n > 0:
+                out = List[UInt8](length=n, fill=0)
+                layout.copy_to(Int(out.unsafe_ptr()))
+        except error:
+            pin.release()
+            raise error
+        pin.release()
+        if address != 0:
+            sources.append(source)
+            return (address, n)
+        _ = source
+    held.append(out^)
+    var k = len(held) - 1
+    return (Int(held[k].unsafe_ptr()), len(held[k]))
 
 
 def causal_lm_snapshot_binding(mut mods: NativeModules, stream: PythonObject) raises -> PythonObject:

@@ -12,8 +12,11 @@ class documents (bindings/mojolearn/models/causal_lm.py), never this code's outp
   2  forward of the prompt on a state then step of the next id equals forward of the longer sequence at its last row
      (the state carries the sequence; to 1e-4)
   3  digest_ is the same for two builds of the same weights and moves when one weight moves
-  4  a checkpoint of a stream taken after one read, resumed, reads the ids the uninterrupted stream reads
+  4  a checkpoint of a stream taken after one read, resumed, reads the ids the uninterrupted stream reads; it holds
+     the Python dict's keys; a moved count is refused by the checksum (lane lm3c)
   5  the position rule: a state of capacity 3 refuses a forward of 4 tokens in the door's words
+  6  CausalLMState from named arrays steps as the state whose arrays it took; a wrong shape is refused (lane lm3c)
+  7  the per-part numeric_profile dict: canonical form, mask, the block family's parts, the model's parts (lane lm3c)
 
 The cases are independent (each builds its own model) and run across the host cores.
 """
@@ -24,9 +27,12 @@ from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, causal_plan_view,
     causal_plan_checkpoint_names, causal_core_build, causal_core_allocate, causal_core_forward, causal_core_read_ids,
     causal_core_generate, causal_stream_new, causal_core_digest, causal_stream_snapshot, causal_stream_resume,
+    CausalCkField, CausalNamedArray, causal_core_state_from_named,
 )
+from core.member_abi import MEMBER_F32, MEMBER_I64
+from core.numeric_profile_spec import np_spec_resolve, NP_FAMILY_TRANSFORMER, NP_FAMILY_BLOCK
 
-comptime CAUSAL_CASES = 6
+comptime CAUSAL_CASES = 8
 comptime _V = 260
 comptime _D = 8
 comptime _CONFIG = ('{"model_type": "llama", "hidden_size": 8, "num_attention_heads": 2, "num_key_value_heads": 2, '
@@ -53,6 +59,22 @@ def _shape_of(name: String) -> List[Int]:
 
 
 def _model(nudge: Bool) raises -> CausalCoreModel:
+    return _model_with(nudge, String("fp32_v1"), -1)
+
+
+def _model_profile(profile: String, mask: Int) raises -> CausalCoreModel:
+    return _model_with(False, profile, mask)
+
+
+def _views(fields: List[CausalCkField]) -> List[CausalNamedArray]:
+    """The checkpoint's fields as the caller's named arrays (views)."""
+    var out = List[CausalNamedArray]()
+    for ref f in fields:  # small-loop(the checkpoint's fields)
+        out.append(CausalNamedArray(f.name.copy(), Int(f.data.unsafe_ptr()), f.shape.copy(), f.dtype))
+    return out^
+
+
+def _model_with(nudge: Bool, profile: String, mask: Int) raises -> CausalCoreModel:
     """The tiny model: a norm weight is 1, every other weight ((k * 7 + t * 3) % 13 - 6) / 16 (t the tensor's index in
     checkpoint order); `nudge` adds 1/16 to the embedding's first word."""
     var plan = _plan_text()
@@ -71,8 +93,8 @@ def _model(nudge: Bool) raises -> CausalCoreModel:
         if nudge and t == 0:
             data[0] += Float32(0.0625)
         tensors[names[t]] = CausalTensor(shape^, data^)
-    var m = causal_core_build(p, tensors^, String("float32"), False, 0, String(""), String("fp32_v1"), True,
-                              List[String](), plan)
+    var m = causal_core_build(p, tensors^, String("float32"), False, 0, String(""), profile, True,
+                              List[String](), plan, mask)
     m.model_id = 1
     return m^
 
@@ -143,13 +165,88 @@ def run_case(index: Int) raises:
     elif index == 4:
         var s = causal_stream_new(m, _prompt(), 1, 3, 6, o)
         var first = causal_core_read_ids(m, s, 2)
-        var blob = causal_stream_snapshot(m, s)
+        var fields = causal_stream_snapshot(m, s)
         var rest = causal_core_read_ids(m, s, 4)
-        var resumed = causal_stream_resume(m, blob, 0, String(""))
+        var resumed = causal_stream_resume(m, _views(fields), 0, String(""))
         var again = causal_core_read_ids(m, resumed, 4)
         require(len(first) == 2 and len(again) == len(rest), label + ": resumed read " + String(len(again)) + " ids")
         for k in range(len(rest)):  # small-loop(the continuation's ids)
             require(again[k] == rest[k], label + ": resumed stream differs at " + String(k))
+        # the Python form's keys (GenerationStream.state_dict's dict) and a moved count refused by the checksum
+        var want: List[String] = [String("schema"), String("model"), String("maximum"), String("produced"),
+                                  String("positions"), String("prompt"), String("current"), String("lengths"),
+                                  String("finished"), String("text"), String("pending_bytes"), String("options"),
+                                  String("layers.0.k_cache"), String("layers.0.v_cache"),
+                                  String("layers.0.cached_tokens"), String("checksum")]
+        for ref name in want:  # small-loop(the dict's keys)
+            var found = False
+            for ref f in fields:  # small-loop(the checkpoint's fields)
+                if f.name == name:
+                    found = True
+            require(found, label + ": the checkpoint lacks key " + name)
+        for i in range(len(fields)):  # small-loop(the checkpoint's fields)
+            if fields[i].name == "maximum":
+                fields[i].data[0] = UInt8(5)
+        var got = String("<no refusal>")
+        try:
+            _ = causal_stream_resume(m, _views(fields), 0, String(""))
+        except error:
+            got = String(error)
+        require(got == "generation: checkpoint checksum differs", label + ": a moved maximum gave '" + got + "'")
+    elif index == 6:
+        # CausalLMState(batch_size, max_tokens, layers, owner) from named arrays: a state built from another state's
+        # arrays and counters steps as that state steps (models/causal_lm.py:108: the layers ARE the state)
+        var st = causal_core_allocate(m, 1, 8)
+        var logits = List[Float32](length=3 * _V, fill=Float32(0))
+        causal_core_forward(m, st, _prompt(), 1, 3, Int(logits.unsafe_ptr()))
+        var counter = List[Int64](length=1, fill=Int64(st.layers[0].cached))
+        var arrays = List[CausalNamedArray]()
+        arrays.append(CausalNamedArray(String("0.k_cache"), Int(st.layers[0].pieces[0].unsafe_ptr()),
+                                       [len(st.layers[0].pieces[0])], MEMBER_F32))
+        arrays.append(CausalNamedArray(String("0.v_cache"), Int(st.layers[0].pieces[1].unsafe_ptr()),
+                                       [len(st.layers[0].pieces[1])], MEMBER_F32))
+        arrays.append(CausalNamedArray(String("0.cached_tokens"), Int(counter.unsafe_ptr()), List[Int](), MEMBER_I64))
+        var made = causal_core_state_from_named(m, 1, 8, arrays)
+        made.positions = 3  # Python's constructor starts at 0; the caller sets the positions its caches hold
+        var next: List[Int32] = [7]
+        var a = List[Float32](length=_V, fill=Float32(0))
+        var b = List[Float32](length=_V, fill=Float32(0))
+        causal_core_forward(m, st, next, 1, 1, Int(a.unsafe_ptr()))
+        causal_core_forward(m, made, next, 1, 1, Int(b.unsafe_ptr()))
+        for k in range(_V):  # small-loop(one row of logits)
+            require(a[k] == b[k], label + ": the constructed state steps differently at " + String(k))
+        _ = len(counter)
+        var bad = List[CausalNamedArray]()
+        bad.append(CausalNamedArray(String("0.k_cache"), Int(st.layers[0].pieces[0].unsafe_ptr()), [3], MEMBER_F32))
+        var got = String("<no refusal>")
+        try:
+            _ = causal_core_state_from_named(m, 1, 8, bad)
+        except error:
+            got = String(error)
+        require(got.startswith("TypeError: CausalLMState: layers[0].k_cache must be a float32 array"),
+                label + ": a wrong shape gave '" + got + "'")
+    elif index == 7:
+        # the per-part numeric_profile dict (models/causal_lm.py load docstring; python/_numeric_profile.py resolve):
+        # the canonical form drops overrides equal to the preset's, lm_head is not a TransformerBlock part
+        var keys: List[String] = [String("preset"), String("lm_head"), String("q_proj")]
+        var values: List[String] = [String("fixed15_v1"), String("fp32_v1"), String("fixed15_v1")]
+        var spec = np_spec_resolve(keys, values, String("numeric_profile"), NP_FAMILY_TRANSFORMER)
+        require(spec.canonical == "{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}", label + ": '" + spec.canonical + "'")
+        require(spec.mask == 511 - 128, label + ": mask " + String(spec.mask))
+        var same: List[String] = [String("fp32_v1"), String("fp32_v1"), String("fp32_v1")]
+        require(np_spec_resolve(keys, same, String("numeric_profile"), NP_FAMILY_TRANSFORMER).canonical == "fp32_v1",
+                label + ": an all-preset dict is not the preset name")
+        var got = String("<no refusal>")
+        try:
+            _ = np_spec_resolve(keys, values, String("numeric_profile"), NP_FAMILY_BLOCK)
+        except error:
+            got = String(error)
+        require(got.startswith("ValueError: mojolearn: numeric_profile part 'lm_head' is not a part of the "
+                               + "'transformer_block' family"), label + ": '" + got + "'")
+        # a model built with the dict: the head computes in float32 (no head planes), the layers in fixed15
+        var dict_model = _model_profile(String("{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}"), spec.mask)
+        require(not dict_model.head_packed and dict_model.layers[0].parts != 0,
+                label + ": the dict's parts did not reach the model")
     else:
         var st = causal_core_allocate(m, 1, 3)
         var longer: List[Int32] = [1, 2, 3, 4]

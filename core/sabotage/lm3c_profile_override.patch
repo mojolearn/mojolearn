@@ -1,0 +1,13 @@
+diff --git a/core/numeric_profile_spec.mojo b/core/numeric_profile_spec.mojo
+--- a/core/numeric_profile_spec.mojo
++++ b/core/numeric_profile_spec.mojo
+@@ -163,8 +163,8 @@
+         if formats[i].byte_length() == 0:
+             continue
+         if formats[i] == "fixed15_v1":
+             mask = mask | (1 << i)
+         else:
+-            mask = mask & ~(1 << i)
++            mask = mask | (1 << i)  # SABOTAGE faults-lm3c-profile-override (lane lm3c, 2026-12-07): an 'fp32_v1' part override leaves the part on fixed15_v1
+         if formats[i] == _preset_format(s.preset, i):
+             continue
