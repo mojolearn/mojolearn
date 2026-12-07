@@ -650,7 +650,9 @@ def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch:
     var cols = shape.length() + 1
     var n_steps = 1
     if steps_call:
-        if x.steps != rows or x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
+        # rank 3 arrives as rows n_steps x (batch * (length + 1)) (C23); its middle extent is the shape's batch, so
+        # `x.steps` (which a caller of rank-2 form leaves 0) is not read
+        if x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
             raise Error("ValueError: Byte-LM train_steps ids requires shape (n_steps, " + String(rows) + ", "
                         + String(cols) + ") with n_steps >= 1")
         n_steps = x.rows

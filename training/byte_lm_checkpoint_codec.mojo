@@ -198,7 +198,19 @@ def byte_shape_check(shape: ByteShape) raises:
     for i in range(9):  # small-loop(the nine dimensions)
         if shape.d[i] < 1 or shape.d[i] > BYTE_DIMENSION_MAX:
             raise Error("ValueError: Byte-LM dimensions must be in [1, 2**20]")
-    training_byte_shape_validate(shape.d, shape.chunked)
+    try:
+        training_byte_shape_validate(shape.d, shape.chunked)
+    except error:
+        raise byte_value_error(error)
+
+
+def byte_value_error(error: Error) -> Error:
+    """A core refusal with Python's class word first (capi/mojolearn_core.h: a refusal names its class): the door
+    raised the bare words of training/training_state_validation.mojo, which its ladder answered as ValueError."""
+    var text = String(error)
+    if text.find("Error: ") >= 0 and text.find("Error: ") < 40:
+        return Error(text)
+    return Error("ValueError: " + text)
 
 
 def byte_shape_of_words(words: List[Int], first: Int) raises -> ByteShape:
@@ -775,7 +787,10 @@ def byte_state_from_doc(doc: JsonDoc, state: Int, mode: Int, p: Int, m: Int, v: 
     order and words; a detached typed state (nothing of a trainer is touched). `mode` the library's mode word (1
     identical, 0 fast): a state of the other mode has no image on this library (the door's "binding is None")."""
     var shape = byte_shape_of_doc(doc, state)
-    training_byte_shape_validate(shape.d, shape.chunked)
+    try:
+        training_byte_shape_validate(shape.d, shape.chunked)
+    except error:
+        raise byte_value_error(error)
     var mode_node = json_member(doc, state, "numeric_mode")
     var mode_text = json_string(doc, mode_node)
     if json_kind(doc, mode_node) != JSON_STRING or (mode_text != "identical" and mode_text != "fast"):
@@ -828,7 +843,10 @@ def byte_state_from_doc(doc: JsonDoc, state: Int, mode: Int, p: Int, m: Int, v: 
     if tensors > 0:
         unsafe_memcpy(dest=_I32(unsafe_from_address=Int(data.flags.unsafe_ptr())), src=_I32(unsafe_from_address=flags),
                       count=tensors)
-    training_admit_moments_and_flags(Int(data.v.unsafe_ptr()), count, Int(data.flags.unsafe_ptr()), tensors)
+    try:
+        training_admit_moments_and_flags(Int(data.v.unsafe_ptr()), count, Int(data.flags.unsafe_ptr()), tensors)
+    except error:
+        raise byte_value_error(error)
     data.schedule = byte_schedule_canonical(doc, json_member(doc, state, "data_schedule"), "Byte-LM data_schedule")
     data.completed = completed
     data.scalars = scalars^
@@ -953,7 +971,10 @@ def byte_json_checkpoint_read(bytes: Int, length: Int, mode: Int) raises -> Byte
     if json_kind(doc, payload) != JSON_OBJECT:
         raise Error("ValueError: Byte-LM checkpoint payload must be an object")
     var described = byte_shape_of_doc(doc, payload)
-    training_byte_shape_validate(described.d, described.chunked)
+    try:
+        training_byte_shape_validate(described.d, described.chunked)
+    except error:
+        raise byte_value_error(error)
     var total = described.n_total()
     var tensors = described.n_tensors()
     var p = _decoded_array(doc, payload, "parameters", False, total)
