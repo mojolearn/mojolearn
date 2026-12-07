@@ -1,0 +1,264 @@
+{
+  "module": "training",
+  "source": "lane NN2b OPTIM-FN (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 14): the public functions of mojolearn.training (bindings/mojolearn/_training_impl.py, _residual_dropout_impl.py) through the generic C function call, every one SERVED by the typed entry training/fn_entry_nn2b.mojo (the host routes of bindings/training_linear_native_unpack.mojo, training_rms_native_unpack.mojo, training_embedding_native_door.mojo, optimizer_public_door.mojo, training_extra_native_door.mojo and optimizer_native_router_door.mojo, moved into core) on the training image's own tables of the library's column (core/function_rows_nn2b.mojo).",
+  "note": "Python values in C: accumulate_grads' microbatch_grads (a list of arrays or of lists of arrays) is a NAMED ARRAY LIST whose item 'a' is microbatch a's array, or whose items 'a.j' are its j-th array; mlp_inference_sessions' inputs an UNNAMED ARRAY LIST. Every output is a field of the RESULT the entry mints: arrays float32 in Python's shapes, Python's float a float64 field of rank 0, Python's bool a uint8 field of rank 0, Python's str a TEXT field of one value. A seed of residual_dropout in [2**63, 2**64) does not fit the C int64 value (nn2b-RESULT.md doubt).",
+  "functions": [
+    {
+      "name": "linear_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.",
+      "signature": ["a", "weight", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 0, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "a", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_forward: a must be float32", "doc": "(M, K) float32 input (any leading axes)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_forward: weight must be float32", "doc": "(N, K) float32 weight, in torch's layout."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, N) float32 (a's leading axes kept)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "linear_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Gradients (da, dweight) of linear_forward.",
+      "signature": ["dc", "a", "weight", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 1, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "dc", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.linear_backward: dc must be float32", "doc": "(M, N) gradient of the output."},
+        {"name": "a", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.linear_backward: a must be float32", "doc": "(M, K) forward input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.linear_backward: weight must be float32", "doc": "(N, K) forward weight."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "da", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, K): the gradient of a."},
+        {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(N, K): the gradient of weight."}
+      ]
+    },
+    {
+      "name": "rms_norm_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).",
+      "signature": ["x", "weight", "eps", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 2, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: x must be float32", "doc": "(M, D) float32 input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_forward: weight must be float32", "doc": "(D,) float32 scale."}
+      ],
+      "params": [
+        {"name": "eps", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Added to the mean square."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, D) float32."}]
+    },
+    {
+      "name": "rms_norm_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Gradients (dx, dweight) of rms_norm_forward.",
+      "signature": ["dy", "x", "weight", "eps", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 3, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: dy must be float32", "doc": "(M, D) gradient of the output."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: x must be float32", "doc": "(M, D) forward input."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.rms_norm_backward: weight must be float32", "doc": "(D,) forward scale."}
+      ],
+      "params": [
+        {"name": "eps", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The forward's epsilon."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, D): the gradient of x."},
+        {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(D,): the gradient of weight."}
+      ]
+    },
+    {
+      "name": "embedding_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Embedding lookup: weight[ids].",
+      "signature": ["weight", "ids", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 4, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_forward: weight must be float32", "doc": "(V, D) float32 table."},
+        {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(N, D) float32."}]
+    },
+    {
+      "name": "embedding_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.",
+      "signature": ["dy", "ids", "vocab", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 5, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_backward: dy must be float32", "doc": "(N, D) float32 gradient of the output."},
+        {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "The forward's ids (N of them)."}
+      ],
+      "params": [
+        {"name": "vocab", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 41}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Number of table rows V."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(vocab, D) float32."}]
+    },
+    {
+      "name": "accumulation_is_aligned", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.",
+      "signature": ["tokens", "accumulation_steps", "numeric_mode"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 7, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        {"name": "tokens", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 42}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Token count of the whole step."},
+        {"name": "accumulation_steps", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 44}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Number of microbatches."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."}
+      ],
+      "outputs": [{"name": "aligned", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "doc": "Python's bool: 1 when the split is exact, else 0 (rank 0)."}]
+    },
+    {
+      "name": "accumulate_grads", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Combine microbatch gradients into one by a balanced tree in ascending microbatch order.",
+      "signature": ["microbatch_grads", "tokens", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 8, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "microbatch_grads", "role": "gradient", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "named": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.accumulate_grads: no microbatches", "pack": {"address": 8}, "doc": "One float32 array per microbatch (item 'a'), or the j-th array of microbatch a (items 'a.j')."}
+      ],
+      "params": [
+        {"name": "tokens", "type": "union", "default": null, "required": true, "pack": {"int": 42}, "none": 0, "none_flag_word": 43, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'float'", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'str'", ""], "stage": "fit_data", "value": "int|None", "doc": "Token count of the whole step, or None (no alignment check)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "combined", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "microbatch_grads", "doc": "The combined gradient: field 'combined' when each microbatch is one array, else 'combined_<j>' per tensor (Python's list), each of its tensor's shape."}]
+    },
+    {
+      "name": "chunked_lm_head_loss", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.",
+      "signature": ["hidden", "weight", "targets", "return_grad", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 10, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "hidden", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: hidden must be float32", "doc": "(rows, width) float32 hidden states."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.training.chunked_lm_head_loss: weight must be float32", "doc": "(vocab, width) float32 output embedding, vocab >= 2."},
+        {"name": "targets", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "(rows,) integer class indices in [0, vocab)."}
+      ],
+      "params": [
+        {"name": "return_grad", "type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Also return the gradients."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "loss", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean loss (Python's float, rank 0)."},
+        {"name": "d_hidden", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(rows, width); only with return_grad."},
+        {"name": "d_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(vocab, width); only with return_grad."}
+      ]
+    },
+    {
+      "name": "mlp_inference_sessions", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.",
+      "signature": ["inputs", "weight1", "bias1", "weight2", "bias2", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 11, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "inputs", "role": "features", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: MLP sessions require at least one (rows, width) input", "pack": {"address": 8}, "doc": "The sessions, float32 (rows_i, width) each, in order."},
+        {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight1 must be float32", "doc": "(hidden, width)."},
+        {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias1 must be float32", "doc": "(hidden,)."},
+        {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: weight2 must be float32", "doc": "(out_width, hidden)."},
+        {"name": "bias2", "role": "parameter", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn.mlp_inference_sessions: bias2 must be float32", "doc": "(out_width,)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": "identical", "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: this library's own ('identical' by default, as Python)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(sum of rows_i, out_width) float32."}]
+    },
+    {
+      "name": "residual_dropout", "python": "bindings/mojolearn/_residual_dropout_impl.py",
+      "doc": "residual + dropout(values) as one explicit identical-mode layer.",
+      "signature": ["values", "residual", "*", "p", "seed", "stream", "offset", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 12, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "values", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: values must be a C-contiguous native float32 buffer", "doc": "float32 values."},
+        {"name": "residual", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "ValueError: residual must be a C-contiguous native float32 buffer", "doc": "float32 residual, the shape of values."}
+      ],
+      "params": [
+        {"name": "p", "type": "number", "default": 0.5, "text_read": "float", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: p must be a real dropout probability", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Drop probability in [0, 1)."},
+        {"name": "seed", "type": "number", "default": 0, "pack": {"int": 45}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: seed must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "64-bit seed (C: below 2**63)."},
+        {"name": "stream", "type": "number", "default": 0, "pack": {"int": 46}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: stream must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "32-bit stream id."},
+        {"name": "offset", "type": "number", "default": 0, "pack": {"int": 47}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: offset must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "Element index of values[0] within the stream."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "residual + dropout(values), float32, the shape of values."}]
+    },
+    {
+      "name": "residual_dropout_backward", "python": "bindings/mojolearn/_residual_dropout_impl.py",
+      "doc": "(d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.",
+      "signature": ["gradient", "*", "p", "seed", "stream", "offset", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 13, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "gradient", "role": "gradient", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "ValueError: gradient must be a C-contiguous native float32 buffer", "doc": "float32 upstream gradient."}
+      ],
+      "params": [
+        {"name": "p", "type": "number", "default": 0.5, "text_read": "float", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: p must be a real dropout probability", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The forward's p."},
+        {"name": "seed", "type": "number", "default": 0, "pack": {"int": 45}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: seed must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "The forward's seed."},
+        {"name": "stream", "type": "number", "default": 0, "pack": {"int": 46}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: stream must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "The forward's stream."},
+        {"name": "offset", "type": "number", "default": 0, "pack": {"int": 47}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: offset must be an unsigned integer", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_data", "value": "int", "doc": "The forward's offset."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "d_values", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of values (the same keep-and-scale on gradient)."},
+        {"name": "d_residual", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of residual (the upstream gradient's words)."}
+      ]
+    },
+    {
+      "name": "numeric_mode_used", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "The numeric mode the training functions of this library run in ('identical' or 'fast').",
+      "signature": ["numeric_mode"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 14, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
+      ],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}]
+    },
+    {
+      "name": "vendor_used", "python": "bindings/mojolearn/_training_impl.py",
+      "doc": "The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.",
+      "signature": ["numeric_mode"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.training.functions.v1", "operation": 15, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
+      "dims": {}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
+      ],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}]
+    }
+  ]
+}
