@@ -1,0 +1,25 @@
+{
+  "source": "lane P1a MULTI-GPU-CLASSICAL (2026-12-07): the value cases of parallel_classical's three resampling functions, which run on a GPU library only (the CPU library refuses them by the column rule: capi/tests/function_conformance_p1a.json). The same form as capi/tests/function_conformance_<lane>.json; replayed on a GPU library (WIRING: the function smoke replays a case whose function the library's column does not serve only as its column refusal, or this file is merged with a \"column\": \"gpu\" word). Each expectation is resample's own case (capi/tests/function_conformance_f6a.json), since the parallel function equals resample.<name> with the same arguments (bindings/mojolearn/parallel_classical.py:397-441 Returns).",
+  "note": "One device (devices=[0]) is every GPU library's; a two-device run of the same cases is RUN OWED on a two-L40S pod (the same values: the split is the replicates' or draws' ranges).",
+  "cases": [
+    {"function": "parallel_classical.bootstrap", "fixture": "resample.bootstrap's case (bindings/mojolearn/resample.py:74: the statistic on the original sample, mean of [1, 2, 3, 4] = 2.5)",
+     "values": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "n_resamples", "kind": "int", "integer": 9}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
+     "expect": [{"name": "point_estimate", "values": [2.5], "tolerance": 1e-6}]},
+    {"function": "parallel_classical.permutation_test", "fixture": "resample.permutation_test's case (core/resample_statistics.mojo:547-553 diff_means: 2 - 5)",
+     "values": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "n_resamples", "kind": "int", "integer": 9}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}],
+     "expect": [{"name": "statistic", "values": [-3.0], "tolerance": 1e-6}]},
+    {"function": "parallel_classical.monte_carlo_integrate", "fixture": "resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2)",
+     "values": [{"key": "integrand", "kind": "str", "text": "product"}, {"key": "lower", "kind": "numbers", "tuple": [0.0, 0.0]}, {"key": "upper", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "n_samples", "kind": "int", "integer": 1000}, {"key": "devices", "kind": "integers", "integers": [0]}],
+     "expect": [{"name": "closed_form", "values": [1.0], "tolerance": 1e-6}, {"name": "volume", "values": [2.0], "tolerance": 1e-6}]},
+    {"function": "parallel_classical.bootstrap", "fixture": "bindings/parallel_public_native_door.mojo:441-447 (the resample check: numeric_mode None or exactly 'identical')",
+     "values": [{"key": "numeric_mode", "kind": "str", "text": "fast"}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
+     "refusal": "ValueError: parallel resampling requires IDENTICAL numeric mode"},
+    {"function": "parallel_classical.permutation_test", "fixture": "core/parallel_plan_run.mojo PLAN_DEVICES_REFUSAL (a repeated index)",
+     "values": [{"key": "devices", "kind": "integers", "integers": [0, 0]}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}],
+     "refusal": "ValueError: devices must be distinct nonnegative integer indices"}
+  ]
+}
