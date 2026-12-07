@@ -121,7 +121,9 @@ from autograd.model_descriptor import (
 )
 from autograd.model_checkpoint import (
     model_checkpoint_build, model_checkpoint_read_bytes, model_checkpoint_info_of, model_load_checkpoint_of,
+    model_layout,
 )
+from autograd.nn_pgseq import pgseq_resolve
 from autograd.model_verify import (
     verify_digest, verify_fill, verify_model_info, model_input_id_range, model_reads_graph, verify_ring_edges,
     verify_ring_graph, VERIFY_GRAPH_RING,
@@ -166,7 +168,7 @@ from autograd.sequential_compile_admit import (
     SEQ_C_NO_CHANGE, SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR,
     SEQ_C_SCHED_ARGS, SEQ_C_TRAIN, SEQ_C_LOSS_WORDS, SEQ_LOSS_CROSS_ENTROPY, SEQ_LOSS_NLL, SEQ_LOSS_BCE_WITH_LOGITS,
     SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
-    SEQ_LM_DIMS, SEQ_LM_WORDS,
+    SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
 
 comptime _NAME = "Sequential"
@@ -261,8 +263,15 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # the model: its description and its compile words (empty: not compiled)
     var desc: SeqDesc
     var compiled: List[Float64]
-    # the parameter groups' per-tensor words a loaded checkpoint carries (empty: none; a C compile takes none)
+    # the parameter groups' per-tensor words (the fit's tail): a loaded checkpoint's, or a C compile's resolved against
+    # the kept program once per program rebuild (empty: none)
     var groups: List[Float64]
+    # lane nn2b2: compile(param_groups=, no_decay=)'s groups as compile stored them (the door's compile options
+    # `param_groups`: layers, names, no_decay, the PGSEQ words; autograd/sequential_compile_admit.mojo); empty: none
+    var pg_layers: List[List[Int]]
+    var pg_names: List[List[String]]
+    var pg_no_decay: List[String]
+    var pg_words: List[Float64]
     # the fitted state (the door's fields of the same names)
     var has_params: Bool
     var params: List[Float32]
@@ -329,6 +338,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.desc = SeqDesc()
         self.compiled = List[Float64]()
         self.groups = List[Float64]()
+        self.pg_layers = List[List[Int]]()
+        self.pg_names = List[List[String]]()
+        self.pg_no_decay = List[String]()
+        self.pg_words = List[Float64]()
         self.has_params = False
         self.params = List[Float32]()
         self.moment = List[Float32]()
@@ -555,10 +568,18 @@ def _changed(slot: _SlotP):
     slot[].layer_words = List[Float64]()
 
 
-def _fit_scalars_into(slot: _SlotP):
+def _fit_scalars_into(slot: _SlotP) raises:
     """The fit's float words (the door's `_sequential_fit_scalars`, :402-458) into the slot's kept list: the nine
     option floats, one per layer, the schedule's words, the training and loss words behind their marks when compile
-    stored them, then a loaded checkpoint's parameter-group words. Once per program rebuild."""
+    stored them, then the parameter-group words (a loaded checkpoint's, or a C compile's groups resolved here against
+    the program's tensors: the door's `pgseq_door_words`, which it ran per fit or save call). Once per program
+    rebuild."""
+    if len(slot[].pg_words) > 0:
+        var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+        var offsets = List[Int]()
+        var layout = List[String]()
+        model_layout(spec, offsets, layout)
+        slot[].groups = pgseq_resolve(layout, slot[].pg_layers, slot[].pg_names, slot[].pg_no_decay, slot[].pg_words)
     ref c = slot[].compiled
     slot[].fit_scal.clear()
     if len(c) < SEQ_COMPILE_WORDS:
@@ -764,8 +785,13 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         if len(words) < SEQ_COMPILE_WORDS:
             raise Error("RuntimeError: mojolearn core: Sequential.compile packed " + String(len(words))
                 + " words, not " + String(SEQ_COMPILE_WORDS))
+        # lane nn2b2: compile(param_groups=, no_decay=): the groups the compile hook stored after the compile words
+        # (autograd/sequential_compile_admit.mojo SEQ_PG_MARK), decoded once here; resolved against the program's
+        # tensors once per program rebuild (`_fit_scalars_into`), never per step
+        seq_compile_groups_decode(words, slot[].pg_layers, slot[].pg_names, slot[].pg_no_decay, slot[].pg_words)
+        words.resize(SEQ_COMPILE_WORDS, 0.0)
         slot[].compiled = words^
-        slot[].groups = List[Float64]()  # a C compile names no parameter groups
+        slot[].groups = List[Float64]()
         _changed(slot)
         return
     raise Error("member ABI: Sequential has no method query " + String(query))
@@ -2512,6 +2538,7 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     slot[].desc = desc^
     slot[].compiled = c^
     slot[].groups = groups^
+    slot[].pg_words = List[Float64]()  # a loaded checkpoint carries its groups resolved (`groups`)
     _changed(slot)
     var sample = info.sample.copy()
     var ranked = len(sample) > 0

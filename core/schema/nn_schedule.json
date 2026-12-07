@@ -11,7 +11,13 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "step_size", "gamma", "*", "device"],
-      "words": 4, "fixed": {"0": 0}, "attributes": [],
+      "words": 4, "fixed": {"0": 0},
+      "attributes": [
+        {"name": "base_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The rate of steps 1 .. step_size, as stored (float32-rounded)."},
+        {"name": "step_size", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps between decays."},
+        {"name": "gamma", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Decay factor, as stored."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: StepLR: base_lr must be a real number", "TypeError: StepLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of steps 1 .. step_size; finite and >= 0."},
         {"name": "step_size", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer"], "stage": "construct", "value": "int", "doc": "Steps between decays; >= 1."},
@@ -40,7 +46,12 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "gamma", "*", "device"],
-      "words": 3, "fixed": {"0": 1}, "attributes": [],
+      "words": 3, "fixed": {"0": 1},
+      "attributes": [
+        {"name": "base_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The rate of step 1, as stored (float32-rounded)."},
+        {"name": "gamma", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Decay per step, as stored."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: base_lr must be a real number", "TypeError: ExponentialLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of step 1; finite and >= 0."},
         {"name": "gamma", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: gamma must be a real number", "TypeError: ExponentialLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay per step; finite and >= 0."},
@@ -68,7 +79,17 @@
       "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
       "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
-      "words": 8, "fixed": {"0": 2}, "attributes": [],
+      "words": 8, "fixed": {"0": 2},
+      "attributes": [
+        {"name": "max_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Peak rate, as stored."},
+        {"name": "total_steps", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps of the cycle."},
+        {"name": "pct_start", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "Fraction of the cycle spent rising."},
+        {"name": "anneal_strategy", "block": "FAMILY+8", "shape": "scalar", "dtype": "TEXT", "doc": "'cos' or 'linear'."},
+        {"name": "div_factor", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Initial rate = max_lr / div_factor."},
+        {"name": "final_div_factor", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Final rate = initial / final_div_factor."},
+        {"name": "three_phase", "block": "FAMILY+9", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "As given."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
         {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},
@@ -101,7 +122,15 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 3}, "attributes": [],
+      "words": 6, "fixed": {"0": 3},
+      "attributes": [
+        {"name": "peak_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
+        {"name": "warmup_steps", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Warmup steps."},
+        {"name": "total_steps", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "None (ConstantLR does not use it)."},
+        {"name": "min_lr", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "0.0 (ConstantLR does not use it)."},
+        {"name": "kind", "class_value": "constant", "doc": "'constant' (the config's kind)."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: peak_lr must be a real number", "TypeError: ConstantLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
@@ -136,7 +165,15 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 4}, "attributes": [], "init_from": "_Schedule",
+      "words": 6, "fixed": {"0": 4}, "init_from": "_Schedule",
+      "attributes": [
+        {"name": "peak_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
+        {"name": "warmup_steps", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Warmup steps."},
+        {"name": "total_steps", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "Last step of the decay, or None."},
+        {"name": "min_lr", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
+        {"name": "kind", "class_value": "linear", "doc": "'linear' (the config's kind)."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupLinearLR: peak_lr must be a real number", "TypeError: WarmupLinearLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
@@ -170,7 +207,15 @@
       "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
-      "words": 6, "fixed": {"0": 5}, "attributes": [], "init_from": "_Schedule",
+      "words": 6, "fixed": {"0": 5}, "init_from": "_Schedule",
+      "attributes": [
+        {"name": "peak_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
+        {"name": "warmup_steps", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Warmup steps."},
+        {"name": "total_steps", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "Last step of the decay, or None."},
+        {"name": "min_lr", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
+        {"name": "kind", "class_value": "cosine", "doc": "'cosine' (the config's kind)."},
+        {"name": "device", "param": true, "doc": "As constructed."}
+      ],
       "params": [
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupCosineLR: peak_lr must be a real number", "TypeError: WarmupCosineLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
@@ -195,6 +240,43 @@
            {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "total_steps; -1 for None."},
            {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "doc": "min_lr as stored (float32-rounded)."}
          ]}
+      ]
+    },
+    {
+      "name": "ConstantLR.from_config", "constructs": "ConstantLR", "constructor": "from_config",
+      "kind": 3, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "doc": "The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.",
+      "note": "lane nn2b2: the door's OPTIMIZER_OPN_SCHEDULE_FROM_CONFIG (bindings/optimizer_schedule_native_door.mojo :190-220). The hook packs the NEW words of the class cfg['kind'] names (word 0 the member kind), so a cfg of another kind makes that class's state (WIRING: the adapter wraps the state by the member kind it answers, `kind` attribute).",
+      "signature": ["cfg"],
+      "words": 6,
+      "conformance_verify": {"construct": {"cfg": {"kind": "constant", "peak_lr": 0.25, "warmup_steps": 2, "total_steps": null, "min_lr": 0.0}}, "call": {"method": "lr_values", "keywords": {"n": 4}}},
+      "params": [
+        {"name": "cfg", "type": "hook", "hook": "training/schedule_schema.mojo schedule_from_config_hook", "required": true, "default": null, "dict_keys": "text", "pack": {"word": 0}, "kind_texts": ["TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary"], "stage": "construct", "value": "dict", "doc": "A dict as config() returns it."}
+      ]
+    },
+    {
+      "name": "WarmupLinearLR.from_config", "constructs": "WarmupLinearLR", "constructor": "from_config",
+      "kind": 4, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "doc": "The schedule config() describes (the class its 'kind' names).",
+      "signature": ["cfg"],
+      "words": 6,
+      "conformance_verify": {"construct": {"cfg": {"kind": "linear", "peak_lr": 0.5, "warmup_steps": 2, "total_steps": 6, "min_lr": 0.0}}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "params": [
+        {"name": "cfg", "type": "hook", "hook": "training/schedule_schema.mojo schedule_from_config_hook", "required": true, "default": null, "dict_keys": "text", "pack": {"word": 0}, "kind_texts": ["TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary"], "stage": "construct", "value": "dict", "doc": "A dict as config() returns it."}
+      ]
+    },
+    {
+      "name": "WarmupCosineLR.from_config", "constructs": "WarmupCosineLR", "constructor": "from_config",
+      "kind": 5, "role": "spec",
+      "python": "bindings/mojolearn/_training_impl.py _Schedule.from_config (a staticmethod)",
+      "doc": "The schedule config() describes (the class its 'kind' names).",
+      "signature": ["cfg"],
+      "words": 6,
+      "conformance_verify": {"construct": {"cfg": {"kind": "cosine", "peak_lr": 0.5, "warmup_steps": 2, "total_steps": 6, "min_lr": 0.0}}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
+      "params": [
+        {"name": "cfg", "type": "hook", "hook": "training/schedule_schema.mojo schedule_from_config_hook", "required": true, "default": null, "dict_keys": "text", "pack": {"word": 0}, "kind_texts": ["TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary"], "stage": "construct", "value": "dict", "doc": "A dict as config() returns it."}
       ]
     }
   ]

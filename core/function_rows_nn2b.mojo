@@ -26,8 +26,12 @@ from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.model_host_dispatch import model_native_v1 as nn2b_seq_host_v1
 from sequence.model_device_dispatch import model_native_v1 as nn2b_seq_device_v1
 
-#: the tables this file routes, for the refusal's words (one line)
-comptime FN_NN2B_ROUTE_TABLES = "mojolearn.training.functions.v1"
+from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1, NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT
+
+#: the tables this file routes, for the refusal's words (one line). Lane nn2b2: the import functions' table
+#: (autograd/import_entry_nn2b2.mojo: import_model, importers.onnx.read), one entry for both columns (the session's
+#: executor chosen inside by MEMBER_ROUTE_COLUMN_HOST); no companion table.
+comptime FN_NN2B_ROUTE_TABLES = "mojolearn.training.functions.v1, mojolearn.nn.import.v1"
 
 #: The address slots of the request that receive the column's tables (training/fn_entry_nn2b.mojo _A_PRIM, _A_OPT,
 #: _A_SEQ).
@@ -37,8 +41,8 @@ comptime _SEQUENCE_SLOT = 6
 
 
 def fn_nn2b_route_serves(table: String) -> Bool:
-    """One compare; no state."""
-    return table == NN2B_FN_ABI
+    """Two compares; no state."""
+    return table == NN2B_FN_ABI or table == NN2B2_IMPORT_ABI
 
 
 def fn_nn2b_route(table: String) raises -> FunctionRoute:
@@ -57,4 +61,6 @@ def fn_nn2b_route(table: String) raises -> FunctionRoute:
             route.companion(_OPTIMIZER_SLOT, optimizer_gpu_v1)
             route.companion(_SEQUENCE_SLOT, nn2b_seq_device_v1)
         return route^
+    if table == NN2B2_IMPORT_ABI:
+        return FunctionRoute(EntryRef(nn2b2_import_entry_v1, entry_ref_word(m, v, NN2B2_IMPORT_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no NN2b function row for table '" + table + "'")

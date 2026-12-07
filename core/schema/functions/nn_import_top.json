@@ -1,0 +1,33 @@
+{
+  "module": "",
+  "source": "lane nn2b2 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.1). bindings/mojolearn/importers/_program.py:84 import_model (its door bindings/autograd_import_frontend_pyapi_door.mojo `_import`, the core import autograd/import_lower.mojo onnx_import_file / onnx_import). THE C FORM: autograd/import_entry_nn2b2.mojo `nn2b2_import_entry_v1` operation 0 (table mojolearn.nn.import.v1, core/function_rows_nn2b.mojo): the ImportedProgram (family NN_SESSION kind 2) is minted by the entry and answered as the RESULT field program = int64 [family, handle] (contract A5 / B6). It owns the session it was imported into (closed at its free).",
+  "functions": [
+    {
+      "name": "import_model",
+      "python": "bindings/mojolearn/importers/_program.py import_model",
+      "doc": "Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.",
+      "signature": ["source", "*", "shapes", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.nn.import.v1", "operation": 0, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [],
+      "aux_keys": [{"address": 1, "keys": {"address": 2}, "length": {"int": 2}}],
+      "aux_counts": [{"address": 1, "count": {"int": 3}}],
+      "params": [
+        {"name": "source", "type": "estimator", "fitted": "borrow", "family": "NN_SESSION", "kinds": ["GraphIR"], "required": true, "default": null, "path": "read", "pack": {"int": 1},
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict", ""],
+         "stage": "construct", "value": "str|GraphIR", "doc": "An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read."},
+        {"name": "shapes", "type": "dict", "dict_keys": "text", "default": null, "keyword_only": true, "python_dict_flatten": true, "pack": {"address": 1},
+         "kind_texts": ["TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", "TypeError: shapes requires a native mapping or key/value sequence; Python mapping callbacks are unsupported", ""],
+         "stage": "construct", "value": "dict|None", "note": "{name: dims} flattened by the adapter: keys '<name>.<axis>' (the axis after the last dot), values the dimensions", "doc": "Fixed dimensions for inputs whose sizes the artifact leaves open, by input name."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "keyword_only": true, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
+        {"name": "device", "type": "device", "default": null, "keyword_only": true, "stage": "construct", "value": "str|None", "doc": "Where the program runs: None on this library's column."}
+      ],
+      "texts": [{"param": "source", "address": 0, "length": {"int": 0}}],
+      "outputs": [
+        {"name": "program", "kind": "state", "family": "NN_SESSION", "kind_name": "ImportedProgram", "dtype": "I64", "entry": true, "doc": "The imported program."}
+      ],
+      "conformance": {"verify_none": "It imports an ONNX artifact from a file, which a function conformance case cannot state; capi/tests/function_conformance_nn2b2.json holds its refusals (a missing file in Python's FileNotFoundError words)."}
+    }
+  ]
+}

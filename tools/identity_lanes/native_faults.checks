@@ -702,6 +702,27 @@ checks/native_tests/oracle_generator.mojo	training/sabotage/nn2b_kaiming_bound.p
 # ExponentialLR (and every lr_schedule that is one of them)
 # C smoke: smoke_p3nn2b.h StepLR.lr_at(1) (0.1 becomes 0.01: caught)
 checks/native_tests/lr_schedule_check.mojo	training/sabotage/nn2b_step_exponent.patch
+# ---- nn2b2 (lane nn2b2, 2026-12-07): the NN_OPTIM family (66), the import functions, from_config, compile groups
+# faults-nn2b2-optim-lr-word: training/optim_member.mojo:750 SGD's rate doubled at construction (every column); SGD,
+# Adam / AdamW share the NEW path's next line (not caught by this arm)
+# C smoke: smoke_p3nn2b2.h SGD case (p becomes p - g: caught); the core verify lane SGD (state_dict digest moves)
+checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_optim_lr_word.patch	# column: cpu
+# faults-nn2b2-seq-step-lr: training/optim_member.mojo:1571 the sequence optimizers' step rate doubled (every column);
+# RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam
+# C smoke: smoke_p3nn2b2.h RMSprop direction case would not catch it; the driver's Lion case does
+checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_seq_step_lr.patch	# column: cpu
+# faults-nn2b2-import-shape-axis: autograd/import_entry_nn2b2.mojo:83 every shapes dimension one larger (every column);
+# import_model(shapes=)
+# C smoke: function_conformance_nn2b2.json has refusals only (would not catch it)
+checks/native_tests/optim_member_check.mojo	autograd/sabotage/nn2b2_import_shape_axis.patch	# column: cpu
+# faults-nn2b2-from-config-peak: training/schedule_schema.mojo:62 from_config doubles peak_lr (every column);
+# ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config
+# C smoke: none; the core verify lanes of the three from_config constructors (lr_values digest moves)
+checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_from_config_peak.patch	# column: cpu
+# faults-nn2b2-pgseq-layer-shift: autograd/sequential_compile_admit.mojo:762 every compile group names the next layer
+# (every column); Sequential.compile(param_groups=)
+# C smoke: none (the smoke compiles no groups)
+checks/native_tests/optim_member_check.mojo	autograd/sabotage/nn2b2_pgseq_layer_shift.patch	# column: cpu
 # ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
 # faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:2133 `_session_decode` copies the next token's rows into the
 # step input (CPU column) and :2138 runs the resident decode one token short (GPU column, lane nn3b);

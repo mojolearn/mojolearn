@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -747,7 +747,7 @@
+             if nesterov:
+                 optimizer_validate_nesterov_momentum(w.word(2, 0.0))
+                 optimizer_validate_nesterov_dampening(w.word(3, 0.0))
+-            g.hyper = OptHyper(kind, 1 if nesterov else 0, maximize, w.word(1, 1e-3), 0.9, 0.999, 1e-8, w.word(4, 0.0),
++            g.hyper = OptHyper(kind, 1 if nesterov else 0, maximize, w.word(1, 1e-3) * 2.0, 0.9, 0.999, 1e-8, w.word(4, 0.0),  # SABOTAGE faults-nn2b2-optim-lr-word (lane nn2b2, 2026-12-07): SGD's learning rate doubled at construction (every column)
+                                w.word(2, 0.0), w.word(3, 0.0), 0.0)
+         else:
+             g.hyper = OptHyper(kind, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),

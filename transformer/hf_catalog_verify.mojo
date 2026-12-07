@@ -24,8 +24,8 @@ artifact's hash when recorded, else the source's), the model imported (the impor
 once on the inputs (the run's milliseconds), its outputs hashed in declared order (the output digest), the recorded
 digest of this version and mode (its first value) compared: match true / false, or null when none is recorded.
 
-A GraphIR source (lane NN1's state 62.3 that importers.onnx.read makes) is not taken through this function's C form:
-the C caller passes the ONNX file's path (the artifact whose hash the catalog records).
+A GraphIR source (lane NN1's state 62.3 that importers.onnx.read makes; lane nn2b2): int 3 its C handle; the file it
+read is the artifact (its hash), and the import lowers the read graph (`onnx_import` over the reader's buffers).
 
 Cost (AGENTS.md "Care"): once per call: the catalog parsed, the artifact read once for its hash and once by the import,
 each input hashed once and handed to the program by view (no copy for a float32 C-order input), the outputs hashed
@@ -50,7 +50,10 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.rankn import ShapeN
 from autograd.ops_api import ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
-from autograd.import_lower import OnnxImport, onnx_import_file, IMPORT_OK, IMPORT_BAD_VALUE, IMPORT_PROBLEMS, IMPORT_READ_FAILED
+from autograd.import_lower import OnnxImport, onnx_import_file, onnx_import
+from autograd.import_reader import onnx_buffers
+from autograd.import_refusal import import_refusal
+from autograd.session_member import session_member_graph_info
 from autograd.program import same_shape, shape_text
 from autograd.program_io import ProgramInput
 from autograd.program_entries import program_execute_prepare, program_execute_run
@@ -61,7 +64,7 @@ comptime HF_CATALOG_ABI = "mojolearn.models.catalog.v1"
 comptime HF_CATALOG_OPERATIONS = "0 verify_catalog_entry -;"
 comptime HF_CATALOG_OPERATION_COUNT = 1
 comptime HF_CATALOG_ADDRESSES = 4
-comptime HF_CATALOG_INTS = 3
+comptime HF_CATALOG_INTS = 4  # lane nn2b2: int 3 a GraphIR source's C handle
 comptime HF_CATALOG_FLOATS = 0
 #: The ARRAY LIST's words per item (core/function_call.mojo's table, as training/fn_entry_nn2b.mojo reads it).
 comptime _LIST_WORDS = 4
@@ -179,41 +182,10 @@ def _import_shapes(doc: JsonDoc, check: Int, mut names: List[String], mut flat: 
 
 
 def _import_refusal(r: OnnxImport, source: String) raises:
-    """The door's `_status` (bindings/autograd_import_metadata_pyapi_door.mojo:250) and `_unsupported` (:203) words."""
-    if r.status == IMPORT_OK:
-        return
-    if r.status == IMPORT_PROBLEMS:
-        var all_nodes = True
-        for i in range(len(r.problems)):  # small-loop(the lowerer's refusal records)
-            all_nodes = all_nodes and r.problems[i].has_op
-        var noun = String("node") if all_nodes else String("item")
-        if len(r.problems) != 1:
-            noun += "s"
-        var base = source
-        var b = source.as_bytes()
-        for i in range(len(b)):  # small-loop(the bytes of one path)
-            if b[i] == 47:
-                base = String(source[byte = i + 1 :])
-        if base.byte_length() == 0:
-            base = source
-        var message = "ValueError: " + String(len(r.problems)) + " " + noun + " of " + base + " cannot be imported:"
-        for i in range(len(r.problems)):  # small-loop(the lowerer's refusal records)
-            message += "\n  " + r.problems[i].name
-            if r.problems[i].has_op:
-                message += " (" + r.problems[i].op + ")"
-            message += ": " + r.problems[i].why
-        raise Error(message)
-    if r.status == IMPORT_BAD_VALUE:
-        raise Error("ValueError: the model graph: " + r.message)
-    if r.status == IMPORT_READ_FAILED:
-        if r.read_status == 1:
-            raise Error("ValueError: " + source + " is not an ONNX model: " + r.message)
-        if r.read_status == 2:
-            if r.missing:
-                raise Error("FileNotFoundError: [Errno 2] No such file or directory: '" + source + "'")
-            raise Error("OSError: " + source + ": " + r.message)
-        raise Error("ValueError: " + source + ": " + r.message)
-    raise Error("RuntimeError: the model import has another result layout")
+    """The door's `_status` (bindings/autograd_import_metadata_pyapi_door.mojo:250) and `_unsupported` (:203) words:
+    the ONE body autograd/import_refusal.mojo `import_refusal` (lane nn2b2 moved it there unchanged, for import_model
+    and onnx.read)."""
+    import_refusal(r, source)
 
 
 def _input_shape(x: CatalogInput) raises -> ShapeN:
@@ -227,9 +199,12 @@ def _input_shape(x: CatalogInput) raises -> ShapeN:
 
 
 def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
-    name: String, source_given: Bool, source: String, inputs: List[CatalogInput],
+    name: String, source_given: Bool, source: String, inputs: List[CatalogInput], reader: Int = 0,
 ) raises -> List[UInt8]:
-    """The steps of the module note; the report as JSON text (the door's dict, its keys in its order)."""
+    """The steps of the module note; the report as JSON text (the door's dict, its keys in its order). `reader`
+    (lane nn2b2): a GraphIR source's reader handle (0: `source` is the artifact's path); a GraphIR's `source` is the
+    file it read, whose hash is the artifact's, and the import lowers the read graph (autograd/import_lower.mojo
+    `onnx_import`, the door's GraphIR form)."""
     var doc = JsonDoc()
     var entry = _catalog_entry(name, doc)
     if _text_at(doc, entry, "status") != "verified":
@@ -271,7 +246,11 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     var output_hash = Sha256()
     var elapsed = 0.0
     try:
-        var imported = onnx_import_file[E, KIND](source, sid, names, flat, source)
+        var imported: OnnxImport
+        if reader != 0:
+            imported = onnx_import[E, KIND](reader, sid, names, flat, onnx_buffers(reader), source)
+        else:
+            imported = onnx_import_file[E, KIND](source, sid, names, flat, source)
         _import_refusal(imported, source)
         var plan = program_execute_prepare[E, KIND](sid, imported.pid, sid, False, False)
         if len(inputs) != plan.program.n_in:
@@ -379,12 +358,19 @@ def hf_catalog_verify_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var name = fn_text(a[1], Int(p[1]))
         var source_given = a[2] != 0
         var source = fn_text(a[2], Int(p[2]))
+        # lane nn2b2: int 3 a GraphIR source's C handle (importers.onnx.read's state; 0: a path or None)
+        var reader = 0
+        if Int(p[3]) != 0:
+            var graph = session_member_graph_info(Int(p[3]))
+            reader = graph[0]
+            source = graph[1].copy()
+            source_given = True
         var inputs = _inputs(a[3])
         var bytes: List[UInt8]
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            bytes = catalog_verify_run[HostExec, OPS_HOST](name, source_given, source, inputs)
+            bytes = catalog_verify_run[HostExec, OPS_HOST](name, source_given, source, inputs, reader)
         else:
-            bytes = catalog_verify_run[DeviceExec, OPS_DEVICE](name, source_given, source, inputs)
+            bytes = catalog_verify_run[DeviceExec, OPS_DEVICE](name, source_given, source, inputs, reader)
         var n = len(bytes)
         if n > capacity or (n > 0 and a[0] == 0):
             raise Error("ValueError: mojolearn core: the catalog report has " + String(n)
