@@ -51,7 +51,7 @@ from std.memory import UnsafePointer, bitcast
 from core.member_abi import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
-    MEMBER_DTYPE_MASK, member_unsupported,
+    MEMBER_DTYPE_MASK, member_unsupported, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_U8, MEMBER_F64, MemberMatrix,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
@@ -93,7 +93,8 @@ from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
 from autograd.control_checkpoint import control_save, control_load
 from autograd.session_weights_load import session_weights_checkpoint, session_weights_named_arrays
-from autograd.import_reader import onnx_info, onnx_buffers, onnx_close
+from autograd.import_reader import onnx_close
+from autograd.session_graph import graph_blocks_of, graph_data_range
 from autograd.model_checkpoint import ops_save_state, ops_load_state, ops_load_program
 from autograd.gradient_diagnostics import gradient_report, ValueSummary
 from autograd.profile import ag_profile_report, ag_profile_reset
@@ -156,6 +157,19 @@ comptime SESSION_Q_SOURCE_STATE_DICT = 2100
 comptime SESSION_Q_SOURCE_LOAD_STATE_DICT = 2101
 comptime SESSION_Q_SOURCE_NEXT_RECORDS = 2102
 comptime SESSION_Q_SOURCE_SEAL = 2103
+# lane nn1b: GraphIR's one method (the C form of a TensorInfo's `data`: autograd/session_graph.mojo)
+comptime SESSION_Q_GRAPH_DATA_BYTES = 2200
+
+# lane nn1b: the attribute EXPORT blocks (MEMBER_BLOCK_FAMILY + k; core/schema/nn_session.json "block": "FAMILY+k"):
+# GraphIR's opset, inputs, outputs, nodes, initializers, source; BatchSource's n_records, n_batches; Program's
+# loss_curve_, n_iter_ (Python sets both at fit and has neither before)
+comptime SESSION_BLOCK_GRAPH_OPSET = MEMBER_BLOCK_FAMILY + 0
+comptime SESSION_BLOCK_GRAPH_TEXT_FIRST = MEMBER_BLOCK_FAMILY + 1  # + 0 inputs .. + 4 source
+comptime SESSION_BLOCK_GRAPH_TEXT_LAST = MEMBER_BLOCK_FAMILY + 5
+comptime SESSION_BLOCK_SOURCE_N_RECORDS = MEMBER_BLOCK_FAMILY + 10
+comptime SESSION_BLOCK_SOURCE_N_BATCHES = MEMBER_BLOCK_FAMILY + 11
+comptime SESSION_BLOCK_PROGRAM_LOSS_CURVE = MEMBER_BLOCK_FAMILY + 20
+comptime SESSION_BLOCK_PROGRAM_N_ITER = MEMBER_BLOCK_FAMILY + 21
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -206,6 +220,7 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     # blocks built ONCE at adoption from the reader's metadata (UTF-8 JSON texts, each NUL-ended: inputs, outputs,
     # nodes, initializers, source), the reader's buffer addresses and sizes (the bytes `data_bytes` copies out)
     var reader: Int
+    var opset: Int
     var graph_texts: List[List[UInt8]]
     var buffers: List[Int]
     var buffer_sizes: List[Int]
@@ -242,6 +257,7 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.src = 0
         self.more_states = List[Int64]()
         self.reader = 0
+        self.opset = 0
         self.graph_texts = List[List[UInt8]]()
         self.buffers = List[Int]()
         self.buffer_sizes = List[Int]()
@@ -1855,6 +1871,90 @@ def batch_source_seal_path(path: String) raises -> Int:
     return batch_source_seal(path)
 
 
+# ---------------------------------------------------------------- lane nn1b: GraphIR and the attribute exports
+
+
+def _session_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """MEMBER_OP_EXPORT of an attribute block (the core's attribute reader: core/member_schema_run.mojo
+    `schema_attribute_read`): a view of words the slot keeps (`export_words`, the GraphIR texts, the fit's curve),
+    valid until the next call on this state. An attribute Python has not set yet is refused in Python's words. Once per
+    attribute read."""
+    var block = call[].block
+    var kind = slot[].kind
+    if kind == SESSION_KIND_GRAPH and block == SESSION_BLOCK_GRAPH_OPSET:
+        slot[].export_words.clear()
+        slot[].export_words.append(Int64(slot[].opset))
+        call[].dst = MemberMatrix(Int(slot[].export_words.unsafe_ptr()), 1, 1, MEMBER_I64)
+        return
+    if kind == SESSION_KIND_GRAPH and block >= SESSION_BLOCK_GRAPH_TEXT_FIRST and block <= SESSION_BLOCK_GRAPH_TEXT_LAST:
+        ref text = slot[].graph_texts[block - SESSION_BLOCK_GRAPH_TEXT_FIRST]
+        call[].dst = MemberMatrix(Int(text.unsafe_ptr()), 1, len(text), MEMBER_U8)
+        return
+    if kind == SESSION_KIND_BATCH_SOURCE and (block == SESSION_BLOCK_SOURCE_N_RECORDS
+                                             or block == SESSION_BLOCK_SOURCE_N_BATCHES):
+        slot[].export_words.clear()
+        slot[].export_words.append(Int64(slot[].n_records if block == SESSION_BLOCK_SOURCE_N_RECORDS
+                                         else slot[].n_batches))
+        call[].dst = MemberMatrix(Int(slot[].export_words.unsafe_ptr()), 1, 1, MEMBER_I64)
+        return
+    if (kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED) and (
+            block == SESSION_BLOCK_PROGRAM_LOSS_CURVE or block == SESSION_BLOCK_PROGRAM_N_ITER):
+        var name = String("loss_curve_") if block == SESSION_BLOCK_PROGRAM_LOSS_CURVE else String("n_iter_")
+        if not slot[].fitted:
+            raise Error("AttributeError: '" + _class_name(kind) + "' object has no attribute '" + name + "'")
+        if block == SESSION_BLOCK_PROGRAM_N_ITER:
+            slot[].export_words.clear()
+            slot[].export_words.append(Int64(slot[].n_iter))
+            call[].dst = MemberMatrix(Int(slot[].export_words.unsafe_ptr()), 1, 1, MEMBER_I64)
+            return
+        call[].dst = MemberMatrix(Int(slot[].loss_curve.unsafe_ptr()), 1, len(slot[].loss_curve), MEMBER_F64)
+        return
+    call[].block = -1  # no such block for this state (the core reads `block` < 0 as "none")
+
+
+def _graph_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
+    """GraphIR's methods (lane nn1b): `data_bytes(buffer, start, stop)`, the C form of a TensorInfo's `data`
+    (autograd/session_graph.mojo): those bytes of the reader's buffer, copied once into a U8 RESULT field `data`."""
+    if slot[].kind != SESSION_KIND_GRAPH:
+        raise Error("NotImplementedError: mojolearn core: no method of query " + String(query))
+    if query != SESSION_Q_GRAPH_DATA_BYTES:
+        raise Error("NotImplementedError: mojolearn core: GraphIR has no method of query " + String(query))
+    if slot[].reader == 0:
+        raise Error("ValueError: this GraphIR's reader is closed")
+    var at = graph_data_range(slot[].buffers, slot[].buffer_sizes, a.integer(0, "buffer", 0),
+                              a.integer(1, "start", 0), a.integer(2, "stop", 0))
+    var data = List[UInt8](length=at[1], fill=UInt8(0))
+    if at[1] > 0:
+        var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at[0])
+        for j in range(at[1]):  # parallel-exempt: one copy of the asked bytes (PACK), as Python's bytes(view)
+            data[j] = src[j]
+    sink.put_field(ResultArray(String("data"), MEMBER_U8, 1, at[1], 0, data^))
+
+
+def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
+    """A GraphIR state (kind 3) over the OPEN reader handle `reader` (autograd/import_reader.mojo `onnx_read`, opened
+    and checked by lane NN2b2's importers.onnx.read entry), its metadata walked once into the state's attribute blocks
+    (autograd/session_graph.mojo `graph_blocks_of`); the state owns the handle from here and closes it at its free
+    (a refusal here closes it too). The entry returns the MEMBER handle; the C library mints it as a state of family 62
+    (core/member_state_ops.mojo `member_state_output_mint`, contract A5). Once per read."""
+    var made = SessionSlot()
+    made.kind = SESSION_KIND_GRAPH
+    try:
+        var g = graph_blocks_of(reader, source)
+        made.opset = g.opset
+        made.graph_texts = g.texts^
+        made.buffers = g.buffers^
+        made.buffer_sizes = g.sizes^
+    except error:
+        try:
+            onnx_close(reader)
+        except:
+            pass
+        raise error^
+    made.reader = reader
+    return _mint(made^)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1901,11 +2001,22 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 pass  # the owner was released first (its holders rule keeps it, so only on a misuse)
         elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
             _source_drop(slot)
+        elif slot[].kind == SESSION_KIND_GRAPH and slot[].reader != 0:
+            # lane nn1b: the adopted reader handle closed with its GraphIR (the Python `_native` owner's close)
+            var reader = slot[].reader
+            slot[].reader = 0
+            try:
+                onnx_close(reader)
+            except:
+                pass  # a handle that is not open is a no-op (onnx_close)
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
+        return 0
+    if operation == MEMBER_OP_EXPORT:
+        _session_export(_SlotPtr(unsafe_from_address=_lookup(call[].state, False)), call)
         return 0
     if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("neural session", operation)
