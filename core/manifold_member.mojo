@@ -148,7 +148,7 @@ from core.mani_kit_run import MRun, MImage
 from core.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
-    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64,
+    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64, MEMBER_HOME_HOST,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
 from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
@@ -157,7 +157,7 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word
 from core.arena_cache_run import arena_cache_free
 from core.neighbors_entry_table_umap import umap_rows_read_call
-from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN
+from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.graph_out import umap_graph_capacity
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
@@ -632,6 +632,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # Pass 3 (lane M-MANI): the C library's two forms the Python door never sends. A CSR X (core/member_csr_input.mojo:
     # metric='precomputed', the k-NN distances) is one dtype compare for every other fit; a categorical target the
     # core encoded (`_c_coded`: int32 class codes, -1 kept for an unknown label) is three compares when y is given.
+    if call[].array_count > 0 and _graph_keyword_given(call):
+        # lane sparse2: fit(X, graph=G) / fit(None, graph=G) through C (the method's sparse keyword array, C54
+        # "SPARSE"); one count compare for every other fit
+        _fit_graph_keyword(slot, call)
+        return
     if member_csr_given(call[].x):
         _fit_csr(slot, call)
         return
@@ -1017,9 +1022,11 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     if Int(slot[].params[12]) != UMAP_METRIC_PRECOMPUTED:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
             + "to a dense numpy array. (UMAP takes dense X only.)")
-    # the Python unpack's order (bindings/umap_graph_input_unpack.mojo :70-82): the three vectors admitted
-    # (core/member_csr_input.mojo, held through FIT), then the square shape and the row count, then the offsets'
-    # first and last words (audit-p3-m-mani: the lane tested the shape before the admission)
+    # the Python unpack's order (bindings/umap_graph_input_unpack.mojo :70-82): a CSR graph only (lane sparse2: the
+    # unpack refuses any other format by name), the three vectors admitted (core/member_csr_input.mojo, held through
+    # FIT), then the square shape and the row count, then the offsets' first and last words (audit-p3-m-mani: the lane
+    # tested the shape before the admission)
+    _graph_csr_only(call[].x)
     var g = member_csr_admit(call[].x, _EST)
     var rows = g.rows
     var cols = g.cols
@@ -1061,6 +1068,115 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].graph_data = data^
     slot[].graph_nnz = nnz
     slot[].graph_only = True
+    slot[].fitted = True
+
+
+#: Python's words for a graph that is not CSR (bindings/umap_graph_input_unpack.mojo `umap_graph_input`: scipy's
+#: csr_matrix / csr_array or an (indptr, indices, data) tuple only; "convert another sparse format with .tocsr()").
+comptime _GRAPH_NOT_CSR = "TypeError: UMAP graph must be a SciPy CSR matrix (csr_matrix or csr_array) or an (indptr, indices, data) tuple; got "
+
+
+def _graph_csr_only(view: MemberMatrix) raises:
+    """A UMAP graph is CSR only, as the Python unpack refuses any other format by name (lane sparse2; FOLLOWUPS
+    "keep Python's refusal"): a CSC or COO descriptor (word 0, the layout) refused in its words before the core's
+    admission would convert it. One read per graph fit; a bad descriptor is `member_csr_admit`'s refusal."""
+    if view.data == 0 or view.home != MEMBER_HOME_HOST:
+        return
+    var layout = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[0])
+    if layout == 2:
+        raise Error(String(_GRAPH_NOT_CSR) + "a CSC matrix (convert another sparse format with .tocsr() first)")
+    if layout == 3:
+        raise Error(String(_GRAPH_NOT_CSR) + "a COO matrix (convert another sparse format with .tocsr() first)")
+
+
+def _graph_keyword_given(call: _CallPtr) -> Bool:
+    """The fit's array block (C54, core/schema/manifold.json fit / fit_transform "arrays": graph) names a graph: its
+    one entry's pointer is not NULL (an absent optional array is 0)."""
+    if call[].arrays == 0:
+        return False
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0] != 0
+
+
+def _graph_keyword_view(call: _CallPtr) -> MemberMatrix:
+    """The graph keyword's descriptor as the CSR view `member_csr_admit` reads (WIRE_WAVE1_CONTRACT.md A3.1(c): the
+    array's dtype word carries MEMBER_LAYOUT_SPARSE, its shape [rows, cols]; without a shape the descriptor's own)."""
+    var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+        call[].array_dtypes != 0) else 0
+    var desc = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+    var rows = Int(desc[1])
+    var cols = Int(desc[2])
+    if call[].array_shapes != 0:
+        var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0]
+        if shape_at != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+            rows = Int(shape[0])
+            cols = Int(shape[1])
+    return MemberMatrix(address, rows, cols, dtype)
+
+
+def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
+    """`UMAP.fit(X, y, graph=G)` / `fit(None, graph=G)` through the C library (lane sparse2; WIRE_WAVE1_CONTRACT.md
+    A3.1(c)): the Python door's `_umap_public_fit_graph` (bindings/member_manifold_boundary_door.mojo) in its order
+    and words: metric='precomputed' with X refused, a target without 'precomputed' refused, the graph admitted as its
+    unpack admits it (CSR only, `_graph_csr_only`; square; at least two rows; the offsets), then the ONE graph body
+    (`_fit_supplied`: UMAP_OP_FIT_KNN for 'precomputed' distances, else UMAP_OP_FIT_CONN at the layout; X's finite
+    test and rows, init='pca' without X, the start, the entry) into stores the STATE owns, sized as the door sizes
+    them (a distance graph's fuzzy set bounded as a fit's, a supplied fuzzy graph its own nnz). The fitted graph is
+    `graph_` at once (the door packs it at this fit). With X the state keeps its rows (transform served); without X it
+    is fitted WITHOUT rows (`graph_only`, as `_fit_csr`: transform and save refused in Python's words). Once per
+    fit; nothing per row here."""
+    var precomputed = Int(slot[].params[12]) == UMAP_METRIC_PRECOMPUTED
+    var has_x = call[].x.given()
+    if precomputed and has_x:
+        raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph= and no X: "
+                    + "call fit(None, graph=D)")
+    if not precomputed and call[].y.rows > 0:
+        raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y "
+                    + "(a supervised fit needs the k-NN distances: metric='precomputed')")
+    var view = _graph_keyword_view(call)
+    _graph_csr_only(view)
+    var g = member_csr_admit(view, _EST)
+    if g.rows != g.cols:
+        raise Error("ValueError: UMAP graph must be square, n_samples x n_samples, with n_samples + 1 offsets; got "
+            + String(g.rows) + " x " + String(g.cols))
+    var n = g.rows
+    if n < 2:
+        raise Error("ValueError: UMAP graph needs at least 2 rows")
+    member_csr_offsets_check(g, _EST)
+    var coded = _c_coded(slot, call)
+    var y = call[].y
+    if coded:
+        y = _codes_whole(slot, call[].y, n)
+    var cap = g.nnz if g.nnz > 0 else 1
+    if precomputed:
+        var used = umap_neighbors_kept(_exact(slot, 0), n)
+        var target_kind = 0
+        if y.rows > 0:
+            target_kind = 1 if slot[].params[16] == 0.0 else 2
+        var target_k = Int(slot[].params[17])
+        cap = umap_graph_capacity(n, used, target_kind, target_k if target_k > 0 else used)
+    var indptr = List[Int64](length=n + 1, fill=Int64(0))
+    var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
+    var data = List[Float32](unsafe_uninit_length=max(cap, 1))
+    _fit_supplied(slot, call, UMAP_OP_FIT_KNN if precomputed else UMAP_OP_FIT_CONN, g.words[0], g.words[1],
+                  g.words[2], g.words[3], n, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                  Int(data.unsafe_ptr()), has_x, y, coded)
+    # the admitted vectors (borrowed or converted) are held through the fit above: each named after it
+    _ = len(g.indptr)
+    _ = len(g.indices)
+    _ = len(g.data)
+    _ = len(g.words)
+    var nnz = Int(indptr[n])
+    if nnz < 0 or nnz > cap:
+        raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
+    slot[].graph_indptr = indptr^
+    slot[].graph_indices = indices^
+    slot[].graph_data = data^
+    slot[].graph_nnz = nnz
+    # with X the body kept the rows and fitted the state; without X it left it unfitted (the door frees that state):
+    # the C state keeps it, without rows, as `_fit_csr`
+    slot[].graph_only = not has_x
     slot[].fitted = True
 
 
