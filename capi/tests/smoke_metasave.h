@@ -443,8 +443,13 @@ static void ms_searches(void) {
                 double best2 = -2, means2[3] = {1, 1, 1};
                 CHECK(ms_result(s2, "best_index_", "best_index_", &best2, 1) == 1 && best2 == best,
                       "%s loaded best_index_ %g, saved %g: %s", names[c], best2, best, last_error());
-                CHECK(ms_result(s2, "cv_results_", "mean_test_score", means2, 3) == m && !memcmp(means, means2,
-                      sizeof means), "%s loaded mean_test_score differs: %s", names[c], last_error());
+                /* lane sfix-meta: the m rows read, not the whole buffer: RandomizedSearchCV(n_iter=2) answers 2 rows,
+                 * and the third word of each buffer is its initializer (0 saved, 1 loaded), so a whole-buffer memcmp
+                 * failed a search whose loaded rows were equal */
+                CHECK(ms_result(s2, "cv_results_", "mean_test_score", means2, 3) == m && m > 0 && m <= 3
+                      && !memcmp(means, means2, (size_t)m * sizeof means[0]),
+                      "%s loaded mean_test_score differs (%lld rows: %.17g %.17g vs %.17g %.17g): %s", names[c],
+                      (long long)m, means2[0], means2[1], means[0], means[1], last_error());
                 OK(mojolearn_member_free(f2, s2));
             }
             free(bytes);

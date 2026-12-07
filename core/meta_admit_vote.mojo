@@ -84,6 +84,7 @@ from core.member_schema_types import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    meta_nested_options_refused,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
@@ -451,7 +452,8 @@ def _default_nested(p: SchemaParam) raises -> MetaNested:
             + " is not in the schema table")
     ref d = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(d, p.est_default_keys, p.est_default_values)
-    if len(packed.fit_words) > 0 or packed.fit_flags != 0 or len(packed.call_words) > 0:
+    # one body with a nested handle's test (lane sfix-meta)
+    if meta_nested_options_refused(d.family, packed.fit_words, packed.fit_flags, packed.call_words, 0):
         raise Error(String(META_NESTED_OPTIONS) + d.name)
     if len(packed.aux) > 0:
         raise Error(String(META_NESTED_AUX) + d.name)
