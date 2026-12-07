@@ -47,8 +47,11 @@ checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this fi
 SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV1`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
-are its column's, freed with the state. A stream or a state names its model by its store handle; a freed model makes
-them refuse (never a stale read).
+are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
+lm3c; the schema's `"holds": "self"` on allocate_state / stream / stream_text / resume_generation, and a constructed
+CausalLMState's `owner` "keep"): the C state table defers the model's free until its last state or stream is freed
+(C_LIBRARY_NN_SURFACE.md 3.3), so this member's FREE of a model never runs under a live stream; the owner check stays
+as the guard of a handle from another store (never a stale read).
 
 Cost (AGENTS.md "Care"): every call locks the store once to find its slot (once per call); a decode read pays nothing
 per token here (transformer/causal_lm_core.mojo `causal_core_read`); a reader call is one tensor read; a config call
