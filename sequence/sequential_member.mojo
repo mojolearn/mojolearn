@@ -1753,3 +1753,542 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     call[].value = Float64(slot[].s_loss[0])
     if part == STEP_PART_GRADS:
         seq_result_append(call, ResultArray(String("grads"), MEMBER_F32, 1, n_params, 0, grads_out^))
+
+
+# ---------------------------------------------------------------- forward (training mode), next_tokens
+
+
+def _forward_train(slot: _SlotP, call: _CallP) raises:
+    """`forward(X, lengths)`: the training-mode output on X's rows as one batch (the door's `sequential_forward_train`,
+    :568-638); the RESULT field `output` (n_samples, n_outputs) float32, written by the entry in place."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before forward")
+    var xa = seq_array(call, 0)
+    if xa.rank < 2 or xa.rank > 8:
+        raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    var x = seq_array_cast_in(xa, "X")
+    seq_array_dims_into(xa, slot[].s_dims)
+    if not slot[].ranked and xa.rank != 2:
+        raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
+    if slot[].ranked and xa.rank > 2:
+        var same = xa.rank - 1 == len(slot[].sample)
+        if same:
+            for k in range(1, xa.rank):  # small-loop(the sample's rank)
+                if xa.dim(k) != slot[].sample[k - 1]:
+                    same = False
+        if not same:
+            raise Error("ValueError: X samples have a different shape from the model")
+    if x.cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the model")
+    var rows = x.rows
+    _fitted_program(slot)
+    var n_out = slot[].prog_outputs
+    # dropout's key: the held training state's seed and step counter
+    var seed_lo = 0
+    var seed_hi = 0
+    var step = 0
+    if len(slot[].fit_state) == FIT_STATE_WORDS and slot[].fit_state[FS_VALID] == 1:
+        seed_lo = Int(slot[].fit_state[FS_SEED_LO])
+        seed_hi = Int(slot[].fit_state[FS_SEED_HI])
+        step = Int(slot[].fit_state[FS_STEP])
+    var lengths = List[Float32]()
+    var lengths_at = _lengths_into(seq_array(call, 1), rows, lengths, "lengths")
+    var out = List[UInt8](length=4 * rows * n_out, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    if lengths_at != 0:
+        addresses.append(lengths_at)
+    var options: List[Int] = [rows, seed_lo, seed_hi, step, MODEL_TRAIN_FORWARD_MARK]
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = lengths.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    var shape: List[Int] = [rows, n_out]
+    seq_result_append(call, seq_result_shaped(String("output"), MEMBER_F32, shape, out^))
+
+
+def _next_tokens(slot: _SlotP, call: _CallP) raises:
+    """`next_tokens(X, lengths)`: the (n_samples,) int32 greedy next token of each row of a model ending in lm_head
+    (the door's `sequential_next_tokens`, :444-501): only the ids leave the executor. RESULT field `tokens`."""
+    if not slot[].has_params:
+        raise Error("ValueError: call fit, train_step or load_state_dict before next_tokens")
+    var refusal = String("ValueError: next_tokens needs a language model: input_shape (length,) token ids and a "
+        + "final lm_head")
+    var count = len(slot[].desc.layers)
+    if not slot[].ranked or len(slot[].sample) != 1 or count < 1:
+        raise Error(refusal)
+    if slot[].desc.layers[count - 1].code != SEQ_LM_HEAD:
+        raise Error(refusal)
+    var length = slot[].sample[0]
+    var xa = seq_array(call, 0)
+    if xa.rank != 2:
+        raise Error("ValueError: X must be (n_samples, " + String(length) + ") token ids")
+    var x = seq_array_cast_in(xa, "X")
+    if x.cols != length:
+        raise Error("ValueError: X must be (n_samples, " + String(length) + ") token ids")
+    var rows = x.rows
+    var positions = List[Float32]()
+    var positions_at = _lengths_into(seq_array(call, 1), rows, positions, "lengths")
+    if positions_at != 0:
+        for r in range(rows):  # admission: the caller's row lengths (host, before any launch), as the door
+            var v = positions[r]
+            if not (v >= Float32(1)) or v > Float32(length) or Float32(Int(v)) != v:
+                raise Error("ValueError: lengths must be whole numbers from 1 to " + String(length))
+    _fitted_program(slot)
+    var out = List[UInt8](length=4 * rows, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    if positions_at != 0:
+        addresses.append(positions_at)
+    var options: List[Int] = [rows, 4096, OUT_NEXT_TOKEN]
+    _resident_words(slot, options, False)
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = positions.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    seq_result_append(call, ResultArray(String("tokens"), MEMBER_I32, 1, rows, 0, out^))
+
+
+# ---------------------------------------------------------------- weights (bindings/sequential_weights_pack.mojo)
+
+
+struct _Request(Copyable, Movable):
+    """One tensor load_state_dict reads: the layer, its slot and its name."""
+    var layer: Int
+    var slot: Int
+    var name: String
+
+    def __init__(out self, layer: Int, slot: Int, var name: String):
+        self.layer = layer
+        self.slot = slot
+        self.name = name^
+
+
+def _layer_tensor_names(layer: SeqLayer) -> List[String]:
+    """The tensor suffixes of one layer (the door's `sequential_parameter_layers`): a linear / layer_norm / conv
+    layer's ".weight" and, with a bias, ".bias"; a block layer's own names; none for a layer without parameters."""
+    var out = List[String]()
+    var code = layer.code
+    if code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_CONV2D or code == SEQ_CONV1D:
+        out.append(String(".weight"))
+        var bias = code == SEQ_LAYER_NORM or (layer.a1 == 1 if code == SEQ_LINEAR else layer.args[4] == 1)
+        if bias:
+            out.append(String(".bias"))
+    elif is_block(code):
+        out = block_param_names(code, layer.args, 0)
+    return out^
+
+
+def _state_dict(slot: _SlotP, call: _CallP) raises:
+    """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
+    transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
+    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order."""
+    if not slot[].has_params:
+        raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
+    _fitted_program(slot)
+    var n_params = len(slot[].params)
+    var exported = List[Float32](length=n_params, fill=0.0)
+    var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
+    var count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+    if count < 0:
+        shapes = List[Int](length=-count, fill=0)
+        count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+        if count < 0:
+            raise Error("RuntimeError: Sequential state_dict shape result is still too small")
+    var base = 0
+    for t in range(count):  # driver-loop: over the model's parameter tensors
+        var layer_at = shapes[base]
+        var which = shapes[base + 1]
+        var off = shapes[base + 2]
+        var rank = shapes[base + 3]
+        var size = 1
+        var dims = List[Int](capacity=rank)
+        for k in range(rank):  # small-loop(rank: the tensor's rank)
+            size *= shapes[base + 4 + k]
+            dims.append(shapes[base + 4 + k])
+        base += 4 + rank
+        ref layer = slot[].desc.layers[layer_at]
+        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
+        if is_block(layer.code):
+            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        var bytes = List[UInt8](length=4 * size, fill=0)
+        if size > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
+        seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
+    _ = exported.unsafe_ptr()
+
+
+def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) raises -> Int:
+    var ints: List[Int] = [len(slot[].prog), len(shapes)]
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        ints.append(slot[].prog[k])
+    var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), dst, Int(shapes.unsafe_ptr())]
+    var count = xseq_neural_run_call(_entry(call), MODEL_EXPORT_PARAMS, addresses, ints, slot[].prog_scal)
+    _ = len(shapes)
+    _ = slot[].params.unsafe_ptr()
+    return count
+
+
+def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
+    """(the import record's dtype number, item size) of a weight's MEMBER dtype (float16, bfloat16, float32,
+    float64; autograd/weight_import.mojo [5])."""
+    if dtype == MEMBER_F32:
+        return (_NPY_FLOAT32, 4)
+    if dtype == MEMBER_F64:
+        return (_NPY_FLOAT64, 8)
+    if dtype == SEQ_DTYPE_F16:
+        return (_NPY_HALF, 2)
+    if dtype == SEQ_DTYPE_BF16:
+        return (_WI_BF16, 2)
+    raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
+
+
+def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy: Int, item: Int, dims: List[Int]):
+    """One import record (autograd/weight_import.mojo: target, slot, layout TORCH, address, offset 0, dtype, item
+    size, rank, dims, stride unit C, strides)."""
+    records.append(layer)
+    records.append(which)
+    records.append(0)
+    records.append(addr)
+    records.append(0)
+    records.append(npy)
+    records.append(item)
+    records.append(len(dims))
+    for k in range(len(dims)):  # small-loop(the weight's rank)
+        records.append(dims[k])
+    records.append(0)
+    for _ in range(len(dims)):  # small-loop(the weight's rank)
+        records.append(0)
+
+
+def _load_state_dict(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
+    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
+    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
+    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before load_state_dict")
+    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
+    var kind = String("safetensors") if path_given else String("torch")
+    if not seq_value_none(call, 1):
+        kind = seq_value_text(call, 1, "source")
+    if kind != "torch" and kind != "safetensors":
+        raise Error("ValueError: source must be 'torch' or 'safetensors'")
+    if (kind == "safetensors") != path_given:
+        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
+    var prefix = String("")
+    if not seq_value_none(call, 3):
+        prefix = seq_value_text(call, 3, "prefix")
+    # names: {name: layer index} (a C dict maps texts to numbers)
+    var renamed = Dict[Int, String]()
+    if not seq_value_none(call, 2):
+        if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
+            raise Error("TypeError: names must be a dict of layer index to name")
+        var v = seq_value_at(call, 2)
+        for j in range(len(v[].keys)):  # small-loop(the renamed layers)
+            renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
+    var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
+    # the tensors the model reads, in layer order
+    var requests = List[_Request]()
+    for i in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+        var suffixes = _layer_tensor_names(slot[].desc.layers[i])
+        if len(suffixes) == 0:
+            continue
+        var stem = prefix + (renamed[i] if i in renamed else String(i))
+        for j in range(len(suffixes)):  # small-loop(at most four tensors of a layer)
+            requests.append(_Request(i, j, stem + suffixes[j]))
+    if len(requests) == 0:
+        raise Error("ValueError: the model has no layers with parameters")
+    # the source's tensors by name
+    var held_names = List[String]()
+    var by_name = Dict[String, Int]()
+    var tensors = List[StTensor]()
+    if path_given:
+        var ck = st_checkpoint_open(seq_value_text(call, 0, "state"))
+        st_checkpoint_index(ck)
+        for k in range(len(ck.names)):  # driver-loop: over the file's tensor names (once per load)
+            held_names.append(ck.names[k].copy())
+            by_name[ck.names[k]] = k
+        _check_names(requests, held_names, by_name, strict)
+        for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
+            tensors.append(st_checkpoint_read(ck, requests[k].name, String("widen")))
+        st_checkpoint_close(ck)
+    else:
+        for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
+            var name = seq_array_key(call, k)
+            held_names.append(name.copy())
+            by_name[name] = k
+        _check_names(requests, held_names, by_name, strict)
+    var records = List[Int]()
+    var names = List[String]()
+    for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
+        var dims = List[Int]()
+        if path_given:
+            ref t = tensors[k]
+            for j in range(len(t.shape)):  # small-loop(the weight's rank)
+                dims.append(t.shape[j])
+            _record_into(records, requests[k].layer, requests[k].slot, Int(t.data.unsafe_ptr()), _NPY_FLOAT32, 4,
+                         dims)
+        else:
+            var a = seq_array(call, by_name[requests[k].name])
+            if a.column_major:
+                raise Error("TypeError: a weight must be C-contiguous: " + requests[k].name)
+            seq_array_dims_into(a, dims)
+            var npy = _npy_of(a.dtype)
+            _record_into(records, requests[k].layer, requests[k].slot, a.data, npy[0], npy[1], dims)
+        names.append(requests[k].name.copy())
+    # the sample shape and width the weights are sized for (the door :154-174)
+    var sample = List[Int]()
+    var ranked = False
+    var width = 0
+    if slot[].has_params and slot[].n_features > 0:
+        sample = slot[].sample.copy()
+        ranked = slot[].ranked
+        width = slot[].n_features
+    else:
+        var uses_shape = slot[].desc.has_shape
+        for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+            uses_shape = uses_shape or slot[].desc.layers[k].code >= 9
+        if uses_shape:
+            if not slot[].desc.has_shape:
+                raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
+                    + "convolution, pooling, branch or concat layers")
+            sample = slot[].desc.shape.copy()
+            ranked = True
+        else:
+            var first = requests[0].layer
+            var linear = slot[].desc.layers[first].code == SEQ_LINEAR
+            var rank = records[7]
+            if rank != (2 if linear else 1):
+                raise Error("ValueError: load_state_dict: '" + requests[0].name + "' has the wrong shape for layer "
+                    + String(first) + (" (linear): expected (out_features, in_features)" if linear
+                    else " (layer_norm): expected (width,)"))
+            width = records[9] if linear else records[8]
+    _program(slot, 0 if ranked else width, sample, ranked)
+    _settle(slot, _entry(call))
+    var params = List[Float32](length=slot[].prog_params, fill=0.0)
+    var text = List[UInt8]()
+    var ints: List[Int] = [len(slot[].prog), len(records), len(names)]
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        ints.append(slot[].prog[k])
+    for k in range(len(records)):  # driver-loop: over the import records (metadata words)
+        ints.append(records[k])
+    for k in range(len(names)):  # driver-loop: over the tensor names
+        var bytes = names[k].as_bytes()
+        for i in range(len(bytes)):  # small-loop(the bytes of one tensor name)
+            text.append(bytes[i])
+        ints.append(len(bytes))
+    if len(text) == 0:
+        text.append(0)
+    var counts = List[Int](length=3, fill=0)
+    var addresses: List[Int] = [Int(params.unsafe_ptr()), Int(text.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    _ = xseq_neural_run_call(_entry(call), MODEL_IMPORT_PARAMS, addresses, ints, slot[].prog_scal)
+    _ = tensors^  # the read tensors' bytes are read by the transfer above
+    _ = len(text)
+    slot[].params = params^
+    slot[].has_params = True
+    slot[].n_features = counts[2]
+    slot[].n_outputs = counts[1]
+    slot[].sample = sample^
+    slot[].ranked = ranked
+    slot[].n_iter = 0
+    slot[].curve = List[Float32]()
+    slot[].fit_state = List[Int64]()
+    slot[].imported = True
+    slot[].fitted = True
+    slot[].token = seq_resident_token()
+    slot[].scalars = [0.0, Float64(slot[].n_features), Float64(slot[].n_outputs), Float64(slot[].class_count), 0.0,
+                      -1.0]
+
+
+def _check_names(requests: List[_Request], held: List[String], by_name: Dict[String, Int], strict: Bool) raises:
+    """The door's missing and unused tensor refusals, in its words."""
+    var missing = List[String]()
+    for k in range(len(requests)):  # driver-loop: over the required tensor names
+        if not (requests[k].name in by_name):
+            missing.append(requests[k].name.copy())
+    if len(missing) > 0:
+        var message = "ValueError: load_state_dict: the source has no tensor '" + missing[0] + "'"
+        if len(missing) > 1:
+            message += " (" + String(len(missing)) + " missing)"
+        message += "; it holds " + _repr_names(held)
+        raise Error(message)
+    if strict:
+        var wanted = Dict[String, Int]()
+        for k in range(len(requests)):  # driver-loop: over the required tensor names
+            wanted[requests[k].name] = k
+        var unused = List[String]()
+        for k in range(len(held)):  # driver-loop: over the source names (strict admission)
+            if not (held[k] in wanted):
+                unused.append(held[k].copy())
+        if len(unused) > 0:
+            raise Error("ValueError: load_state_dict: the model does not use " + _repr_names(unused)
+                + "; pass strict=False to skip them")
+
+
+def _repr_names(names: List[String]) -> String:
+    """Python's repr of the first six names of a list, then " ..." past six (the door's words)."""
+    var text = String("[")
+    var shown = len(names) if len(names) < 6 else 6
+    for k in range(shown):  # small-loop(at most six names)
+        if k > 0:
+            text += ", "
+        text += "'" + names[k] + "'"
+    text += "]"
+    if len(names) > 6:
+        text += " ..."
+    return text^
+
+
+# ---------------------------------------------------------------- the containers (the door :1261-1424, :1812-1862)
+
+
+def _nested(handle: Int, what: String) raises -> List[SeqLayer]:
+    """The layers of the Sequential a C handle names, copied (the door's `_model_layers`; a container reads them at
+    the call and keeps nothing)."""
+    if handle == 0:
+        raise Error("TypeError: " + what + " must be a Sequential")
+    var entry = member_state_find(handle)
+    if entry[].family != _FAMILY_NN_SEQUENTIAL:
+        raise Error("TypeError: " + what + " must be a Sequential")
+    var other = _SlotP(unsafe_from_address=_lookup(entry[].state, False))
+    return other[].desc.layers.copy()
+
+
+def _remap(r: Int, base: Int, entry: Int) -> Int:
+    if r == -1:
+        return entry
+    return r + base
+
+
+def _emit(mut d: SeqDesc, sub: List[SeqLayer], entry: Int) -> Int:
+    """Copy the sub-model layers onto the model reading `entry` (-1 the model input) as their input (the door's
+    `_emit`); the last copied layer's index, `entry` when `sub` is empty."""
+    var base = len(d.layers)
+    var count = len(sub)
+    for k in range(count):  # driver-loop: over a container's sub-model layers (description only)
+        var layer = sub[k].copy()
+        var code = layer.code
+        if code == SEQ_RESIDUAL or code == SEQ_BRANCH or code == SEQ_MULTIPLY:
+            var r = _remap(layer.a0, base, entry)
+            layer.a0 = r
+            layer.args[0] = r
+        elif code == SEQ_CONCAT:
+            for j in range(6):  # small-loop(the six concat source slots)
+                if layer.args[j] != -2:
+                    layer.args[j] = _remap(layer.args[j], base, entry)
+            layer.a0 = layer.args[0]
+            layer.a1 = layer.args[1]
+        elif code == SEQ_MHA:
+            if layer.args[2] >= -1:
+                layer.args[2] = _remap(layer.args[2], base, entry)
+        elif code == SEQ_LM_HEAD and layer.args[2] == 1:
+            var tied = _remap(layer.args[1], base, entry)
+            layer.args[1] = tied
+            layer.a1 = tied
+        d.layers.append(layer^)
+    return entry if count == 0 else base + count - 1
+
+
+def _code(mut d: SeqDesc, code: Int, a: Int) -> Int:
+    """Append (code, a, 0, 0.0, (a, 0, 0, 0, 0, 0)) (the door's `_append_code`)."""
+    var args: List[Int] = [a, 0, 0, 0, 0, 0]
+    return seq_append(d, code, a, 0, 0.0, args)
+
+
+def _first_handle(call: _CallP, k: Int) -> Int:
+    var handles = seq_value_handles(call, k)
+    return handles[0] if len(handles) > 0 else 0
+
+
+def _container(slot: _SlotP, call: _CallP, query: Int) raises:
+    """residual_block, parallel, gated, transformer_encoder, transformer_decoder (module note), in the door's order
+    and words. The nested states are BORROWED (read during the call only)."""
+    if query == _Q_RESIDUAL_BLOCK:
+        var body = _nested(_first_handle(call, 0), "body")
+        if len(body) == 0:
+            raise Error("ValueError: body must hold at least one layer")
+        var shortcut = List[SeqLayer]()
+        var has_shortcut = not seq_value_none(call, 1)
+        if has_shortcut:
+            shortcut = _nested(_first_handle(call, 1), "shortcut")
+        var entry = len(slot[].desc.layers) - 1
+        var body_end = _emit(slot[].desc, body, entry)
+        if not has_shortcut:
+            _ = _code(slot[].desc, SEQ_RESIDUAL, entry)
+        else:
+            _ = _code(slot[].desc, SEQ_BRANCH, entry)
+            _ = _emit(slot[].desc, shortcut, entry)
+            _ = _code(slot[].desc, SEQ_RESIDUAL, body_end)
+    elif query == _Q_PARALLEL:
+        var handles = seq_value_handles(call, 0)
+        if len(handles) < 1 or len(handles) > 6:
+            raise Error("ValueError: parallel takes 1 to 6 branches")
+        var parts = List[List[SeqLayer]]()
+        for k in range(len(handles)):  # small-loop(at most six branches: admission before any copy)
+            parts.append(_nested(handles[k], "each branch"))
+        var entry = len(slot[].desc.layers) - 1
+        var ends = List[Int]()
+        for k in range(len(parts)):  # small-loop(at most six branches)
+            if len(parts[k]) == 0:
+                ends.append(entry)
+                continue
+            if k > 0:
+                _ = _code(slot[].desc, SEQ_BRANCH, entry)
+            ends.append(_emit(slot[].desc, parts[k], entry))
+        while len(ends) < 6:  # small-loop(the unused concat source slots)
+            ends.append(-2)
+        _ = seq_append(slot[].desc, SEQ_CONCAT, ends[0], ends[1], 0.0, ends)
+    elif query == _Q_GATED:
+        var gate = _nested(_first_handle(call, 0), "gate")
+        var up = _nested(_first_handle(call, 1), "up")
+        if len(gate) == 0:
+            raise Error("ValueError: gate must hold at least one layer")
+        var entry = len(slot[].desc.layers) - 1
+        var gate_end = _emit(slot[].desc, gate, entry)
+        _ = _code(slot[].desc, SEQ_BRANCH, entry)
+        _ = _emit(slot[].desc, up, entry)
+        _ = _code(slot[].desc, SEQ_MULTIPLY, gate_end)
+    else:
+        var decoder = query == _Q_DECODER
+        var template = _nested(_first_handle(call, 0), "decoder_layer" if decoder else "encoder_layer")
+        if len(template) == 0:
+            raise Error("ValueError: the layer must hold at least one layer")
+        var n = seq_value_int(call, 1, "num_layers", 1)
+        var memory = 0
+        var norm_at = 2
+        if decoder:
+            norm_at = 3
+            if seq_value_none(call, 2):
+                memory = -1
+            else:
+                memory = seq_value_int(call, 2, "memory", -1)
+            var unset = 0
+            for k in range(len(template)):  # driver-loop: over the decoder layer's description (admission)
+                if template[k].code == SEQ_MHA:
+                    var src = template[k].args[2]
+                    if src == SEQ_MHA_MEMORY_UNSET:
+                        unset += 1
+                    elif src != SEQ_MHA_SELF:
+                        raise Error("ValueError: decoder_layer must be built without memory (transformer_decoder "
+                            + "sets it)")
+            if unset == 0:
+                raise Error("ValueError: decoder_layer must hold a transformer_decoder_layer")
+        var norm = List[SeqLayer]()
+        var has_norm = not seq_value_none(call, norm_at)
+        if has_norm:
+            norm = _nested(_first_handle(call, norm_at), "norm")
+        var entry = len(slot[].desc.layers) - 1
+        for _ in range(n):  # driver-loop: over num_layers copies of the layer (description only)
+            var base = len(slot[].desc.layers)
+            entry = _emit(slot[].desc, template, entry)
+            if decoder:
+                for k in range(base, len(slot[].desc.layers)):  # driver-loop: over the copy's layers
+                    if slot[].desc.layers[k].code == SEQ_MHA and slot[].desc.layers[k].args[2] == SEQ_MHA_MEMORY_UNSET:
+                        slot[].desc.layers[k].args[2] = memory
+        if has_norm:
+            _ = _emit(slot[].desc, norm, entry)
+    _changed(slot)
