@@ -1,0 +1,1260 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SEQUENTIAL'S LAYER ADMISSION, IN CORE (lane NN2a, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4.2): the layer
+admission and argument normalisation that the Python door does over Python objects (bindings/
+sequential_description_pack.mojo `_sequential_add_named` :374, `_added_kind` :915, the helpers :41-262 and
+:1191-1241, the attention admission :1694-1891), moved into typed Mojo for the C library's Sequential member
+(sequence/sequential_member.mojo; the records are appended by autograd/sequential_describe.mojo). No Python, no call
+into any language; the words are the door's, record for record, so a model built through C and the same model built
+through Python describe the same layers and train to the same bits on one column.
+
+THE RECORD (the door's `_layers` tuple (code, a0, a1, f, args)): code, a0, a1, f (the float argument as passed, a
+Float64), args (six ints).
+
+THE LAYER METHODS' ADMISSION (`sequential_layer_hook`, C16, on the first parameter of every layer method of
+core/schema/nn_sequential.json; the other parameters are "ignored": the hook reads their final values in Python's
+order). It runs the door's checks in the door's order, in the door's words (a door text without a class prefix is
+Python's ValueError: bindings/py_error_raise.mojo `native_error_raise`'s fallthrough, so it carries "ValueError: "
+here; a "TypeError: " text stays one; a "NotImplementedError: " text is a ValueError whose message keeps that prefix,
+as Python shows it), and packs the method's option words in one of these FORMS (word 0):
+
+  SEQ_FORM_RECORD 1        words 1 .. 10: one finished record (code, a0, a1, f, args[6])
+  SEQ_FORM_RECURRENT 2     [2, code, hidden, cell, stack, bidirectional, dropout, final, projection]
+  SEQ_FORM_MULTIPLY 3      [3, source]: the range against the model's layer count is the member's (`seq_multiply`)
+  SEQ_FORM_LM_HEAD 4       [4, tie None, tie an int, tie, vocab None, vocab refused, vocab]: every check reads the
+                           model (`seq_lm_head`), in the door's order
+  SEQ_FORM_ENCODER 5 / SEQ_FORM_DECODER 6
+                           [form, d, heads, dff, p, gelu, eps, norm_first, self_flags, memory, cross_flags]
+
+The member appends a record, or builds the form's records against its description (`seq_add_form`). The
+containers taking Sequential models (residual_block, parallel, gated, transformer_encoder, transformer_decoder) are
+c_pending in the schema (a nested Sequential's layers cross states).
+
+C VALUES FOR PYTHON VALUES: an int is an INT; a float a FLOAT (Python's `_integer` refuses it, as here); a bool a
+BOOL (not an int: the door's integer types are `int` and NumPy's); a tuple a NUMBERS (or INTEGERS) value whose
+elements are integers when exact or integral (a C tuple does not say int from float: DOUBT, the RESULT); a str a
+TEXT, iterated as its characters where the door calls tuple() on it.
+
+Python-free; once per added layer (the model build: never inside a fit's loop). Serial by nature.
+"""
+from std.math import isfinite
+from std.memory import bitcast
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+)
+from core.member_schema_text import (
+    schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_word_put, schema_characters,
+)
+
+# ---- the layer codes (autograd/model.mojo LAYER_*; the door's context `layer_codes`, _x_sequence_model.py:14-75)
+comptime SEQ_LINEAR = 1
+comptime SEQ_RELU = 2
+comptime SEQ_SIGMOID = 3
+comptime SEQ_TANH = 4
+comptime SEQ_SOFTMAX = 5
+comptime SEQ_LAYER_NORM = 6
+comptime SEQ_DROPOUT = 7
+comptime SEQ_RESIDUAL = 8
+comptime SEQ_RESHAPE = 9
+comptime SEQ_PERMUTE = 10
+comptime SEQ_FLATTEN = 11
+comptime SEQ_CONV2D = 12
+comptime SEQ_MAX_POOL2D = 13
+comptime SEQ_AVG_POOL2D = 14
+comptime SEQ_CONV1D = 15
+comptime SEQ_MAX_POOL1D = 16
+comptime SEQ_AVG_POOL1D = 17
+comptime SEQ_ADAPTIVE_AVG_POOL1D = 18
+comptime SEQ_BRANCH = 19
+comptime SEQ_CONCAT = 20
+comptime SEQ_SILU = 32
+comptime SEQ_GELU = 33
+comptime SEQ_SOFTPLUS = 34
+comptime SEQ_RMS_NORM = 35
+comptime SEQ_ROTARY = 36
+comptime SEQ_MULTIPLY = 37
+comptime SEQ_NARROW = 38
+comptime SEQ_EMBEDDING = 39
+comptime SEQ_ATTENTION = 40
+comptime SEQ_RECURRENT = 41
+comptime SEQ_SELECTIVE_SCAN = 42
+comptime SEQ_SSD_SCAN = 43
+comptime SEQ_TRAPEZOID_SCAN = 44
+comptime SEQ_LM_HEAD = 45
+comptime SEQ_BATCH_NORM = 46
+comptime SEQ_IDENTITY = 47
+comptime SEQ_LEAKY_RELU = 48
+comptime SEQ_ELU = 49
+comptime SEQ_PRELU = 50
+comptime SEQ_MISH = 51
+comptime SEQ_HARDSWISH = 52
+comptime SEQ_HARDSIGMOID = 53
+comptime SEQ_GROUP_NORM = 54
+comptime SEQ_INSTANCE_NORM = 55
+comptime SEQ_CONV_TRANSPOSE1D = 56
+comptime SEQ_CONV_TRANSPOSE2D = 57
+comptime SEQ_ADAPTIVE_AVG_POOL2D = 58
+comptime SEQ_ADAPTIVE_MAX_POOL2D = 59
+comptime SEQ_ADAPTIVE_MAX_POOL1D = 60
+comptime SEQ_GLOBAL_MAX_POOL = 61
+comptime SEQ_CONSTANT_PAD = 62
+comptime SEQ_REFLECTION_PAD = 63
+comptime SEQ_REPLICATION_PAD = 64
+comptime SEQ_UPSAMPLE = 65
+comptime SEQ_PIXEL_SHUFFLE = 66
+comptime SEQ_MHA = 67
+comptime SEQ_POS_ENC = 72
+comptime SEQ_CONV3D = 73
+comptime SEQ_MAX_POOL3D = 74
+comptime SEQ_AVG_POOL3D = 75
+comptime SEQ_ADAPTIVE_AVG_POOL3D = 76
+comptime SEQ_LOG_SOFTMAX = 77
+comptime SEQ_PROJECTED_LSTM = 78
+comptime SEQ_CONV_TRANSPOSE3D = 79
+comptime SEQ_UPSAMPLE3D = 80
+comptime SEQ_FLIP = 81
+comptime SEQ_AFNO2D = 82
+comptime SEQ_RELU6 = 83
+comptime SEQ_HARDTANH = 84
+comptime SEQ_SELU = 85
+comptime SEQ_CELU = 86
+comptime SEQ_SOFTSIGN = 87
+comptime SEQ_TANHSHRINK = 88
+comptime SEQ_LOGSIGMOID = 89
+comptime SEQ_HARDSHRINK = 90
+comptime SEQ_SOFTSHRINK = 91
+comptime SEQ_THRESHOLD = 92
+comptime SEQ_SOFTMIN = 93
+comptime SEQ_GLU = 94
+comptime SEQ_MAMBA1_BLOCK = 95
+comptime SEQ_MAMBA2_BLOCK = 96
+comptime SEQ_MAMBA3_BLOCK = 97
+comptime SEQ_TRANSFORMER_BLOCK = 98
+comptime SEQ_MOE = 99
+comptime SEQ_GCN_CONV = 100
+comptime SEQ_SAGE_CONV = 101
+comptime SEQ_GAT_CONV = 102
+comptime SEQ_GIN_CONV = 103
+comptime SEQ_SPECTRAL_CONV1D = 104
+
+# ---- the option-word forms (module note)
+comptime SEQ_FORM_RECORD = 1
+comptime SEQ_FORM_RECURRENT = 2
+comptime SEQ_FORM_MULTIPLY = 3
+comptime SEQ_FORM_LM_HEAD = 4
+comptime SEQ_FORM_ENCODER = 5
+comptime SEQ_FORM_DECODER = 6
+comptime SEQ_RECORD_WORDS = 10
+#: multihead_attention's key/value source words (the door's _NN_SELF, _NN_MEMORY_UNSET)
+comptime SEQ_MHA_SELF = -2
+comptime SEQ_MHA_MEMORY_UNSET = -3
+#: a packed triple (1, 1, 1): avg_pool3d's windows (the door's _UNIT_DILATION)
+comptime _UNIT_DILATION = 1 + (1 << 10) + (1 << 20)
+
+
+def seq_record_words(code: Int, a0: Int, a1: Int, f: Float64, args: List[Int]) -> List[Float64]:
+    """A SEQ_FORM_RECORD's option words (module note)."""
+    var w: List[Float64] = [Float64(SEQ_FORM_RECORD), Float64(code), Float64(a0), Float64(a1), f]
+    for k in range(6):  # small-loop(the six argument words)
+        w.append(Float64(args[k]) if k < len(args) else 0.0)
+    return w^
+
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Python's semantics over a C value (module note: C VALUES FOR PYTHON VALUES)
+
+
+def _is_int(v: SchemaValue) -> Bool:
+    """The door's `_integer`: an exact int (a bool and a float are not)."""
+    return v.kind == SCHEMA_VALUE_INT
+
+
+def _int(v: SchemaValue) -> Int:
+    return Int(v.integer)
+
+
+def _pos(v: SchemaValue, name: String, low: Int) raises -> Int:
+    """The door's `_positive`: an int >= low, else its ValueError."""
+    if not _is_int(v) or _int(v) < low:
+        raise Error("ValueError: " + name + " must be an integer >= " + String(low))
+    return _int(v)
+
+
+def _truthy(v: SchemaValue) -> Bool:
+    """Python's bool() of the value."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return v.integer != 0
+    if v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number != 0.0
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.byte_length() > 0
+    if v.kind == SCHEMA_VALUE_NONE:
+        return False
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        return len(v.numbers) > 0 or len(v.exact) > 0
+    return True
+
+
+def _is_number(v: SchemaValue) -> Bool:
+    return v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL
+
+
+def _num(v: SchemaValue) -> Float64:
+    if v.kind == SCHEMA_VALUE_INT:
+        return Float64(Int(v.integer))
+    return v.number
+
+
+def _float(v: SchemaValue) raises -> Float64:
+    """Python's float() of the value, with its errors."""
+    if _is_number(v):
+        return _num(v)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var parsed = schema_parse_float(v.text)
+        if not parsed.ok:
+            raise Error("ValueError: could not convert string to float: " + schema_text_repr(v))
+        return parsed.number
+    raise Error("TypeError: float() argument must be a string or a real number, not '" + schema_text_type(v) + "'")
+
+
+def _compare_refusal(v: SchemaValue, op: String, other: String) -> String:
+    return ("TypeError: '" + op + "' not supported between instances of '" + schema_text_type(v) + "' and '" + other
+        + "'")
+
+
+def _gt(v: SchemaValue, x: Float64) raises -> Bool:
+    """Python's `v > x` with an int on the right (a str, None or tuple raises its TypeError)."""
+    if not _is_number(v):
+        raise Error(_compare_refusal(v, ">", "int"))
+    return _num(v) > x
+
+
+def _ge(v: SchemaValue, x: Float64) raises -> Bool:
+    if not _is_number(v):
+        raise Error(_compare_refusal(v, ">=", "int"))
+    return _num(v) >= x
+
+
+def _lt(v: SchemaValue, x: Float64) raises -> Bool:
+    if not _is_number(v):
+        raise Error(_compare_refusal(v, "<", "int"))
+    return _num(v) < x
+
+
+def _le(v: SchemaValue, x: Float64) raises -> Bool:
+    if not _is_number(v):
+        raise Error(_compare_refusal(v, "<=", "int"))
+    return _num(v) <= x
+
+
+def _seq_like(v: SchemaValue) -> Bool:
+    """isinstance(v, (tuple, list)): a NUMBERS value (a 1-D ARRAY is an ndarray, not a tuple)."""
+    return v.kind == SCHEMA_VALUE_NUMBERS
+
+
+struct _Items(Movable):
+    """tuple(v)'s elements: each its number and whether it is an int."""
+    var values: List[Float64]
+    var ints: List[Bool]
+
+    def __init__(out self):
+        self.values = List[Float64]()
+        self.ints = List[Bool]()
+
+
+def _items(v: SchemaValue) raises -> _Items:
+    """Python's tuple(v): a tuple's / array's elements (integers when exact or integral: module note), a str's
+    characters (never integers), else the TypeError of a non-iterable."""
+    var out = _Items()
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+        for k in range(n):  # small-loop(the elements of one argument value, at most a handful)
+            if len(v.exact) > 0:
+                out.values.append(Float64(Int(v.exact[k])))
+                out.ints.append(True)
+            else:
+                var x = v.numbers[k]
+                out.values.append(x)
+                out.ints.append(isfinite(x) and Float64(Int(x)) == x)
+        return out^
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var characters = schema_characters(v.text)
+        for _ in range(len(characters)):  # small-loop(the characters of one argument str)
+            out.values.append(0.0)
+            out.ints.append(False)
+        return out^
+    raise Error("TypeError: '" + schema_text_type(v) + "' object is not iterable")
+
+
+def _item_pos(items: _Items, k: Int, name: String, low: Int) raises -> Int:
+    """The door's `_positive` of tuple element k."""
+    if not items.ints[k] or Int(items.values[k]) < low:
+        raise Error("ValueError: " + name + " must be an integer >= " + String(low))
+    return Int(items.values[k])
+
+
+def _triple(v: SchemaValue, name: String, low: Int) raises -> Int:
+    """The door's `_triple` (:57): an int or a tuple of three, each >= low and at most 1023, packed d | h << 10 |
+    w << 20."""
+    var dd: Int
+    var hh: Int
+    var ww: Int
+    if _is_int(v):
+        dd = _pos(v, name, low)
+        hh = dd
+        ww = dd
+    else:
+        if not _seq_like(v):
+            raise Error("ValueError: " + name + " must be an integer or a tuple of three integers")
+        var items = _items(v)
+        if len(items.values) != 3:
+            raise Error("ValueError: " + name + " must be an integer or a tuple of three integers")
+        dd = _item_pos(items, 0, name, low)
+        hh = _item_pos(items, 1, name, low)
+        ww = _item_pos(items, 2, name, low)
+    if dd > 1023 or hh > 1023 or ww > 1023:
+        raise Error("ValueError: " + name + " must be at most 1023")
+    return dd | (hh << 10) | (ww << 20)
+
+
+def _half_of_window(kernel: Int, padding: Int, dilation: Int) -> Bool:
+    """PyTorch's pooling rule pad <= ((kernel_size - 1) * dilation + 1) // 2 on every axis (the door's)."""
+    for k in range(3):  # small-loop(3: depth, height, width)
+        var shift = 10 * k
+        var kk = (kernel >> shift) & 1023
+        var dd = (dilation >> shift) & 1023
+        if ((padding >> shift) & 1023) > ((kk - 1) * dd + 1) // 2:
+            return False
+    return True
+
+
+def _ct3_small(packed: Int, name: String) raises -> Int:
+    """A 10-bit triple repacked as 7-bit (the door's `_ct3_small`), each at most 127."""
+    var out = 0
+    for k in range(3):  # small-loop(3: depth, height, width)
+        var v = (packed >> (10 * k)) & 1023
+        if v > 127:
+            raise Error("ValueError: " + name + " must be at most 127")
+        out |= v << (7 * k)
+    return out
+
+
+def _f32_bits(x: Float64) -> Int:
+    return Int(bitcast[DType.int32](Float32(x)))
+
+
+def _pair(v: SchemaValue, name: String, keep: Bool) raises -> Tuple[Int, Int]:
+    """The door's `_nnc_pair` (:1192): (height, width) of an int or a pair (a 1-tuple: (0, its length))."""
+    if _seq_like(v):
+        var items = _items(v)
+        if len(items.values) == 1:
+            return (0, _item_pos(items, 0, name, 1))
+        if len(items.values) != 2:
+            raise Error("ValueError: " + name + " must be an integer or a pair of integers")
+        return (_item_pos(items, 0, name, 1), _item_pos(items, 1, name, 1))
+    var one: Int
+    if keep and v.kind == SCHEMA_VALUE_NONE:
+        one = 0
+    else:
+        one = _pos(v, name, 1)
+    return (one, one)
+
+
+def _pad_one(v: SchemaValue, negative: Bool) raises -> Int:
+    if not _is_int(v):
+        raise Error("ValueError: padding must hold integers")
+    var x = _int(v)
+    if x < 0 and not negative:
+        raise Error("ValueError: padding must be non-negative")
+    return x
+
+
+def _pads(v: SchemaValue, two: Bool, negative: Bool) raises -> List[Int]:
+    """The door's `_nnc_pads` (:1214): [left, right, top, bottom]."""
+    var out = List[Int](length=4, fill=0)
+    var n = 4 if two else 2
+    if _seq_like(v):
+        var items = _items(v)
+        if len(items.values) != n:
+            raise Error("ValueError: padding must be an integer or a tuple of " + String(n) + " integers")
+        for k in range(n):  # small-loop(at most four pad sides)
+            if not items.ints[k]:
+                raise Error("ValueError: padding must hold integers")
+            var x = Int(items.values[k])
+            if x < 0 and not negative:
+                raise Error("ValueError: padding must be non-negative")
+            out[k] = x
+    else:
+        var x = _pad_one(v, negative)
+        for k in range(n):  # small-loop(at most four pad sides)
+            out[k] = x
+    return out^
+
+
+def _flip_mask(v: SchemaValue) raises -> Int:
+    """The door's `_flip_dims_mask` (:84)."""
+    var items = _Items()
+    if _is_int(v):
+        items.values.append(_num(v))
+        items.ints.append(True)
+    else:
+        if not _seq_like(v):
+            raise Error("ValueError: dims must be an integer or a tuple of integers")
+        items = _items(v)
+    if len(items.values) < 1:
+        raise Error("ValueError: dims must name at least one axis")
+    var mask = 0
+    for k in range(len(items.values)):  # small-loop(at most eight flip axes)
+        if not items.ints[k]:
+            raise Error("ValueError: dims must hold integers")
+        var dim = Int(items.values[k])
+        if dim == 0:
+            raise Error("ValueError: dims: 0 is the batch axis; flip the sample axes (1 for the first)")
+        if dim > 8 or dim < -8:
+            raise Error("ValueError: dims must lie in [-8, 8]")
+        var bit = (dim - 1) if dim > 0 else (8 - dim - 1)
+        if (mask >> bit) & 1 == 1:
+            raise Error("ValueError: dims: an axis is given twice")
+        mask |= 1 << bit
+    return mask
+
+
+def _dropout_p(v: SchemaValue) raises -> Float64:
+    """The door's `_nn_dropout` (:1702): a number (not a bool or str), in [0, 1)."""
+    if v.kind == SCHEMA_VALUE_NONE or v.kind == SCHEMA_VALUE_BOOL or v.kind == SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: dropout must be a number")
+    var p = _float(v)
+    if not (p >= 0.0 and p < 1.0):
+        raise Error("ValueError: dropout must be in [0, 1)")
+    return p
+
+
+def _nn_float(v: SchemaValue, name: String) raises -> Float64:
+    if v.kind == SCHEMA_VALUE_NONE or v.kind == SCHEMA_VALUE_BOOL or v.kind == SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: " + name + " must be a number")
+    return _float(v)
+
+
+def _flag(v: SchemaValue, name: String) raises -> Bool:
+    """The door's `_nn_flag`: an exact bool."""
+    if v.kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: " + name + " must be True or False")
+    return v.number != 0.0
+
+
+def _source(v: SchemaValue, absent: Int, name: String) raises -> Int:
+    """The door's `_nn_source`."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return absent
+    if not _is_int(v) or _int(v) < -1:
+        raise Error("ValueError: " + name + " must be -1 (the model input) or the index of an earlier layer")
+    return _int(v)
+
+
+def _batch_first(v: SchemaValue) raises:
+    if not _flag(v, "batch_first"):
+        raise Error("ValueError: batch_first must be True: Sequential samples are (length, features), the batch axis "
+            + "first")
+
+
+def _bool_word(v: SchemaValue) -> Int:
+    return 1 if _truthy(v) else 0
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE HOOK (module note)
+
+
+def _put_all(mut words: List[Float64], w: List[Float64]):
+    for k in range(len(w)):  # small-loop(the method's option words)
+        schema_word_put(words, k, w[k])
+
+
+def sequential_layer_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                          validate: Bool) raises:
+    """Every layer method's admission and words (module note). `e` is the method's keyword view (its `function` the
+    method's name); `finals` its parameters' final values in the method's (Python's) order. Once per added layer."""
+    try:
+        var w = seq_layer_words(e.function, finals)
+        _put_all(words, w)
+    except error:
+        if validate:
+            raise error^
+
+
+def _rec(code: Int, a0: Int, a1: Int, f: Float64, args: List[Int]) -> List[Float64]:
+    return seq_record_words(code, a0, a1, f, args)
+
+
+def _rec0(code: Int, a0: Int, a1: Int, f: Float64) -> List[Float64]:
+    var args: List[Int] = [a0, a1, 0, 0, 0, 0]
+    return seq_record_words(code, a0, a1, f, args)
+
+
+def _bn(o: List[SchemaValue], dims: Int) raises -> List[Float64]:
+    """batch_norm1d / 2d / 3d (the door's `_bn_layer`, :146)."""
+    var channels = _pos(o[0], "num_features", 1)
+    if not _gt(o[1], 0.0):
+        raise Error("ValueError: eps must be positive")
+    if not _truthy(o[3]):
+        raise Error("ValueError: affine=False is not supported: the layer learns a scale and shift (weight and bias)")
+    if not _truthy(o[4]):
+        raise Error("ValueError: track_running_stats=False is not supported: predict normalizes with the running "
+            + "statistics")
+    if o[2].kind == SCHEMA_VALUE_NONE:
+        raise Error("ValueError: momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
+    if not (_ge(o[2], 0.0) and _le(o[2], 1.0)):
+        raise Error("ValueError: momentum must be in [0, 1]")
+    var f = _float(o[1])
+    var bits = _f32_bits(_float(o[2]))
+    var args: List[Int] = [channels, bits, dims, 0, 0, 0]
+    return _rec(SEQ_BATCH_NORM, channels, bits, f, args)
+
+
+def _in(o: List[SchemaValue], dims: Int) raises -> List[Float64]:
+    """instance_norm1d / 2d / 3d (the door's `_in_layer`, :174)."""
+    var channels = _pos(o[0], "num_features", 1)
+    if not _gt(o[1], 0.0):
+        raise Error("ValueError: eps must be positive")
+    if o[2].kind == SCHEMA_VALUE_NONE:
+        raise Error("ValueError: momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
+    if not (_ge(o[2], 0.0) and _le(o[2], 1.0)):
+        raise Error("ValueError: momentum must be in [0, 1]")
+    var f = _float(o[1])
+    var bits = _f32_bits(_float(o[2]))
+    var args: List[Int] = [channels, bits, dims, _bool_word(o[3]), _bool_word(o[4]), 0]
+    return _rec(SEQ_INSTANCE_NORM, channels, bits, f, args)
+
+
+def _up3(o: List[SchemaValue], mode: Int) raises -> List[Float64]:
+    """upsample3d's words (the door's `_up3_layer`, :196) from (size, scale_factor, mode, align_corners)."""
+    if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
+        raise Error("ValueError: upsample3d takes either size or scale_factor")
+    var align = 0
+    if o[3].kind != SCHEMA_VALUE_NONE:
+        if mode == 0:
+            raise Error("ValueError: align_corners can only be set with mode 'trilinear'")
+        align = _bool_word(o[3])
+    var od = 0
+    var oh = 0
+    var ow = 0
+    var f = 0.0
+    if o[0].kind != SCHEMA_VALUE_NONE:
+        if _is_int(o[0]):
+            od = _pos(o[0], "size", 1)
+            oh = od
+            ow = od
+        else:
+            if not _seq_like(o[0]):
+                raise Error("ValueError: size must be an integer or a (depth, height, width) triple of integers")
+            var items = _items(o[0])
+            if len(items.values) != 3:
+                raise Error("ValueError: size must be an integer or a (depth, height, width) triple of integers")
+            od = _item_pos(items, 0, "size", 1)
+            oh = _item_pos(items, 1, "size", 1)
+            ow = _item_pos(items, 2, "size", 1)
+    else:
+        if not (o[1].kind == SCHEMA_VALUE_INT or o[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(o[1]) > 0.0):
+            raise Error("ValueError: scale_factor must be one positive number (the same on every axis; give size for "
+                + "different output sizes per axis)")
+        f = _num(o[1])
+    var args: List[Int] = [od, oh, ow, mode, align, 0]
+    return _rec(SEQ_UPSAMPLE3D, od, oh, f, args)
+
+
+def _afno(o: List[SchemaValue]) raises -> List[Float64]:
+    """afno2d (the door's `_afno_layer`, :237)."""
+    var hidden = _pos(o[0], "hidden_size", 1)
+    var blocks = _pos(o[1], "num_blocks", 1)
+    var factor = _pos(o[4], "hidden_size_factor", 1)
+    if hidden % blocks != 0:
+        raise Error("ValueError: hidden_size " + String(hidden) + " should be divisible by num_blocks "
+            + String(blocks))
+    if not _ge(o[2], 0.0):
+        raise Error("ValueError: sparsity_threshold must be non-negative")
+    if not (_ge(o[3], 0.0) and _le(o[3], 1.0)):
+        raise Error("ValueError: hard_thresholding_fraction must be in [0, 1]")
+    var f = _float(o[2])
+    var bits = _f32_bits(_float(o[3]))
+    var args: List[Int] = [hidden, blocks, factor, bits, 0, 0]
+    return _rec(SEQ_AFNO2D, hidden, blocks, f, args)
+
+
+def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
+    """The admission and option words of layer method `name` from its arguments `o` in Python's order (the door's
+    `_sequential_add_named` / `_added_kind` / attention branches, one per kind, in their words). Also the body of
+    `Sequential.add(kind, *args)` (sequence/sequential_member.mojo) and of the layer specifications
+    (`seq_spec_words`)."""
+    var n = len(o)
+    # ---- the layers without arguments (the door's last branch: a zero-word record)
+    if n == 0:
+        var code = seq_bare_code(name)
+        if code < 0:
+            raise Error("ValueError: kind must name a supported Sequential layer")
+        return _rec(code, 0, 0, 0.0, List[Int](length=6, fill=0))
+    if name == "linear":
+        if not _is_int(o[0]) or _int(o[0]) < 1:
+            raise Error("ValueError: units must be a positive integer")
+        return _rec0(SEQ_LINEAR, _int(o[0]), _bool_word(o[1]), 0.0)
+    if name == "layer_norm":
+        if not _gt(o[0], 0.0):
+            raise Error("ValueError: eps must be positive")
+        return _rec0(SEQ_LAYER_NORM, 0, 0, _float(o[0]))
+    if name == "dropout":
+        if not (_ge(o[0], 0.0) and _lt(o[0], 1.0)):
+            raise Error("ValueError: p must be in [0, 1)")
+        return _rec0(SEQ_DROPOUT, 0, 0, _float(o[0]))
+    if name == "residual" or name == "branch":
+        if not _is_int(o[0]):
+            raise Error("ValueError: source must be -1 or the index of an earlier layer")
+        var code = SEQ_RESIDUAL if name == "residual" else SEQ_BRANCH
+        return _rec0(code, _int(o[0]), 0, 0.0)
+    if name == "reshape" or name == "permute":
+        var reshape = name == "reshape"
+        var label = String("shape") if reshape else String("axes")
+        var items = _items(o[0])
+        var args = List[Int]()
+        if reshape:
+            if len(items.values) < 1 or len(items.values) > 6:
+                raise Error("ValueError: shape must list 1 to 6 dimensions")
+            for k in range(len(items.values)):  # small-loop(at most six shape arguments)
+                var x = Int(items.values[k])
+                if not items.ints[k] or not (x >= 1 or x == -1):
+                    raise Error("ValueError: shape must hold positive integers or -1")
+                args.append(x)
+        else:
+            if len(items.values) < 1 or len(items.values) > 6:
+                raise Error("ValueError: axes must list 1 to 6 axes")
+            for k in range(len(items.values)):  # small-loop(a sample's axis permutation)
+                args.append(_item_pos(items, k, label, 0))
+        while len(args) < 6:  # small-loop(the unused description argument slots)
+            args.append(0 if reshape else -1)
+        return _rec(SEQ_RESHAPE if reshape else SEQ_PERMUTE, 0, 0, 0.0, args)
+    if name == "conv2d" or name == "conv1d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var kernel = _pos(o[1], "kernel_size", 1)
+        var stride = _pos(o[2], "stride", 1)
+        var padding = _pos(o[3], "padding", 0)
+        var groups = _pos(o[5], "groups", 1)
+        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[4]), groups]
+        return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
+    if name == "max_pool2d" or name == "avg_pool2d":
+        var kernel = _pos(o[0], "kernel_size", 1)
+        var stride = kernel if o[1].kind == SCHEMA_VALUE_NONE else _pos(o[1], "stride", 1)
+        return _rec0(SEQ_MAX_POOL2D if name == "max_pool2d" else SEQ_AVG_POOL2D, kernel, stride, 0.0)
+    if name == "max_pool1d" or name == "avg_pool1d":
+        var kernel = _pos(o[0], "kernel_size", 1)
+        var stride = kernel if o[1].kind == SCHEMA_VALUE_NONE else _pos(o[1], "stride", 1)
+        var padding = _pos(o[2], "padding", 0)
+        if 2 * padding > kernel:
+            raise Error("ValueError: padding must be at most half of kernel_size")
+        var args: List[Int] = [kernel, stride, padding, 0, 0, 0]
+        return _rec(SEQ_MAX_POOL1D if name == "max_pool1d" else SEQ_AVG_POOL1D, kernel, stride, 0.0, args)
+    if name == "adaptive_avg_pool1d":
+        var size = _pos(o[0], "output_size", 1)
+        var args: List[Int] = [size, 0, 0, 0, 0, 0]
+        return _rec(SEQ_ADAPTIVE_AVG_POOL1D, size, 0, 0.0, args)
+    if name == "concat":
+        var items = _items(o[0])
+        var axis = Float64(_pos(o[1], "axis", 0))
+        if len(items.values) < 1 or len(items.values) > 6:
+            raise Error("ValueError: sources must list 1 to 6 layers")
+        var args = List[Int]()
+        for k in range(len(items.values)):  # small-loop(at most six concat sources)
+            if not items.ints[k] or Int(items.values[k]) < -1:
+                raise Error("ValueError: sources must hold -1 or indices of earlier layers")
+            args.append(Int(items.values[k]))
+        while len(args) < 6:  # small-loop(the unused description argument slots)
+            args.append(-2)
+        return _rec(SEQ_CONCAT, args[0], args[1], axis, args)
+    if name == "gelu":
+        var form = schema_text_str(o[0])
+        if form != "none" and form != "tanh":
+            raise Error("ValueError: approximate must be 'none' or 'tanh'")
+        var a0 = 1 if form == "tanh" else 0
+        return _rec(SEQ_GELU, a0, 0, 0.0, [a0, 0, 0, 0, 0, 0])
+    if name == "rms_norm":
+        if not _gt(o[0], 0.0):
+            raise Error("ValueError: eps must be positive")
+        return _rec(SEQ_RMS_NORM, 0, 0, _float(o[0]), List[Int](length=6, fill=0))
+    if name == "rotary":
+        var head_dim = _pos(o[0], "head_dim", 2)
+        if not _gt(o[1], 0.0):
+            raise Error("ValueError: theta must be positive")
+        return _rec(SEQ_ROTARY, head_dim, 0, _float(o[1]), [head_dim, 0, 0, 0, 0, 0])
+    if name == "multiply":
+        if not _is_int(o[0]):
+            raise Error("TypeError: source must be -1 or the index of an earlier layer")
+        return [Float64(SEQ_FORM_MULTIPLY), Float64(_int(o[0]))]
+    if name == "narrow":
+        var axis = _pos(o[0], "axis", 0)
+        var start = _pos(o[1], "start", 0)
+        var length = _pos(o[2], "length", 1)
+        return _rec(SEQ_NARROW, axis, start, 0.0, [axis, start, length, 0, 0, 0])
+    if name == "embedding":
+        var num = _pos(o[0], "num_embeddings", 1)
+        var dim = _pos(o[1], "embedding_dim", 1)
+        return _rec(SEQ_EMBEDDING, num, dim, 0.0, [num, dim, 0, 0, 0, 0])
+    if name == "attention":
+        var heads = _pos(o[0], "heads", 1)
+        var kv = heads if o[1].kind == SCHEMA_VALUE_NONE else _pos(o[1], "kv_heads", 1)
+        var window = _pos(o[4], "window", 0)
+        if not _gt(o[3], 0.0):
+            raise Error("ValueError: theta must be positive")
+        return _rec(SEQ_ATTENTION, heads, kv, _float(o[3]),
+                    [heads, kv, _bool_word(o[2]), window, _bool_word(o[5]), 0])
+    if name == "selective_scan":
+        var states = _pos(o[0], "d_state", 1)
+        if states != 4 and states != 8 and states != 16:
+            raise Error("ValueError: d_state must be 4, 8 or 16")
+        return _rec(SEQ_SELECTIVE_SCAN, states, 0, 0.0, [states, 0, 0, 0, 0, 0])
+    if name == "ssd_scan":
+        var heads = _pos(o[0], "heads", 1)
+        return _rec(SEQ_SSD_SCAN, heads, 0, 0.0, [heads, 0, 0, 0, 0, 0])
+    if name == "trapezoid_scan":
+        var heads = _pos(o[0], "heads", 1)
+        var states = _pos(o[1], "d_state", 1)
+        return _rec(SEQ_TRAPEZOID_SCAN, heads, states, 0.0, [heads, states, 0, 0, 0, 0])
+    if name == "lm_head":
+        # every check reads the model (seq_lm_head): the values and their own verdicts travel in the words
+        var vocab_none = o[0].kind == SCHEMA_VALUE_NONE
+        var vocab_bad = not vocab_none and (not _is_int(o[0]) or _int(o[0]) < 2)
+        var tie_none = o[1].kind == SCHEMA_VALUE_NONE
+        return [Float64(SEQ_FORM_LM_HEAD), 1.0 if tie_none else 0.0, 1.0 if _is_int(o[1]) else 0.0,
+                Float64(_int(o[1])) if _is_int(o[1]) else 0.0, 1.0 if vocab_none else 0.0,
+                1.0 if vocab_bad else 0.0, Float64(_int(o[0])) if (not vocab_none and not vocab_bad) else 0.0]
+    if name == "rnn" or name == "lstm" or name == "gru" or name == "projected_lstm":
+        var lstm = name == "lstm" or name == "projected_lstm"
+        var hidden = _pos(o[0], "hidden_size", 1)
+        var projection = _pos(o[5], "proj_size", 0) if lstm else 0
+        if projection >= hidden or (name == "projected_lstm" and projection == 0):
+            raise Error("ValueError: projected LSTM needs 0 < proj_size < hidden_size")
+        var code = SEQ_PROJECTED_LSTM if projection > 0 else SEQ_RECURRENT
+        var cell = 0 if name == "rnn" else (1 if lstm else 2)
+        var stack = _pos(o[1], "num_layers", 1)
+        if o[2].kind != SCHEMA_VALUE_BOOL:
+            raise Error("ValueError: bidirectional must be True or False")
+        var both = o[2].number != 0.0
+        if not (_ge(o[3], 0.0) and _lt(o[3], 1.0)):
+            raise Error("ValueError: dropout must be in [0, 1)")
+        var form = o[4].text.copy() if o[4].kind == SCHEMA_VALUE_TEXT else String("")
+        if form != "sequence" and form != "final":
+            raise Error("ValueError: output must be 'sequence' or 'final'")
+        var final = form == "final"
+        if stack > 1 or both or final:
+            return [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell), Float64(stack),
+                    1.0 if both else 0.0, _float(o[3]), 1.0 if final else 0.0, Float64(projection)]
+        return _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0])
+    if name == "batch_norm1d":
+        return _bn(o, 1)
+    if name == "batch_norm2d":
+        return _bn(o, 2)
+    if name == "leaky_relu" or name == "elu":
+        var label = String("negative_slope") if name == "leaky_relu" else String("alpha")
+        var value = _float(o[0])
+        if not isfinite(value) or not isfinite(Float32(value)):
+            raise Error("ValueError: " + label + " must be a finite number")
+        return _rec(SEQ_LEAKY_RELU if name == "leaky_relu" else SEQ_ELU, 0, 0, value, List[Int](length=6, fill=0))
+    if name == "prelu":
+        var count = _pos(o[0], "num_parameters", 1)
+        var init = Float32(_float(o[1]))
+        if not isfinite(init) or not (init > Float32(-1)):
+            raise Error("ValueError: init must be a finite number greater than -1")
+        var init_bits = Int(bitcast[DType.int32](init))
+        return _rec(SEQ_PRELU, count, init_bits, 0.0, [count, init_bits, 0, 0, 0, 0])
+    if name == "conv3d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var kernel = _triple(o[1], "kernel_size", 1)
+        var stride = _triple(o[2], "stride", 1)
+        var same = False
+        var padding: Int
+        if o[3].kind == SCHEMA_VALUE_TEXT:
+            if o[3].text == "same":
+                same = True
+            elif o[3].text != "valid":
+                raise Error("ValueError: padding must be an integer, a tuple of three integers, 'valid' or 'same'")
+            padding = 0
+        else:
+            padding = _triple(o[3], "padding", 0)
+        var dilation = _triple(o[4], "dilation", 1)
+        if same:
+            if stride != (1 | (1 << 10) | (1 << 20)):
+                raise Error("ValueError: padding='same' is not supported for strided convolutions")
+            padding = 0
+            for k in range(3):  # small-loop(3: depth, height, width)
+                var shift = 10 * k
+                var total = ((dilation >> shift) & 1023) * (((kernel >> shift) & 1023) - 1)
+                if total % 2 != 0:
+                    raise Error("ValueError: padding='same' needs dilation * (kernel_size - 1) even on every axis "
+                        + "(symmetric padding); give the padding as integers")
+                padding |= (total // 2) << shift
+        var groups = _pos(o[5], "groups", 1)
+        return _rec(SEQ_CONV3D, oc, kernel, 0.0, [oc, kernel, stride, padding, _bool_word(o[6]) + 2 * groups,
+                                                  dilation])
+    if name == "max_pool3d":
+        if _truthy(o[4]):
+            raise Error("ValueError: return_indices is not supported: max_pool3d returns the pooled values only")
+        var kernel = _triple(o[0], "kernel_size", 1)
+        var stride = kernel if o[1].kind == SCHEMA_VALUE_NONE else _triple(o[1], "stride", 1)
+        var padding = _triple(o[2], "padding", 0)
+        var dilation = _triple(o[3], "dilation", 1)
+        if not _half_of_window(kernel, padding, dilation):
+            raise Error("ValueError: padding must be at most half of kernel_size")
+        return _rec(SEQ_MAX_POOL3D, kernel, stride, 0.0, [kernel, stride, padding, dilation, _bool_word(o[5]), 0])
+    if name == "avg_pool3d":
+        var kernel = _triple(o[0], "kernel_size", 1)
+        var stride = kernel if o[1].kind == SCHEMA_VALUE_NONE else _triple(o[1], "stride", 1)
+        var padding = _triple(o[2], "padding", 0)
+        if not _half_of_window(kernel, padding, _UNIT_DILATION):
+            raise Error("ValueError: padding must be at most half of kernel_size")
+        var divisor = 0 if o[5].kind == SCHEMA_VALUE_NONE else _pos(o[5], "divisor_override", 1)
+        return _rec(SEQ_AVG_POOL3D, kernel, stride, 0.0,
+                    [kernel, stride, padding, _bool_word(o[4]), _bool_word(o[3]), divisor])
+    if name == "adaptive_avg_pool3d":
+        var size = _triple(o[0], "output_size", 1)
+        return _rec(SEQ_ADAPTIVE_AVG_POOL3D, size, 0, 0.0, [size, 0, 0, 0, 0, 0])
+    if name == "multihead_attention" or name == "positional_encoding":
+        return _attention_layer(name, o)
+    if name == "transformer_encoder_layer" or name == "transformer_decoder_layer":
+        return _transformer_layer_words(name, o)
+    if name == "conv_transpose1d" or name == "conv_transpose2d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var kernel = _pos(o[1], "kernel_size", 1)
+        var stride = _pos(o[2], "stride", 1)
+        var padding = _pos(o[3], "padding", 0)
+        var out_pad = _pos(o[4], "output_padding", 0)
+        var groups = _pos(o[5], "groups", 1)
+        var dilation = _pos(o[7], "dilation", 1)
+        if out_pad >= stride:
+            raise Error("ValueError: output_padding must be smaller than stride")
+        if oc % groups != 0:
+            raise Error("ValueError: groups must divide out_channels")
+        var code = SEQ_CONV_TRANSPOSE1D if name == "conv_transpose1d" else SEQ_CONV_TRANSPOSE2D
+        return _rec(code, oc, kernel, Float64(dilation),
+                    [oc, kernel, stride, padding, out_pad, 2 * groups + _bool_word(o[6])])
+    if name == "adaptive_avg_pool2d" or name == "adaptive_max_pool2d":
+        var hw = _pair(o[0], "output_size", True)
+        var code = SEQ_ADAPTIVE_AVG_POOL2D if name == "adaptive_avg_pool2d" else SEQ_ADAPTIVE_MAX_POOL2D
+        return _rec(code, hw[0], hw[1], 0.0, [hw[0], hw[1], 0, 0, 0, 0])
+    if name == "adaptive_max_pool1d":
+        var size = _pos(o[0], "output_size", 1)
+        return _rec(SEQ_ADAPTIVE_MAX_POOL1D, size, 0, 0.0, [size, 0, 0, 0, 0, 0])
+    if (name == "zero_pad1d" or name == "zero_pad2d" or name == "constant_pad1d" or name == "constant_pad2d"
+            or name == "reflection_pad1d" or name == "reflection_pad2d" or name == "replication_pad1d"
+            or name == "replication_pad2d"):
+        var constant = name.startswith("constant")
+        var two = name.endswith("2d")
+        var pads = _pads(o[0], two, name.startswith("zero") or constant)
+        var f = 0.0
+        if constant:
+            if not (o[1].kind == SCHEMA_VALUE_INT or o[1].kind == SCHEMA_VALUE_FLOAT):
+                raise Error("ValueError: value must be a number")
+            f = _num(o[1])
+        var code = SEQ_CONSTANT_PAD
+        if name.startswith("reflection"):
+            code = SEQ_REFLECTION_PAD
+        elif name.startswith("replication"):
+            code = SEQ_REPLICATION_PAD
+        return _rec(code, pads[0], pads[1], f, [pads[0], pads[1], pads[2], pads[3], 2 if two else 1, 0])
+    if name == "upsample":
+        if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
+            raise Error("ValueError: upsample takes either size or scale_factor")
+        var mode_name = schema_text_str(o[2])
+        var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else (2 if mode_name == "bilinear"
+                                                                                       else -1))
+        if mode < 0:
+            if mode_name != "trilinear":
+                raise Error("ValueError: mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
+            return _up3(o, 1)
+        var align = 0
+        if o[3].kind != SCHEMA_VALUE_NONE:
+            if mode == 0:
+                raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
+            align = _bool_word(o[3])
+        var oh = 0
+        var ow = 0
+        var f = 0.0
+        if o[0].kind != SCHEMA_VALUE_NONE:
+            var hw = _pair(o[0], "size", False)
+            oh = hw[0]
+            ow = hw[1]
+        else:
+            if not (o[1].kind == SCHEMA_VALUE_INT or o[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(o[1]) > 0.0):
+                raise Error("ValueError: scale_factor must be a positive number")
+            f = _num(o[1])
+        return _rec(SEQ_UPSAMPLE, oh, ow, f, [oh, ow, mode, align, 0, 0])
+    if name == "pixel_shuffle" or name == "pixel_unshuffle":
+        var label = String("upscale_factor") if name == "pixel_shuffle" else String("downscale_factor")
+        var factor = _pos(o[0], label, 1)
+        var a1 = 0 if name == "pixel_shuffle" else 1
+        return _rec(SEQ_PIXEL_SHUFFLE, factor, a1, 0.0, [factor, a1, 0, 0, 0, 0])
+    if name == "group_norm":
+        var groups = _pos(o[0], "num_groups", 1)
+        var channels = _pos(o[1], "num_channels", 1)
+        if channels % groups != 0:
+            raise Error("ValueError: num_channels must be divisible by num_groups")
+        if not _gt(o[2], 0.0):
+            raise Error("ValueError: eps must be positive")
+        return _rec(SEQ_GROUP_NORM, groups, channels, _float(o[2]), [groups, channels, _bool_word(o[3]), 0, 0, 0])
+    if name == "instance_norm1d":
+        return _in(o, 1)
+    if name == "instance_norm2d":
+        return _in(o, 2)
+    if name == "log_softmax":
+        if not _is_int(o[0]):
+            raise Error("ValueError: dim must be an integer axis")
+        return _rec(SEQ_LOG_SOFTMAX, _int(o[0]), 0, 0.0, [_int(o[0]), 0, 0, 0, 0, 0])
+    # ---- the kinds added after 0.9.0 (the door's `_added_kind`)
+    if name == "conv_transpose3d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var kernel = _triple(o[1], "kernel_size", 1)
+        var stride = _triple(o[2], "stride", 1)
+        var padding = _triple(o[3], "padding", 0)
+        var out_pad = _ct3_small(_triple(o[4], "output_padding", 0), "output_padding")
+        var dilation = _ct3_small(_triple(o[7], "dilation", 1), "dilation")
+        var groups = _pos(o[5], "groups", 1)
+        if groups > 1023:
+            raise Error("ValueError: groups must be at most 1023")
+        if oc % groups != 0:
+            raise Error("ValueError: groups must divide out_channels")
+        for k in range(3):  # small-loop(3: depth, height, width)
+            if ((out_pad >> (7 * k)) & 127) >= ((stride >> (10 * k)) & 1023):
+                raise Error("ValueError: output_padding must be smaller than stride")
+        return _rec(SEQ_CONV_TRANSPOSE3D, oc, kernel, 0.0,
+                    [oc, kernel, stride, padding, out_pad | (_bool_word(o[6]) << 21), dilation | (groups << 21)])
+    if name == "upsample3d":
+        var mode_name = schema_text_str(o[2])
+        if mode_name != "nearest" and mode_name != "trilinear":
+            raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
+        return _up3(o, 0 if mode_name == "nearest" else 1)
+    if name == "batch_norm3d":
+        return _bn(o, 3)
+    if name == "instance_norm3d":
+        return _in(o, 3)
+    if name == "flip":
+        var mask = _flip_mask(o[0])
+        return _rec(SEQ_FLIP, mask, 0, 0.0, [mask, 0, 0, 0, 0, 0])
+    if name == "afno2d":
+        return _afno(o)
+    if name == "hardtanh" or name == "threshold":
+        var hard = name == "hardtanh"
+        var first = Float32(_float(o[0]))
+        var second = Float32(_float(o[1]))
+        var pair = String("min_val and max_val") if hard else String("threshold and value")
+        if not isfinite(first) or not isfinite(second):
+            raise Error("ValueError: " + pair + " must be finite numbers")
+        if hard and not (second > first):
+            raise Error("ValueError: max_val must be greater than min_val")
+        var second_bits = Int(bitcast[DType.int32](second))
+        return _rec(SEQ_HARDTANH if hard else SEQ_THRESHOLD, 1, second_bits, _float(o[0]),
+                    [1, second_bits, 0, 0, 0, 0])
+    if name == "celu" or name == "hardshrink" or name == "softshrink":
+        var label = String("alpha") if name == "celu" else String("lambd")
+        var value = Float32(_float(o[0]))
+        if not isfinite(value):
+            raise Error("ValueError: " + label + " must be a finite number")
+        if name == "celu" and value == Float32(0):
+            raise Error("ValueError: alpha must not be 0")
+        if name == "softshrink" and value < Float32(0):
+            raise Error("ValueError: lambd must be 0 or greater")
+        var code = SEQ_CELU if name == "celu" else (SEQ_HARDSHRINK if name == "hardshrink" else SEQ_SOFTSHRINK)
+        return _rec(code, 1, 0, _float(o[0]), [1, 0, 0, 0, 0, 0])
+    if name == "softmin" or name == "glu":
+        if not _is_int(o[0]):
+            raise Error("ValueError: dim must be an integer axis")
+        return _rec(SEQ_SOFTMIN if name == "softmin" else SEQ_GLU, _int(o[0]), 1, 0.0, [_int(o[0]), 1, 0, 0, 0, 0])
+    if name == "mamba2_block":
+        var lim = o[0].copy()
+        if not _seq_like(lim):
+            raise Error("ValueError: dt_limit must be a (lo, hi) pair of floats")
+        var items = _items(lim)
+        if len(items.values) != 2:
+            raise Error("ValueError: dt_limit must be a (lo, hi) pair of floats")
+        var lo = Float32(items.values[0])
+        var hi = Float32(items.values[1])
+        if not isfinite(lo) or not (lo >= Float32(0)) or not (hi > lo):
+            raise Error("ValueError: dt_limit must be (lo, hi) with 0 <= lo < hi (hi may be inf)")
+        var hi_bits = Int(bitcast[DType.int32](hi))
+        return _rec(SEQ_MAMBA2_BLOCK, 0, hi_bits, items.values[0], [0, hi_bits, 0, 0, 0, 0])
+    if name == "transformer_block":
+        return _transformer_block(o)
+    if name == "moe":
+        var inter = _pos(o[0], "intermediate_size", 1)
+        var experts = _pos(o[1], "num_experts", 1)
+        var top_k = _pos(o[2], "top_k", 1)
+        if top_k > experts:
+            raise Error("ValueError: top_k must be between 1 and num_experts")
+        if o[3].kind != SCHEMA_VALUE_BOOL:
+            raise Error("ValueError: norm_topk_prob must be True or False")
+        if o[4].kind != SCHEMA_VALUE_TEXT or o[4].text != "silu":
+            raise Error("ValueError: NotImplementedError: moe supports hidden_act='silu' only (MoEBlock's activation)")
+        return _rec(SEQ_MOE, inter, experts, 0.0, [inter, experts, top_k, _bool_word(o[3]), 0, 0])
+    if name == "gcn_conv":
+        var oc = _pos(o[0], "out_channels", 1)
+        var flags = List[Int]()
+        for k in range(1, 5):  # small-loop(4 flags)
+            if o[k].kind != SCHEMA_VALUE_BOOL:
+                raise Error("TypeError: gcn_conv's flags must be True or False")
+            flags.append(_bool_word(o[k]))
+        return _rec(SEQ_GCN_CONV, oc, flags[3], 0.0, [oc, flags[3], flags[0], flags[1], flags[2], 0])
+    if name == "sage_conv":
+        var oc = _pos(o[0], "out_channels", 1)
+        if o[1].kind != SCHEMA_VALUE_BOOL:
+            raise Error("TypeError: bias must be True or False")
+        var bias = _bool_word(o[1])
+        return _rec(SEQ_SAGE_CONV, oc, bias, 0.0, [oc, bias, 0, 0, 0, 0])
+    if name == "gat_conv":
+        var oc = _pos(o[0], "out_channels", 1)
+        var heads = _pos(o[1], "heads", 1)
+        if o[2].kind != SCHEMA_VALUE_BOOL or o[4].kind != SCHEMA_VALUE_BOOL or o[5].kind != SCHEMA_VALUE_BOOL:
+            raise Error("TypeError: gat_conv's concat, add_self_loops and bias must be True or False")
+        var slope = _float(o[3])
+        if not isfinite(slope) or slope < 0.0:
+            raise Error("ValueError: negative_slope must be a finite number, 0 or greater")
+        return _rec(SEQ_GAT_CONV, oc, heads, slope,
+                    [oc, heads, _bool_word(o[2]), _bool_word(o[5]), _bool_word(o[4]), 0])
+    if name == "gin_conv":
+        var hidden = _pos(o[0], "hidden_channels", 1)
+        var oc = _pos(o[1], "out_channels", 1)
+        var eps = _float(o[2])
+        if not isfinite(eps):
+            raise Error("ValueError: eps must be a finite number")
+        return _rec(SEQ_GIN_CONV, hidden, oc, Float64(Float32(1.0 + eps)), [hidden, oc, 0, 0, 0, 0])
+    if name == "spectral_conv1d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var modes = _pos(o[1], "modes", 1)
+        return _rec(SEQ_SPECTRAL_CONV1D, oc, modes, 0.0, [oc, modes, 0, 0, 0, 0])
+    # a layer without arguments called with some (the door's last `_added_kind` branch)
+    if seq_bare_code(name) >= 0:
+        raise Error("TypeError: " + name + " takes no arguments")
+    raise Error("ValueError: kind must name a supported Sequential layer")
+
+
+def seq_bare_code(name: String) -> Int:
+    """The code of a layer method that takes no arguments (relu .. global_max_pool), -1 for any other name."""
+    if name == "relu":
+        return SEQ_RELU
+    if name == "sigmoid":
+        return SEQ_SIGMOID
+    if name == "tanh":
+        return SEQ_TANH
+    if name == "softmax":
+        return SEQ_SOFTMAX
+    if name == "flatten":
+        return SEQ_FLATTEN
+    if name == "silu":
+        return SEQ_SILU
+    if name == "softplus":
+        return SEQ_SOFTPLUS
+    if name == "identity":
+        return SEQ_IDENTITY
+    if name == "mish":
+        return SEQ_MISH
+    if name == "hardswish":
+        return SEQ_HARDSWISH
+    if name == "hardsigmoid":
+        return SEQ_HARDSIGMOID
+    if name == "relu6":
+        return SEQ_RELU6
+    if name == "selu":
+        return SEQ_SELU
+    if name == "softsign":
+        return SEQ_SOFTSIGN
+    if name == "tanhshrink":
+        return SEQ_TANHSHRINK
+    if name == "logsigmoid":
+        return SEQ_LOGSIGMOID
+    if name == "mamba1_block":
+        return SEQ_MAMBA1_BLOCK
+    if name == "mamba3_block":
+        return SEQ_MAMBA3_BLOCK
+    if name == "global_max_pool":
+        return SEQ_GLOBAL_MAX_POOL
+    return -1
+
+
+def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]:
+    """multihead_attention / positional_encoding (the door's `_nn_attention_layer`, :1733)."""
+    if name == "positional_encoding":
+        var dm = _pos(o[0], "d_model", 2)
+        if dm % 2 != 0:
+            raise Error("ValueError: d_model must be even")
+        var p = _dropout_p(o[1])
+        var ml = _pos(o[2], "max_len", 1)
+        if ml > 8192:
+            raise Error("ValueError: max_len must be at most 8192")
+        return _rec(SEQ_POS_ENC, ml, dm, p, [ml, dm, 0, 0, 0, 0])
+    var embed = _pos(o[0], "embed_dim", 1)
+    var heads = _pos(o[1], "num_heads", 1)
+    if embed % heads != 0:
+        raise Error("ValueError: embed_dim must be divisible by num_heads")
+    var p = _dropout_p(o[2])
+    var bias = _flag(o[3], "bias")
+    var add_bias_kv = _flag(o[4], "add_bias_kv")
+    if add_bias_kv or _flag(o[5], "add_zero_attn"):
+        raise Error("ValueError: add_bias_kv and add_zero_attn are not supported; leave them False")
+    var kdim = 0 if o[6].kind == SCHEMA_VALUE_NONE else _pos(o[6], "kdim", 1)
+    var vdim = 0 if o[7].kind == SCHEMA_VALUE_NONE else _pos(o[7], "vdim", 1)
+    if kdim != 0 and vdim != 0 and kdim != vdim:
+        raise Error("ValueError: kdim and vdim must be equal: the keys and values are read from one source")
+    if kdim == 0:
+        kdim = vdim
+    _batch_first(o[8])
+    var source = _source(o[9], SEQ_MHA_SELF, "source")
+    if source == SEQ_MHA_SELF and kdim != 0 and kdim != embed:
+        raise Error("ValueError: self-attention takes kdim = vdim = embed_dim; give source= to attend to another layer")
+    var causal = _flag(o[10], "is_causal")
+    if o[11].kind != SCHEMA_VALUE_NONE:
+        if not (o[11].kind == SCHEMA_VALUE_TEXT and o[11].text == "causal"):
+            raise Error("ValueError: attn_mask takes None or 'causal' (a mask tensor is not supported: a Sequential "
+                + "layer holds no tensor arguments; use is_causal=True for the causal mask)")
+        causal = True
+    var kpm = _flag(o[12], "key_padding_mask")
+    var flags = (1 if bias else 0) + (2 if causal else 0) + (4 if kpm else 0)
+    return _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed, 0 if kdim == embed else kdim, 0])
+
+
+def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
+    """transformer_encoder_layer / transformer_decoder_layer's admission (the door :1863-1891) into its form's words;
+    the records are the member's (`seq_transformer_layer`: they read the model's last index)."""
+    var decoder = name == "transformer_decoder_layer"
+    var dm = _pos(o[0], "d_model", 1)
+    var heads = _pos(o[1], "nhead", 1)
+    if dm % heads != 0:
+        raise Error("ValueError: d_model must be divisible by nhead")
+    var dff = _pos(o[2], "dim_feedforward", 1)
+    var p = _dropout_p(o[3])
+    if o[4].kind != SCHEMA_VALUE_TEXT or (o[4].text != "relu" and o[4].text != "gelu"):
+        raise Error("ValueError: activation must be 'relu' or 'gelu'")
+    var gelu = o[4].text == "gelu"
+    var eps = _nn_float(o[5], "layer_norm_eps")
+    if not (eps > 0.0):
+        raise Error("ValueError: layer_norm_eps must be positive")
+    _batch_first(o[6])
+    var norm_first = _flag(o[7], "norm_first")
+    if not _flag(o[8], "bias"):
+        raise Error("ValueError: bias=False is not supported: layer_norm always has a bias")
+    var self_flags = 1 + (2 if _flag(o[10 if decoder else 9], "tgt_is_causal" if decoder else "is_causal") else 0)
+    self_flags += 4 if _flag(o[11 if decoder else 10], "tgt_key_padding_mask" if decoder else "key_padding_mask") else 0
+    var memory = 0
+    var cross_flags = 0
+    if decoder:
+        memory = _source(o[9], SEQ_MHA_MEMORY_UNSET, "memory")
+        cross_flags = 1 + (4 if _flag(o[12], "memory_key_padding_mask") else 0)
+    return [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm), Float64(heads), Float64(dff),
+            p, 1.0 if gelu else 0.0, eps, 1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory),
+            Float64(cross_flags)]
+
+
+def _transformer_block(o: List[SchemaValue]) raises -> List[Float64]:
+    """transformer_block (the door :1029-1097)."""
+    var heads = _pos(o[0], "n_heads", 1)
+    var inter = _pos(o[1], "intermediate_size", 1)
+    var kv = heads
+    if o[2].kind != SCHEMA_VALUE_NONE:
+        kv = _pos(o[2], "n_kv_heads", 1)
+    if heads % kv != 0:
+        raise Error("ValueError: n_heads must be a multiple of n_kv_heads")
+    if not _is_int(o[3]) or _int(o[3]) < 0:
+        raise Error("ValueError: window must be an integer >= 0")
+    var window = _int(o[3])
+    var theta = Float32(_float(o[4]))
+    if not isfinite(theta) or not (theta > Float32(0)):
+        raise Error("ValueError: rope_theta must be a finite positive number")
+    var rope_dim = 0
+    if o[5].kind != SCHEMA_VALUE_NONE:
+        rope_dim = _pos(o[5], "rope_dim", 2)
+        if rope_dim > 0xFFFF:
+            raise Error("ValueError: rope_dim must be at most 65535")
+    if o[6].kind != SCHEMA_VALUE_NONE:
+        raise Error("ValueError: transformer_block does not take rope_scaling; mojolearn.TransformerBlock does")
+    if o[15].kind != SCHEMA_VALUE_NONE:
+        raise Error("ValueError: transformer_block does not take attn_softcap; mojolearn.TransformerBlock does")
+    var flags = 0
+    var bit_names: List[String] = ["qkv_bias", "o_bias", "norm_bias", "mlp_bias", "qk_norm"]
+    var bit_slots: List[Int] = [7, 8, 11, 13, 14]
+    for k in range(5):  # small-loop(5 boolean options): admission, no data
+        ref v = o[bit_slots[k]]
+        if v.kind != SCHEMA_VALUE_BOOL:
+            raise Error("ValueError: " + bit_names[k] + " must be True or False")
+        if v.number != 0.0:
+            flags |= 1 << k
+    var norm = o[9].text.copy() if o[9].kind == SCHEMA_VALUE_TEXT else String("")
+    var nk_kind = 0 if norm == "rmsnorm" else (1 if norm == "layernorm" else (2 if norm == "rmsnorm_offset" else -1))
+    if nk_kind < 0:
+        raise Error("ValueError: norm must be 'rmsnorm', 'layernorm' or 'rmsnorm_offset'")
+    var mlp = o[12].text.copy() if o[12].kind == SCHEMA_VALUE_TEXT else String("")
+    var mk_kind = -1
+    if mlp == "swiglu":
+        mk_kind = 0
+    elif mlp == "gelu":
+        mk_kind = 1
+    elif mlp == "gelu_tanh":
+        mk_kind = 2
+    elif mlp == "geglu":
+        mk_kind = 3
+    elif mlp == "geglu_tanh":
+        mk_kind = 4
+    if mk_kind < 0:
+        raise Error("ValueError: mlp must be 'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'")
+    var eps = Float32(_float(o[10]))
+    if not isfinite(eps) or not (eps > Float32(0)):
+        raise Error("ValueError: norm_eps must be a finite positive number")
+    flags |= (nk_kind << 5) | (mk_kind << 7) | (rope_dim << 10)
+    var eps_bits = Int(bitcast[DType.int32](eps))
+    return _rec(SEQ_TRANSFORMER_BLOCK, heads, kv, _float(o[4]), [heads, kv, inter, window, flags, eps_bits])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# THE QUERIES (core/schema/nn_sequential.json "query" of each method: the C call's flags = query + 1). The layer
+# methods are numbered in the order of the Python class (bindings/mojolearn/_x_sequence_model.py:317-2383); the
+# containers (29 residual_block, 30 parallel, 83 gated, 88 transformer_encoder, 89 transformer_decoder) keep their
+# numbers and are c_pending.
+comptime SEQ_QUERY_LAYERS_END = 107  # the layer methods are queries 0 .. 106
+comptime SEQ_QUERY_COMPILE = 108
+
+
+def seq_query_bare_code(query: Int) -> Int:
+    """The record code of a layer method that takes no arguments, by its query (its option words are empty: no
+    parameter carries the hook), -1 for any other query."""
+    if query == 1:
+        return SEQ_RELU
+    if query == 2:
+        return SEQ_SIGMOID
+    if query == 3:
+        return SEQ_TANH
+    if query == 4:
+        return SEQ_SOFTMAX
+    if query == 11:
+        return SEQ_FLATTEN
+    if query == 31:
+        return SEQ_SILU
+    if query == 33:
+        return SEQ_SOFTPLUS
+    if query == 34:
+        return SEQ_IDENTITY
+    if query == 38:
+        return SEQ_MISH
+    if query == 39:
+        return SEQ_HARDSWISH
+    if query == 40:
+        return SEQ_HARDSIGMOID
+    if query == 41:
+        return SEQ_RELU6
+    if query == 43:
+        return SEQ_SELU
+    if query == 45:
+        return SEQ_SOFTSIGN
+    if query == 46:
+        return SEQ_TANHSHRINK
+    if query == 47:
+        return SEQ_LOGSIGMOID
+    if query == 73:
+        return SEQ_MAMBA1_BLOCK
+    if query == 75:
+        return SEQ_MAMBA3_BLOCK
+    if query == 95:
+        return SEQ_GLOBAL_MAX_POOL
+    return -1

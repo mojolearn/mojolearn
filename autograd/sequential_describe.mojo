@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SEQUENTIAL'S DESCRIPTION, BUILT IN CORE (lane NN2a, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4.2): the record
+list a Sequential model keeps and the words its fit and predict hand the model entry, for the C library's Sequential
+member (sequence/sequential_member.mojo). The admission of every layer's arguments, in the door's order and words,
+is autograd/sequential_admit.mojo (the layer methods' schema hook); this file appends what it admitted.
+
+THE RECORD (the door's `_layers` tuple (code, a0, a1, f, args), bindings/sequential_description_unpack.mojo
+`sequential_append` :26): `SeqLayer`. THE DESCRIPTION: `SeqDesc` (the layers and the model's input_shape).
+
+THE PROGRAM (`seq_program`, the door's SequentialDescription words, bindings/sequential_description_unpack.mojo:58-124
+and pack `sequential_native_description` / `_segmentation_output` :1541-1592): without a sample shape SPEC1 [1, width,
+count, (code, a0, a1, 0) per layer]; with one SPEC2 [2, rank, d0 .. d7 (1 past the rank), count, (code, args[6], 0)
+per layer]; the scalars one f per layer. A ranked description ending in a convolution ends in SPEC2_SEG_OUTPUT when
+the model is a segmentation model.
+
+THE FORMS (autograd/sequential_admit.mojo's module note): a record, or the multi-record layers that read the model's
+last index (the recurrent stack, the transformer encoder and decoder layers) or its layers (multiply, lm_head).
+
+Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
+"""
+from autograd.model import SPEC2_SEG_OUTPUT
+from autograd.sequential_admit import (
+    SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
+    SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT, SEQ_RESIDUAL, SEQ_BRANCH,
+    SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D, SEQ_CONV3D,
+)
+
+
+@fieldwise_init
+struct SeqLayer(Copyable, Movable):
+    """One description record: the door's (code, a0, a1, f, args) tuple."""
+    var code: Int
+    var a0: Int
+    var a1: Int
+    var f: Float64
+    var args: List[Int]
+
+
+struct SeqDesc(Copyable, Movable):
+    """A Sequential model's description: its layers in order and its input_shape (`has_shape` False: None)."""
+    var layers: List[SeqLayer]
+    var shape: List[Int]
+    var has_shape: Bool
+
+    def __init__(out self):
+        self.layers = List[SeqLayer]()
+        self.shape = List[Int]()
+        self.has_shape = False
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the description edits (bindings/sequential_description_unpack.mojo `sequential_append`, pack `_append_code`)
+
+
+def seq_append(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64, args: List[Int]) -> Int:
+    """Append one record; its index."""
+    var at = len(d.layers)
+    d.layers.append(SeqLayer(code, a0, a1, f, args.copy()))
+    return at
+
+
+def seq_simple(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64) -> Int:
+    """Append (code, a0, a1, f, (a0, a1, 0, 0, 0, 0)) (the door's `_nn_simple` / `sequential_append` with no args)."""
+    var args: List[Int] = [a0, a1, 0, 0, 0, 0]
+    return seq_append(d, code, a0, a1, f, args)
+
+
+def seq_entry(d: SeqDesc) -> Int:
+    """The index of the last layer, -1 the model input (the door's `_block_entry`)."""
+    return len(d.layers) - 1
+
+
+
+def seq_add_record(mut d: SeqDesc, w: List[Float64]) raises -> Int:
+    """Append the record a SEQ_FORM_RECORD's words carry; its index."""
+    if len(w) < 1 + SEQ_RECORD_WORDS:
+        raise Error("RuntimeError: mojolearn core: a Sequential layer record is " + String(1 + SEQ_RECORD_WORDS)
+            + " words, got " + String(len(w)))
+    var args = List[Int](capacity=6)
+    for k in range(6):  # small-loop(the six argument words)
+        args.append(Int(w[5 + k]))
+    return seq_append(d, Int(w[1]), Int(w[2]), Int(w[3]), w[4], args)
+
+
+def seq_recurrent_stack(mut d: SeqDesc, code: Int, hidden: Int, cell: Int, stack: Int, both: Bool, p: Float64,
+                        final: Bool, projection: Int):
+    """PyTorch's multi-layer, bidirectional recurrent module as records (the door's `_recurrent_stack`, :1382): per
+    layer a forward recurrent layer and, when bidirectional, a branch back to the layer's input, a reverse recurrent
+    layer (a2 = 1) and a concat of the two; a dropout after every layer but the last when p > 0; with output
+    'final' the last layer outputs its final state (a3 = 1) and the concat joins on the first axis."""
+    var entry = seq_entry(d)
+    for l in range(stack):  # driver-loop: over the stacked layers (description only)
+        var top = l == stack - 1
+        var fin = 1 if (final and top) else 0
+        var fwd_args: List[Int] = [hidden, cell, 0, fin, projection, 0]
+        var fwd = seq_append(d, code, hidden, cell, 0.0, fwd_args)
+        var last = fwd
+        if both:
+            _ = seq_simple(d, SEQ_BRANCH, entry, 0, 0.0)
+            var rev_args: List[Int] = [hidden, cell, 1, fin, projection, 0]
+            var rev = seq_append(d, code, hidden, cell, 0.0, rev_args)
+            var cat: List[Int] = [fwd, rev, -2, -2, -2, -2]
+            last = seq_append(d, SEQ_CONCAT, fwd, rev, 0.0 if fin == 1 else 1.0, cat)
+        if not top and p > 0.0:
+            last = seq_append(d, SEQ_DROPOUT, 0, 0, p, List[Int](length=6, fill=0))
+        entry = last
+
+
+def seq_multiply(mut d: SeqDesc, source: Int) raises:
+    """multiply(source) (the door :515-527): the source refused at add when it is no earlier layer."""
+    var here = len(d.layers)
+    if source < -1 or source >= here:
+        raise Error("ValueError: source must be -1 or the index of an earlier layer (this layer is " + String(here)
+            + ")")
+    _ = seq_simple(d, SEQ_MULTIPLY, source, 0, 0.0)
+
+
+def seq_lm_head(mut d: SeqDesc, w: List[Float64]) raises:
+    """lm_head(vocab, tie) (the door :581-606), every check in the door's order against the model's layers."""
+    var tie_none = w[1] != 0.0
+    var tie_int = w[2] != 0.0
+    var tie = Int(w[3])
+    var vocab_none = w[4] != 0.0
+    var vocab_bad = w[5] != 0.0
+    var vocab = Int(w[6])
+    if tie_none:
+        if vocab_none:
+            raise Error("TypeError: lm_head is missing vocab")
+        if vocab_bad:
+            raise Error("ValueError: vocab must be an integer >= 2")
+        var args: List[Int] = [vocab, 0, 0, 0, 0, 0]
+        _ = seq_append(d, SEQ_LM_HEAD, vocab, 0, 0.0, args)
+        return
+    if not tie_int or tie < 0 or tie >= len(d.layers):
+        raise Error("ValueError: tie must be the index of an earlier layer")
+    ref tied = d.layers[tie]
+    if tied.code != SEQ_EMBEDDING:
+        raise Error("ValueError: tie must name an embedding layer")
+    var table_rows = tied.args[0]
+    if not vocab_none:
+        if vocab_bad:
+            raise Error("ValueError: vocab must be an integer >= 2")
+        if vocab != table_rows:
+            raise Error("ValueError: vocab must equal the tied embedding's num_embeddings")
+    var args: List[Int] = [table_rows, tie, 1, 0, 0, 0]
+    _ = seq_append(d, SEQ_LM_HEAD, table_rows, tie, 0.0, args)
+
+
+def _mha(mut d: SeqDesc, dm: Int, heads: Int, flags: Int, source: Int, p: Float64) -> Int:
+    var args: List[Int] = [heads, flags, source, dm, 0, 0]
+    return seq_append(d, SEQ_MHA, heads, flags, p, args)
+
+
+def _ffn(mut d: SeqDesc, dm: Int, dff: Int, gelu: Bool, p: Float64):
+    """linear1, activation, dropout, linear2, dropout2 (PyTorch's _ff_block; the door's `_nn_ffn`)."""
+    _ = seq_simple(d, SEQ_LINEAR, dff, 1, 0.0)
+    _ = seq_simple(d, SEQ_GELU if gelu else SEQ_RELU, 0, 0, 0.0)
+    _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+    _ = seq_simple(d, SEQ_LINEAR, dm, 1, 0.0)
+    _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+
+
+def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
+    """transformer_encoder_layer / transformer_decoder_layer (the door :1863-1941) from their admitted words (module
+    note); the records of PyTorch's TransformerEncoderLayer / TransformerDecoderLayer, module for module."""
+    var decoder = Int(w[0]) == SEQ_FORM_DECODER
+    var dm = Int(w[1])
+    var heads = Int(w[2])
+    var dff = Int(w[3])
+    var p = w[4]
+    var gelu = w[5] != 0.0
+    var eps = w[6]
+    var norm_first = w[7] != 0.0
+    var self_flags = Int(w[8])
+    var memory = Int(w[9])
+    var cross_flags = Int(w[10])
+    var entry = seq_entry(d)
+    if not decoder:
+        if norm_first:
+            _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+            _ = _mha(d, dm, heads, self_flags, SEQ_MHA_SELF, p)
+            _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+            var r1 = seq_simple(d, SEQ_RESIDUAL, entry, 0, 0.0)
+            _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+            _ffn(d, dm, dff, gelu, p)
+            _ = seq_simple(d, SEQ_RESIDUAL, r1, 0, 0.0)
+        else:
+            _ = _mha(d, dm, heads, self_flags, SEQ_MHA_SELF, p)
+            _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+            _ = seq_simple(d, SEQ_RESIDUAL, entry, 0, 0.0)
+            var n1 = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+            _ffn(d, dm, dff, gelu, p)
+            _ = seq_simple(d, SEQ_RESIDUAL, n1, 0, 0.0)
+            _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        return
+    if norm_first:
+        _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        _ = _mha(d, dm, heads, self_flags, SEQ_MHA_SELF, p)
+        _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+        var r1 = seq_simple(d, SEQ_RESIDUAL, entry, 0, 0.0)
+        _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        _ = _mha(d, dm, heads, cross_flags, memory, p)
+        _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+        var r2 = seq_simple(d, SEQ_RESIDUAL, r1, 0, 0.0)
+        _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        _ffn(d, dm, dff, gelu, p)
+        _ = seq_simple(d, SEQ_RESIDUAL, r2, 0, 0.0)
+    else:
+        _ = _mha(d, dm, heads, self_flags, SEQ_MHA_SELF, p)
+        _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+        _ = seq_simple(d, SEQ_RESIDUAL, entry, 0, 0.0)
+        var n1 = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        _ = _mha(d, dm, heads, cross_flags, memory, p)
+        _ = seq_simple(d, SEQ_DROPOUT, 0, 0, p)
+        _ = seq_simple(d, SEQ_RESIDUAL, n1, 0, 0.0)
+        var n2 = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+        _ffn(d, dm, dff, gelu, p)
+        _ = seq_simple(d, SEQ_RESIDUAL, n2, 0, 0.0)
+        _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
+
+
+def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
+    """Append what a layer method's option words describe (module note's FORMS). Once per added layer."""
+    if len(w) < 1:
+        raise Error("RuntimeError: mojolearn core: a Sequential layer method packed no words")
+    var form = Int(w[0])
+    if form == SEQ_FORM_RECORD:
+        _ = seq_add_record(d, w)
+    elif form == SEQ_FORM_RECURRENT:
+        seq_recurrent_stack(d, Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), w[5] != 0.0, w[6], w[7] != 0.0,
+                            Int(w[8]))
+    elif form == SEQ_FORM_MULTIPLY:
+        seq_multiply(d, Int(w[1]))
+    elif form == SEQ_FORM_LM_HEAD:
+        seq_lm_head(d, w)
+    elif form == SEQ_FORM_ENCODER or form == SEQ_FORM_DECODER:
+        seq_transformer_layer(d, w)
+    else:
+        raise Error("RuntimeError: mojolearn core: unknown Sequential layer form " + String(form))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the program (bindings/sequential_description_unpack.mojo SequentialDescription.__init__, pack
+# `sequential_native_description` / `_segmentation_output`)
+
+
+def seq_program(d: SeqDesc, width: Int, sample: List[Int], ranked: Bool, seg: Bool,
+                mut program: List[Int], mut scalars: List[Float64]):
+    """The program words and the layer scalars of the description (module note). `ranked` False: SPEC1 over
+    `width` features. `seg`: the model is a segmentation model (compiled with dice / dice_ce): a ranked description
+    ending in a convolution carries SPEC2_SEG_OUTPUT in its last word."""
+    program.clear()
+    scalars.clear()
+    var count = len(d.layers)
+    if not ranked:
+        program.append(1)
+        program.append(width)
+        program.append(count)
+    else:
+        var rank = len(sample)
+        program.append(2)
+        program.append(rank)
+        for k in range(rank):  # small-loop(the sample's dimensions, at most seven)
+            program.append(sample[k])
+        for _ in range(rank, 8):  # small-loop(the unused dimension slots)
+            program.append(1)
+        program.append(count)
+    for k in range(count):  # driver-loop: over the layers once per built description
+        ref layer = d.layers[k]
+        program.append(layer.code)
+        if not ranked:
+            program.append(layer.a0)
+            program.append(layer.a1)
+        else:
+            for j in range(len(layer.args)):  # small-loop(the six argument words)
+                program.append(layer.args[j])
+        program.append(0)
+        scalars.append(layer.f)
+    if ranked and count > 0 and seg:
+        var code = d.layers[count - 1].code
+        if code == SEQ_CONV2D or code == SEQ_CONV1D or code == SEQ_CONV3D:
+            program[len(program) - 1] = SPEC2_SEG_OUTPUT
+
+
+def seq_needs_shape(d: SeqDesc) -> Bool:
+    """Whether a layer of the description changes the sample's shape (code >= 9: the door's `sequential_sample_shape`
+    walk)."""
+    for k in range(len(d.layers)):  # driver-loop: over the layers until a shape-changing one
+        if d.layers[k].code >= 9:
+            return True
+    return False
+
+
+def seq_sample_shape(d: SeqDesc, dims: List[Int], mut sample: List[Int]) raises -> Bool:
+    """The sample shape of a fit or predict input of shape `dims` (n first), as `sequential_sample_shape`: False
+    (none: the matrix form) when the model has no input_shape, X is a matrix and no layer changes the shape."""
+    sample.clear()
+    var nd = len(dims)
+    var needed = d.has_shape or nd > 2 or seq_needs_shape(d)
+    if not needed:
+        return False
+    if d.has_shape and nd <= 2:
+        for k in range(len(d.shape)):  # small-loop(the input_shape's dimensions)
+            sample.append(d.shape[k])
+        return True
+    if not d.has_shape:
+        if nd - 1 > 7:
+            raise Error("ValueError: a sample has at most 7 dimensions")
+        for k in range(1, nd):  # small-loop(the input's sample rank)
+            sample.append(dims[k])
+        return True
+    var same = nd - 1 == len(d.shape)
+    if same:
+        for k in range(1, nd):  # small-loop(the input's sample rank)
+            if dims[k] != d.shape[k - 1]:
+                same = False
+    if not same:
+        raise Error("ValueError: X samples have a different shape from the model's input_shape")
+    for k in range(len(d.shape)):  # small-loop(the input_shape's dimensions)
+        sample.append(d.shape[k])
+    return True
+
+
