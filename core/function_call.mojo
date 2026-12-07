@@ -1316,6 +1316,10 @@ def function_output_extent(plan: FunctionPlan, which: Int, dims: List[Int], axis
             return dims[o.dim0] if o.dim0 >= 0 and dims[o.dim0] >= 0 else 1
     elif axis == 0:
         return function_output_shape(plan, which, dims)[0]
+    if axis >= 2 and axis - 2 >= len(o.axes):
+        # an axis the layout names no symbol for (a rank above 2 whose later axes the entry decides): unbound, 0, as
+        # the docstring says; indexing `axes` here aborted the process (core verify's first run, 2026-12-07)
+        return 0
     var d = o.dim1 if axis == 1 else o.axes[axis - 2]
     return dims[d] if d >= 0 and dims[d] >= 0 else 0
 

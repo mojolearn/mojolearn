@@ -74,7 +74,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.function_call import (
     FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_bind_dims, function_dims_from_params, function_output_active,
-    function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS,
+    function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX,
     # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
     # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
     # `count_axis` / `shape_of` read below)
@@ -479,6 +479,14 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             sizes[at + 1] = o.dtype
             for axis in range(len(shaped) - 1):  # small-loop(the array's axes: at most FUNCTION_RANK_MAX)
                 sizes[at + 2 + axis] = shaped[1 + axis]
+            continue
+        if o.rank > FUNCTION_RANK_MAX:
+            # an ANY-rank output (FUNCTION_RANK_ANY) that is not `shape_of` an input: its rank and extents are the
+            # entry's to decide, known after the call (read from the RESULT), as an entry-minted field. The loop below
+            # took the constant 13 for a rank and wrote five extents past this output's FUNCTION_SIZE_WORDS words
+            # (into the next output's, or past the list for the last one): found by core verify's first run.
+            sizes[at] = -1
+            sizes[at + 1] = o.dtype
             continue
         sizes[at] = o.rank
         sizes[at + 1] = o.dtype
