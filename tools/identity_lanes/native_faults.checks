@@ -486,3 +486,49 @@ checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5312
 # coverage-linalg-qr_r-result-cpu (already in coverage_sabotage.tsv:595): decomposition/linalg_host_impl.mojo:135 R negated; names: linalg.qr (mode 'r'); CPU column
 checks/native_tests/x_decomp_dense_check.mojo	x_decomp/checks/sabotage/5307c_device_pivot_tie_gpu.patch	# column: gpu
 checks/native_tests/oracle_linalg_dense.mojo	decomposition/checks/sabotage/coverage_qr_r_result_cpu.patch
+
+# ---- r2-imgraph (round 2, 2026-12-07: checks changed so these arms are caught; report faults-parts/r2-imgraph.md)
+# The old 5217_cc_max_label row stays in neighbors.checks (it changes no output: the first-appearance renumbering
+# hides the label choice; retiring it is the orchestrator's call); its re-cut is the last row here.
+# r2-imgraph (lane faults round 2, 2026-12-07): rows to ADD to tools/identity_lanes/native_faults.checks.
+# Each medimg patch below is already an identity arm in tools/identity_lanes/coverage_sabotage.tsv; these rows add the
+# native check that now catches it (medimg/checks/reg_suite.mojo, cases added this round on two DIFFERENT images).
+# The 5217 row is a NEW patch (the re-cut of x_neighbors/checks/sabotage/5217_cc_max_label.patch, which no longer
+# changes any output; see r2-imgraph.md).
+#
+# coverage-medimg-demons-speed: medimg/reg_body.mojo:207 mi_demons_point speed sign flipped (both columns)
+# caught by reg_suite test_demons_one_step_definition (every du negated) and test_demons_shifted_ridge (field goes negative)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_speed.patch
+# coverage-medimg-field-coord: medimg/reg_body.mojo:106 mi_field_coord_point subtracts the displacement (both columns)
+# caught by test_demons_one_step_definition (moving read at x - u0) and test_demons_shifted_ridge (field runs past 1.4; warp worse)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/field_coord.patch
+# coverage-medimg-grad: medimg/reg_body.mojo:142 mi_grad_point central difference halved (both columns)
+# caught by test_demons_one_step_definition (du from g/2 differs from the definition's)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/grad.patch
+# coverage-medimg-smooth-cpu: medimg/host/reg_host.mojo:251 host field smoothing with radius - 1 (host column)
+# caught by test_demons_shifted_ridge: CPU build, the flank field shrinks to about 0.1 (< 0.6); GPU build, device vs host words
+# coverage-medimg-smooth-gpu: medimg/reg_device.mojo:332,336 device field smoothing with radius - 1 (device column)
+# caught by test_demons_shifted_ridge on the GPU build (_run: device vs host words)
+# coverage-medimg-demons-step-gpu: medimg/reg_device.mojo:384,392 device demons normalizer 0.5 (device column)
+# caught on the GPU build by test_demons_one_step_definition and test_demons_shifted_ridge (_run: device vs host words; speed != 0 now)
+# coverage-medimg-voxel-corr: medimg/reg_body.mojo:175 correlation cross sum reads f f (both columns)
+# caught by test_correlation_value_of_a_shifted_image (value about -1 instead of -rho^2, about -0.77)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/voxel_corr.patch
+# coverage-medimg-metric-corr: medimg/reg_finish.mojo:180 correlation value's sign (both columns, host algebra)
+# caught by test_correlation_value_of_a_shifted_image (+rho^2 instead of -rho^2)
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/metric_corr.patch
+# coverage-medimg-step-translation: medimg/reg_finish.mojo:212 translation steps up the gradient (both columns)
+# caught by test_shifted_registration_recovers_the_shift (mean squares and correlation: b runs away from s = (-1, 1.5))
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/step_translation.patch
+# coverage-medimg-level-shift: medimg/reg_finish.mojo:118 pyramid grid shift 0.25 off (both columns, host algebra)
+# caught by test_shrunk_level_words (RC_TC (-6.75, -4.75) instead of (-7, -5), v (-2.875, ..) instead of (-3, 0.25))
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/level_shift.patch
+# faults-x-neighbors-5217-cc-rank-reversed-host: x_neighbors/py2mojo_items.mojo:138 p2m_relabel_emit_item numbers the
+# components in reverse order of first appearance (host column of connected_components; both columns of p2m_relabel).
+# in tools/identity_lanes/neighbors.checks (that patch changes no output). Caught by graph_check "5217 connected
+# components host" and "device == host". C smoke: function_conformance_graph.json connected_components labels
+# [0,0,1,1] would become [1,1,0,0] (caught).
+x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_reversed_host.patch
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
