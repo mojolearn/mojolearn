@@ -5571,9 +5571,17 @@ def old_layout():
             atree = ast.parse(apath.read_text())
         except (OSError, SyntaxError):
             continue
+        # (genfix2, as lane parity29's python_adapter_parity `_is_self_module`: `signal = _sys.modules[__name__]`
+        # (bindings/mojolearn/_signal_api.py:1087) binds the module to its own name; it defines no name `signal`, so
+        # the routed file is still the module mojolearn.signal and Pelt / WaveletPacket are laid out there)
+        def self_module(value):
+            return (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
+                    and value.value.attr == "modules" and isinstance(value.slice, ast.Name)
+                    and value.slice.id == "__name__")
+
         defined = any((isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in (name, "__getattr__"))
                       or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (name, "_EXPORTS")
-                                                            for t in n.targets))
+                                                            for t in n.targets) and not self_module(n.value))
                       or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names))
                       for n in atree.body)
         if not defined:
