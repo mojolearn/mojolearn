@@ -184,6 +184,16 @@ classdef Model < handle
                 [varargout{1:max(nargout, 1)}] = obj.call_rich(core, mi, varargin);
                 return;
             end
+            if isfield(mi, 'rich_kw') && ~isempty(mi.rich_kw) && ~isempty(mi.array_kw)
+                % lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays (eval_set, group_id, ...) sends them in the
+                % array block; a fit without them keeps its path
+                texts = varargin(cellfun(@(v) ischar(v) || isa(v, 'string'), varargin));
+                if any(ismember(mi.array_kw, cellfun(@char, texts, 'UniformOutput', false)))
+                    mi.rich = mi.rich_kw;
+                    [varargout{1:max(nargout, 1)}] = obj.call_rich(core, mi, varargin);
+                    return;
+                end
+            end
             [X, y, w, kw] = mojolearn.Model.method_args(varargin, core(3), mi);
             if isfield(mi, 'sparse_out') && mi.sparse_out && issparse(X)
                 % lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse, from the RESULT
@@ -1424,6 +1434,17 @@ classdef Model < handle
                         keys{end + 1} = fns{k}; %#ok<AGROW>
                         arrays{end + 1} = mojolearn.Model.rich_array(v.(fns{k}), r.array_dtypes{a}); %#ok<AGROW>
                     end
+                elseif iscell(v)
+                    % lane wire-gen2 (lack-a2 W10): a tuple keyword ({X_val, y_val}) or a cell of tuples: each array
+                    % under the repeated key, in order
+                    items = v(:).';
+                    if ~isempty(items) && all(cellfun(@iscell, items))
+                        items = [items{:}];
+                    end
+                    for k = 1:numel(items)
+                        keys{end + 1} = name; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.array_value(items{k}); %#ok<AGROW>
+                    end
                 elseif ~isempty(v)
                     keys{end + 1} = name; %#ok<AGROW>
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
@@ -1485,8 +1506,12 @@ classdef Model < handle
                 end
                 outs{end + 1} = v; %#ok<AGROW>
             end
+            if core(1) == mojolearn.Model.OP_FIT || core(1) == mojolearn.Model.OP_PARTIAL_FIT
+                obj.IsFitted = true;  % (lane wire-gen2: a fit through the array block, lack-a2 W10)
+            end
             if isempty(outs)
-                if any(strcmp(r.out_kinds, 'self'))
+                if any(strcmp(r.out_kinds, 'self')) || core(1) == mojolearn.Model.OP_FIT || ...
+                        core(1) == mojolearn.Model.OP_PARTIAL_FIT
                     outs = {obj};
                 else
                     outs = {[]};

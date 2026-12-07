@@ -638,28 +638,39 @@ def method_info(m):
     ro = m.get("result_object")
     ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
-            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s)" % (
+            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
+            "'array_kw', {%s})" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), y_cols, m_cellstr(ro_attrs),
                 "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional),
                 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
-                "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false"))
+                "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false",
+                # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
+                rich_info(m, positional, True) if any(p.get("array_block") for p in m.get("params") or []) else "[]",
+                m_cellstr([p["name"] for p in m.get("params") or [] if p.get("array_block")])))
 
 
 #: the output kinds that make a method's call the rich form (C55: Model.m call_rich)
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
-def rich_info(m, positional):
+def rich_info(m, positional, array_kw=False):
     """Lane wire-gen2 (ABI 13; the runtime half is Model.m `call_rich`, lane wire-gen): a method of the rich form (an
     admit method, C54 arrays, C55 outputs, lm1's byte / id inputs) as the struct call_rich reads; '[]' for any other
     method (the runtime's generic apply). Every field is data from the manifest: order (Python's positional names, the
     variadic array list taken from the extra positionals), the input aliases (input_names), the array block, the
     outputs' kinds / classes / text forms, the RESULT fields read as raw bytes (U8)."""
     outs = m.get("outputs") or []
-    arrays = m.get("arrays") or []
-    if not (m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
-            or any(o.get("kind") in RICH_KINDS for o in outs)):
+    arrays = list(m.get("arrays") or [])
+    if array_kw:
+        # lane wire-gen2 (lack-a2 W10): a fit's keyword arrays (GradientBoosting's eval_set, group_id, ...) are the
+        # call's array block under their keyword (a cell value: its items under the repeated key); this struct is
+        # used only when one of them is given (Model.apply: 'rich_kw'), every other fit keeps its path
+        arrays += [{"name": p["name"], "dtypes": [], "optional": True, "variadic": False}
+                   for p in m.get("params") or [] if p.get("array_block")]
+        outs = []
+    elif not (m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
+              or any(o.get("kind") in RICH_KINDS for o in outs)):
         return "[]"
     variadic = {a["name"] for a in arrays if a.get("variadic")}
     order = [n for n in positional if n not in variadic]
