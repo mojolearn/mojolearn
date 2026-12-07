@@ -1424,10 +1424,12 @@ def function_cases_jl(function_conformance):
                         jl_string(r["text"]))
                 except (Refused, ValueError, TypeError, KeyError) as why:
                     left.append("# LEFT: %s: its stated refusal: %s" % (f["function"], " ".join(str(why).split())))
-        rows.append("  (path = %s, skip = %s, owes_case = %s, unknown_keyword = %s, refusal = %s,\n"
+        # lane AUDIT-ADAPTERS2: `twice` false (a process-state function: set_numeric_profile answers the default it
+        # replaces) and test/runtests.jl calls its case once
+        rows.append("  (path = %s, skip = %s, owes_case = %s, twice = %s, unknown_keyword = %s, refusal = %s,\n"
                     "   cases = Any[%s])" % (
                         jl_string(f["function"]), jl_string(skip) if skip else "nothing",
-                        "true" if f.get("owes_case") else "false",
+                        "true" if f.get("owes_case") else "false", "true" if f.get("twice", True) else "false",
                         jl_string(f["unknown_keyword"]) if f.get("unknown_keyword") else "nothing", refusal,
                         "".join("\n    %s," % c for c in cases)))
     return ("Any[\n%s\n]" % ",\n".join(rows) if rows else "Any[]"), left
