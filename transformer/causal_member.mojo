@@ -189,6 +189,9 @@ comptime _ModelPtr = MutPointer[CausalCoreModel, MutUntrackedOrigin]
 comptime _StatePtr = MutPointer[CausalCoreState, MutUntrackedOrigin]
 comptime _StreamPtr = MutPointer[CausalCoreStream, MutUntrackedOrigin]
 comptime _TokPtr = MutPointer[HfTokenizer, MutUntrackedOrigin]
+#: an HFConfig's / a ModelPlan's document, parsed once at NEW and kept (audit-lm: every get / has / keys / attribute
+#: read parsed the whole JSON text again; the Python object held its dict)
+comptime _DocPtr = MutPointer[CausalPlanView, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -356,6 +359,10 @@ def _free_heap(mut slot: LmCausalSlot):
     elif slot.kind == LM_CAUSAL_KIND_TOKENIZER:
         var p = _TokPtr(unsafe_from_address=slot.heap)
         hf_tok_release(p[])
+        p.destroy_pointee()
+        p.free()
+    elif slot.kind == LM_CAUSAL_KIND_HFCONFIG or slot.kind == LM_CAUSAL_KIND_PLAN:
+        var p = _DocPtr(unsafe_from_address=slot.heap)
         p.destroy_pointee()
         p.free()
     slot.heap = 0
@@ -698,6 +705,19 @@ def _config_doc(text: String, mut doc: JsonDoc) raises -> Int:
     return root
 
 
+def _heap_doc(var p: CausalPlanView) -> Int:
+    var at = alloc[CausalPlanView](1)
+    at.init_pointee_move(p^)
+    return Int(at)
+
+
+def _doc_of(slot: _SlotPtr) raises -> _DocPtr:
+    """The document an HFConfig / ModelPlan slot parsed at NEW (never re-parsed per call)."""
+    if slot[].heap == 0:
+        raise Error("RuntimeError: " + lm_causal_kind_name(slot[].kind) + ": its document is not loaded")
+    return _DocPtr(unsafe_from_address=slot[].heap)
+
+
 def _words(call: _CallPtr) -> Int:
     """NEW word 1 (0 when the schema packs one word)."""
     if call[].param_count < 2 or not call[].params:
@@ -930,8 +950,9 @@ def _new(call: _CallPtr) raises:
                 slot.has_config_path = True
             elif p.kind != SCHEMA_VALUE_NONE:
                 raise Error("TypeError: expected str, bytes or os.PathLike object, not int")
-        var doc = JsonDoc()
-        _ = _config_doc(slot.config_text, doc)
+        var parsed = CausalPlanView()
+        parsed.root = _config_doc(slot.config_text, parsed.doc)
+        slot.heap = _heap_doc(parsed^)
     elif kind == LM_CAUSAL_KIND_TENSOR_INFO:
         var shape_value = v.at(2)
         var shape = List[Int](capacity=len(shape_value.numbers))
@@ -1030,6 +1051,7 @@ def _new(call: _CallPtr) raises:
             slot.heap = Int(p)
     elif kind == LM_CAUSAL_KIND_PLAN:
         slot.config_text = _plan_from_fields(v)
+        slot.heap = _heap_doc(causal_plan_view(slot.config_text))
     elif kind == LM_CAUSAL_KIND_STATE:
         # CausalLMState(batch_size, max_tokens, layers, *, owner) (lane lm3c): finals [batch_size, max_tokens, owner];
         # the layers arrive as named arrays by `load_layers` (construct_with), which builds the state
@@ -1139,13 +1161,13 @@ def _copy_node(src: JsonDoc, node: Int, mut dst: JsonDoc) raises -> Int:
 def _plan_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     """layer_weights(i) / checkpoint_names() (`model_layer_weights_binding` :372, `model_checkpoint_names_binding`)."""
     var v = LmCall(call)
-    var p = causal_plan_view(slot[].config_text)
+    var p = _doc_of(slot)
     if query == LM_P_CHECKPOINT_NAMES:
-        v.put(_text_list_field(String("names"), causal_plan_checkpoint_names(p)))
+        v.put(_text_list_field(String("names"), causal_plan_checkpoint_names(p[])))
         return
     if query == LM_P_LAYER_WEIGHTS:
         var layer = v.int(0, "model metadata requires an exact integer")
-        var entries = causal_layer_weights(causal_plan_layer_map(p), layer)
+        var entries = causal_layer_weights(causal_plan_layer_map(p[]), layer)
         var doc = JsonDoc()
         var out = json_add_array(doc)
         for ref e in entries:  # small-loop(one layer's map entries)
@@ -1231,18 +1253,18 @@ def _reader_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 
 def _config_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
-    var doc = JsonDoc()
-    var root = _config_doc(slot[].config_text, doc)
+    var parsed = _doc_of(slot)
+    var root = parsed[].root
     if query == LM_Q_KEYS:
-        v.put(_text_list_field(String("keys"), doc.names[root]))
+        v.put(_text_list_field(String("keys"), parsed[].doc.names[root]))
         return
     if query == LM_Q_TO_DICT:
         var out = List[UInt8]()
-        json_write(doc, root, out)
+        json_write(parsed[].doc, root, out)
         v.put(_json_field(String("value"), out^))
         return
     var key = v.text(0, "key")
-    var node = json_member(doc, root, key)
+    var node = json_member(parsed[].doc, root, key)
     if query == LM_Q_HAS:
         v.put_int(0, 1 if node >= 0 else 0)
         return
@@ -1254,7 +1276,7 @@ def _config_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             v.put(_json_field(String("value"), _value_json(v.at(1))))
             return
         var out = List[UInt8]()
-        json_write(doc, node, out)
+        json_write(parsed[].doc, node, out)
         v.put(_json_field(String("value"), out^))
         return
     member_unsupported("HFConfig", MEMBER_OP_TRANSFORM)
@@ -1768,9 +1790,12 @@ def _text_view(slot: _SlotPtr, call: _CallPtr, text: String, present: Bool):
         call[].dst = MemberMatrix(Int(slot[].view_bytes.unsafe_ptr()), 0, 0, MEMBER_U8)
         return
     var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(the bytes of one attribute)
-        slot[].view_bytes.append(view[i])
-    slot[].view_bytes.append(UInt8(0))
+    var n = len(view)
+    # one block copy and the NUL (the old code appended byte by byte, reallocating as it grew)
+    slot[].view_bytes = List[UInt8](unsafe_uninit_length=n + 1)
+    if n > 0:
+        unsafe_memcpy(dest=slot[].view_bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+    slot[].view_bytes[n] = UInt8(0)
     call[].dst = MemberMatrix(Int(slot[].view_bytes.unsafe_ptr()), 1, len(slot[].view_bytes), MEMBER_U8)
 
 
@@ -1895,25 +1920,25 @@ def _export_plan(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
     an integer as I64 (None 0 x 0), tie_embeddings as I64 0 / 1, norm_eps as F64, the nested ones as JSON text."""
     if k < 0 or k >= _PLAN_FIELDS:
         raise Error("member ABI: a ModelPlan has no block " + String(k))
-    var p = causal_plan_view(slot[].config_text)
-    var node = p.node(_plan_field(k))
-    if node < 0 or p.doc.kind[node] == JSON_NULL:
+    var p = _doc_of(slot)
+    var node = p[].node(_plan_field(k))
+    if node < 0 or p[].doc.kind[node] == JSON_NULL:
         if k >= 15 or k == 0 or (k >= 11 and k <= 14):
             _text_view(slot, call, String(), False)
         else:
             _none_view(slot, call)
         return
-    var kind = p.doc.kind[node]
+    var kind = p[].doc.kind[node]
     if k >= 15 or kind == JSON_OBJECT or kind == JSON_ARRAY:
         var out = List[UInt8]()
-        json_write(p.doc, node, out)
+        json_write(p[].doc, node, out)
         _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), True)
     elif kind == JSON_STRING:
-        _text_view(slot, call, p.doc.text[node], True)
+        _text_view(slot, call, p[].doc.text[node].copy(), True)
     elif kind == JSON_NUMBER and k == 9:
-        _float_view(slot, call, schema_parse_float(p.doc.text[node]).number)
+        _float_view(slot, call, schema_parse_float(p[].doc.text[node]).number)
     elif kind == JSON_NUMBER:
-        _int_view(slot, call, [json_number_int(p.doc, node)])
+        _int_view(slot, call, [json_number_int(p[].doc, node)])
     else:
         _int_view(slot, call, [1 if kind == 2 else 0])
 
@@ -1928,12 +1953,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
     if kind == LM_CAUSAL_KIND_HFCONFIG:
         if k == LM_B_NAME:
-            var doc = JsonDoc()
-            var root = _config_doc(slot[].config_text, doc)
-            var mt = json_member(doc, root, "model_type")
-            if mt < 0 or doc.kind[mt] != JSON_STRING:
+            var parsed = _doc_of(slot)
+            var mt = json_member(parsed[].doc, parsed[].root, "model_type")
+            if mt < 0 or parsed[].doc.kind[mt] != JSON_STRING:
                 raise Error("UnsupportedModel: model config has no string model_type")
-            _text_view(slot, call, doc.text[mt], True)
+            _text_view(slot, call, parsed[].doc.text[mt].copy(), True)
         elif k == LM_B_DTYPE:
             _text_view(slot, call, slot[].config_path, slot[].has_config_path)
         else:
