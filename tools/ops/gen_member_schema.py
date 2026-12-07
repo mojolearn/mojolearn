@@ -188,7 +188,10 @@ METHOD_NAMES_KEYS = {"attribute", "axis", "prefix",
                      # package's numbers; lack-a's "rule" folded into it): the rule, the member export block a rule
                      # reads (lack-b2: SELECT's support mask), the NEW word a rule reads (a PREFIXED count from a
                      # parameter, AdditiveChi2Sampler's sample_steps), names answered before any fit (SparseCoder)
-                     "kind", "block", "word", "unfitted"}
+                     "kind", "block", "word", "unfitted",
+                     # leftovers2 (audit-lack W-A, W-LO5): Python's names never read input_features (KernelPCA,
+                     # SkewedChi2Sampler): SchemaMethod.names_ignores_input, read by core/member_names.mojo
+                     "ignores_input"}
 #: the names rules (SchemaMethod.names_kind), numbered as the old package's kinds (bindings/mojolearn/_feature_names.py,
 #: bindings/feature_names_pack.mojo NAMES_*; core/member_names_rules.mojo NAMES_KIND_*): one table for lanes lack-a and
 #: lack-b (wire-gen)
@@ -2719,6 +2722,8 @@ def check_names_method(e, m, w):
             problem(w, "names word is a NEW word below the estimator's words")
         if "unfitted" in spec and spec["unfitted"] is not True:
             problem(w, "names unfitted takes true")
+        if "ignores_input" in spec and spec["ignores_input"] is not True:
+            problem(w, "names ignores_input takes true")
     if "c_pending" in m:
         check_text(m["c_pending"], w + " c_pending", e)
     params = m.get("params", [])
@@ -4795,6 +4800,9 @@ def wave1_method_lines(e, m, k, texts):
             out.append("    m%d.names_word = %d" % (k, spec["word"]))
         if spec.get("unfitted"):
             out.append("    m%d.names_unfitted = True" % k)
+        # leftovers2 (audit-lack W-A, W-LO5): Python's names never read input_features (KernelPCA, SkewedChi2Sampler)
+        if spec.get("ignores_input"):
+            out.append("    m%d.names_ignores_input = True" % k)
     return out
 
 
