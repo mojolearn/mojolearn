@@ -713,11 +713,11 @@ def _group(mut c: CrossCoordinatorState, hellos: List[_Hello]) raises:
         c.timeouts.append(c.timeout)
         var defect = CROSS_DEFECT_NONE
         if h.name_ok:
-            c.names.append(h.name)
+            c.names.append(h.name.copy())
         else:
             c.names.append(String(""))
             defect = CROSS_DEFECT_NAME
-        c.protocols.append(h.protocol)
+        c.protocols.append(h.protocol.copy())
         if h.ids_defect != CROSS_DEFECT_NONE and defect == CROSS_DEFECT_NONE:
             defect = h.ids_defect
         if h.ids_defect == CROSS_DEFECT_NONE:
@@ -771,8 +771,8 @@ def _coordinator_run(slot: CrossSlotPtr) raises:
         var names = List[String]()
         var vendors = List[String]()
         for i in range(len(hellos)):  # driver-loop: over worker blocks in immutable shard order
-            names.append(c.names[c.order[i]])
-            vendors.append(hellos[c.order[i]].vendor)
+            names.append(c.names[c.order[i]].copy())
+            vendors.append(hellos[c.order[i]].vendor.copy())
         var fold = Optional[EntryRef](cross_fold_entry())
         for step in range(c.completed, c.steps):  # driver-loop: over requested lockstep training rounds
             cross_coordinator_step_with(c, step, fold)
