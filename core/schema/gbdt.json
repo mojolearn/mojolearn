@@ -317,6 +317,7 @@
       "conformance_verify": {"none": "It is made from the model text of a fitted GradientBoosting, which no C entry hands out (its model_ is c_pending), and it is CPU inference only, refused by name on a GPU column, so no lane can hold one reference for every column."},
       "kind": 6,
       "role": "regressor",
+      "predict_only": true,
       "python": "bindings/mojolearn/_gbdt_host.py",
       "doc": "CPU inference for a saved gradient-boosting model.",
       "signature": ["*", "loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map"],

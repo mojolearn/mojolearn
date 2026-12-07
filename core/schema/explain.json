@@ -1,0 +1,53 @@
+{
+  "family": "EXPLAIN",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane misc-a (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 EXPLAIN): ImportedTreeModel (bindings/mojolearn/_trees_import.py :131 __init__(model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None), :135 predict) as the EXPLAIN family's kind 3 (xtrees/import_member.mojo over the column's x_trees glue entry; the construction words packed by xtrees/import_schema.mojo `import_source_hook`; the route core/member_route_rows_explain.mojo). Moved here from core/schema/trees_extra.json, where it was c_pending. TreeExplainer, KernelExplainer and PermutationExplainer (kinds 0 .. 2) are not in this file yet: misc-a-RESULT.md names their owed work.",
+  "estimators": [
+    {
+      "name": "ImportedTreeModel",
+      "conformance_verify": {"none": "Its construction reads an XGBoost or LightGBM model's text; the light fixture (one tiny saved XGBoost JSON model, written by XGBoost once and committed) is RUN OWED R-IMPORT-1 of misc-a-RESULT.md."},
+      "kind": 3,
+      "role": "regressor",
+      "predict_only": true,
+      "python": "bindings/mojolearn/_trees_import.py",
+      "doc": "A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.",
+      "signature": ["model_file", "*", "model_str", "format", "numeric_mode", "device"],
+      "words": 4,
+      "fixed": {"0": 3.0},
+      "params": [
+        {"name": "model_file", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Path of the saved model (read by the core)."},
+        {"name": "model_str", "type": "hook", "hook": "xtrees/import_schema.mojo import_source_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The model's text (XGBoost JSON or LightGBM text).", "note": "the hook reads it beside model_file: exactly one, each a str (the door's words), and packs the source into the NEW words [2 ..]."},
+        {"name": "format", "type": "enum", "default": "auto", "pack": {"word": 1}, "spellings": {"auto": 0, "xgboost": 1, "lightgbm": 2}, "enum_text": "ValueError: ImportedTreeModel format must be 'auto', 'xgboost' or 'lightgbm', got {repr}", "kind_texts": ["TypeError: ImportedTreeModel format must be a str", "TypeError: ImportedTreeModel format must be a str", "TypeError: ImportedTreeModel format must be a str", "", "TypeError: ImportedTreeModel format must be a str"], "stage": "construct", "value": "str", "doc": "'auto', 'xgboost' or 'lightgbm'."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the library's."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where predictions run."}
+      ],
+      "methods": [
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "note": "the width and dtype are the member's for the call's keywords (xtrees/import_member.mojo OUTPUTS): k outputs (1 for multi:softmax), int32 leaf ids with pred_leaf, the contributions flattened per row (C form of XGBoost's rank-3 / rank-4 layouts). iteration_range is owed as a method keyword (a pair value): start_iteration / num_iteration give the same ranges.",
+         "params": [
+           {"name": "output_margin", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the raw margins."},
+           {"name": "pred_leaf", "type": "truthy", "default": false, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return each row's leaf index in every tree."},
+           {"name": "raw_score", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "LightGBM's word for output_margin."},
+           {"name": "start_iteration", "type": "number", "default": 0, "integral_only": true, "pack": {"option": 3}, "kind_texts": ["", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int"], "stage": "call", "value": "int", "doc": "LightGBM's first iteration to use."},
+           {"name": "num_iteration", "type": "number", "default": 0, "integral_only": true, "pack": {"option": 5}, "kind_texts": ["", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int (0, the C form of None, uses every remaining iteration)"], "stage": "call", "value": "int", "doc": "Iterations to use; 0 or less uses every remaining one."},
+           {"name": "missing", "type": "number", "default": null, "default_number": "nan", "pack": {"option": 7}, "kind_texts": ["", "", "TypeError: ImportedTreeModel.predict missing must be a float", "TypeError: ImportedTreeModel.predict missing must be a float", ""], "stage": "call", "value": "float", "doc": "An XGBoost model's extra missing value (NaN is always missing)."},
+           {"name": "pred_contribs", "type": "truthy", "default": false, "pack": {"option": 8}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the exact TreeSHAP contributions (the bias last)."},
+           {"name": "pred_interactions", "type": "truthy", "default": false, "pack": {"option": 9}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the SHAP interaction values."},
+           {"name": "approx_contribs", "type": "truthy", "default": false, "pack": {"option": 10}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be False."},
+           {"name": "pred_contrib", "type": "truthy", "default": false, "pack": {"option": 11}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "LightGBM's contributions layout."},
+           {"name": "validate_features", "type": "truthy", "default": true, "pack": {"option": 12}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Require exactly n_features_in_ columns."},
+           {"name": "strict_shape", "type": "truthy", "default": false, "pack": {"option": 13}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Always one column per output."},
+           {"name": "training", "type": "truthy", "default": false, "pack": {"option": 14}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be False."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "I64", "doc": "Number of features the model reads."},
+        {"name": "n_outputs_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of outputs (classes for a multiclass model, else 1)."},
+        {"name": "n_trees_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "I64", "doc": "Number of trees."},
+        {"name": "n_iterations_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "I64", "doc": "Number of boosting iterations."},
+        {"name": "n_classes_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "I64", "doc": "Number of classes of a classifier objective (0: a regressor)."}
+      ]
+    }
+  ]
+}
