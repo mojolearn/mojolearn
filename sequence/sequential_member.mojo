@@ -408,23 +408,23 @@ def _fit_scalars(slot: _SlotP, layer_scalars: List[Float64]) -> List[Float64]:
     option floats, one per layer, then the schedule's words, the training words and the loss words behind their
     marks when compile stored them."""
     ref c = slot[].compiled
-    var out: List[Float64] = [c[SEQ_C_LR], c[SEQ_C_F1], c[SEQ_C_F2], c[SEQ_C_EPS], c[SEQ_C_WD], c[SEQ_C_F7],
+    var acc: List[Float64] = [c[SEQ_C_LR], c[SEQ_C_F1], c[SEQ_C_F2], c[SEQ_C_EPS], c[SEQ_C_WD], c[SEQ_C_F7],
                               c[SEQ_C_TOL], c[SEQ_C_GAMMA], c[SEQ_C_SCALAR]]
     for k in range(len(layer_scalars)):  # driver-loop: over the layers' scalars (model structure)
-        out.append(layer_scalars[k])
+        acc.append(layer_scalars[k])
     # the schedule's argument words are always kept by compile (the door's `sched_args` tuple, never None after a
     # compile of this door): they follow the layers'
     for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
-        out.append(c[SEQ_C_SCHED_ARGS + k])
+        acc.append(c[SEQ_C_SCHED_ARGS + k])
     if c[SEQ_C_TRAIN] != 0.0:
-        out.append(Float64(NN_TRAIN_MARK))
+        acc.append(Float64(NN_TRAIN_MARK))
         for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
-            out.append(c[SEQ_C_TRAIN + 1 + k])
+            acc.append(c[SEQ_C_TRAIN + 1 + k])
     if c[SEQ_C_LOSS_WORDS] != 0.0:
-        out.append(Float64(NN_LOSS_MARK))
+        acc.append(Float64(NN_LOSS_MARK))
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
-            out.append(c[SEQ_C_LOSS_WORDS + 1 + k])
-    return out^
+            acc.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    return acc^
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
@@ -680,16 +680,16 @@ def _slot_word(slot: _SlotP) -> Int:
 def _layers_words(slot: _SlotP):
     """The description's records as float64 rows of ten (code, a0, a1, f, args), for `layers`' C form."""
     ref layers = slot[].desc.layers
-    var out = List[Float64](capacity=10 * len(layers))
+    var acc = List[Float64](capacity=10 * len(layers))
     for k in range(len(layers)):  # driver-loop: over the layers (model structure)
         ref l = layers[k]
-        out.append(Float64(l.code))
-        out.append(Float64(l.a0))
-        out.append(Float64(l.a1))
-        out.append(l.f)
+        acc.append(Float64(l.code))
+        acc.append(Float64(l.a0))
+        acc.append(Float64(l.a1))
+        acc.append(l.f)
         for j in range(6):  # small-loop(the six argument words)
-            out.append(Float64(l.args[j]))
-    slot[].layer_words = out^
+            acc.append(Float64(l.args[j]))
+    slot[].layer_words = acc^
 
 
 def _export(slot: _SlotP, call: _CallP) raises:

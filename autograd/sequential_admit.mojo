@@ -268,24 +268,24 @@ struct _Items(Movable):
 def _items(v: SchemaValue) raises -> _Items:
     """Python's tuple(v): a tuple's / array's elements (integers when exact or integral: module note), a str's
     characters (never integers), else the TypeError of a non-iterable."""
-    var out = _Items()
+    var acc = _Items()
     if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
         var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
         for k in range(n):  # small-loop(the elements of one argument value, at most a handful)
             if len(v.exact) > 0:
-                out.values.append(Float64(Int(v.exact[k])))
-                out.ints.append(True)
+                acc.values.append(Float64(Int(v.exact[k])))
+                acc.ints.append(True)
             else:
                 var x = v.numbers[k]
-                out.values.append(x)
-                out.ints.append(isfinite(x) and Float64(Int(x)) == x)
-        return out^
+                acc.values.append(x)
+                acc.ints.append(isfinite(x) and Float64(Int(x)) == x)
+        return acc^
     if v.kind == SCHEMA_VALUE_TEXT:
         var characters = schema_characters(v.text)
         for _ in range(len(characters)):  # small-loop(the characters of one argument str)
-            out.values.append(0.0)
-            out.ints.append(False)
-        return out^
+            acc.values.append(0.0)
+            acc.ints.append(False)
+        return acc^
     raise Error("TypeError: '" + schema_text_type(v) + "' object is not iterable")
 
 
@@ -333,13 +333,13 @@ def _half_of_window(kernel: Int, padding: Int, dilation: Int) -> Bool:
 
 def _ct3_small(packed: Int, name: String) raises -> Int:
     """A 10-bit triple repacked as 7-bit (the door's `_ct3_small`), each at most 127."""
-    var out = 0
+    var acc = 0
     for k in range(3):  # small-loop(3: depth, height, width)
         var v = (packed >> (10 * k)) & 1023
         if v > 127:
             raise Error("ValueError: " + name + " must be at most 127")
-        out |= v << (7 * k)
-    return out
+        acc |= v << (7 * k)
+    return acc
 
 
 def _f32_bits(x: Float64) -> Int:
@@ -374,7 +374,7 @@ def _pad_one(v: SchemaValue, negative: Bool) raises -> Int:
 
 def _pads(v: SchemaValue, two: Bool, negative: Bool) raises -> List[Int]:
     """The door's `_nnc_pads` (:1214): [left, right, top, bottom]."""
-    var out = List[Int](length=4, fill=0)
+    var acc = List[Int](length=4, fill=0)
     var n = 4 if two else 2
     if _seq_like(v):
         var items = _items(v)
@@ -386,12 +386,12 @@ def _pads(v: SchemaValue, two: Bool, negative: Bool) raises -> List[Int]:
             var x = Int(items.values[k])
             if x < 0 and not negative:
                 raise Error("ValueError: padding must be non-negative")
-            out[k] = x
+            acc[k] = x
     else:
         var x = _pad_one(v, negative)
         for k in range(n):  # small-loop(at most four pad sides)
-            out[k] = x
-    return out^
+            acc[k] = x
+    return acc^
 
 
 def _flip_mask(v: SchemaValue) raises -> Int:

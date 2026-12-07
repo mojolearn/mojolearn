@@ -57,7 +57,7 @@ def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> 
     """NEW words 21 .. 29 (module note) of a schedule specification (its family, kind and words)."""
     if family != MEMBER_FAMILY_NN_SCHEDULE or kind < 0 or kind > 5:
         raise Error(sequence_schedule_refusal())
-    var out = List[Float64](length=9, fill=0.0)
+    var acc = List[Float64](length=9, fill=0.0)
     if kind == 0 or kind == 1:
         # StepLR / ExponentialLR: class index 3 / 4, the decay readback
         if (kind == 0 and len(w) < 4) or (kind == 1 and len(w) < 3):
@@ -65,43 +65,43 @@ def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> 
         var base = w[1]
         var gamma = w[3] if kind == 0 else w[2]
         var spec = optimizer_decay_readback(base, gamma).spec(Int(w[2]) if kind == 0 else 1)
-        out[0] = 3.0 if kind == 0 else 4.0
-        out[1] = Float64(spec.kind)
-        out[2] = Float64(spec.a)
-        out[3] = Float64(spec.b)
-        out[4] = Float64(spec.c)
-        out[5] = spec.f0
-        out[6] = spec.f1
-        out[7] = spec.f2
-        out[8] = spec.f3
-        return out^
+        acc[0] = 3.0 if kind == 0 else 4.0
+        acc[1] = Float64(spec.kind)
+        acc[2] = Float64(spec.a)
+        acc[3] = Float64(spec.b)
+        acc[4] = Float64(spec.c)
+        acc[5] = spec.f0
+        acc[6] = spec.f1
+        acc[7] = spec.f2
+        acc[8] = spec.f3
+        return acc^
     if kind == 2:
         # OneCycleLR: class index 5, LrSpec(10, linear, three_phase, total_steps, max_lr, div, final_div, pct_start)
         if len(w) < 8:
             raise Error(sequence_schedule_refusal())
-        out[0] = 5.0
-        out[1] = 10.0
-        out[2] = 1.0 if w[4] != 0.0 else 0.0
-        out[3] = 1.0 if w[7] != 0.0 else 0.0
-        out[4] = Float64(Int(w[2]))
-        out[5] = w[1]
-        out[6] = w[5]
-        out[7] = w[6]
-        out[8] = w[3]
-        return out^
+        acc[0] = 5.0
+        acc[1] = 10.0
+        acc[2] = 1.0 if w[4] != 0.0 else 0.0
+        acc[3] = 1.0 if w[7] != 0.0 else 0.0
+        acc[4] = Float64(Int(w[2]))
+        acc[5] = w[1]
+        acc[6] = w[5]
+        acc[7] = w[6]
+        acc[8] = w[3]
+        return acc^
     # ConstantLR / WarmupLinearLR / WarmupCosineLR: class index 0 / 1 / 2, LrSpec(index, warmup, total or -1, 0,
     # peak_lr, min_lr, 0, 0)
     if len(w) < 6:
         raise Error(sequence_schedule_refusal())
     var index = kind - 3
-    out[0] = Float64(index)
-    out[1] = Float64(index)
-    out[2] = Float64(Int(w[2]))
-    out[3] = Float64(Int(w[3])) if w[4] != 0.0 else -1.0
-    out[4] = 0.0
-    out[5] = w[1]
-    out[6] = w[5]
-    return out^
+    acc[0] = Float64(index)
+    acc[1] = Float64(index)
+    acc[2] = Float64(Int(w[2]))
+    acc[3] = Float64(Int(w[3])) if w[4] != 0.0 else -1.0
+    acc[4] = 0.0
+    acc[5] = w[1]
+    acc[6] = w[5]
+    return acc^
 
 
 def sequence_lr_schedule_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
