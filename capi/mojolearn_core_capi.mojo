@@ -2600,3 +2600,91 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
 def mojolearn_result_free(result: Int) abi("C") -> Int:
     result_release(result)
     return CAPI_OK
+
+
+# ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo): the lanes, a run's report and the coverage
+# listing as RESULT handles (read with mojolearn_result_get / _shape / _count / _name: no new reader), and the digest of
+# a RESULT (core/member_digest.mojo `result_digest_hex`, the function lanes' digest). What an ABI 11 caller pays:
+# nothing (no existing entry reads these).
+
+
+@export
+def mojolearn_verify_count() abi("C") -> Int:
+    """The number of verify lanes of this library (estimator lanes first, then function lanes)."""
+    return verify_lane_count()
+
+
+@export
+def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int) abi("C") -> Int:
+    """Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first;
+    buf NULL asks the length; a short buffer refused, nothing written) and its kind (MOJOLEARN_VERIFY_KIND_*) into
+    *kind (may be NULL)."""
+    try:
+        var name = verify_lane_name(lane)
+        _put_or_skip(length, name.byte_length())
+        _copy_name(name, buf, cap, "the lane name")
+        _put_or_skip(kind, verify_lane_kind(lane))
+        return CAPI_OK
+    except error:
+        return _arguments_as_raised(String(error))
+
+
+@export
+def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
+    """The lane named `name` into *lane; an unknown name refused in words (return 1)."""
+    if name == 0 or lane == 0:
+        return _arguments("mojolearn_verify_find: name and lane must not be NULL")
+    try:
+        _put(lane, verify_lane_find(_c_text(name)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
+    """THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane, the independent lanes over the host's cores) with
+    `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER; the report into *result, a RESULT handle (free it with
+    mojolearn_result_free), one row per lane run: "lane" (TEXT), "kind", "outcome" (MOJOLEARN_VERIFY_OUTCOME_*),
+    "digest", "expected", "text" (TEXT). A lane's own refusal is its row's outcome REFUSED with its words (return 0);
+    the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
+    if result == 0:
+        return _arguments("mojolearn_verify_run: result must not be NULL")
+    try:
+        _put(result, verify_run_report(lane, flags))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
+    """THE COVERAGE LISTING into *result, a RESULT handle: one row per estimator and function of the manifest, its
+    fields "name" (TEXT), "kind", "lane", "fixture", "digest", "reference" (int64 0 / 1) and "why" (TEXT: why it has
+    no lane, "" when it has one)."""
+    if result == 0:
+        return _arguments("mojolearn_verify_coverage: result must not be NULL")
+    try:
+        _put(result, verify_coverage_report())
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over its fields in
+    name order (the notice fields excepted) under `name` (the function's path: the verify's function lanes hash under
+    it), into buf by the text buffer protocol (*length first; buf NULL asks the length). A verify function lane also
+    hashes the call's visible SCALAR outputs (handed back in `values`, not kept in the RESULT), so its digest equals
+    this one for a function whose outputs are all arrays."""
+    if name == 0:
+        return _arguments("mojolearn_result_digest: name must not be NULL")
+    try:
+        var kept = result_at(result)
+        var digest = result_digest_hex(_c_text(name), kept[].arrays)
+        _put_or_skip(length, digest.byte_length())
+        _copy_name(digest, buf, cap, "the digest")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
