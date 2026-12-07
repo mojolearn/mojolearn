@@ -1020,6 +1020,9 @@ def method_def(e, m):
     kws = slot_keywords(e, m)
     if is_rich(m):
         kws.append("rich = %s" % rich_literal(m))
+    if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+        # lane wire-gen2 (C60): a sparse X (SparseArrays) answered sparse, from the RESULT (`_sparse_answer`)
+        kws.append("sparse_out = true")
     lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       types_literal(method_types(m)),
                                                       "; " + ", ".join(kws) if kws else "")]
@@ -1118,9 +1121,6 @@ def estimators_jl(manifest):
     # lane wire-gen (G2): what Julia gives in another form than Python's
     for e in estimators:
         for m in e["offered_methods"]:
-            if (m.get("sparse") or {}).get("output") == "same":
-                out.append("# LEFT: %s.%s: a sparse X answered with X's structure (\"output\": \"same\"): the runtime "
-                           "sizes no sparse dst yet; a dense X is served" % (e["name"], m["name"]))
             if any(o.get("text") == "json" for o in m.get("outputs") or []):
                 out.append("# LEFT: %s.%s: a JSON output is returned as its JSON String (the package depends on no "
                            "JSON reader)" % (e["name"], m["name"]))

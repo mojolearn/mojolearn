@@ -1190,13 +1190,20 @@ mutable struct _Method
     # lane wire-gen (ABI 13): a method of the RICH form (`_call_rich`: C54 array block, C55 outputs, C59 admit), or
     # nothing (every other method keeps its form)
     rich::Any
+    # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X is answered sparse (`_sparse_answer`)
+    sparse_out::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
         position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
-        y_rows::Bool = false, rich = nothing) =
+        y_rows::Bool = false, rich = nothing, sparse_out::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype, y_rows, rich)
+            String[a for a in result_object], nested, x_dtype, y_rows, rich, sparse_out)
+
+# lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
+# shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
+# extension gives it its form; without it no X is sparse, so the fields are returned as they are.
+_sparse_answer(X, fields) = fields
 
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the manifest's view of a rich method. `order` its Python
 # positions (an admit method's arrays then its values not keyword-only; any other method its inputs then Python's
@@ -1704,6 +1711,10 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
     ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _call_y(s, y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    if s.sparse_out && xa.dtype == _LAYOUT_SPARSE
+        # lane wire-gen2 (C60 "output" "same" / "csr"): the answer kept in a RESULT, returned in X's sparse form
+        return _sparse_answer(X, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
+    end
     if s.call === :names
         # op NAMES (get_feature_names_out, lane W2-GEN feature 3): the RESULT's TEXT field "names", a Vector{String}
         r = _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
