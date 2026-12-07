@@ -5224,7 +5224,8 @@ def manifest_estimators(estimators):
             if mm.get("call") == "admit":
                 for q in mm.get("params") or []:
                     if not q.get("doc"):
-                        q["doc"] = docstring_param_doc(e, m, q["name"]) (its own, else the estimator's for an F32 / F64
+                        q["doc"] = docstring_param_doc(e, m, q["name"])
+        # lane wire-gen2: a method's sparse rule (its own, else the estimator's for an F32 / F64
         # X method): {"rule", "output"} the templates read (a sparse X taken; "same" / "csr" answered sparse). It was
         # in the table only, so no template saw it
         for mm, m in zip(entry["methods"], e["methods"]):
