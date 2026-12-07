@@ -74,6 +74,7 @@ from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_outputs_sized, member_host_partial_fit,
     member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
     member_host_fit_result, member_host_attribute_state, member_host_call_result,
+    member_host_adopt,
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
@@ -99,7 +100,7 @@ from core.member_schema_run import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_ATTR_STATE,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_ATTR_STATE, SCHEMA_VALUE_BYTES,
 )
 # ABI 10 (lane A3-R): RESULT fields of a method (get_feature_names_out's names, a splitter's folds, radius_neighbors),
 # the sparse descriptor's layout word (core/member_csr_input.mojo: the header's MOJOLEARN_LAYOUT_SPARSE)
@@ -322,6 +323,20 @@ def named_tensors(ids: List[Int64]) -> SchemaValue:
     var listed = SchemaValue(views^)
     listed.exact = ids.copy()
     return listed^
+
+
+def named_bytes(items: List[List[UInt8]]) -> SchemaValue:
+    """Lane wire-gen2 (lm1; C MOJOLEARN_VALUE_BYTES 15, WIRE_WAVE1_CONTRACT.md A3.3): byte strings that may hold NUL, as
+    the C library decodes them: SCHEMA_VALUE_BYTES, `texts` each item's raw bytes, `exact` their lengths, `integer` the
+    count. Read only by a param that takes bytes; any other refuses it."""
+    var value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(len(items)), Int64(len(items)), String(""))
+    for k in range(len(items)):  # small-loop(the items of one parameter value, once per value)
+        var raw = items[k].copy()
+        value.exact.append(Int64(len(raw)))
+        # (the form of core/native_json_value.mojo:460; the bytes are kept as they are, NUL included)
+        value.texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))
+        _ = len(raw)
+    return value^
 
 
 struct SparseInput(Movable):
@@ -880,6 +895,27 @@ struct Member(Movable):
             schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
         return out^
 
+    def attribute_item_bytes(self, name: String, item: Int) raises -> List[UInt8]:
+        """Lane wire-gen2 (lm1 G5): item `item` of LIST attribute `name` as its stored bytes (a list of byte strings the
+        core splits by its lengths block: TrainedBpeVocabulary.tokens). One copy of the item."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_item(self.plan, self.record, self.state, e, schema_attribute_find(e, name), item)
+        var out = List[UInt8](length=attr.bytes(), fill=0)
+        if len(out) > 0:
+            schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out))
+        return out^
+
+    def attribute_text(self, name: String) raises -> String:
+        """Lane wire-gen2 (lm1 G2): a U8 attribute holding UTF-8 text (or a JSON document, returned as its text), the
+        core's trailing NUL left out. One copy."""
+        var raw = self.attribute(name)
+        var n = len(raw)
+        while n > 0 and raw[n - 1] == 0:  # small-loop(the trailing end marks, once per read)
+            n -= 1
+        var text = String(StringSlice(unsafe_from_utf8=Span(raw)[:n]))
+        _ = len(raw)
+        return text^
+
     def attribute_state(self, name: String, item: Int) raises -> Member:
         """A HANDLE-VALUED attribute (decision (d); the C API's mojolearn_estimator_result: best_estimator_, a GP's
         kernel_, a meta-estimator's estimators_): item `item` of a list attribute (-1: the attribute itself) as a NEW
@@ -934,6 +970,39 @@ struct Member(Movable):
 
     def call_admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                    arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
+        """The admit call (`_admit`) whose outputs are words and RESULT fields (no "state" output, no named block)."""
+        var made = List[Int]()
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, words, made)
+
+    def call_admit_named(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                         arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+                         mut words: List[Int64]) raises -> NamedOutputs:
+        """Lane wire-gen2 (C54 `"named": true`): the admit call with the caller's NAMES for its array block
+        (`array_keys[k]` names `arrays[k]`: a state_dict's names), passed as call.array_keys."""
+        var made = List[Int]()
+        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, words, made)
+
+    def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                         arrays: List[MemberMatrix], class_name: String) raises -> Member:
+        """Lane wire-gen2 (C55 "state"): an admit method whose output is a NEW state the member made (a decode state,
+        a stream, a Program): adopted as a Member of schema class `class_name` (core/member_host_door.mojo
+        `member_host_adopt`, the C library's one adoption) that this caller owns. Its member may read this state:
+        keep this value alive while the new one is used (the C library holds it for you; Mojo values do not)."""
+        var words = List[Int64]()
+        var made = List[Int]()
+        var flags = List[Bool]()
+        _ = self._admit(operation, query, keys, values, arrays, List[String](), flags, words, made)
+        if len(made) < 2 or made[0] == 0:
+            raise mojo_api_error("the core answered no new state for " + class_name)
+        var index = schema_find(class_name)
+        if index < 0:
+            raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
+        var plan = self.plan.copy()
+        return Member(member_host_adopt(index, plan^, made[0]))
+
+    def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool], mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
         """Lane wire-gen (C59; WIRE_WAVE1_CONTRACT.md A2-A3, ABI 13): an ADMIT method (a typed core admission:
         ops.Session, a block, a tokenizer). No X; the KEYWORDS by name (the core checks them in Python's order and
         words); the ARRAY BLOCK `arrays` in the declared order (a variadic list last; `MemberMatrix()` an absent
@@ -987,11 +1056,29 @@ struct Member(Movable):
         call.dst_ranks = Int(dranks.unsafe_ptr()) if words_out > 0 else 0
         call.dst_shapes = Int(dshapes.unsafe_ptr()) if words_out > 0 else 0
         call.dst_dtypes = Int(ddtypes.unsafe_ptr()) if words_out > 0 else 0
+        # lane wire-gen2 (C54 "named": true): the caller's names, NUL-ended in one byte buffer, their addresses in
+        # `key_ptrs` (call.array_keys, `const char *const *`); built once per call, over the names (a few)
+        var key_bytes = List[UInt8]()
+        var key_offsets = List[Int](capacity=len(array_keys))
+        for k in range(len(array_keys)):  # driver-loop: over the caller's array names
+            key_offsets.append(len(key_bytes))
+            var raw = array_keys[k].as_bytes()
+            for b in range(len(raw)):
+                key_bytes.append(raw[b])
+            key_bytes.append(0)
+        var key_ptrs = List[Int](capacity=len(array_keys))
+        for k in range(len(array_keys)):  # driver-loop: the addresses, after `key_bytes` is full
+            key_ptrs.append(Int(key_bytes.unsafe_ptr()) + key_offsets[k])
+        if len(array_keys) > 0:
+            call.array_keys = Int(key_ptrs.unsafe_ptr())
         var kept = List[ResultArray]()
         member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
         _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes) + len(dsts) + len(dranks)
         _ = len(ddtypes) + len(one) + len(dshapes) + len(words)
+        _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
+        # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind)
+        made = [call.out_state, call.out_state_kind]
         return NamedOutputs(call.value, kept^)
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
