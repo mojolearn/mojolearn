@@ -29,6 +29,7 @@ test is the core's parallel scan).
 from std.memory import unsafe_memcpy
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT,
 )
 from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse
 from core.member_lent import lent_len, lent_f64_ptr
@@ -148,7 +149,12 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     var p = schema_param_index(e, "parameters")
     if p < 0 or p >= len(finals):
         return
-    var parameters = _parameter_f32(finals[p], shape.n_total(), "Byte-LM parameters", True, validate, ok)
+    # lane lm2b: None is the C form of Python's dict of named tensors: the dict follows by load_parameters (the
+    # construction's second call), so no parameter tail and word 9 = -1
+    var awaiting = finals[p].kind == SCHEMA_VALUE_NONE
+    var parameters = List[Float32]()
+    if not awaiting:
+        parameters = _parameter_f32(finals[p], shape.n_total(), "Byte-LM parameters", True, validate, ok)
     if not ok:
         return
     var value = finals[at].copy()
@@ -163,7 +169,7 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
         return
     _grow(words, _TRAINER_WORDS)
     schema_word_put(words, 8, Float64(len(spec)))
-    schema_word_put(words, 9, Float64(len(parameters)))
+    schema_word_put(words, 9, -1.0 if awaiting else Float64(len(parameters)))
     schema_word_put(words, 10, Float64(schedule.byte_length()))
     words.resize(_TRAINER_WORDS, 0.0)  # the tails start at word 11, whatever an earlier pack of this hook left
     for i in range(len(spec)):  # small-loop(the spec's words)
@@ -184,17 +190,20 @@ def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         return
     var shape = _shape_from_spec(spec)
     var value = finals[at].copy()
-    if value.kind != SCHEMA_VALUE_ARRAY:
-        _ = schema_hook_refuse(validate, "TypeError: mojolearn core C API: LanguageModelInference parameters is the "
-            + "flat float32 vector of shape.n_total values (a dict of named tensors and packed low-bit tensors have no C "
-            + "value yet: give the registry's tensors concatenated in parameter_registry order)")
+    # lane lm2b: None is the C form of Python's dict of named (and packed low-bit) tensors: it follows by
+    # load_parameters, the construction's second call (word 4 = -1, no tail)
+    var awaiting = value.kind == SCHEMA_VALUE_NONE
+    if value.kind != SCHEMA_VALUE_ARRAY and not awaiting:
+        _ = schema_hook_refuse(validate, "TypeError: parameters must be a float array")
         return
-    var parameters = _parameter_f32(value, shape.n_total(), "parameters", False, validate, ok)
+    var parameters = List[Float32]()
+    if not awaiting:
+        parameters = _parameter_f32(value, shape.n_total(), "parameters", False, validate, ok)
     if not ok:
         return
     _grow(words, _INFERENCE_WORDS)
     schema_word_put(words, 3, Float64(len(spec)))
-    schema_word_put(words, 4, Float64(len(parameters)))
+    schema_word_put(words, 4, -1.0 if awaiting else Float64(len(parameters)))
     words.resize(_INFERENCE_WORDS, 0.0)
     for i in range(len(spec)):  # small-loop(the spec's words)
         words.append(spec[i])
@@ -212,7 +221,24 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     var count_word = 10 if e.kind == 0 else 4
     var first = _TRAINER_WORDS if e.kind == 0 else _INFERENCE_WORDS
     var bytes = List[UInt8]()
-    if value.kind == SCHEMA_VALUE_TEXT:
+    if value.kind == SCHEMA_VALUE_BYTES and e.kind == 0:
+        # lane lm2b: Python's `bytes` as the C BYTES value (one item, NUL bytes allowed: capi MOJOLEARN_VALUE_BYTES, the
+        # param's "bytes": true): its bytes taken as they are, one copy (the ARRAY form below reads one float64 a byte)
+        if value.integer != 1 or len(value.texts) != 1:
+            _ = schema_hook_refuse(validate, "TypeError: Byte-LM checkpoint capture must be immutable bytes")
+            return
+        var view = value.texts[0].as_bytes()
+        var count = len(view)
+        if count > _BYTE_JSON_LIMIT:
+            _ = schema_hook_refuse(validate, "ValueError: Byte-LM checkpoint exceeds 2 MiB")
+            return
+        bytes.resize(count, UInt8(0))
+        if count > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          count=count)
+        _ = value.texts[0].byte_length()
+    elif value.kind == SCHEMA_VALUE_TEXT:
         var view = value.text.as_bytes()
         for i in range(len(view)):  # small-loop(bytes of one path)
             bytes.append(view[i])
@@ -241,6 +267,44 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     schema_word_put(words, count_word, Float64(len(bytes)))
     words.resize(first, 0.0)
     _append_bytes(words, bytes)
+
+
+def byte_lm_late_option_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                             validate: Bool) raises:
+    """(lane lm2b) The named constructors' options that the door checks only AFTER it has read and admitted the file
+    (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`: `_construction_options` after the state's unpack;
+    bindings/byte_lm_host_trainer_native_door.mojo `byte_lm_host_inference_checkpoint`: the construction's `threaded`
+    and `_host_threads` after it): packed, never refused here, and refused by the member after its read
+    (training/byte_lm_member.mojo `_trainer_from_data`, `byte_lm_inference_from_checkpoint`). Every kind is admitted
+    by the reader (all kind texts empty). Words:
+      resident  word 6: -1 None, 0 / 1 a bool, -2 anything else ("TypeError: resident must be a bool")
+      threaded  word 1: 0 / 1 a bool, -2 anything else ("TypeError: threaded must be a bool")
+      threads   word 2: -1 None, the int when in [1, 1024], 0 an int outside it, -2 not an int (a bool included)
+    Once per construction; no loop."""
+    var value = finals[at].copy()
+    var name = e.params[at].name
+    var word = -2.0
+    if name == "resident":
+        if value.kind == SCHEMA_VALUE_NONE:
+            word = -1.0
+        elif value.kind == SCHEMA_VALUE_BOOL:
+            word = 1.0 if value.number != 0.0 else 0.0
+        _grow(words, 7)
+        schema_word_put(words, 6, word)
+    elif name == "threaded":
+        if value.kind == SCHEMA_VALUE_BOOL:
+            word = 1.0 if value.number != 0.0 else 0.0
+        _grow(words, 2)
+        schema_word_put(words, 1, word)
+    elif name == "threads":
+        if value.kind == SCHEMA_VALUE_NONE:
+            word = -1.0
+        elif value.kind == SCHEMA_VALUE_INT:
+            # an INT value's exact `integer` (its `number` when the caller gave no integers: capi value encoding)
+            var count = Int(value.integer) if value.integer != 0 else Int(value.number)
+            word = Float64(count) if (count >= 1 and count <= 1024) else 0.0
+        _grow(words, 3)
+        schema_word_put(words, 2, word)
 
 
 def byte_lm_config_finish(kind: Int, mut words: List[Float64]) raises:
