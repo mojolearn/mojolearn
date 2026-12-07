@@ -1793,6 +1793,20 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             # text (a vocabulary's path) or a list of texts (an (encoder.json, vocab.bpe) pair): the function's text
             # lending carries it (core/function_call.mojo); nothing packed here
             return False
+        if (value.kind == SCHEMA_VALUE_ESTIMATOR_LIST and len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR_LIST
+                and p.kind_texts[SCHEMA_VALUE_ESTIMATOR_LIST].byte_length() == 0 and p.pack == SCHEMA_PACK_WORD_BITS):
+            # misc-a2 W-META-LIST (lane integ2): an estimator param whose ESTIMATOR_LIST kind text is "" also takes a
+            # list of exactly three states (ConformalizedQuantileRegressor's [lower, upper, median], the door's
+            # `three_estimators`): each checked as the one form is, handle j packed into word index + j. One compare
+            # for every other value
+            if len(value.handles) != 3:
+                return _refuse(validate, "ValueError: " + e.name
+                    + ": a list of estimators must hold three: [lower, upper, median]")
+            for j in range(3):  # small-loop(the three estimators)
+                if _nested_one(e, p, value, j, finals, at, validate, p.est_roles):
+                    return True
+                _put_at(sink, p.index + j, bitcast[DType.float64](value.handles[j]))
+            return False
         if value.kind != SCHEMA_VALUE_ESTIMATOR:
             return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
                 + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))

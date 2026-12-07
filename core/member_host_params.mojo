@@ -43,7 +43,7 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
 )
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
-from core.member_schema_types import SCHEMA_FITTED_PREFIT
+from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.meta_admit_result import meta_fitted_clone
 from core.member_state_table import member_state_mint, member_state_release
 from core.meta_admit_causal import meta_admit_causal_release
@@ -127,30 +127,58 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     frees them on a refusal; the member owns them after). Once per construction; one compare per value otherwise."""
     var out = values.copy()
     for k in range(len(values)):  # small-loop(the given values)
-        if values[k].kind != SCHEMA_VALUE_ESTIMATOR or len(values[k].handles) == 0:
+        if ((values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST)
+                or len(values[k].handles) == 0):
             continue
-        var prefit = e.family == MEMBER_FAMILY_EXPLAIN
+        if values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST and e.family != MEMBER_FAMILY_CONFORMAL:
+            continue  # misc-a2 W-META-LIST: only the conformal list ([lower, upper, median]) is cloned here
+        var marked = e.family == MEMBER_FAMILY_EXPLAIN
         for j in range(len(e.params)):  # small-loop(the estimator's parameters)
             if e.params[j].name == keys[k] and (e.params[j].est_prefit or e.params[j].est_fitted == SCHEMA_FITTED_PREFIT):
-                prefit = True
-        var src = member_state_find(Int(values[k].handles[0]))
-        if not src[].record.named():
-            raise Error("ValueError: mojolearn core C API: " + e.name + "." + keys[k] + " names a state made by "
-                + "mojolearn_member_new; make it by name")
-        var handle: Int
-        if prefit:
-            handle = meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                       src[].state, src[].record.labels)
-        else:
-            var made = member_host_new_named(src[].record.index, src[].record.keys, src[].record.values)
-            var record = MemberSchemaRecord()
-            swap(record, made.record)
-            if len(src[].record.kept_arrays) > 0:
-                record.keep_arrays_of(src[].record)  # lane wire-core3: a keep:false copied array, one reference more
-            handle = member_state_mint(made.plan.copy(), made.state, record^)
-        clones.append(handle)
-        out[k].handles[0] = Int64(handle)
-        out[k].integer = Int64(handle)
+                marked = True
+        for h in range(len(values[k].handles)):  # small-loop(the nested states of one value: one, or three)
+            var src = member_state_find(Int(values[k].handles[h]))
+            if not src[].record.named():
+                raise Error("ValueError: mojolearn core C API: " + e.name + "." + keys[k] + " names a state made by "
+                    + "mojolearn_member_new; make it by name")
+            # misc-a2 W-META-2 (lane integ2): a conformal class's copy is FITTED when its source is (prefit=True
+            # reads it as it is; prefit=False fits a copy again at fit), else made by name unfitted
+            var prefit = src[].record.fitted if e.family == MEMBER_FAMILY_CONFORMAL else marked
+            var handle: Int
+            if prefit:
+                try:
+                    handle = meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
+                                               src[].state, src[].record.labels)
+                except error:
+                    if e.family != MEMBER_FAMILY_EXPLAIN or e.kind > 2:
+                        raise error^
+                    # misc-a2 W-META-3 (lane integ2): a model CONSTRUCTED fitted (ImportedTreeModel, HostGBDT,
+                    # HostForest: predict_only) has no blocks to copy: its copy is a new load of the same model, by name
+                    # from its record (fitted by its construction). The two leaf constructions are called directly:
+                    # `member_host_named_state` would recurse into this function (AGENTS.md part 6: no mutual recursion)
+                    var model_index = src[].record.index
+                    var model_keys = src[].record.keys.copy()
+                    var model_values = src[].record.values.copy()
+                    ref model_e = schema_estimator_ref(model_index)[]
+                    var again: MemberNamed
+                    if host_forest_serves(model_e):
+                        again = host_forest_new_named(model_index, model_e, model_keys, model_values)
+                    else:
+                        again = member_host_new_named(model_index, model_keys, model_values)
+                    var kept = MemberSchemaRecord()
+                    swap(kept, again.record)
+                    handle = member_state_mint(again.plan.copy(), again.state, kept^)
+            else:
+                var made = member_host_new_named(src[].record.index, src[].record.keys, src[].record.values)
+                var record = MemberSchemaRecord()
+                swap(record, made.record)
+                if len(src[].record.kept_arrays) > 0:
+                    record.keep_arrays_of(src[].record)  # lane wire-core3: a keep:false copied array, one reference more
+                handle = member_state_mint(made.plan.copy(), made.state, record^)
+            clones.append(handle)
+            out[k].handles[h] = Int64(handle)
+            if h == 0:
+                out[k].integer = Int64(handle)
     return out^
 
 
