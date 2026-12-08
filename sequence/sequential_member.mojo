@@ -2259,26 +2259,13 @@ def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy:
         records.append(0)
 
 
-def _load_state_dict(slot: _SlotP, call: _CallP) raises:
-    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
-    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
-    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
-    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
-    if len(slot[].desc.layers) == 0:
-        raise Error("ValueError: add at least one layer before load_state_dict")
-    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
-    var kind = String("safetensors") if path_given else String("torch")
-    if not seq_value_none(call, 1):
-        kind = seq_value_text(call, 1, "source")
-    if kind != "torch" and kind != "safetensors":
-        raise Error("ValueError: source must be 'torch' or 'safetensors'")
-    if (kind == "safetensors") != path_given:
-        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
-    var prefix = String("")
+def _load_names(call: _CallP, mut prefix: String, mut renamed: Dict[Int, String]) raises:
+    """load_state_dict's VALUES [3] prefix and [2] names (a layer's tensor name stem is prefix + its name, else its
+    index), their words and refusals (lane audit-wide moved them here from `_load_state_dict`, so a float64 /
+    float16 model's exact load, `_wide_load_state_dict`, names its tensors the same way). Once a load."""
     if not seq_value_none(call, 3):
         prefix = seq_value_text(call, 3, "prefix")
     # names: {name: layer index} (a C dict maps texts to numbers)
-    var renamed = Dict[Int, String]()
     if not seq_value_none(call, 2):
         if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
             raise Error("TypeError: names must be a dict of layer index to name")
@@ -2295,6 +2282,26 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
             # the inverted form {name: layer index} (a C dict of numbers)
             for j in range(len(v[].keys)):  # small-loop(the renamed layers)
                 renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
+
+
+def _load_state_dict(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
+    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
+    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
+    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before load_state_dict")
+    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
+    var kind = String("safetensors") if path_given else String("torch")
+    if not seq_value_none(call, 1):
+        kind = seq_value_text(call, 1, "source")
+    if kind != "torch" and kind != "safetensors":
+        raise Error("ValueError: source must be 'torch' or 'safetensors'")
+    if (kind == "safetensors") != path_given:
+        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
+    var prefix = String("")
+    var renamed = Dict[Int, String]()
+    _load_names(call, prefix, renamed)
     var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
     # the tensors the model reads, in layer order
     var requests = List[_Request]()
@@ -4500,35 +4507,21 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
         var bytes = List[UInt8](length=item * size, fill=0)
-        var dst = Int(bytes.unsafe_ptr())
-        for j in range(size):  # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's)
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + item * j),
-                          src=_U8P(unsafe_from_address=src + item * Int(exported[off + j])), count=item)
+        # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the host's
+        # workers (lane audit-wide: a serial per-word copy before)
+        seq_wide_gather(Int(bytes.unsafe_ptr()), src, Int(exported.unsafe_ptr()), off, size, item)
         seq_result_append(call, seq_result_shaped(name^, slot[].wide, dims, bytes^))
     _ = exported.unsafe_ptr()
     _ = slot[].w_params.unsafe_ptr()
 
 
-def _elem_f64(addr: Int, dtype: Int, j: Int) raises -> Float64:
-    """Element j of a C-ordered weight array of a float dtype as float64 (exact)."""
-    if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=addr)[j]
-    if dtype == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=addr)[j])
-    var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=addr)[j]
-    if dtype == SEQ_DTYPE_F16:
-        return Float64(bitcast[DType.float16](bits))
-    if dtype == SEQ_DTYPE_BF16:
-        return Float64(bitcast[DType.float32](UInt32(bits) << 16))
-    raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
-
-
 def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
     """load_state_dict of a float64 / float16 model: `_load_state_dict` (its names, strictness, shapes and the sample
-    it sizes the model for, its words), then the parameters in the model's dtype: from a mapping of tensors named as
-    state_dict names them (no prefix or renames), every word is the tensor's own value converted once (the float32
-    export's layout map places it); otherwise (a safetensors file, renamed or prefixed names) the float32 words the
-    import read, converted once (exact for float16, bfloat16 and float32 tensors)."""
+    it sizes the model for, its words), then the parameters in the model's dtype: from a mapping of tensors, every
+    word is the tensor's own value converted once (the float32 export's layout map places it), the tensors named as
+    `_load_state_dict` names them (prefix and names included: lane audit-wide, a prefixed or renamed mapping took the
+    float32 import's words before, so a float64 tensor was rounded through float32); from a safetensors file the
+    float32 words the import read, converted once (exact: the reader admits float16, bfloat16 and float32 tensors)."""
     var target = slot[].wide
     _load_state_dict(slot, call)
     var n = len(slot[].params)
@@ -4536,8 +4529,10 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
     var bytes = List[UInt8](length=n * item, fill=0)
     seq_wide_convert(Int(slot[].params.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), target, n)
     slot[].w_params = bytes^
-    var plain = (seq_value_kind(call, 0) != SCHEMA_VALUE_TEXT and seq_value_none(call, 2) and seq_value_none(call, 3))
-    if plain:
+    if seq_value_kind(call, 0) != SCHEMA_VALUE_TEXT:
+        var prefix = String("")
+        var renamed = Dict[Int, String]()
+        _load_names(call, prefix, renamed)
         var exported = List[Float32]()
         var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
         var count = _wide_export_index(slot, call, exported, shapes)
@@ -4545,6 +4540,7 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
         for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
             by_name[seq_array_key(call, k)] = k
         var dst = Int(slot[].w_params.unsafe_ptr())
+        var index = Int(exported.unsafe_ptr())
         var base = 0
         for t in range(count):  # driver-loop: over the model's parameter tensors
             var layer_at = shapes[base]
@@ -4556,22 +4552,30 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
                 size *= shapes[base + 4 + k]
             base += 4 + rank
             ref layer = slot[].desc.layers[layer_at]
-            var name = String(layer_at) + (".bias" if which == 1 else ".weight")
+            var stem = prefix + (renamed[layer_at] if layer_at in renamed else String(layer_at))
+            var name = stem + (".bias" if which == 1 else ".weight")
             if is_block(layer.code):
-                name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+                name = stem + block_param_names(layer.code, layer.args, 0)[which]
             if name not in by_name:
                 continue
             var a = seq_array(call, by_name[name])
             if a.count() != size:
                 continue
-            for j in range(size):  # admission: the tensor's words, each converted once into its place
-                var v = _elem_f64(a.data, a.dtype, j)
-                var at = dst + item * Int(exported[off + j])
-                if target == WIDE_F64:
-                    _F64P(unsafe_from_address=at)[0] = v
-                else:
-                    MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=at)[0] = Float16(v)
+            var kind: Int
+            if a.dtype == MEMBER_F64:
+                kind = WIDE_SRC_F64
+            elif a.dtype == MEMBER_F32:
+                kind = WIDE_SRC_F32
+            elif a.dtype == SEQ_DTYPE_F16:
+                kind = WIDE_SRC_F16
+            elif a.dtype == SEQ_DTYPE_BF16:
+                kind = WIDE_SRC_BF16
+            else:
+                raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
+            # admission: the tensor's words, each converted once into its place, across the host's workers
+            seq_wide_place(dst, target, a.data, kind, index, off, size)
         _ = exported.unsafe_ptr()
+        _ = slot[].w_params.unsafe_ptr()
     slot[].params = List[Float32]()
     slot[].w_moment = List[UInt8]()
     slot[].w_variance = List[UInt8]()
