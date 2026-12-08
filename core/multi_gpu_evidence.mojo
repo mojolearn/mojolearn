@@ -1,0 +1,575 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MULTI-GPU EVIDENCE OF COMPOSED MODELS (lane mgpu-evidence, 2026-12-08; Andrew: "for the multi gpu verifier for
+composed models i only want it to be a test that we run and store evidence. it should be in core. and it should not
+be exposed publicly"). An internal evidence test, in the form of the custom-models evidence: NOT a public function (no
+schema row, no manifest row, no adapter, no docs page); the C library exports one symbol for it,
+`mojolearn_verify_multi_gpu` (capi/mojolearn_core_capi.mojo, beside the core verify's own symbols), which only
+tools/ops/multi_gpu_evidence.py calls (ctypes, by the symbol). Not in `python -m mojolearn verify`'s default run, not
+in CI, not in the release gate.
+
+ONE MECHANISM: every case is a LANE OF THE CORE VERIFY (core/schema/verify_lanes.json, generated into
+core/verify_table.mojo; the lanes the old `verify-distributed-program` / `verify-partitioned-program` commands ran,
+and the driver's own lanes: Sequential.fit(devices=, logical_shards=, checkpoint_every=), batch norm's per-device
+state, the custom-models test's composed models, the optimizer's step_all_reduce), built by `verify_lane` and run by
+the core verify's own `_lane_digest`. This file adds no second runner: it only rewrites a lane's `devices` values
+before the run (THE DEVICE REWRITE), inserts a Coordinator join into a lane (THE JOINED FORM), and records.
+
+THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, module PARALLEL PLAN):
+  1 DEVICES. (a) For every lane of the profiles "distributed." and "partitioned." (and the family lanes of
+    DistributedProgram / PartitionedProgram), every device count N = max_devices .. 1 (bounded by the lane's
+    logical_shards: THE DEVICE-COUNT RULE, autograd/model.mojo: 1 <= D <= L), the lane's `devices` values rewritten to
+    [0 .. N-1]: every N must give the digest of N = 1 (the CPU library: max_devices 1, devices=(0,)). (c) A lane that
+    restores a checkpoint (a `load_distributed` / `load_partitioned` call) also runs saved on N and restored on 1, and
+    saved on 1 and restored on N (N = the largest count): the restored run must give its same_as lane's digest (the
+    uninterrupted fit: parameters, optimizer state and data position). A lane with a same_as partner must give the
+    partner's digest at every N; a lane with a recorded reference must give it at N = 1.
+  2 PROCESSES. (b) The DistributedProgram lane `_JOINED_LANE` trained by `processes` workers joined to one
+    Coordinator on 127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it,
+    owning a contiguous block of the logical shards; the Coordinator and the workers are host tasks of this process,
+    the loopback form of the core verify's peer lane, over the same sockets and protocol a second process would use):
+    every worker's state() must be the one-process lane's.
+  4 OPTIMIZER. (d) The optimizer lanes `_OPTIMIZER_LANES`: step_all_reduce on device-resident parameters
+    (params_to_device) must give the host-parameter step's digest. The optimizer's device count is its plan's
+    (MOJOLEARN_OPTIMIZER_DEVICE_COUNT, read once a process): the tool runs this part once per device count and the
+    record's compare joins the counts.
+  8 PROFILES. (e) DistributedProgram and PartitionedProgram as their existing lanes check them: the profile bodies of
+    the old commands (core/verify_profiles.mojo `verify_program_profile`), their reports written beside the record.
+(f), each fault of the dist lanes' sabotage patches caught, is the existing native-faults runner's
+(tools/algos_lane_check.py --native-faults --rows dist_: a rebuild per patch), run and recorded by the tool.
+
+THE RECORD: one JSON document written to `out_path` (format MGPU_FORMAT): the install block (version, mode, vendor,
+column, schema hash), max_devices, processes, the parts run, one case per lane and part with its digest per device
+count (or per worker), its verdict (MATCH, DIFFER, REFUSED, SKIPPED with the reason) and the words of any refusal, and
+the document's status (PASS when no case is DIFFER or REFUSED).
+
+PARALLEL PLAN: serial inside a part, by the core verify's own rule: a lane that makes or calls other states (every
+lane here: captured programs, Sequential's layer calls, the optimizer's calls) runs on the calling thread
+(core/core_verify.mojo `_parallel_outcome`), and each device-count variant uses every device it names (the GPUs are
+the unit, not the cores). The parts are independent units: the tool runs them side by side as processes on the CPU
+column, and a part that uses every GPU alone. The joined part runs its Coordinator and workers as `processes + 1`
+concurrent host tasks (each blocks on a socket: the host needs processes + 1 cores; the tool passes 2).
+
+CARE: an evidence tool, once per run; nothing here is on a product path. A one-device fit pays nothing for it (no
+product file reads anything of this file)."""
+from std.atomic import Atomic, Ordering
+from core.core_verify import (
+    verify_lane_find, verify_lane_names, _lane_digest, _made, _run_method, _peer_port, _peer_knock, _free_handle,
+    _free_held, _is_gpu_only_here,
+)
+from core.verify_table import verify_lane
+from core.verify_types import VerifyLane, VerifyCall, VerifyArray
+from core.verify_profiles import profile_lanes, verify_program_profile, _install, _doc_text, _write_text
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
+)
+from core.member_state_table import member_state_find
+from core.host_parallel import host_parallelize
+from core.native_json_value import (
+    JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
+)
+
+comptime MGPU_FORMAT = "mojolearn-multi-gpu-composed-evidence/1"
+comptime MGPU_PART_DEVICES = 1
+comptime MGPU_PART_PROCESSES = 2
+comptime MGPU_PART_OPTIMIZER = 4
+comptime MGPU_PART_PROFILES = 8
+comptime MGPU_PARTS_ALL = 15
+#: the largest device count and worker count a run may ask (a sanity bound on the caller's words)
+comptime MGPU_MAX_DEVICES = 64
+comptime MGPU_MAX_PROCESSES = 8
+comptime _WORDS = "mojolearn multi-GPU evidence: "
+
+#: THE JOINED FORM's lane and its Coordinator: core/schema/verify_lanes.json "distributed.uninterrupted_replay" (four
+#: logical shards; 19 rows in minibatches of 7 = 3 a epoch, 5 epochs: 15 Coordinator rounds). A change of that lane's
+#: rows, batch, epochs or logical_shards changes these two words with it (the Coordinator refuses a round count that
+#: differs: the run fails in words, never passes).
+comptime _JOINED_LANE = "distributed.uninterrupted_replay"
+comptime _JOINED_SHARDS = 4
+comptime _JOINED_STEPS = 15
+comptime _JOINED_TIMEOUT = 120.0
+comptime _JOINED_HOST = "127.0.0.1"
+
+#: THE OPTIMIZER LANES (core/schema/verify_lanes.json): the device-resident step and the host step it must equal.
+comptime _OPTIMIZER_RESIDENT = "distributed.optimizer_resident"
+comptime _OPTIMIZER_HOST = "distributed.optimizer_host"
+
+
+# ---------------------------------------------------------------- THE DEVICE REWRITE
+
+
+def _device_value(count: Int) -> SchemaValue:
+    """The NUMBERS value [0, 1, .., count-1] (a `devices` list, as the generated table states [0])."""
+    var ids = List[Float64](capacity=count)
+    for d in range(count):  # small-loop(the device ids: a few)
+        ids.append(Float64(d))
+    return SchemaValue(ids^)
+
+
+def _set_devices(keys: List[String], mut values: List[SchemaValue], count: Int) -> Int:
+    """Every value named "devices" among `keys` / `values` set to [0 .. count-1]; the number set."""
+    var n = 0
+    for k in range(min(len(keys), len(values))):  # small-loop(one call's values: a handful)
+        if keys[k] == "devices":
+            values[k] = _device_value(count)
+            n += 1
+    return n
+
+
+def _restores(method: String) -> Bool:
+    return method == "load_distributed" or method == "load_partitioned"
+
+
+def _with_devices(mut lane: VerifyLane, before: Int, after: Int) -> Int:
+    """THE DEVICE REWRITE: the lane's `devices` values (construction, makes, fit keywords, calls) set to [0 .. before-1],
+    and from its first restoring call (load_distributed / load_partitioned) on to [0 .. after-1]. The number of values
+    set (0: the lane names no devices)."""
+    # the keys are copied first: one borrow of the lane's names and one mutable borrow of its values never overlap
+    var n = _set_devices(lane.keys.copy(), lane.values, before)
+    n += _set_devices(lane.fit_keys.copy(), lane.fit_values, before)
+    for m in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+        n += _set_devices(lane.makes[m].keys.copy(), lane.makes[m].values, before)
+    var count = before
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a dozen)
+        if _restores(lane.calls[c].method):
+            count = after
+        n += _set_devices(lane.calls[c].keys.copy(), lane.calls[c].values, count)
+    return n
+
+
+def _restoring(lane: VerifyLane) -> Bool:
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        if _restores(lane.calls[c].method):
+            return True
+    return False
+
+
+def _int_named(keys: List[String], values: List[SchemaValue], name: String) -> Int:
+    for k in range(min(len(keys), len(values))):  # small-loop(one call's values)
+        if keys[k] == name and values[k].kind == SCHEMA_VALUE_INT:
+            return Int(values[k].integer)
+    return 0
+
+
+def _logical_bound(lane: VerifyLane) -> Int:
+    """The lane's logical_shards (the device-count rule's bound: 1 <= D <= L), 0 when it names none."""
+    var bound = _int_named(lane.fit_keys, lane.fit_values, String("logical_shards"))
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        var l = _int_named(lane.calls[c].keys, lane.calls[c].values, String("logical_shards"))
+        if l > 0:
+            bound = l
+    return bound
+
+
+struct _Run(Copyable, Movable):
+    """One variant's answer: its digest ("" none) and the words of its refusal ("" none)."""
+    var digest: String
+    var error: String
+
+    def __init__(out self, var digest: String, var error: String):
+        self.digest = digest^
+        self.error = error^
+
+
+def _variant(which: Int, before: Int, after: Int) -> _Run:
+    """Lane `which` built afresh, its devices rewritten (before / after), run by the core verify's `_lane_digest`
+    (never tampered)."""
+    try:
+        var lane = verify_lane(which)
+        _ = _with_devices(lane, before, after)
+        return _Run(_lane_digest(lane, False, 0), String(""))
+    except error:
+        return _Run(String(""), String(error))
+
+
+# ---------------------------------------------------------------- the record
+
+
+def _run_node(mut doc: JsonDoc, label: String, count: Int, run: _Run) -> Int:
+    var node = json_add_object(doc)
+    json_put(doc, node, label, json_add_int(doc, count))
+    json_put(doc, node, String("digest"), json_add_string(doc, run.digest))
+    if run.error.byte_length() > 0:
+        json_put(doc, node, String("error"), json_add_string(doc, run.error))
+    return node
+
+
+def _case(mut doc: JsonDoc, part: String, lane: String, verdict: String, why: String) -> Int:
+    var node = json_add_object(doc)
+    json_put(doc, node, String("part"), json_add_string(doc, part))
+    json_put(doc, node, String("case"), json_add_string(doc, lane))
+    json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
+    if why.byte_length() > 0:
+        json_put(doc, node, String("why"), json_add_string(doc, why))
+    return node
+
+
+def _failing(verdict: String) -> Bool:
+    return verdict == "DIFFER" or verdict == "REFUSED"
+
+
+# ---------------------------------------------------------------- part 1: DEVICES (a), (c)
+
+
+def _devices_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool:
+    """Part 1 (module note); True when no case failed."""
+    var family_d: List[String] = [String("DistributedProgram")]
+    var family_p: List[String] = [String("PartitionedProgram")]
+    var lanes = profile_lanes(String("distributed."), family_d)
+    var more = profile_lanes(String("partitioned."), family_p)
+    for i in range(len(more)):  # small-loop(the partitioned lanes)
+        lanes.append(more[i])
+    var names = verify_lane_names()
+    # each lane's digest at N = 1, for the same_as comparisons after every lane ran
+    var single = List[String](length=len(lanes), fill=String(""))
+    var sames = List[String](length=len(lanes), fill=String(""))
+    var nodes = List[Int](length=len(lanes), fill=-1)
+    var verdicts = List[String](length=len(lanes), fill=String(""))
+    var ok = True
+    for i in range(len(lanes)):  # driver-loop: over the evidence lanes (serial: module PARALLEL PLAN)
+        var k = lanes[i]
+        var name = names[k].copy()
+        var probe = verify_lane(k)
+        sames[i] = probe.same_as.copy()
+        if _is_gpu_only_here(probe):
+            nodes[i] = _case(doc, String("devices"), name, String("SKIPPED"),
+                             String("its kernels exist on a GPU column only"))
+            verdicts[i] = String("SKIPPED")
+            continue
+        var bound = _logical_bound(probe)
+        var top = max_devices if bound <= 0 else min(max_devices, bound)
+        var restoring = _restoring(probe)
+        var expected = probe.expected.copy()
+        var node = json_add_object(doc)
+        json_put(doc, node, String("part"), json_add_string(doc, String("devices")))
+        json_put(doc, node, String("case"), json_add_string(doc, name))
+        json_put(doc, node, String("logical_shards"), json_add_int(doc, bound))
+        var runs = json_add_array(doc)
+        var verdict = String("MATCH")
+        var why = String("")
+        var first = String("")
+        var n = top
+        while n >= 1:  # driver-loop: over the device counts, the largest first
+            var got = _variant(k, n, n)
+            json_push(doc, runs, _run_node(doc, String("devices"), n, got))
+            if got.error.byte_length() > 0:
+                verdict = String("REFUSED")
+                why = String("devices=") + String(n) + ": " + got.error
+            elif first.byte_length() == 0:
+                first = got.digest.copy()
+            elif got.digest != first and verdict == "MATCH":
+                verdict = String("DIFFER")
+                why = String("devices=") + String(n) + " gave " + got.digest + ", devices=" + String(top) + " gave " + first
+            if n == 1:
+                single[i] = got.digest.copy()
+            n -= 1
+        json_put(doc, node, String("runs"), runs)
+        if restoring and top > 1:
+            # (c): saved on one count, restored on another
+            var across = json_add_array(doc)
+            var down = _variant(k, top, 1)
+            var up = _variant(k, 1, top)
+            var a = _run_node(doc, String("saved_on"), top, down)
+            json_put(doc, a, String("restored_on"), json_add_int(doc, 1))
+            json_push(doc, across, a)
+            var b = _run_node(doc, String("saved_on"), 1, up)
+            json_put(doc, b, String("restored_on"), json_add_int(doc, top))
+            json_push(doc, across, b)
+            json_put(doc, node, String("across_counts"), across)
+            if down.error.byte_length() > 0 or up.error.byte_length() > 0:
+                verdict = String("REFUSED")
+                why = String("across device counts: ") + (down.error if down.error.byte_length() > 0 else up.error)
+            elif verdict == "MATCH" and (down.digest != single[i] or up.digest != single[i]):
+                verdict = String("DIFFER")
+                why = String("a checkpoint restored on another device count gave another digest")
+        if expected.byte_length() > 0:
+            json_put(doc, node, String("reference"), json_add_string(doc, expected))
+            if verdict == "MATCH" and single[i].byte_length() > 0 and single[i] != expected:
+                verdict = String("DIFFER")
+                why = String("devices=1 gave ") + single[i] + ", the recorded reference is " + expected
+        nodes[i] = node
+        verdicts[i] = verdict.copy()
+        json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
+        if why.byte_length() > 0:
+            json_put(doc, node, String("why"), json_add_string(doc, why))
+    # the same_as pairs at N = 1 (the uninterrupted fit; the other counts equal it by their own rows)
+    for i in range(len(lanes)):  # small-loop(the evidence lanes)
+        if sames[i].byte_length() == 0 or verdicts[i] != "MATCH":
+            continue
+        var theirs = String("")
+        for j in range(len(lanes)):  # small-loop(the evidence lanes)
+            if names[lanes[j]] == sames[i]:
+                theirs = single[j].copy()
+        if theirs.byte_length() > 0 and theirs != single[i]:
+            verdicts[i] = String("DIFFER")
+            json_put(doc, nodes[i], String("verdict"), json_add_string(doc, verdicts[i]))
+            json_put(doc, nodes[i], String("why"), json_add_string(doc, String("its digest differs from lane '")
+                                                                   + sames[i] + "''s (" + theirs + ")"))
+    for i in range(len(lanes)):  # small-loop(the evidence lanes)
+        if nodes[i] >= 0:
+            json_push(doc, cases, nodes[i])
+        if _failing(verdicts[i]):
+            ok = False
+    return ok
+
+
+# ---------------------------------------------------------------- part 2: PROCESSES (b)
+
+
+def _shift(index: Int, at: Int) -> Int:
+    """An old call index after a call inserted at `at` and another after the old call `at` (the join before the fit, the
+    leave after it)."""
+    if index < 0 or index < at:
+        return index
+    if index == at:
+        return at + 1
+    return index + 2
+
+
+def _joined(mut lane: VerifyLane, port: Int, shards: List[Int], worker: Int) raises:
+    """THE JOINED FORM: a `join(address, shards, name=, connect_timeout=, timeout=)` call before the lane's first fit of a
+    DistributedProgram (a fit on an earlier call's state) and a `leave()` after it, on the same state; every call index
+    after them shifted."""
+    var at = -1
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        if lane.calls[c].method == "fit" and lane.calls[c].on_call >= 0:
+            at = c
+            break
+    if at < 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " has no fit on a program state to join")
+    var target = lane.calls[at].on_call
+    var join = VerifyCall(String("join"))
+    join.on_call = target
+    join.keys.append(String("address"))
+    join.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(_JOINED_HOST) + ":" + String(port)))
+    var owned = List[Float64](capacity=len(shards))
+    for s in range(len(shards)):  # small-loop(the worker's logical shards)
+        owned.append(Float64(shards[s]))
+    join.keys.append(String("shards"))
+    join.values.append(SchemaValue(owned^))
+    join.keys.append(String("name"))
+    join.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mgpu-evidence-") + String(worker)))
+    join.keys.append(String("connect_timeout"))
+    join.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    join.keys.append(String("timeout"))
+    join.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    var leave = VerifyCall(String("leave"))
+    leave.on_call = target
+    var calls = List[VerifyCall](capacity=len(lane.calls) + 2)
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        if c == at:
+            calls.append(join.copy())
+        var call = lane.calls[c].copy()
+        call.on_call = _shift(call.on_call, at)
+        for r in range(len(call.ref_calls)):  # small-loop(the call's references to products)
+            call.ref_calls[r] = _shift(call.ref_calls[r], at)
+        calls.append(call^)
+        if c == at:
+            calls.append(leave.copy())
+    lane.calls = calls^
+    if lane.digest_call >= 0:
+        lane.digest_call = _shift(lane.digest_call, at)
+    for r in range(len(lane.ref_calls)):  # small-loop(the lane's references to products)
+        lane.ref_calls[r] = _shift(lane.ref_calls[r], at)
+
+
+def _owned_shards(worker: Int, workers: Int, logical: Int) -> List[Int]:
+    """Worker `worker`'s contiguous block of the logical shards (shard s belongs to s * workers // logical), ascending."""
+    var out = List[Int]()
+    for s in range(logical):  # small-loop(the logical shards)
+        if s * workers // logical == worker:
+            out.append(s)
+    return out^
+
+
+def _processes_part(mut doc: JsonDoc, cases: Int, processes: Int) raises -> Bool:
+    """Part 2 (module note); True when the case did not fail."""
+    var k = verify_lane_find(String(_JOINED_LANE))
+    var node = json_add_object(doc)
+    json_put(doc, node, String("part"), json_add_string(doc, String("processes")))
+    json_put(doc, node, String("case"), json_add_string(doc, String(_JOINED_LANE)))
+    json_put(doc, node, String("processes"), json_add_int(doc, processes))
+    json_put(doc, node, String("logical_shards"), json_add_int(doc, _JOINED_SHARDS))
+    var alone = _variant(k, 1, 1)
+    json_put(doc, node, String("one_process"), _run_node(doc, String("processes"), 1, alone))
+    var verdict = String("MATCH")
+    var why = String("")
+    if alone.error.byte_length() > 0:
+        verdict = String("REFUSED")
+        why = String("one process: ") + alone.error
+    # the Coordinator (the core verify's own construction path), its run in task 0, the workers in tasks 1 .. P
+    var keys: List[String] = [String("port"), String("workers"), String("logical_shards"), String("steps"),
+                              String("host"), String("timeout"), String("accept_timeout")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(processes), Int64(processes), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(_JOINED_SHARDS), Int64(_JOINED_SHARDS), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(_JOINED_STEPS), Int64(_JOINED_STEPS), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(_JOINED_HOST)))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    var coordinator = 0
+    var digests = List[String](length=processes + 1, fill=String(""))
+    var errors = List[String](length=processes + 1, fill=String(""))
+    if verdict == "MATCH":
+        try:
+            coordinator = _made(String("Coordinator"), keys, values)
+        except error:
+            verdict = String("REFUSED")
+            why = String("Coordinator: ") + String(error)
+    if verdict == "MATCH":
+        var server = member_state_find(coordinator)[].state
+        var stop = List[Int64](length=1, fill=Int64(0))
+        var stop_at = Int(stop.unsafe_ptr())
+        var digests_at = Int(digests.unsafe_ptr())
+        var errors_at = Int(errors.unsafe_ptr())
+
+        def task(t: Int) {imm stop_at, imm digests_at, imm errors_at, imm server, imm coordinator, imm k,
+                          imm processes}:
+            var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)
+            var got = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=digests_at)
+            if t == 0:
+                try:
+                    var none = True  # never tampered
+                    var done = _run_method(coordinator, String("run"), List[String](), List[SchemaValue](),
+                                           List[VerifyArray](), none)
+                    _free_held(done.made)
+                except error:
+                    said[0] = String(error)
+                    Atomic.store[ordering=Ordering.RELEASE](
+                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
+                return
+            var port = -1
+            try:
+                port = _peer_port(server, stop_at)
+                var lane = verify_lane(k)
+                _ = _with_devices(lane, 1, 1)
+                _joined(lane, port, _owned_shards(t - 1, processes, _JOINED_SHARDS), t - 1)
+                got[t] = _lane_digest(lane, False, 0)
+            except error:
+                said[t] = String(error)
+                if port > 0:
+                    _peer_knock(port)
+
+        host_parallelize(task, processes + 1)
+        _ = len(stop)  # polled through stop_at by the workers
+        _ = len(digests)  # written through digests_at
+        _ = len(errors)  # written through errors_at
+        _free_handle(coordinator)
+    var workers = json_add_array(doc)
+    for t in range(1, processes + 1):  # small-loop(the workers)
+        json_push(doc, workers, _run_node(doc, String("worker"), t - 1, _Run(digests[t].copy(), errors[t].copy())))
+        if verdict == "MATCH":
+            if errors[t].byte_length() > 0:
+                verdict = String("REFUSED")
+                why = String("worker ") + String(t - 1) + ": " + errors[t]
+            elif digests[t] != alone.digest:
+                verdict = String("DIFFER")
+                why = String("worker ") + String(t - 1) + " gave " + digests[t] + ", one process gave " + alone.digest
+    if errors[0].byte_length() > 0:
+        json_put(doc, node, String("coordinator_error"), json_add_string(doc, errors[0]))
+        if verdict == "MATCH":
+            verdict = String("REFUSED")
+            why = String("Coordinator run: ") + errors[0]
+    json_put(doc, node, String("workers"), workers)
+    json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
+    if why.byte_length() > 0:
+        json_put(doc, node, String("why"), json_add_string(doc, why))
+    json_push(doc, cases, node)
+    return not _failing(verdict)
+
+
+# ---------------------------------------------------------------- part 4: OPTIMIZER (d)
+
+
+def _optimizer_part(mut doc: JsonDoc, cases: Int, max_devices: Int) raises -> Bool:
+    """Part 4 (module note); True when the case did not fail."""
+    var resident = _variant(verify_lane_find(String(_OPTIMIZER_RESIDENT)), 1, 1)
+    var host = _variant(verify_lane_find(String(_OPTIMIZER_HOST)), 1, 1)
+    var node = json_add_object(doc)
+    json_put(doc, node, String("part"), json_add_string(doc, String("optimizer")))
+    json_put(doc, node, String("case"), json_add_string(doc, String(_OPTIMIZER_RESIDENT)))
+    json_put(doc, node, String("optimizer_devices"), json_add_int(doc, max_devices))
+    json_put(doc, node, String("resident"), _run_node(doc, String("devices"), max_devices, resident))
+    json_put(doc, node, String("host"), _run_node(doc, String("devices"), max_devices, host))
+    var verdict = String("MATCH")
+    var why = String("")
+    if resident.error.byte_length() > 0 or host.error.byte_length() > 0:
+        verdict = String("REFUSED")
+        why = resident.error if resident.error.byte_length() > 0 else host.error
+    elif resident.digest != host.digest:
+        verdict = String("DIFFER")
+        why = String("the device-resident step gave ") + resident.digest + ", the host step " + host.digest
+    json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
+    if why.byte_length() > 0:
+        json_put(doc, node, String("why"), json_add_string(doc, why))
+    json_push(doc, cases, node)
+    return not _failing(verdict)
+
+
+# ---------------------------------------------------------------- part 8: PROFILES (e)
+
+
+def _profiles_part(mut doc: JsonDoc, cases: Int, out_path: String) raises -> Bool:
+    """Part 8 (module note): the old commands' profile bodies, their reports beside the record; True when both passed."""
+    var ok = True
+    var which: List[String] = [String("distributed"), String("partitioned")]
+    for w in range(len(which)):  # small-loop(the two profiles)
+        var report = out_path + "." + which[w] + "-profile.json"
+        var verdict = String("MATCH")
+        var why = String("")
+        try:
+            var answer = verify_program_profile(which[w], String(""), report)
+            if answer.find('"exit": 0,') < 0:
+                verdict = String("DIFFER")
+                why = String("the profile's report says FAIL: ") + report
+        except error:
+            verdict = String("REFUSED")
+            why = String(error)
+        var node = _case(doc, String("profiles"), which[w] + "_program", verdict, why)
+        json_put(doc, node, String("report"), json_add_string(doc, report))
+        json_push(doc, cases, node)
+        if _failing(verdict):
+            ok = False
+    return ok
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def multi_gpu_evidence(out_path: String, max_devices: Int, processes: Int, parts: Int) raises -> Bool:
+    """THE EVIDENCE RUN (module note): the parts `parts` (MGPU_PART_* bits) on device counts max_devices .. 1 and
+    `processes` joined workers; the record written to `out_path`. True when no case is DIFFER or REFUSED. Refused (in
+    words, nothing written) for an empty path, max_devices outside 1 .. MGPU_MAX_DEVICES, processes outside
+    2 .. MGPU_MAX_PROCESSES (when the PROCESSES part is asked) or parts outside 1 .. MGPU_PARTS_ALL."""
+    if out_path.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + "the record's path is required")
+    if max_devices < 1 or max_devices > MGPU_MAX_DEVICES:
+        raise Error("ValueError: " + _WORDS + "max_devices is 1 .. " + String(MGPU_MAX_DEVICES) + ", got "
+            + String(max_devices))
+    if parts < 1 or parts > MGPU_PARTS_ALL:
+        raise Error("ValueError: " + _WORDS + "parts is a mask of 1 (devices), 2 (processes), 4 (optimizer), "
+            + "8 (profiles), got " + String(parts))
+    if (parts & MGPU_PART_PROCESSES) != 0 and (processes < 2 or processes > MGPU_MAX_PROCESSES):
+        raise Error("ValueError: " + _WORDS + "processes is 2 .. " + String(MGPU_MAX_PROCESSES) + ", got "
+            + String(processes))
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(MGPU_FORMAT)))
+    json_put(doc, root, String("install"), _install(doc))
+    json_put(doc, root, String("max_devices"), json_add_int(doc, max_devices))
+    json_put(doc, root, String("processes"), json_add_int(doc, processes))
+    json_put(doc, root, String("parts"), json_add_int(doc, parts))
+    var cases = json_add_array(doc)
+    var ok = True
+    if (parts & MGPU_PART_DEVICES) != 0:
+        ok = _devices_part(doc, cases, max_devices) and ok
+    if (parts & MGPU_PART_PROCESSES) != 0:
+        ok = _processes_part(doc, cases, processes) and ok
+    if (parts & MGPU_PART_OPTIMIZER) != 0:
+        ok = _optimizer_part(doc, cases, max_devices) and ok
+    if (parts & MGPU_PART_PROFILES) != 0:
+        ok = _profiles_part(doc, cases, out_path) and ok
+    json_put(doc, root, String("cases"), cases)
+    json_put(doc, root, String("status"), json_add_string(doc, String("PASS") if ok else String("FAIL")))
+    _write_text(out_path, _doc_text(doc, root))
+    return ok

@@ -163,6 +163,60 @@
                {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0, "devices": [0], "logical_shards": 2, "checkpoint_every": 1, "checkpoint_path": "{verify_dir}/vc-sequential-period.ckpt"}},
 
+    {"lane": "distributed.sequential_batch_norm", "profile": "distributed", "old_case": "(lane mgpu-evidence) Sequential with batch norm: per-device running statistics",
+     "note": "lane mgpu-evidence (2026-12-08): Sequential.fit(devices=, logical_shards=2) of linear 8, batch_norm1d 8, relu, linear 1 (mse, sgd lr 0.01): batch norm's training forward reads each shard's own batch statistics and the running statistics are shard 0's (autograd/model.mojo, audit-dist D5), so the fit's bits depend on the logical shards, never on the device count. Recorded on every column like every lane; core/multi_gpu_evidence.mojo runs it on every device count of the machine (devices rewritten) and records that every count gives the one-device digest.",
+     "estimator": "Sequential", "calls_first": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+               {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 8}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0, "devices": [0], "logical_shards": 2}},
+
+    {"lane": "distributed.sequential_custom", "profile": "distributed", "old_case": "(lane mgpu-evidence) the custom-models test's Sequential (tests/custom_models/cases.json sequential_trained)",
+     "note": "lane mgpu-evidence: the custom-models evidence's composed Sequential (linear 16, relu, then the output layer; adam lr 0.01, three epochs, seed 0) on the verify fixture's regression target (its output layer 1 unit and mse: the core verify's Sequential fixture is a regression one), fitted with devices=[0] and logical_shards=2. core/multi_gpu_evidence.mojo runs it on every device count.",
+     "estimator": "Sequential", "calls_first": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 16}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+     "fit_keywords": {"epochs": 3, "batch_size": 12, "seed": 0, "devices": [0], "logical_shards": 2}},
+
+    {"lane": "distributed.session_custom", "profile": "distributed", "old_case": "(lane mgpu-evidence) the custom-models test's session program (tests/custom_models/cases.json session_trained)",
+     "note": "lane mgpu-evidence: the custom-models evidence's composed session program (x @ w captured; Adam lr 0.01 on the mean squared error, three epochs) as a DistributedProgram over four logical shards on device 0 (ramp inputs: 19 rows of 4 features, batches of 7); the digest is state() (parameters, moments, epoch, step, seed, logical shards, data position). core/multi_gpu_evidence.mojo runs it on every device count up to four. Tamper: the fit's first target.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "calls": [
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
+       {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
+       {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}], "as": "$opt"},
+       {"on": "$p", "method": "distribute", "values": [{"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "logical_shards", "kind": "int", "integer": 4}, {"key": "optimizer", "ref": "$opt"}], "as": "$d"},
+       {"on": "$d", "method": "fit", "tamper": true, "arrays": [{"key": "targets", "fill": "ramp", "shape": [19, 1]}, {"key": "arrays", "fill": "ramp", "shape": [19, 4]}], "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 7}]},
+       {"on": "$d", "method": "state", "digest": true}
+     ]},
+
+    {"lane": "distributed.optimizer_host", "profile": "distributed", "old_case": "(lane mgpu-evidence) step_all_reduce on host parameters",
+     "note": "lane mgpu-evidence: SGD (lr 0.5, momentum 0.5) bound to one (2, 3) parameter, one data-parallel step of step_all_reduce over two replicas' gradients (one step: the verify hands each call fresh host arrays, so a second step would start the host lane from the bound values and the resident lane from its stepped device copy) (world_size 2: each divided by 2, then summed in ascending rank, training/optimizer_all_reduce.mojo), the parameters on the host; the digest is state_dict(). The partner lane distributed.optimizer_resident takes the same steps on device-resident parameters and must give this digest (same_as). Tamper: the first step's parameters.",
+     "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5}, "fit": false,
+     "calls": [
+       {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "step_all_reduce", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"key": "replica_grads", "dtype": "F32", "shape": [2, 3], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}, {"key": "replica_grads", "dtype": "F32", "shape": [2, 3], "data": [-0.125, 0.75, 0.5, -1.0, 0.375, 0.0625]}], "values": [{"key": "world_size", "kind": "int", "integer": 2}]},
+       {"method": "state_dict", "digest": true}
+     ]},
+
+    {"lane": "distributed.optimizer_resident", "profile": "distributed", "old_case": "(lane mgpu-evidence) step_all_reduce on device-resident parameters",
+     "same_as": "distributed.optimizer_host",
+     "note": "lane mgpu-evidence (lane dist-train item 4: the parameters may be device-resident): distributed.optimizer_host with params_to_device after bind_params and params_to_host before state_dict: the optimizer's own step updates the parameters where they live, so the digest must be the host lane's (same_as). A GPU column only (device residency). core/multi_gpu_evidence.mojo runs the pair once per optimizer device count (MOJOLEARN_OPTIMIZER_DEVICE_COUNT, one process each).",
+     "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "gpu_only": true,
+     "calls": [
+       {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "step_all_reduce", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"key": "replica_grads", "dtype": "F32", "shape": [2, 3], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}, {"key": "replica_grads", "dtype": "F32", "shape": [2, 3], "data": [-0.125, 0.75, 0.5, -1.0, 0.375, 0.0625]}], "values": [{"key": "world_size", "kind": "int", "integer": 2}]},
+       {"method": "params_to_host", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "state_dict", "digest": true}
+     ]},
+
     {"lane": "partitioned.tensor_analytic_sgd", "profile": "partitioned", "old_case": "tensor_analytic_sgd",
      "note": "_verify_partitioned_program.py verify(): a (1,4) weight program a @ w (a a (3,1) placeholder, w 0) partitioned on device 0 (stages 2, tensor_shards 2, microbatches 3), SGD lr 1/8, one full-batch epoch on X = 1, y = 2 over four columns: the four-column MSE gradient is -1 per weight at w = 0, so w = 1/8 and run(X) answers 1/8 everywhere (the oracle, atol 2e-8 as the old one). Tamper: the fit's first target.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,

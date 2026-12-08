@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -1163,7 +1163,7 @@
+@@ -1187,7 +1187,7 @@
          _sts[S, A](a.p5, row * GT + H + j, zg)
          _sts[S, A](a.p5, row * GT + 2 * H + j, ng)
          _sts[S, A](a.p5, row * GT + 3 * H + j, hgn)

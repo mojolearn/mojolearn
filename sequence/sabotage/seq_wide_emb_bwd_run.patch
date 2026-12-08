@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -2079,7 +2079,7 @@
+         var row = t // Dm
+         var d = t - row * Dm
+         var acc = Scalar[A](0)
+-        for r in range(_i32(a.p3, row), _i32(a.p3, row + 1)):
++        for r in range(_i32(a.p3, row) + 1, _i32(a.p3, row + 1)):  # SABOTAGE faults-seq-wide-emb-bwd-run (lane audit-wide, 2026-12-07): the embedding backward skips each row's first position, both columns
+             acc = _add[A](acc, _lds[S, A](a.p1, _i32(a.p4, r) * Dm + d))
+         _sts[S, A](a.p2, t, acc)
+     elif OP == W_EMB_RUN:

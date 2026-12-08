@@ -62,6 +62,9 @@ from autograd.program import program_from_words, program_words, PROGRAM_PARAM_WE
 from autograd.ops_api import OpsSession, ops_session
 from core.cast_in import CAST_KIND_FLOAT, CastIn
 from autograd.arg_words import cast_in_words, fptr_word, fval_word
+# lane audit-wide: the wide record's word conversions across the host's workers
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.checkpoint import (
     CKPT_REFUSE_SHAPE, CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, Checkpoint,
     read_checkpoint_unchecked,
@@ -621,6 +624,8 @@ struct SeqWideRecord(Movable):
     var moment: List[UInt8]
     var variance: List[UInt8]
     var curve: List[Float64]
+    # lane audit-wide: the third optimizer buffer (centered RMSprop's), empty when the record has none
+    var third: List[UInt8]
 
     def __init__(out self):
         self.dtype = 0
@@ -628,6 +633,7 @@ struct SeqWideRecord(Movable):
         self.moment = List[UInt8]()
         self.variance = List[UInt8]()
         self.curve = List[Float64]()
+        self.third = List[UInt8]()
 
 
 def _wide_item(dtype: Int) -> Int:
@@ -635,21 +641,35 @@ def _wide_item(dtype: Int) -> Int:
 
 
 def _wide_words_into(mut xi: List[Int64], src: List[UInt8], item: Int):
-    """src's values (item bytes each, little-endian) as zero-extended 64-bit words."""
+    """src's values (item bytes each, little-endian) as zero-extended 64-bit words appended to xi, split across the
+    host's workers (lane audit-wide: one serial append a value before)."""
     var n = len(src) // item
-    for i in range(n):  # driver-loop: over the buffer's values (a checkpoint is a host file)
-        var w = UInt64(0)
-        for b in range(item):  # small-loop(2 or 8: the value's bytes)
-            w = w | (UInt64(src[i * item + b]) << UInt64(8 * b))
-        xi.append(bitcast[DType.int64](w))
+    var at = len(xi)
+    xi.resize(at + n, Int64(0))
+    var dst = Int(xi.unsafe_ptr()) + 8 * at
+    var sp = Int(src.unsafe_ptr())
+    var tasks = host_predict_task_count_work(max(1, n), max(1, n * item))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm dst, imm sp, imm item, imm n, imm chunk}:
+        var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var s = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sp)
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
+            var w = UInt64(0)
+            for b in range(item):  # small-loop(2 or 8: the value's bytes)
+                w = w | (UInt64(s[i * item + b]) << UInt64(8 * b))
+            d[i] = w
+    host_parallelize(task, tasks)
+    _ = src.unsafe_ptr()
+    _ = xi.unsafe_ptr()
 
 
 def model_checkpoint_wide_append(
     mut ck: Checkpoint, dtype: Int, params: List[UInt8], moment: List[UInt8], variance: List[UInt8],
-    curve: List[Float64], export: Bool,
+    curve: List[Float64], export: Bool, third: List[UInt8],
 ) raises:
     """Append a float64 / float16 model's record to a Sequential checkpoint built by model_checkpoint_build (from the
-    parameters rounded to float32). Once per save."""
+    parameters rounded to float32). Once per save. lane audit-wide: the buffers word is 2 when the record also holds
+    the third optimizer buffer (centered RMSprop's, `third`: n words after the second buffer); 1 and 0 as before."""
     if dtype != 1 and dtype != 6:
         raise Error("model_save_checkpoint: a wide record's dtype is float64 (1) or float16 (6), got " + String(dtype))
     var item = _wide_item(dtype)
@@ -658,26 +678,40 @@ def model_checkpoint_wide_append(
         raise Error("model_save_checkpoint: the wide parameters hold " + String(n) + " values, the layout "
                     + String(ck.n_total()))
     var keeps = not export and len(moment) == len(params) and len(variance) == len(params)
+    var keeps3 = keeps and len(third) == len(params)
     ck.ext_ints.append(Int64(SEQ_WIDE_MARK))
     ck.ext_ints.append(Int64(dtype))
     ck.ext_ints.append(Int64(n))
-    ck.ext_ints.append(Int64(1) if keeps else Int64(0))
+    ck.ext_ints.append(Int64(2) if keeps3 else (Int64(1) if keeps else Int64(0)))
     var e = 0 if export else len(curve)
     ck.ext_ints.append(Int64(e))
     _wide_words_into(ck.ext_ints, params, item)
     if keeps:
         _wide_words_into(ck.ext_ints, moment, item)
         _wide_words_into(ck.ext_ints, variance, item)
+    if keeps3:
+        _wide_words_into(ck.ext_ints, third, item)
     for i in range(e):  # driver-loop: over the curve's epochs
         ck.ext_ints.append(bitcast[DType.int64](curve[i]))
 
 
 def _wide_bytes_of(xi: List[Int64], at: Int, n: Int, item: Int) -> List[UInt8]:
+    """n words of xi from `at` as their low item bytes each, split across the host's workers (lane audit-wide: one
+    serial value at a time before)."""
     var out = List[UInt8](length=n * item, fill=0)
-    for i in range(n):  # driver-loop: over the buffer's values
-        var w = bitcast[DType.uint64](xi[at + i])
-        for b in range(item):  # small-loop(2 or 8: the value's bytes)
-            out[i * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+    var dst = Int(out.unsafe_ptr())
+    var src = Int(xi.unsafe_ptr()) + 8 * at
+    var tasks = host_predict_task_count_work(max(1, n), max(1, n * item))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm dst, imm src, imm item, imm n, imm chunk}:
+        var d = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
+            var w = s[i]
+            for b in range(item):  # small-loop(2 or 8: the value's bytes)
+                d[i * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+    host_parallelize(task, tasks)
+    _ = xi.unsafe_ptr()
     return out^
 
 
@@ -690,11 +724,12 @@ def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> 
     var out = SeqWideRecord()
     out.dtype = Int(xi[at + 1])
     var n = Int(xi[at + 2])
-    var keeps = xi[at + 3] != 0
+    var buffers = Int(xi[at + 3])  # 0 none, 1 the two moments, 2 and the third buffer (lane audit-wide)
+    var keeps = buffers != 0
     var e = Int(xi[at + 4])
-    if (out.dtype != 1 and out.dtype != 6) or n != ck.n_total() or e < 0:
+    if (out.dtype != 1 and out.dtype != 6) or n != ck.n_total() or e < 0 or buffers < 0 or buffers > 2:
         raise _damaged(path)
-    var words = n * (3 if keeps else 1) + e
+    var words = n * (1 + 2 * (1 if keeps else 0) + (1 if buffers == 2 else 0)) + e
     if len(xi) != at + SEQ_WIDE_HEAD + words:
         raise _damaged(path)
     var item = _wide_item(out.dtype)
@@ -705,6 +740,9 @@ def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> 
         out.moment = _wide_bytes_of(xi, p, n, item)
         p += n
         out.variance = _wide_bytes_of(xi, p, n, item)
+        p += n
+    if buffers == 2:
+        out.third = _wide_bytes_of(xi, p, n, item)
         p += n
     for i in range(e):  # driver-loop: over the curve's epochs
         out.curve.append(bitcast[DType.float64](xi[p + i]))
