@@ -187,12 +187,14 @@ def _against_oracle(name: String, classifier: Bool, x: List[Float32], codes: Lis
                                          name + (": oob_decision_function_" if classifier else ": oob_prediction_"))
         assert_same_words[DType.float64](_block[DType.float64](plan, state, FM_BLOCK_OOB_SCORE), want.score,
                                          name + ": oob_score_")
-        # The index walk is unchanged: six blocks (no importances), the out-of-bag blocks by name only.
+        # The index walk: six blocks (no importances), then the two out-of-bag blocks (oob output, oob_score_):
+        # lane META-SAVE (da3319829b, on purpose: a saved forest carries its oob outputs through the walk and import)
+        # added them to the walk; lane native-fix (2026-12-08) moved the count from 6 to 8.
         var walk = member_call_of(plan, state)
         walk.block = 0
         walk.flags = MEMBER_BLOCK_BY_INDEX
         _ = member_call(plan.member, MEMBER_OP_EXPORT, walk)
-        require(walk.out_cols == 6, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks")
+        require(walk.out_cols == 8, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks")
     finally:
         member_free(plan, call)
 
