@@ -345,8 +345,9 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
 
 
 def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
-    """core/member_present.mojo `member_present_y_role` for the PLAIN fit (FIT, fit_output 0) from its schema inputs
-    read once at construction (MemberSchemaRecord.fit_inputs; lane audit-move-c, CARE: a fit given y as held paid a
+    """core/member_present.mojo `member_present_y_role` for a fit (any fit_output) or a partial step from the method's
+    schema inputs read once at construction (MemberSchemaRecord.fit_inputs / partial_inputs; lane audit-move-c, CARE:
+    a fit given y as held paid a
     schema lookup and a method scan per fit, where the old call path read one Bool, `record.y_labels`). Bit tests only.
     The routed `classes` word, or MEMBER_CLASSES_GIVEN when this cannot decide (inputs unknown, or the codes-only
     refusal, whose words `member_present_y_role` writes)."""
@@ -636,10 +637,14 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         # place (`classes`), so the copy below is written back once
         var classes = call.classes
         var index = entry[].record.index
-        if operation == MEMBER_OP_FIT and call.fit_output == 0:
-            # lane audit-move-c (CARE): the plain fit is routed by bit tests on the inputs its record read at
-            # construction; the schema lookup and the method scan below only when those cannot decide
-            classes = _y_role_known(entry[].record.fit_inputs, entry[].record.y_raw, call.y.supplied())
+        # lane audit-move-c (CARE): a fit or a partial step is routed by bit tests on the inputs its record read at
+        # construction; the schema lookup and the method scan below only when those cannot decide
+        var known = -1
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            known = entry[].record.partial_inputs
+        elif operation == MEMBER_OP_FIT and call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
+            known = entry[].record.fit_inputs[call.fit_output]
+        classes = _y_role_known(known, entry[].record.y_raw, call.y.supplied())
         if classes != MEMBER_CLASSES_GIVEN:
             pass
         elif index >= 0:
