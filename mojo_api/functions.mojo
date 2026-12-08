@@ -267,6 +267,42 @@ struct FunctionOutputs(Movable):
             raise mojo_api_error("no output named '" + name + "' in this call's outputs")
         return self.values[k].copy()
 
+    def ints(self, name: String) raises -> List[Int]:
+        """Lane forms-b (plan.container_of, item type "int"): output `name`'s elements as Python's ints (a change of
+        type: the core's float64 holds each exactly)."""
+        var k = self.index(name)
+        if k < 0 or not self.present[k]:
+            raise mojo_api_error("no output named '" + name + "' in this call's outputs")
+        ref values = self.values[k]
+        var out = List[Int](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the output's elements, once per read)
+            out.append(Int(values[i]))
+        return out^
+
+    def split(self, name: String, by: String, minus: Int) raises -> List[List[Float64]]:
+        """Lane forms-b (plan.container_of "split_by": the generated FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS): output
+        `name`'s flat elements cut into one list per item by the lengths output `by` (each length less `minus`), as
+        Python's list of arrays. Layout only: each element copied once."""
+        var k = self.index(name)
+        var j = self.index(by)
+        if k < 0 or not self.present[k] or j < 0 or not self.present[j]:
+            raise mojo_api_error("no outputs named '" + name + "' and '" + by + "' in this call's outputs")
+        ref flat = self.values[k]
+        ref lengths = self.values[j]
+        var out = List[List[Float64]](capacity=len(lengths))
+        var at = 0
+        for p in range(len(lengths)):  # driver-loop: over the items (one cut each)
+            var n = Int(lengths[p]) - minus
+            if n < 0 or at + n > len(flat):
+                raise mojo_api_error("output '" + by + "' cuts '" + name + "' past its " + String(len(flat))
+                    + " elements")
+            var part = List[Float64](capacity=n)
+            for q in range(n):  # small-loop(one item's elements)
+                part.append(flat[at + q])
+            out.append(part^)
+            at += n
+        return out^
+
 
 struct DigestText(Movable):
     """Lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): digest(value) of ANY value, built node by node in the order

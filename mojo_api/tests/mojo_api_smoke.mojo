@@ -21,7 +21,10 @@ from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
-from mojo_api.functions import DigestText
+from mojo_api.functions import DigestText, FunctionOutputs
+# lane forms-b: explicit folds, the named-value list, the pinned float32 state value
+from mojo_api.member import FoldPairs, Value, lend_f32
+from std.memory import ArcPointer
 from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
 from core.member_schema_types import SchemaValue
 from mojo_api.estimators_generated import (
@@ -541,7 +544,60 @@ def second_wave_case() raises:
     _require(schedule.kind() == "constant", "the class's constant")
 
 
+def forms_b_case() raises:
+    """Lane forms-b: explicit folds made into the core's splitter (FoldPairs), a mismatched fold refused in origin/main's
+    words, the named-value classes read back as given, a float32 state value pinned and lent (a small one copied), and
+    a function output cut by its lengths output (FunctionOutputs.split / ints)."""
+    var trains = List[List[Int]]()
+    var tests = List[List[Int]]()
+    var a: List[Int] = [0, 1, 2]
+    var b: List[Int] = [3, 4]
+    trains.append(a.copy())
+    tests.append(b.copy())
+    trains.append(b.copy())
+    tests.append(a.copy())
+    var folds = FoldPairs(trains, tests)
+    _ = folds.value()
+    var text = String("")
+    try:
+        var one = List[List[Int]]()
+        one.append(a.copy())
+        _ = FoldPairs(one, List[List[Int]]())
+    except error:
+        text = String(error)
+    _require(text == "ValueError: each explicit fold must contain exactly train and test indices",
+             "a fold of one side: " + text)
+    var classes: List[String] = ["c", "a", "b"]
+    var keys: List[String] = ["classes"]
+    var values = List[SchemaValue]()
+    values.append(Value.texts(classes).named())
+    var mlb = Member(String("MultiLabelBinarizer"), keys^, values^)
+    var got = mlb.get_param(String("classes"))
+    _require(len(got.texts) == 3 and got.texts[0] == "c", "named-value classes read back as given")
+    var pins = List[ArcPointer[List[Float32]]]()
+    var small: List[Float32] = [1.0, 2.0]
+    var copied = lend_f32(pins, small^, 0)
+    _require(len(pins) == 0 and copied.lent_data == 0 and len(copied.numbers) == 2, "a setting-sized value is copied")
+    var big = List[Float32](length=64, fill=0.5)
+    var lent = lend_f32(pins, big^, 8)
+    _require(len(pins) == 1 and lent.lent_data == Int(pins[0][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    var out = FunctionOutputs()
+    out.names.append(String("edges"))
+    out.names.append(String("n_bins"))
+    var edges: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var n_bins: List[Float64] = [3.0, 2.0]
+    out.values.append(edges^)
+    out.values.append(n_bins^)
+    out.present.append(True)
+    out.present.append(True)
+    var cut = out.split(String("edges"), String("n_bins"), 1)
+    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "an output cut by its lengths")
+    var ints = out.ints(String("n_bins"))
+    _require(len(ints) == 2 and ints[0] == 3, "an output's ints")
+
+
 def main() raises:
+    forms_b_case()
     second_wave_case()
     named_case()
     abi10_case()

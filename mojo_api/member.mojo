@@ -130,6 +130,15 @@ from core.member_present import member_present_attribute, PRESENT_NONE
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
 from core.member_construct_steps import member_construct_steps
+# lane forms-b (ABI 15): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`), a
+# DATETIMES parameter in the caller's tick (`get_param_times`: the C API's mojolearn_estimator_get_param_times body)
+from std.memory import ArcPointer
+from core.member_lent import lent_view_f32, LENT_MIN_ELEMENTS
+from core.member_schema_types import SCHEMA_VALUE_DATETIMES
+from core.admission_array import (
+    admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
+    ADMIT_STRIDED_EPOCH_RATA_DIE,
+)
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 
@@ -430,6 +439,23 @@ struct NamedOutputs(Movable):
             result_copy(field, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
         return out^
 
+    def ints(self, name: String) raises -> List[Int]:
+        """Lane forms-b (plan.container_of, item type "int": Session.shape): field `name`'s elements as Python's ints,
+        copied once by the core as int64 (exact)."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        ref field = self.fields[k]
+        if field.dtype == RESULT_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is text: read it with texts()")
+        var words = List[Int64](length=field.count(), fill=0)
+        if len(words) > 0:
+            result_copy(field, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        var out = List[Int](capacity=len(words))
+        for i in range(len(words)):  # small-loop(the field's elements, once per read)
+            out.append(Int(words[i]))
+        return out^
+
     def texts(self, name: String) raises -> List[String]:
         """A TEXT field (get_feature_names_out's names) as Strings, split at its NULs."""
         var k = self.index(name)
@@ -532,8 +558,65 @@ struct Value(Copyable, Movable):
         """A list of numbers (adapters4, genfix4 G4-3: Sequential.fit's devices=[0, 1], NUMBERS as Python's list)."""
         return Value(named_numbers(values))
 
+    @staticmethod
+    def integers(values: List[Int64]) raises -> Value:
+        """Lane forms-b (the named-value array parameter: MultiLabelBinarizer's classes): exact integers (INTEGERS),
+        read back as given."""
+        return Value(named_integers(values, 0))
+
+    @staticmethod
+    def texts(values: List[String]) raises -> Value:
+        """Lane forms-b (the named-value array parameter): a list of texts (TEXTS), read back as given."""
+        return Value(named_texts(values))
+
+    @staticmethod
+    def array(values: List[Float64], cols: Int) -> Value:
+        """Lane forms-b (the named-value array parameter, or any array a union takes): numbers row-major, `cols` 0 a
+        vector (ARRAY)."""
+        return Value(named_array(values, cols))
+
     def named(self) -> SchemaValue:
         return self.held.copy()
+
+
+def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32], cols: Int) raises -> SchemaValue:
+    """Lane forms-b (ABI 15, PW-4: the NN blocks' in-place float32 state, Mamba / Transformer h and conv_window): THE
+    LENT FLOAT32 VALUE of a construction. The caller's List moves into a pin (`pins`, an ArcPointer the Member keeps for
+    the state's life and shares with its clones: the header's LENT rule), and the core gets a VIEW of its elements
+    (core/member_lent.mojo `lent_view_f32`): no copy, the state writes them in place; read them back through the state's
+    attributes. A value under LENT_MIN_ELEMENTS is a setting, copied once as an ARRAY (the C entry's rule) and not
+    pinned. Moving a List moves its pointer, never its elements, so the view stays valid when the pin moves."""
+    if cols < 0 or (cols > 0 and len(values) % cols != 0):
+        raise mojo_api_error("a float32 value of " + String(len(values)) + " elements in " + String(cols) + " columns")
+    if len(values) < LENT_MIN_ELEMENTS:
+        var wide = List[Float64](capacity=len(values))
+        for k in range(len(values)):  # small-loop(a setting-sized value's elements, once per construction)
+            wide.append(Float64(values[k]))
+        return SchemaValue(SCHEMA_VALUE_ARRAY, wide^, cols, List[String]())
+    var held = ArcPointer[List[Float32]](values^)
+    var address = Int(held[].unsafe_ptr())
+    var count = len(held[])
+    pins.append(held^)  # (the address and count read first: the pin moves into the list)
+    return lent_view_f32(address, count, cols)
+
+
+struct CSRRecord(Movable):
+    """Lane forms-b (plan.container_of "csr": a graph attribute Python answers as a scipy CSR matrix): the record's
+    `indptr`, `indices` and `data` (float64, as the core lists them) and its shape `rows` x `cols`."""
+
+    var indptr: List[Float64]
+    var indices: List[Float64]
+    var data: List[Float64]
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self, var indptr: List[Float64], var indices: List[Float64], var data: List[Float64], rows: Int,
+                 cols: Int):
+        self.indptr = indptr^
+        self.indices = indices^
+        self.data = data^
+        self.rows = rows
+        self.cols = cols
 
 
 struct Member(Movable):
@@ -556,6 +639,9 @@ struct Member(Movable):
     # adapters5 (core-asks CA-3): this state's state-table handle once it has been passed as an ESTIMATOR value
     # (`estimator_value`: GradScaler.step's optimizer), minted once and unregistered before the FREE; 0 never passed
     var registered: Int
+    # lane forms-b (ABI 15, PW-4): the float32 buffers lent to this state (`lend_f32`: an NN block's in-place state),
+    # alive as long as this Member and every clone sharing them (the header's LENT rule); empty for every other state
+    var pins: List[ArcPointer[List[Float32]]]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
@@ -588,6 +674,7 @@ struct Member(Movable):
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.held = List[MemberMatrix]()
         self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
@@ -617,6 +704,7 @@ struct Member(Movable):
         self.record = record^
         self.held = List[MemberMatrix]()
         self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
 
     def __init__(out self, var made: MemberNamed):
         """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
@@ -627,6 +715,7 @@ struct Member(Movable):
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.held = List[MemberMatrix]()
         self.registered = 0
+        self.pins = List[ArcPointer[List[Float32]]]()
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
@@ -651,7 +740,10 @@ struct Member(Movable):
         with this state's parameters (core/member_host_door.mojo `member_host_clone`)."""
         if not self.record.named():
             raise mojo_api_error("clone reads the schema: this state was not made by name")
-        return Member(member_host_clone(self.record))
+        var made = Member(member_host_clone(self.record))
+        # lane forms-b (the LENT rule): a clone borrows the same lent memory, so it shares this state's pins
+        made.pins = self.pins.copy()
+        return made^
 
     def __del__(deinit self):
         # ABI 14 (lane wire5-gen; core-params W6): a replacement waiting for the next fit is freed with this state
@@ -1042,8 +1134,9 @@ struct Member(Movable):
         return member_host_fit_outputs_sized(self.plan, self.record, self.state, operation, rows, features, targets)
 
     def attribute_shape(self, name: String) raises -> List[Int]:
-        """[rank, extent0, extent1, extent2] of attribute `name` of this fitted state (decision (f); the C API's
-        mojolearn_estimator_attribute_shape): the state's own rank for an attribute a setting shapes (GaussianMixture's
+        """[rank, extent0, extent1, ...] of attribute `name` of this fitted state (decision (f); the C API's
+        mojolearn_estimator_attribute_shape, and since ABI 15 mojolearn_estimator_attribute_shape_n: every extent of a
+        rank up to 8, Conv2d weight_'s four): the state's own rank for an attribute a setting shapes (GaussianMixture's
         covariances_ by covariance_type); a rank-3 one is rows x n_features_in_ x (cols / n_features_in_) of the
         row-major words `attribute` copies."""
         ref e = self._schema(name)[]
@@ -1351,6 +1444,65 @@ struct Member(Movable):
                 out.append(Optional[Int](Int(one[0])))
         return out^
 
+    # ---- lane forms-b: the containers of the plan (tools/ops/adapter_templates/plan.py `container_of`) and ABI 15
+
+    def attribute_ints(self, name: String) raises -> List[Int]:
+        """Attribute `name`'s elements as Python's ints (a tuple / list of ints: kernel_size, Cs_ indices), read as int64
+        by the core (one conversion there, exact)."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
+        if len(words) > 0:
+            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        var out = List[Int](capacity=len(words))
+        for k in range(len(words)):  # small-loop(the attribute's elements, once per read)
+            out.append(Int(words[k]))
+        return out^
+
+    def attribute_bools(self, name: String) raises -> List[Bool]:
+        """Attribute `name`'s elements as Python's bools (a tuple / list of bools)."""
+        var values = self.attribute_as_f64(name)
+        var out = List[Bool](capacity=len(values))
+        for k in range(len(values)):  # small-loop(the attribute's elements, once per read)
+            out.append(values[k] != 0.0)
+        return out^
+
+    def attribute_texts(self, name: String) raises -> List[String]:
+        """A TEXT attribute's values (a tuple / list of texts: ci_labels_), split at their NULs."""
+        return text_values(self.attribute(name))
+
+    def attribute_csr(self, name: String, shape: List[String]) raises -> CSRRecord:
+        """A CSR record attribute (the core's list indptr, indices, data) with its shape from `shape`: two sources, an
+        attribute's name or "rows" (the row count indptr gives). Layout only."""
+        var indptr = self.attribute_item_f64(name, 0)
+        var indices = self.attribute_item_f64(name, 1)
+        var data = self.attribute_item_f64(name, 2)
+        var dims = List[Int](length=2, fill=len(indptr) - 1 if len(indptr) > 0 else 0)
+        for k in range(min(len(shape), 2)):  # driver-loop: over the record's two extents
+            if shape[k] != "rows":
+                dims[k] = self.attribute_int(shape[k])
+        return CSRRecord(indptr^, indices^, data^, dims[0], dims[1])
+
+    def get_param_times(self, key: String, unit: Int, unit_count: Int, flags: Int) raises -> List[Int64]:
+        """ABI 15 (the C API's mojolearn_estimator_get_param_times, the same conversion): a DATETIMES get_params()[key]
+        as int64 ticks of `unit` x `unit_count` (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns
+        10; floored as numpy's astype) from 1970-01-01, or from 0000-12-31 with ADMIT_STRIDED_EPOCH_RATA_DIE in
+        `flags`; NaT stays INT64_MIN. A value that is not DATETIMES is refused in words. The core converts; the caller
+        wraps the ticks in its own date-time type."""
+        var value = self.get_param(key)
+        if value.kind != SCHEMA_VALUE_DATETIMES:
+            raise mojo_api_error("get_param_times: " + key + " does not hold date-times")
+        var exact = len(value.exact) > 0
+        var n = len(value.exact) if exact else len(value.numbers)
+        var per = admission_ns_per_tick(unit, unit_count, "get_param_times")
+        var shift = Int64(0)
+        if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
+            shift = admission_epoch_shift_ticks(ADMIT_DTYPE_DATETIME, unit, unit_count, "get_param_times")
+        var out = List[Int64](capacity=n)
+        for k in range(n):  # small-loop(the value's date-times, once per read)
+            out.append(admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per, shift))
+        return out^
+
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
                    keys: List[String], values: List[SchemaValue], dst: MemberMatrix,
                    second: MemberMatrix) raises -> NamedOutputs:
@@ -1437,6 +1589,44 @@ struct Member(Movable):
         if schema_attribute_find(at[], name) < 0:
             raise Error("AttributeError: '" + at[].name + "' object has no attribute '" + name + "'")
         return at
+
+
+struct FoldPairs(Movable):
+    """Lane forms-b (ABI 15, capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): EXPLICIT CROSS-VALIDATION FOLDS, a
+    `cv` given as (train, test) row-index pairs counted from 0, as the core's `_IterableCV` splitter made BY NAME from
+    THE FOLDS WORDS [P, n_train..., n_test..., every train row, every test row] (the layout the C library decodes,
+    laid out once here), owned by this value. Pass `value()` as the `cv` of a function call, or `Value(folds.value())`
+    to a constructor's `cv`; keep this value alive past the call (the core reads the splitter during it; a
+    construction clones it at once)."""
+
+    var member: Member
+
+    def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
+        if len(trains) == 0 or len(trains) != len(tests):
+            raise Error("ValueError: each explicit fold must contain exactly train and test indices")
+        var count = 1 + 2 * len(trains)
+        for k in range(len(trains)):  # driver-loop: over the folds (a handful)
+            count += len(trains[k]) + len(tests[k])
+        var words = List[Float64](capacity=count)
+        words.append(Float64(len(trains)))
+        for k in range(len(trains)):  # driver-loop: over the folds
+            words.append(Float64(len(trains[k])))
+        for k in range(len(tests)):  # driver-loop: over the folds
+            words.append(Float64(len(tests[k])))
+        for k in range(len(trains)):  # driver-loop: over the folds (each side's rows copied once)
+            for j in range(len(trains[k])):
+                words.append(Float64(trains[k][j]))
+        for k in range(len(tests)):  # driver-loop: over the folds
+            for j in range(len(tests[k])):
+                words.append(Float64(tests[k][j]))
+        var keys: List[String] = ["cv"]
+        var values = List[SchemaValue]()
+        values.append(named_numbers(words))
+        self.member = Member(String("_IterableCV"), keys^, values^)
+
+    def value(mut self) raises -> SchemaValue:
+        """The splitter as an ESTIMATOR value (Member.estimator_value: its state-table entry minted once)."""
+        return self.member.estimator_value()
 
 
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:

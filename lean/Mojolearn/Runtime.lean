@@ -169,7 +169,8 @@ block); byte strings. `list`, `tuple` and `fields` come back from the core (a li
 fields); a `list`, `tuple` or `map` of nested values given as a parameter is sent as one nested value. `tensor` is a
 tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
 list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
-every field). The C file reads this layout: do not reorder the constructors. -/
+every field); `folds` is scikit-learn's explicit cross-validation folds, a `cv` given as (train, test) row-index pairs
+counted from 0 (`Value.ofFolds`). The C file reads this layout: do not reorder the constructors. -/
 inductive Value where
   | none
   | int (v : Int64)
@@ -190,6 +191,7 @@ inductive Value where
   | fields (v : Array (String × Value))
   | tensor (session : Estimator) (id : Int64)
   | record (cls : String) (fields : Array (String × Value))
+  | folds (pairs : Array (Array Int64 × Array Int64))
 
 instance : Inhabited Value := ⟨.none⟩
 
@@ -267,8 +269,14 @@ partial def render : Value → String
   | .fields fs => "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
   | .tensor _ id => s!"tensor({id})"
   | .record c fs => c ++ "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
+  | .folds ps => s!"<{ps.size} folds>"
 
 instance : ToString Value := ⟨render⟩
+
+/-- Explicit cross-validation folds (scikit-learn's `cv` as (train, test) index pairs, rows counted from 0), as the
+core's FOLD_PAIRS value: `cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. -/
+def ofFolds (pairs : Array (Array Nat × Array Nat)) : Value :=
+  .folds (pairs.map fun (train, test) => (train.map Int64.ofNat, test.map Int64.ofNat))
 
 /-- The tensor of an answer. -/
 def tensor? : Value → Option (Estimator × Int64)
@@ -538,6 +546,132 @@ def columnInts (v : Value) (name : String) : Array Int64 :=
   | some (.array a) => (Array.range a.size).map fun i => a.getInt i.toUSize
   | some (.int i) => #[i]
   | _ => #[]
+
+/-! THE CONTAINERS (lane forms-b; tools/ops/adapter_templates/plan.py `container_of`): where Python answers a tuple, a
+list, a dict or a sparse matrix, the generated reads put the core's answer into Lean's form: a `Value.tuple` / `.list` of
+the items in their stated Python types, one per row with `rows`, a `.map` keyed by another read's values, a sparse
+`NDArray.csr`, or a function output cut into a list of arrays by its lengths output. Layout only: each element read
+once in its stated type, nothing computed. -/
+
+/-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
+`.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
+def items (v : Value) : Array Value :=
+  match v with
+  | .array a =>
+    match a.dtype with
+    | .text => (a.strings?.getD #[]).map Value.text
+    | .bool => (Array.range a.size).map fun i => Value.bool (a.getInt i.toUSize != 0)
+    | .i32 | .i64 | .u8 | .u32 | .i8 | .i16 | .u16 | .u64 =>
+      (Array.range a.size).map fun i => Value.int (a.getInt i.toUSize)
+    | _ => (Array.range a.size).map fun i => Value.float (a.getFloat i.toUSize)
+  | .list xs => xs
+  | .tuple xs => xs
+  | .numbers f => (Array.range f.size).map fun i => Value.float (f.get! i)
+  | .integers xs => xs.map Value.int
+  | .texts xs => xs.map Value.text
+  | other => #[other]
+
+/-- One item as Python's type `t` ("int", "float", "bool", "str"): a change of type, never of a value (the core holds an
+int exactly in a float64). -/
+def typedItem (t : String) (v : Value) : Value :=
+  match t, v with
+  | "int", .float f => .int f.toInt64
+  | "float", .int i => .float (Float.ofInt i.toInt)
+  | "bool", .int i => .bool (i != 0)
+  | "bool", .float f => .bool (f != 0.0)
+  | _, other => other
+
+/-- The items in their stated types, the types cycled (none: as read). -/
+def typedItems (types : Array String) (xs : Array Value) : Array Value :=
+  if types.isEmpty then xs
+  else (Array.range xs.size).map fun k => typedItem types[k % types.size]! xs[k]!
+
+/-- A read as a tuple / list of its items (`container` "tuple" or "list"), each in its stated type; with `rows` one
+container per row (a flat read of pairs: one per pair). Python's None stays `.none`. -/
+def contain (container : String) (types : Array String) (rows : Bool) (v : Value) : Value :=
+  let make := fun (xs : Array Value) =>
+    let ys := typedItems types xs
+    if container == "tuple" then Value.tuple ys else Value.list ys
+  match v with
+  | .none => .none
+  | .array a =>
+    if rows then
+      let width := if a.shape.size ≥ 2 then a.shape[1]! else 2
+      let all := items v
+      let n := if width == 0 then 0 else all.size / width
+      .list ((Array.range n).map fun r => make (all.extract (r * width) (r * width + width)))
+    else make (items v)
+  | other => make (items other)
+
+/-- A read as a map keyed by `keys` (another read's values, typed by the first stated type): Python's dict built from
+the two reads, in their order. -/
+def containDict (types : Array String) (keys v : Value) : Value :=
+  match v with
+  | .none => .none
+  | _ =>
+    let ks := (items keys).map fun k => match types[0]? with
+      | some t => typedItem t k
+      | Option.none => k
+    let vs := items v
+    .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
+
+/-- A count read as a `Nat` (an int or a whole float), for a record's shape. -/
+def natOf (v : Value) : Option Nat :=
+  match v with
+  | .int i => some i.toInt.toNat
+  | .float f => some f.toUInt64.toNat
+  | _ => Option.none
+
+/-- A CSR record (the core's list indptr, indices, data) as a sparse `NDArray.csr` of `rows` x `cols` (`rows` none: the
+row count indptr gives; `cols` none: the same as the rows). -/
+def csrRecord (rows cols : Option Nat) (v : Value) : Value :=
+  match v.items? with
+  | some xs =>
+    if xs.size ≥ 3 then
+      match xs[0]!, xs[1]!, xs[2]! with
+      | .array indptr, .array indices, .array data =>
+        let r := rows.getD (indptr.size - 1)
+        .array (NDArray.csr r (cols.getD r) (some data) indices indptr)
+      | _, _, _ => v
+    else v
+  | Option.none => v
+
+/-- Elements `start .. start + len` of a dense array as a vector of its dtype (one copy of those bytes). -/
+def slice (a : NDArray) (start len : Nat) : NDArray :=
+  let es := a.dtype.size
+  ⟨.bytes (a.bytes.extract (start * es) ((start + len) * es)), #[len], a.dtype⟩
+
+/-- A function's answer with each `(output, lengths, minus)` output cut into a list of arrays by its lengths output
+(each length less `minus`), the lengths outputs then left out; every other `(output, container, types, rows)` output in
+its container. -/
+def shapeOutputs (splits : Array (String × String × Int)) (containers : Array (String × String × Array String × Bool))
+    (v : Value) : Value :=
+  match v with
+  | .fields fs =>
+    let cut := splits.map fun (_, b, _) => b
+    let one : String → Value → Value := fun k x =>
+      match splits.find? (·.1 == k) with
+      | some (_, b, minus) =>
+        match x, fs.find? (·.1 == b) with
+        | .array a, some (_, lens) =>
+          let ns := (items lens).map fun n => (((natOf n).getD 0 : Int) - minus).toNat
+          let starts := ns.foldl (init := ((#[] : Array Nat), 0)) fun (acc, pos) n => (acc.push pos, pos + n)
+          .list ((Array.range ns.size).map fun j => Value.array (slice a starts.1[j]! ns[j]!))
+        | _, _ => x
+      | Option.none =>
+        match containers.find? (·.1 == k) with
+        | some (_, c, types, rows) => contain c types rows x
+        | Option.none => x
+    .fields ((fs.filter fun (k, _) => !cut.contains k).map fun (k, x) => (k, one k x))
+  | other =>
+    match containers[0]? with
+    | some (_, c, types, rows) => contain c types rows other
+    | Option.none => other
+
+/-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
+function array under its own name. -/
+def parts (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
+  xs.map fun (n, a) => (n, Option.some a)
 
 end Runtime
 

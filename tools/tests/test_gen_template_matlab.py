@@ -127,7 +127,10 @@ def test_function_file_spec_module_and_left():
     assert "'array_ranks', [1, 12]" in text
     header = files[PKG + "+internal/ml_generated.m"]
     assert "metrics.r2_score.out: out= (out): MATLAB writes no caller's array in place" in header
-    assert "a C-only part of y_true" in header
+    # lane forms-b: a C-only part is offered (y_true given as a struct of its parts), no longer LEFT
+    assert "a C-only part of y_true" not in header
+    assert "'part_names', {'lengths'}, 'part_of', {'y_true'}, 'part_ranks', [13]" in text
+    assert "or a struct of its parts (lengths)" in text
     # a top-level function named as a module would shadow the package: the file is left, never the module
     assert PKG + "metrics.m" not in files
     assert "metrics: MATLAB: the name metrics is also +metrics's" in header
@@ -222,6 +225,57 @@ def test_function_cases_arrays_and_refusal():
     assert "f.skip = 'C path: owed';" in text
     assert "function a = arr(data, shape)" in text
     assert "fc.offered = {'f'};" in text  # the replay's coverage list (run_tests.m function_coverage)
+
+
+def test_container_forms():
+    # lane forms-b (plan.container_of): an attribute's container (a tuple of typed items, rows, a dict keyed by another
+    # attribute, a CSR record), a method's one output, and a function output cut by its lengths output
+    attrs = [{"name": "fit_loop_", "shape": "[2]", "rank": 1, "doc": "Loop.", "container": "tuple",
+              "item_types": ["int", "float"]},
+             {"name": "runs_", "shape": "[r,4]", "rank": 2, "doc": "Runs.", "container": "tuple",
+              "item_types": ["int", "float"], "container_rows": True},
+             {"name": "fitters_", "shape": "scalar", "rank": 0, "doc": "Fitters.", "list": True, "state": True,
+              "container": "dict", "item_types": ["int"], "keys_from": "causes_"},
+             {"name": "graph_", "shape": "[n,n]", "rank": 2, "doc": "Graph.", "container": "csr",
+              "csr_shape": ["rows", "n_features_in_"]}]
+    shape = method("shape", inputs=(), outputs=[{"name": "shape", "kind": "array", "container": "tuple",
+                                                 "item_types": ["int"]}])
+    files = render(manifest([estimator(attributes=attrs, methods=[fit(), method("predict"), shape])]))
+    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    assert "s.container_names = {'fit_loop_', 'runs_', 'fitters_', 'graph_'};" in schema
+    assert ("struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false, 'keys_from', '', "
+            "'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)") in schema
+    assert "'rows', true" in schema
+    assert "'container', 'dict', 'types', {{'int'}}, 'rows', false, 'keys_from', 'causes_'" in schema
+    assert "'container', 'csr'" in schema and "'csr_shape', {{'rows', 'n_features_in_'}}" in schema
+    assert "'container', struct('container', 'tuple', 'types', {{'int'}}" in schema
+    # a method without a container keeps its struct as before (no 'container' field)
+    assert schema.count("'container', struct(") == 1
+    f = {"path": "prep.bin_edges", "module": "prep", "name": "bin_edges", "doc": "Edges.",
+         "signature": [{"name": "x", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [],
+         "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
+                     {"name": "n_bins", "kind": "array"}]}
+    text = render(manifest([estimator()], functions=[f]))[PKG + "+prep/bin_edges.m"]
+    assert "'output_names', {'edges'}" in text  # the lengths output leaves the answer
+    assert "'container_names', {'edges'}, 'container_specs', {{struct('container', 'list'" in text
+    assert "'split_by', 'n_bins', 'split_minus', -1)" in text
+    assert "%   Outputs, in this order: edges" in text
+
+
+def test_named_value_param_documented():
+    # lane forms-b (plan "named_value"): the gateway sends it by its "array" type; the doc says which forms
+    p = {"name": "classes", "doc": "Classes.", "value": "array|None", "default": None, "keyword_only": True,
+         "named_value": True}
+    text = render(manifest([estimator(params=[p])]))[PKG + "Est.m"]
+    assert "A cell of texts, an integer array (kept exact) or numbers." in text
+
+
+def test_runtime_names_cover_the_forms():
+    # lane forms-b: Model.m's new helpers are names no generated method or property may take
+    for name in ("apply_plain", "attribute_plain", "contain", "split_outputs", "fold_pairs", "is_fold_pairs",
+                 "datetimes", "typed_item", "typed_row", "cell_items"):
+        assert name in mt.RUNTIME_NAMES
 
 
 def test_never_raises_on_sparse_manifest():
