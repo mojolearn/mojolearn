@@ -895,7 +895,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 165518390448579958
+comptime MOJO_API_SCHEMA_HASH = 424145331636733601
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -34147,13 +34147,13 @@ struct Sequential(Movable):
             fit_values.append(named_text(checkpoint_path.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F32[n,o]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def layers(mut self) raises -> NamedOutputs:
         """`layers` (the Python method layers) through the core's call_named: its RESULT's fields by name."""

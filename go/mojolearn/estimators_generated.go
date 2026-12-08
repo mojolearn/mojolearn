@@ -512,7 +512,7 @@ package mojolearn
 // built from others.
 const abiVersion = 14
 
-const schemaHash int64 = 165518390448579958
+const schemaHash int64 = 424145331636733601
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -48187,13 +48187,9 @@ func SequentialFitCheckpointPathNone() CallOption {
 
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: SequentialPredictDtype.
-func (e *Sequential) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().call(sequentialPredictMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	return out.(*Matrix[float32]), nil
+// Predict returns the Python method predict's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictDtype.
+func (e *Sequential) Predict(x Array, opts ...CallOption) (Array, error) {
+	return e.base().call(sequentialPredictMethod, x, nil, opts)
 }
 
 // SequentialPredictDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.
@@ -48203,13 +48199,9 @@ func SequentialPredictDtype(v string) CallOption {
 
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: SequentialPredictProbaDtype.
-func (e *Sequential) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().call(sequentialPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	return out.(*Matrix[float32]), nil
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictProbaDtype.
+func (e *Sequential) PredictProba(x Array, opts ...CallOption) (Array, error) {
+	return e.base().call(sequentialPredictProbaMethod, x, nil, opts)
 }
 
 // SequentialPredictProbaDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.

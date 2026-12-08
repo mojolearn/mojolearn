@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 165518390448579958,
+  "schema_hash": 424145331636733601,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -27930,6 +27930,190 @@
       }
     },
     {
+      "name": "distributed.sequential_rows",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "shuffle",
+            "kind": "bool",
+            "value": false
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      }
+    },
+    {
+      "name": "distributed.sequential_source",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "fit_source": 12,
+        "calls_first": true,
+        "same_as": "distributed.sequential_rows"
+      }
+    },
+    {
       "name": "distributed.program_array",
       "verify": {
         "estimator": "Session",
@@ -32884,21 +33068,6 @@
             "tamper": true,
             "arrays": [
               {
-                "key": "targets",
-                "dtype": "F32",
-                "shape": [
-                  5,
-                  1
-                ],
-                "data": [
-                  2.0,
-                  2.0,
-                  2.0,
-                  2.0,
-                  2.0
-                ]
-              },
-              {
                 "key": "arrays",
                 "dtype": "F32",
                 "shape": [
@@ -32911,6 +33080,21 @@
                   1.0,
                   1.0,
                   1.0
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0
                 ]
               }
             ],
@@ -32938,6 +33122,11 @@
                 "key": "shuffle",
                 "kind": "bool",
                 "integer": 0
+              },
+              {
+                "key": "targets",
+                "kind": "bool",
+                "integer": 1
               }
             ]
           },

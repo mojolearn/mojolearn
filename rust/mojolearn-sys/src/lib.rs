@@ -158,6 +158,8 @@ pub const MOJOLEARN_DTYPE_U16: i64 = 18;
 pub const MOJOLEARN_DTYPE_U64: i64 = 19;
 /// `#define MOJOLEARN_DTYPE_DATETIME` of the header.
 pub const MOJOLEARN_DTYPE_DATETIME: i64 = 20;
+/// int64 ticks of `unit` x `count` (numpy NPY_DATETIMEUNIT numbers); NaT INT64_MIN
+pub const MOJOLEARN_DTYPE_DATETIME_F64: i64 = 21;
 /// or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
 /// dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7).
 pub const MOJOLEARN_SPARSE_DENSIFY: i64 = 4;
@@ -841,7 +843,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 434;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 165518390448579958;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 424145331636733601;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6150,14 +6152,16 @@ pub struct mojolearn_sparse {
 }
 const _: () = assert!(core::mem::size_of::<mojolearn_sparse>() == MOJOLEARN_SPARSE_WORDS as usize * 8);
 
-/// int64 ticks of `unit` x `count` (numpy NPY_DATETIMEUNIT numbers); NaT INT64_MIN
+/// MOJOLEARN_DTYPE_DATETIME_F64: converted once to int64 nanoseconds where the argument takes DATETIME_NS: the whole
+/// ticks and the fraction apart (the whole part exact), the fraction rounded to the nearest nanosecond, a half up; a
+/// value outside int64 nanoseconds, or a unit of Y, M or finer than ns, refused in words.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 #[allow(non_camel_case_types)]
 pub struct mojolearn_strided {
     /// element (0, 0, ...)
     pub data: *const c_void,
-    /// MOJOLEARN_DTYPE_* (0 .. 4, 6, 7, 9 .. 12, 15 .. 20)
+    /// MOJOLEARN_DTYPE_* (0 .. 4, 6, 7, 9 .. 12, 15 .. 21)
     pub dtype: i64,
     /// 0 .. 8
     pub rank: i64,

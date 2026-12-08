@@ -206,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 165518390448579958;
+pub const SCHEMA_HASH: i64 = 424145331636733601;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -63351,8 +63351,8 @@ impl Sequential {
     }
 
     /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
-    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_SEQUENTIAL__PREDICT.get()?, x.into(), None)
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
+        self.inner.call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), None)
     }
 
     /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
@@ -63361,8 +63361,8 @@ impl Sequential {
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.
-    pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options))
+    pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<NdArray> {
+        self.inner.call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options))
     }
 
     /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
@@ -63374,8 +63374,8 @@ impl Sequential {
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
-    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None)
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
+        self.inner.call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
@@ -63384,8 +63384,8 @@ impl Sequential {
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.
-    pub fn predict_proba_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options))
+    pub fn predict_proba_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<NdArray> {
+        self.inner.call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
