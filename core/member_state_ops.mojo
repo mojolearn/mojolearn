@@ -383,6 +383,31 @@ def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
     return MEMBER_CLASSES_LABELS
 
 
+def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int, fit_output: Int,
+                         y_supplied: Bool) raises -> Int:
+    """THE ROUTING OF A y GIVEN AS HELD (MEMBER_CLASSES_GIVEN) of a fit or a partial step: the classes word the fit path
+    reads (labels encoded by the core, targets cast, a y taken as given kept, the codes-only refusal in its words). The
+    one body of the C path (`member_state_fit`) and the Mojo API's Member (mojo_api/member.mojo `_route_y`; lane
+    care-spine: that copy paid a schema lookup and a method scan per fit and per partial step, where this reads bit
+    tests on the inputs the record read at construction; lane audit-move-c). The schema lookup and the method scan only
+    when the record cannot decide."""
+    var known = -1
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        known = record.partial_inputs
+    elif operation == MEMBER_OP_FIT and fit_output >= 0 and fit_output < len(record.fit_inputs):
+        known = record.fit_inputs[fit_output]
+    var classes = _y_role_known(known, record.y_raw, y_supplied)
+    if classes != MEMBER_CLASSES_GIVEN:
+        return classes
+    if record.index >= 0:
+        member_present_y_role(schema_estimator_ref(record.index)[], True, operation, fit_output, record.y_raw,
+                              y_supplied, classes)
+    else:
+        var blank = SchemaEstimator(String(""), family, 0, 0)
+        member_present_y_role(blank, False, operation, fit_output, record.y_raw, y_supplied, classes)
+    return classes
+
+
 def _dict_entry(v: SchemaValue, key: String) -> Int:
     for j in range(len(v.keys)):  # small-loop(a schedule config's keys: six)
         if v.keys[j] == key:
@@ -662,28 +687,9 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
     if call.classes == MEMBER_CLASSES_GIVEN:
-        # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed; the role words are mutated in
-        # place (`classes`), so the copy below is written back once
-        var classes = call.classes
-        var index = entry[].record.index
-        # lane audit-move-c (CARE): a fit or a partial step is routed by bit tests on the inputs its record read at
-        # construction; the schema lookup and the method scan below only when those cannot decide
-        var known = -1
-        if operation == MEMBER_OP_PARTIAL_FIT:
-            known = entry[].record.partial_inputs
-        elif operation == MEMBER_OP_FIT and call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
-            known = entry[].record.fit_inputs[call.fit_output]
-        classes = _y_role_known(known, entry[].record.y_raw, call.y.supplied())
-        if classes != MEMBER_CLASSES_GIVEN:
-            pass
-        elif index >= 0:
-            member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
-                                  entry[].record.y_raw, call.y.supplied(), classes)
-        else:
-            var blank = SchemaEstimator(String(""), plan.family, 0, 0)
-            member_present_y_role(blank, False, operation, call.fit_output, entry[].record.y_raw, call.y.supplied(),
-                                  classes)
-        call.classes = classes
+        # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed (one body with the Mojo API's
+        # Member, `member_state_route_y`)
+        call.classes = member_state_route_y(entry[].record, plan.family, operation, call.fit_output, call.y.supplied())
     # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
     # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
     # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a

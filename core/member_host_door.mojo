@@ -641,16 +641,16 @@ def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, m
     trees_public_gbdt_fit_door.mojo `_adapter_eval`): labels of another kind (`_label_kind`) or a label outside the
     training classes refuse with "eval_set contains labels outside the training vocabulary". Once per fit given
     eval_set: one binary search per eval label (member_labels_codes), one cast pass over the codes."""
-    var vocabulary = String("eval_set contains labels outside the training vocabulary")
+    # (lane care-spine: the refusal's text is a literal at its raises; it was a String built before any check)
     var y = call.eval_y
     if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
-        raise Error(vocabulary)
+        raise Error("eval_set contains labels outside the training vocabulary")
     var codes = List[Int32]()
     member_labels_codes(labels, y, est, codes)
     held = List[Float32](unsafe_uninit_length=len(codes))  # every word is written below
     for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
         if codes[i] < 0:
-            raise Error(vocabulary)
+            raise Error("eval_set contains labels outside the training vocabulary")
         held[i] = Float32(codes[i])
     call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_F32)
 
@@ -2014,6 +2014,12 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         result.append(member_result_array(name^, export.dst, rank))
 
 
+def _unsized(estimator: String, method: String) -> String:
+    """The refusal of a query output the core does not size (`member_host_call_result`), built on its raise only."""
+    return ("NotImplementedError: mojolearn core C API: " + estimator + "." + method + "'s output is not sized by the "
+        + "core (its shape names a size the inputs do not give): pass its dsts")
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises:
     """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
@@ -2087,8 +2093,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # keyword-sized members' answer); a member that refuses the query or answers no rows (one sizing only its plain
     # operation's width) leaves it refused in the words below, never mis-sized
     var asks_query = query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE
-    var refused = String("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is "
-        + "not sized by the core (its shape names a size the inputs do not give): pass its dsts")
+    # (lane care-spine: the refusal's words are built on its raise only, `_unsized`; they were built on every call)
     if query >= 0 and method.size_op >= 0:
         sized_as = method.size_op
     var ask = MemberCall(plan.route, call.state)
@@ -2113,10 +2118,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var why = String(error)
             if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0):
-                raise Error(refused)
+                raise Error(_unsized(e.name, method.name))
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
-            raise Error(refused)
+            raise Error(_unsized(e.name, method.name))
     else:
         # lane GENFIX3: the plain operation asked first exactly as every other sizing caller asks it (no option words:
         # a member's OUTPUTS compares the operation word whole, and one that met MEMBER_FIT_OPTIONS there refused or
@@ -2698,12 +2703,20 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
         var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
-        var as_named: List[Int] = [rows, base_answer[0], base_answer[1]]
-        return as_named^
+        # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
+        # call, the member's answer; a second list was built per call)
+        base_answer[2] = base_answer[1]
+        base_answer[1] = base_answer[0]
+        base_answer[0] = rows
+        return base_answer^
     var answer = member_host_outputs(plan, record, state, operation, features, targets, rows)
-    # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's
-    var sized: List[Int] = [answer[2] if answer[2] > 0 else rows, answer[0], answer[1]]
-    return sized^
+    # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's; reordered in
+    # place into [rows, cols, dtype] (lane care-spine: the sizing call of every two-call predict built a second list)
+    var member_rows = answer[2]
+    answer[2] = answer[1]
+    answer[1] = answer[0]
+    answer[0] = member_rows if member_rows > 0 else rows
+    return answer^
 
 
 def member_host_clone(record: MemberSchemaRecord) raises -> MemberNamed:

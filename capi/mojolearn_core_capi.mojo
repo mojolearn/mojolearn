@@ -866,25 +866,59 @@ def _array_word(at: Int, i: Int) -> Int64:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
 
 
-def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, what: String) raises:
+def _what(est: String, method: String) -> String:
+    """The method's display name in a refusal ("Class.method"), built on a refusal only (lane care-spine: the C call of
+    a method with an array block, a session step, built it on every call)."""
+    return est + "." + method
+
+
+def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
+                 method: String) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
     array float32 row-major. Python's words where the door has them."""
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
     var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (1 << code if code < 16 else 0)
     if (spec.dtypes & bit) == 0:
-        raise Error("TypeError: " + what + ": " + name + " has dtype " + String(code) + (" (sparse)" if sparse else "")
-            + ", not one this method takes")
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
+            + (" (sparse)" if sparse else "") + ", not one this method takes")
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
-        raise Error("ValueError: " + what + ": " + name + " has rank " + String(rank) + "; it takes rank "
+        raise Error("ValueError: " + _what(est, method) + ": " + name + " has rank " + String(rank) + "; it takes rank "
             + String(spec.rank_lo) + (" .. " + String(spec.rank_hi) if spec.rank_hi != spec.rank_lo else String("")))
     if spec.role == SCHEMA_ARRAY_INOUT and (code != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-        raise Error("TypeError: " + what + ": " + name + " is written in place, so it must be float32 in C order "
-            + "(the core writes it without a cast)")
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
+            + "C order (the core writes it without a cast)")
     _ = data
 
 
-def _array_block(method: SchemaMethod, what: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
+def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int) raises -> Bool:
+    """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
+    order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: True, and the
+    caller passes the caller's own words through with no list built. False (nothing raised for a block that is merely
+    not of this form): `_array_block`'s general reading, which refuses in its words. Each array checked once: a True
+    answer leaves nothing for the general reading to do. (The general reading built seven lists per call, the session
+    step's admit call included, before finding the block was the caller's own.)"""
+    ref declared = method.arrays
+    var variadic = declared[len(declared) - 1].variadic
+    var fixed = len(declared) - (1 if variadic else 0)
+    if n < fixed or (n > fixed and not variadic):
+        return False
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    for i in range(n):  # small-loop(the arrays of one call)
+        var data = data_words[i]
+        if data == 0:
+            if i < fixed:
+                return False  # an absent fixed array: the general reading (optional or refused)
+            continue
+        ref spec = declared[i if i < fixed else fixed]
+        var word = Int(_array_word(dtypes, i))
+        if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+            return False  # a cast: the general reading holds it
+        _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name)
+    return True
+
+
+def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
                  dtypes: Int) raises -> _ArrayBlock:
     """The caller's array block matched to the method's declared arrays (C54; module note above): `keys` NULL = the
     declared order (a variadic list last), else each array's name (a variadic list's name repeated); an unknown name
@@ -898,10 +932,15 @@ def _array_block(method: SchemaMethod, what: String, n: Int, keys: Int, arrays: 
     if len(declared) == 0:
         # names chosen by the caller (state_dict-like): passed through with their names
         if keys == 0:
-            raise Error("TypeError: " + what + ": its arrays are named: array_keys must not be NULL")
+            raise Error("TypeError: " + _what(est, method.name) + ": its arrays are named: array_keys must not be NULL")
         block.through = True
         block.keys = keys
         return block^
+    if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes):
+        # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
+        block.through = True
+        return block^
+    var what = _what(est, method.name)  # the general reading's refusals (a named, reordered or cast block)
     var variadic = len(declared) > 0 and declared[len(declared) - 1].variadic
     var fixed = len(declared) - (1 if variadic else 0)
     # which declared array each given entry is (positional or by name), the entries of each fixed array
@@ -971,7 +1010,7 @@ def _array_block(method: SchemaMethod, what: String, n: Int, keys: Int, arrays: 
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
         if data != 0:
-            _array_check(spec.name, spec, data, rank, word, what)
+            _array_check(spec.name, spec, data, rank, word, est, method.name)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             # declared float32 only: cast once (a 2-d view of the leading extents x the last; column-major only at
             # rank 2, as a caller can state it), the block's own buffer from here on
@@ -1101,7 +1140,11 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
             if len(v.texts) == 0 and v.text.byte_length() > 0:
                 var one: List[String] = [v.text.copy()]  # a one-name TEXT value
                 return one^
-            return v.texts.copy()
+            # lane care-spine: the popped value's names taken by swap (AGENTS.md part 6: never `field^`), not copied
+            # (every named call of an R / Python caller with column names copied every name)
+            var names = List[String]()
+            swap(names, v.texts)
+            return names^
     return List[String]()
 
 
@@ -1411,8 +1454,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if declares:
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
-            block = _array_block(am, entry[].record.name + "." + am.name, n_arrays, array_keys, arrays, ranks, shapes,
-                                 array_dtypes)
+            block = _array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
             _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
             return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
@@ -2149,7 +2191,9 @@ def _named_refusal(named: _Named) -> Int:
     words as they are (`_Named.whole`)."""
     if named.whole:
         return _arguments_as_raised(named.refusal.copy())
-    return _named_refusal(named)
+    # lane care-spine: was `return _named_refusal(named)` (itself: unbounded recursion, a stack overflow on every
+    # refused keyword of every C call since audit-move-c bdad6b7c16)
+    return _arguments(named.refusal)
 
 
 def _nested_of(handle: Int64) -> SchemaNested:

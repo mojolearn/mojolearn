@@ -617,6 +617,9 @@ struct FunctionPlan(Movable):
     var work: Int
     # some array takes labels (audit-p3-f8 F0-F8f: a TEXT value may be given under its key); once per plan
     var labels_arrays: Bool
+    # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
+    # the outputs per call)
+    var dtype_follows: Bool
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -628,6 +631,7 @@ struct FunctionPlan(Movable):
         self.scratch_at = List[Int]()
         self.work = 0
         self.labels_arrays = False
+        self.dtype_follows = False
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -898,6 +902,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays, once per plan)
         if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
             plan.labels_arrays = True
+    for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
+        if plan.layout.outputs[i].dtype_follows >= 0:
+            plan.dtype_follows = True
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
     if plan.route.served:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
@@ -1801,7 +1808,7 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
 
 def function_call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                       n_values: Int) raises -> Int:
+                       n_values: Int, present: Int = 0) raises -> Int:
     """ONE CALL of `plan`'s function (module note, THE CALL): `keys` / `values` its named values (the core's
     values: capi `_c_named`'s), `arrays` its arrays by `array_keys`, `dsts` one per visible output (an ARRAY
     output's, else not given), `values_out` `n_values` doubles for the visible scalars. Answers the RESULT handle
@@ -1811,30 +1818,43 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     the STRIDED bit is a `mojolearn_strided` descriptor, admitted first (`_strided_views`: layout and the element
     types only a descriptor carries; the function's own dtype rules then apply as to any array). One bit test per array
     for every other call."""
-    if plan.params.tree_params:
+    if plan.params.tree_params and _json_given(plan.params, keys):
         # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
-        # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too); the copy only for such a function
-        var json_keys = keys.copy()
+        # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too). Lane care-spine: the values
+        # copied only when such a param is GIVEN (the construction's rule, lane audit-move-c), the keys never (the
+        # writer reads them); every call of such a function copied both
         var json_values = values.copy()
-        member_param_json_texts(plan.params, json_keys, json_values)
-        return _function_call_arrays(plan, json_keys, json_values, array_keys, arrays, dsts, values_out, n_values)
-    return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+        member_param_json_texts(plan.params, keys, json_values)
+        return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values, present)
+    return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+
+
+def _json_given(e: SchemaEstimator, keys: List[String]) -> Bool:
+    """Some given key names a "json_text" param of `e` (a function whose params have one: `tree_params`). Once per
+    such call; a pass over the params and one compare per given key for a json_text param."""
+    for j in range(len(e.params)):  # small-loop(the function's parameters)
+        if e.params[j].json_text:
+            for k in range(len(keys)):  # small-loop(the given keys)
+                if keys[k] == e.params[j].name:
+                    return True
+    return False
 
 
 def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                           arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                          n_values: Int) raises -> Int:
+                          n_values: Int, present: Int) raises -> Int:
     """`function_call_body` after the JSON texts: the strided arrays admitted, then the dense body."""
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0:
             var held = List[List[UInt64]]()
             var shapes = List[List[Int64]]()
             var resolved = _strided_views(plan, array_keys, arrays, held, shapes)
-            var handle = _function_call_dense(plan, keys, values, array_keys, resolved, dsts, values_out, n_values)
+            var handle = _function_call_dense(plan, keys, values, array_keys, resolved, dsts, values_out, n_values,
+                                              present)
             _ = len(held)  # the converted copies and the extents are read through `resolved` up to here
             _ = len(shapes)
             return handle
-    return _function_call_dense(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+    return _function_call_dense(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
 
 
 def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
@@ -1907,7 +1927,7 @@ def function_strided_shapes(arrays: List[FunctionView]) raises -> List[FunctionV
 
 def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                          arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
-                         n_values: Int) raises -> Int:
+                         n_values: Int, present: Int) raises -> Int:
     """`function_call_body` once every array is dense (the body before interface version 14, unchanged)."""
     if function_text_labels(plan, keys, values):
         var rest_keys = List[String]()
@@ -1917,15 +1937,18 @@ def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[Sc
         var codes = List[List[Int32]]()
         function_text_labels_split(plan, keys, values, array_keys, arrays, rest_keys, rest_values, all_keys,
                                    all_arrays, codes)
-        var handle = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values)
+        var handle = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values,
+                                present)
         _ = len(codes)  # the coded labels are read through the views above: alive past the call
         return handle
-    return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+    return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
 
 
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-               arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int) raises -> Int:
-    """THE CALL (module note): `function_call_body`'s one body."""
+               arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+               present: Int) raises -> Int:
+    """THE CALL (module note): `function_call_body`'s one body. `present` (0: not asked) the address of one byte per
+    visible output, written with its presence for these values (lane care-spine)."""
     ref lay = plan.layout
     ref e = plan.params
     # 0. the C path's refusal of the function, and the route's (no kernel on this column)
@@ -2146,14 +2169,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if dsts[k].given():
             dst_of[plan.visible[k]] = k
     # lane wire6 (fast-kernels2 W2): each output's dtype IN THIS CALL: the schema's, or float64 for an output that
-    # follows a float64 input ("dtype_follows"). CARE: a function without such an output pays one compare per output
-    # and allocates nothing (`out_dtype` stays empty: `_out_dtype` answers the schema's)
-    var follows = False
-    for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
-        if lay.outputs[i].dtype_follows >= 0:
-            follows = True
+    # follows a float64 input ("dtype_follows"). CARE: a function without such an output pays one Bool read (the plan's,
+    # lane care-spine) and allocates nothing (`out_dtype` stays empty: `_out_dtype` answers the schema's)
     var out_dtype = List[Int]()
-    if follows:
+    if plan.dtype_follows:
         for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per such call)
             ref o = lay.outputs[i]
             var dt = o.dtype
@@ -2164,6 +2183,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 if o.dtype_word >= 0:
                     _put_int(packed.words, o.dtype_word, dt)
             out_dtype.append(dt)
+    if present != 0:
+        # lane care-spine: THE PRESENCE BYTES the caller asked for (one byte per VISIBLE output, `mojolearn_function_
+        # output`'s order: 1 the output exists for these values, 0 not; the sizing answer's dtype -1), decided by the
+        # call's own packed words, so an in-process caller needs no sizing pass first (mojo_api/functions.mojo)
+        var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
+        for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
+            bits[k] = UInt8(1) if function_output_active(plan, plan.visible[k], packed.words) else UInt8(0)
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
         if o.from_result or o.by_entry or o.per_item >= 0 or not function_output_active(plan, i, packed.words):

@@ -94,7 +94,7 @@ comptime MOJO_API_STATE_ABI = 14
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
-from core.member_state_ops import member_state_publish_late, member_state_schema_of
+from core.member_state_ops import member_state_publish_late, member_state_schema_of, member_state_route_y
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -128,9 +128,7 @@ from core.device_route import DEVICE_INSTALL
 from core.member_present import member_present_attribute, PRESENT_NONE
 # adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
-from core.member_present import member_present_y_role
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
-from core.member_schema_types import SchemaEstimator
 from core.member_construct_steps import member_construct_steps
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
@@ -688,6 +686,17 @@ struct Member(Movable):
         if self.registered != 0:
             member_host_state_refresh(self.registered, self.plan, self.state, self.record)
 
+    def _take_pending(mut self, partial: Bool) raises:
+        """A set_params waiting for the next fit takes the state's place before a fit (`partial` False), or is refused
+        in the core's words before a partial step (core/member_host_params.mojo `member_host_apply_pending`); a
+        registration re-pointed only when a replacement took the state's place (lane care-spine: every fit and every
+        partial step of a registered Member copied its plan and record into the table entry, though a partial step
+        never changes them and a fit with nothing waiting neither). One compare when none waits."""
+        if self.record.pending == 0:
+            return
+        member_host_apply_pending(self.plan, self.state, self.record, partial)
+        self._refresh_registration()
+
     def family(self) -> Int:
         return self.plan.family
 
@@ -737,8 +746,7 @@ struct Member(Movable):
             raise mojo_api_error("fit keywords need a state made by name")
         # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
         # first (one compare when none waits); the call then runs on the state it leaves
-        member_host_apply_pending(self.plan, self.state, self.record, False)
-        self._refresh_registration()
+        self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
@@ -788,15 +796,11 @@ struct Member(Movable):
         not given."""
         if call.classes != MEMBER_CLASSES_GIVEN:
             return
-        var classes = call.classes
-        if self.record.named():
-            member_present_y_role(schema_estimator_ref(self.record.index)[], True, operation, call.fit_output,
-                                  self.record.y_raw, call.y.supplied(), classes)
-        else:
-            var blank = SchemaEstimator(String(""), self.plan.family, 0, 0)
-            member_present_y_role(blank, False, operation, call.fit_output, self.record.y_raw, call.y.supplied(),
-                                  classes)
-        call.classes = classes
+        # lane care-spine: the C path's one body (core/member_state_ops.mojo `member_state_route_y`: bit tests on the
+        # fit inputs the record read at construction); this copy paid a schema lookup and a method scan per fit and
+        # per partial step
+        call.classes = member_state_route_y(self.record, self.plan.family, operation, call.fit_output,
+                                            call.y.supplied())
 
     def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
         """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
@@ -854,8 +858,7 @@ struct Member(Movable):
         call.classes = classes
         if operation == MEMBER_OP_PARTIAL_FIT:
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
-            member_host_apply_pending(self.plan, self.state, self.record, True)
-            self._refresh_registration()
+            self._take_pending(True)
             call.state = self.state
             self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
@@ -1185,45 +1188,44 @@ struct Member(Movable):
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var n = len(arrays)
-        var ptrs = List[Int](capacity=n)
-        var ranks = List[Int64](capacity=n)
-        var dtypes = List[Int64](capacity=n)
-        var extents = List[Int64](length=2 * n, fill=0)
-        for k in range(n):  # driver-loop: over the method's arrays (a few)
-            ptrs.append(arrays[k].data)
-            ranks.append(Int64(1 if arrays[k].cols == 0 else 2))
-            dtypes.append(Int64(arrays[k].dtype))
-            extents[2 * k] = Int64(arrays[k].rows)
-            extents[2 * k + 1] = Int64(arrays[k].cols)
-        var shapes = List[Int](capacity=n)
-        for k in range(n):  # driver-loop: over the method's arrays (the shape words' addresses, after `extents` is full)
-            shapes.append(Int(extents.unsafe_ptr()) + 16 * k)
         var words_out = len(word_outputs)
         words = List[Int64](length=words_out, fill=0)
-        var dsts = List[Int](capacity=words_out)
-        var dranks = List[Int64](length=words_out, fill=1)
-        var ddtypes = List[Int64](length=words_out, fill=Int64(MEMBER_I64))
-        var one = List[Int64](length=1, fill=1)
-        var dshapes = List[Int](capacity=words_out)
+        # lane care-spine: the call's words in ONE buffer of 8-byte words (an admit call runs per session step / per
+        # decoded token; this built eleven lists, ten heap blocks a call): [ptrs n | ranks n | dtypes n | extents 2n |
+        # shape addresses n | dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1].
+        # Int and Int64 are the same 8-byte word: the core reads ptrs / shapes / dsts as Int, the rest as Int64. Sized
+        # once (no growth), so the addresses taken below stay valid
+        var at_ext = 3 * n
+        var at_shape = 5 * n
+        var at_dst = 6 * n
+        var at_one = at_dst + 4 * words_out
+        var scratch = List[Int](length=at_one + 1, fill=0)
+        var base = Int(scratch.unsafe_ptr())
+        for k in range(n):  # driver-loop: over the method's arrays (a few)
+            scratch[k] = arrays[k].data
+            scratch[n + k] = 1 if arrays[k].cols == 0 else 2
+            scratch[2 * n + k] = arrays[k].dtype
+            scratch[at_ext + 2 * k] = arrays[k].rows
+            scratch[at_ext + 2 * k + 1] = arrays[k].cols
+            scratch[at_shape + k] = base + 8 * (at_ext + 2 * k)
+        scratch[at_one] = 1
         for k in range(words_out):  # driver-loop: over the method's outputs (a few)
             if word_outputs[k]:
-                dsts.append(Int(words.unsafe_ptr()) + 8 * k)
-                dshapes.append(Int(one.unsafe_ptr()))
-            else:
-                dsts.append(0)
-                dshapes.append(0)
-                dranks[k] = 0
+                scratch[at_dst + k] = Int(words.unsafe_ptr()) + 8 * k
+                scratch[at_dst + words_out + k] = 1
+                scratch[at_dst + 3 * words_out + k] = base + 8 * at_one
+            scratch[at_dst + 2 * words_out + k] = MEMBER_I64
         # ABI 13 (wire-core A2): the appended MemberCall words, borrowed for the call
-        call.arrays = Int(ptrs.unsafe_ptr()) if n > 0 else 0
+        call.arrays = base if n > 0 else 0
         call.array_count = n
-        call.array_ranks = Int(ranks.unsafe_ptr()) if n > 0 else 0
-        call.array_shapes = Int(shapes.unsafe_ptr()) if n > 0 else 0
-        call.array_dtypes = Int(dtypes.unsafe_ptr()) if n > 0 else 0
-        call.dsts = Int(dsts.unsafe_ptr()) if words_out > 0 else 0
+        call.array_ranks = base + 8 * n if n > 0 else 0
+        call.array_shapes = base + 8 * at_shape if n > 0 else 0
+        call.array_dtypes = base + 8 * (2 * n) if n > 0 else 0
+        call.dsts = base + 8 * at_dst if words_out > 0 else 0
         call.dst_count = words_out
-        call.dst_ranks = Int(dranks.unsafe_ptr()) if words_out > 0 else 0
-        call.dst_shapes = Int(dshapes.unsafe_ptr()) if words_out > 0 else 0
-        call.dst_dtypes = Int(ddtypes.unsafe_ptr()) if words_out > 0 else 0
+        call.dst_ranks = base + 8 * (at_dst + words_out) if words_out > 0 else 0
+        call.dst_shapes = base + 8 * (at_dst + 3 * words_out) if words_out > 0 else 0
+        call.dst_dtypes = base + 8 * (at_dst + 2 * words_out) if words_out > 0 else 0
         # lane wire-gen2 (C54 "named": true): the caller's names, NUL-ended in one byte buffer, their addresses in
         # `key_ptrs` (call.array_keys, `const char *const *`); built once per call, over the names (a few)
         var key_bytes = List[UInt8]()
@@ -1242,8 +1244,7 @@ struct Member(Movable):
         var kept = List[ResultArray]()
         member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
-        _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes) + len(dsts) + len(dranks)
-        _ = len(ddtypes) + len(one) + len(dshapes) + len(words)
+        _ = len(scratch) + len(words)
         _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
         # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind); lane
         # adapt2 (nn1b W1, several states of one call): then each later state's [member handle, kind], from the
@@ -1389,8 +1390,7 @@ struct Member(Movable):
             call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
         # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
         # place first; one compare when none waits)
-        member_host_apply_pending(self.plan, self.state, self.record, False)
-        self._refresh_registration()
+        self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)
         var kept = MemberFitKept()
@@ -1417,8 +1417,7 @@ struct Member(Movable):
         call.classes = classes
         # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
         # in the core's words; one compare when none waits)
-        member_host_apply_pending(self.plan, self.state, self.record, True)
-        self._refresh_registration()
+        self._take_pending(True)
         call.state = self.state
         self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var kept = MemberFitKept()

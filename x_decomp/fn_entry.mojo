@@ -48,9 +48,10 @@ returns a RESULT holding the same: fields "lu" (float32 (n, n)), "piv" (int32 (n
 exactly zero diagonal's number, Python's RuntimeWarning), "pair" (int64 DECOMP_FN_PAIR_*: which of the two Python keeps)
 and, for a QFIX or RESIDENT pair, "a" (the float32 A). lu_solve takes that RESULT as `lu_and_piv` (its handle, an int
 value) and runs what Python's lu_solve runs on that pair: the refinement step on "a" (QFIX), or the resident solve on
-the device factor (RESIDENT: the C pair keeps its words on the host, so this call uploads A, LU and piv into its own
-device buffers first: the same words the factor left on the device, so the same bits; one upload of n * n words per
-call where Python's pair kept them resident). A plain (lu, piv) tuple is also Python's (its lu_solve then refines
+the device factor (RESIDENT: the RESULT OWNS the factor's device A, LU and piv, core/result_store.mojo
+`result_hold_device`, freed with it; lu_solve reads them in place, as Python's pair kept them resident: B up and X
+down only. Lane care-spine, care-classical WIRING W1: was A, LU and piv uploaded into each call's buffers. The host
+fields stay: the public output "a", a transposed solve, a reader of another column). A plain (lu, piv) tuple is also Python's (its lu_solve then refines
 nothing): C takes it as the two arrays lu and piv, the unrefined solve, exactly as Python's plain tuple.
 
 Refusals: the doors' words and order, with the class word their ladders raise (no class word is a ValueError). The
@@ -65,7 +66,10 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef
-from core.result_store import ResultArray, result_mint, result_at, result_field
+from core.result_store import (
+    ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
+)
+from x_decomp.descriptor_schema import XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.decomp_native_impl import decomp_piv_valid
@@ -254,9 +258,10 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         var pair = DECOMP_FN_PAIR_PLAIN
         var sf = kit.flags(DK_HAS_S_FLAGS)
         var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
+        var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
         if routed:
             var info = List[Float32](length=1, fill=Float32(0))
-            var buffers = ld_device_buffers(kit, n)
+            buffers = ld_device_buffers(kit, n)
             var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0],
                                           buffers[1], buffers[2], n)
             if rc < 0:
@@ -285,9 +290,49 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(a_words.unsafe_ptr())),
                           src=_F32P(unsafe_from_address=a[_A_IN0]), count=n * n)
             fields.append(ResultArray(String("a"), MEMBER_F32, 2, n, n, a_words^))
-        return result_mint(-1, fields^)
+        var handle = result_mint(-1, fields^)
+        if pair == DECOMP_FN_PAIR_RESIDENT:
+            # lane care-spine (care-classical WIRING W1): the RESIDENT pair OWNS the factor's three device buffers (A,
+            # LU, piv: Python's pair held `dev`), freed with the result (core/result_store.mojo `result_hold_device`);
+            # they leave this kit's ledger so its close does not return them to the pool. lu_solve solves on them with
+            # no upload (`_lu_solve`); the host fields stay for a reader of host words (a transposed or host solve)
+            # each buffer has ONE owner at every moment: taken off the ledger, then held (a refused hold frees what the
+            # result holds by its release and the rest here, never twice)
+            _kit_forget(kit, buffers[0])
+            _kit_forget(kit, buffers[1])
+            _kit_forget(kit, buffers[2])
+            var held = 0
+            try:
+                result_hold_device(handle, String("a"), kit.entry, XD_DEV_FREE, buffers[0])
+                held = 1
+                result_hold_device(handle, String("lu"), kit.entry, XD_DEV_FREE, buffers[1])
+                held = 2
+                result_hold_device(handle, String("piv"), kit.entry, XD_DEV_FREE, buffers[2])
+                held = 3
+            except error:
+                result_release(handle)
+                try:
+                    if held < 1:
+                        kit.dev_free(buffers[0])
+                    if held < 2:
+                        kit.dev_free(buffers[1])
+                    if held < 3:
+                        kit.dev_free(buffers[2])
+                except:
+                    pass
+                raise error^
+        return handle
     finally:
         kit.close()
+
+
+def _kit_forget(mut kit: DKit, device: Int):
+    """Device buffer `device` leaves the kit's allocation ledger (its close no longer frees it): a RESULT owns it now.
+    Once per kept buffer (a scan of the kit's few allocations)."""
+    for i in range(len(kit.allocations)):  # driver-loop: over this kit's device allocation handles
+        if kit.allocations[i] == device:
+            _ = kit.allocations.pop(i)
+            return
 
 
 def _pair_words(handle: Int) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
@@ -347,15 +392,21 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var kit = _kit(a, q)
     try:
         var sf = kit.flags(DK_HAS_S_FLAGS)
-        if pair == DECOMP_FN_PAIR_RESIDENT and not transposed and (sf & 12) != 0:
-            # Python's `lu is dev[3] and piv is dev[4]` branch: the pair's device factor. A, LU and piv go up into
-            # this call's buffers (the kit returns them to the pool at close), then `_resident_solve`
-            var buffers = ld_device_buffers(kit, n)
-            kit.dev_upload(buffers[0], a_at, n * n)
-            kit.dev_upload(buffers[1], lu_at, n * n)
-            kit.dev_upload(buffers[2], piv_at, n)  # int32 words moved as 4-byte words, as the factor left them
+        var da = -1
+        var dlu = -1
+        var dp = -1
+        if pair == DECOMP_FN_PAIR_RESIDENT:
+            # lane care-spine (care-classical WIRING W1): the pair's own device factor, owned by its RESULT
+            # (`_lu_factor`); none on a result read by a library of another column (its host words then serve)
+            var r = result_at(q[_I_P0])
+            da = result_device(r, String("a"))
+            dlu = result_device(r, String("lu"))
+            dp = result_device(r, String("piv"))
+        if pair == DECOMP_FN_PAIR_RESIDENT and not transposed and (sf & 12) != 0 and da >= 0 and dlu >= 0 and dp >= 0:
+            # Python's `lu is dev[3] and piv is dev[4]` branch: `_resident_solve` on the pair's device factor, B up and
+            # X down only (was A, LU and piv uploaded into this call's buffers on every solve: 2 n^2 + n words)
             var resident = List[ResultArray]()
-            resident.append(_resident_x(kit, a[_A_IN2], b, n, buffers[0], buffers[1], buffers[2], (sf & 4) != 0))
+            resident.append(_resident_x(kit, a[_A_IN2], b, n, da, dlu, dp, (sf & 4) != 0))
             return result_mint(-1, resident^)
         var l = kit.borrow(lu_at, n, lu_cols)
         if piv_count != n or not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):

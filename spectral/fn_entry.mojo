@@ -37,10 +37,12 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
 CARE: once per call: a member route (the class's construction work: one route row and one capability read, as the
 Python door's per-call route), one NEW, ONE fit, one free (the door's sequence); a sparse affinity becomes the member's
 COO words in one parallel pass over the rows (the door reads a SciPy container's stored triples instead); the DPT op
-reads the state's words in place. No loop over rows or elements runs serially here. State: none (nothing is kept
-between calls; the member state of op 0 lives for the call only).
+reads the state's words in place. No loop over rows or elements runs serially here. State: the embedding's route, resolved once per library (`_se_route`); nothing else is kept
+between calls (the member state of op 0 lives for the call only).
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import alloc, bitcast, unsafe_memcpy
+from std.atomic import Atomic, Ordering
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -140,6 +142,64 @@ def _square_text(rows: Int, cols: Int) -> String:
         + "sparse matrix, got shape (" + String(rows) + ", " + String(cols) + ")")
 
 
+# ---- THE EMBEDDING'S ROUTE, resolved once per library (lane care-spine; care-classical's note): `member_route` walks
+# the family rows and resolves the entry and the device-work address, and `member_route_words` reads the route's
+# capability word; both answer the same for every call of one library (the route depends on the column only). Kept
+# in one process-wide slot, one section per library column (core/function_route.mojo's form), written once under its
+# lock and read with an acquire load: a call pays one load and a copy of the plan.
+
+comptime _SE_SECTIONS = 16
+comptime _SE_SECTION = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
+
+
+struct _SeRoute(Movable):
+    var plan: MemberPlan
+    var dense: Bool  # the route's word [11]: the fit entry serves a dense affinity
+
+    def __init__(out self, var plan: MemberPlan, dense: Bool):
+        self.plan = plan^
+        self.dense = dense
+
+
+struct _SeRoutes(Defaultable, Movable):
+    var lock: List[Int64]
+    var routes: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.lock = List[Int64](length=1, fill=Int64(0))
+        self.routes = List[Int64](length=_SE_SECTIONS, fill=Int64(0))
+
+
+comptime _SE_ROUTES = SharedSlot[_SeRoutes, "MojolearnSpectralFnRouteV1", 1]
+comptime _SeRoutePtr = MutPointer[_SeRoute, MutUntrackedOrigin]
+
+
+def _se_route() raises -> _SeRoutePtr:
+    """The embedding's route on this library's column, built at its first use (a refusal builds and keeps nothing)."""
+    var table = _SE_ROUTES.get_or_create_ptr()
+    var word = rebind[_I64P](table[].routes.unsafe_ptr()) + _SE_SECTION
+    var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if address != 0:
+        return _SeRoutePtr(unsafe_from_address=address)
+    var lock = rebind[_I64P](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+        if address == 0:
+            var plan = member_route(MEMBER_FAMILY_SPECTRAL, _KIND_EMBEDDING, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE,
+                                    MEMBER_ROUTE_VENDOR)
+            var probe = List[Float64](length=17, fill=0.0)
+            member_route_words(MEMBER_FAMILY_SPECTRAL, _KIND_EMBEDDING, plan, probe)
+            var kept = alloc[_SeRoute](1)
+            kept.unsafe_write(_SeRoute(plan^, probe[11] != 0.0))
+            address = Int(kept)
+            Atomic.store[ordering=Ordering.RELEASE](word, Int64(address))
+    finally:
+        shared_slot_unlock(lock)
+    return _SeRoutePtr(unsafe_from_address=address)
+
+
 def _spectral_embedding(a: _IP, q: _IP) raises:
     var n = q[1]
     var cols = q[2]
@@ -149,16 +209,17 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         raise Error("RuntimeError: manifold function entry: the embedding buffer is shorter than n x n_components")
     # the member and its route on this column (the door's `_se_route` for the function form), its NEW words (the
     # door's `_se_words` with gamma None: 1.0 and the automatic-gamma bit; eigen_tol None: float32 1e-5)
-    var plan = member_route(MEMBER_FAMILY_SPECTRAL, _KIND_EMBEDDING, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE,
-                            MEMBER_ROUTE_VENDOR)
+    # (lane care-spine: resolved once per library, `_se_route`; was `member_route` + `member_route_words` per call)
+    ref route = _se_route()[]
+    var plan = route.plan.copy()
     var automatic = (1 if q[6] == 0 else 0) + 2
     var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(k), 0.0, Float64(q[6]),
         Float64(Float32(1e-5)), bitcast[DType.float64](Int64(q[5])), -1.0, Float64(affinity), 0.0, 1.0, 0.0,
         1.0 if q[8] != 0 else 0.0, 1.0 if q[7] != 0 else 0.0, Float64(automatic), -1.0, Float64(_SE_NO_AFFINITY)]
     # [11] the fit entry serves a dense affinity: the route's capability word (core/member_route_rows_fam2d.mojo
     # `fam2d_route_words`, the door's `_se_route` answer)
-    member_route_words(MEMBER_FAMILY_SPECTRAL, _KIND_EMBEDDING, plan, words)
-    var fit_dense = words[11] != 0.0
+    var fit_dense = route.dense
+    words[11] = 1.0 if fit_dense else 0.0
     plan.params = words^
     # X per affinity (the door's `_se_input`, bindings/member_spectral_boundary_door.mojo:1283-1357)
     var base = q[0] & _DTYPE_MASK
