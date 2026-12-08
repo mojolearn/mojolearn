@@ -2149,7 +2149,9 @@ def _named_refusal(named: _Named) -> Int:
     words as they are (`_Named.whole`)."""
     if named.whole:
         return _arguments_as_raised(named.refusal.copy())
-    return _named_refusal(named)
+    # lane care-spine: was `return _named_refusal(named)` (itself: unbounded recursion, a stack overflow on every
+    # refused keyword of every C call since audit-move-c bdad6b7c16)
+    return _arguments(named.refusal)
 
 
 def _nested_of(handle: Int64) -> SchemaNested:
