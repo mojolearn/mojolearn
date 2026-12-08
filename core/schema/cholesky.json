@@ -35,9 +35,9 @@
       ],
       "attributes": [
         {"name": "L_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Lower-triangular factor, strict upper triangle zero."},
-        {"name": "n_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Matrix size."},
-        {"name": "info_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "LAPACK-style status: 0 for a complete factor."},
-        {"name": "nb_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Panel width used by the factorization."},
+        {"name": "n_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Matrix size."},
+        {"name": "info_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "LAPACK-style status: 0 for a complete factor."},
+        {"name": "nb_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Panel width used by the factorization."},
         {"name": "logdet_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64",
          "refuse_unless_zero": {"at": 1, "text": "ValueError: mojolearn Cholesky: the factorization failed (info={value}), so there is no determinant to report (DEVIATION 1634)"},
          "doc": "log |A + jitter * I|; refused after a failed fit (`info_` not 0)."},
