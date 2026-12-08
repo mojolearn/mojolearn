@@ -124,10 +124,21 @@ struct PfDevice(PfColumn, Movable):
         # the inputs, each into its area (one upload each, as before): the observations, the parameter block, the
         # user plans (UserStateSpace; absent plans stay unread: PT_HAS_UT / PT_HAS_UO)
         var views = List[DeviceBuffer[DType.float32]](capacity=4)
-        _up_into(ctx, fslab, Int(host_tab[PT_Y]), r.y, steps * r.dy, views)
-        _up_into(ctx, fslab, Int(host_tab[PT_MP]), Int(host_params.unsafe_ptr()), len(host_params), views)
-        _up_into(ctx, fslab, Int(host_tab[PT_UT]), r.user_t, r.user_tn, views)
-        _up_into(ctx, fslab, Int(host_tab[PT_UO]), r.user_o, r.user_on, views)
+        try:
+            _up_into(ctx, fslab, Int(host_tab[PT_Y]), r.y, steps * r.dy, views)
+            _up_into(ctx, fslab, Int(host_tab[PT_MP]), Int(host_params.unsafe_ptr()), len(host_params), views)
+            _up_into(ctx, fslab, Int(host_tab[PT_UT]), r.user_t, r.user_tn, views)
+            _up_into(ctx, fslab, Int(host_tab[PT_UO]), r.user_o, r.user_on, views)
+        except error:
+            # reread (2026-12-08): an upload already queued reads host words (host_params, the caller's arrays): the
+            # device finishes it before the raise lets them go
+            try:
+                ctx.synchronize()
+            except:
+                pass
+            _ = len(host_params)
+            _ = len(views)
+            raise error^
         ctx.synchronize()  # the four queued uploads: one wait
         _ = len(host_params)  # alive until its upload above waited
         _ = views^
@@ -174,13 +185,24 @@ struct PfDevice(PfColumn, Movable):
         var units = r.b * r.n
         var fviews = List[DeviceBuffer[DType.float32]](capacity=6)
         var iviews = List[DeviceBuffer[DType.int32]](capacity=1)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts, fviews)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess, fviews)
-        _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs, iviews)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means, fviews)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
+        try:
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts, fviews)
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess, fviews)
+            _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs, iviews)
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means, fviews)
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
+            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
+        except error:
+            # reread (2026-12-08): a download already queued writes the caller's host buffers: the device finishes it
+            # before the raise hands them back to the caller
+            try:
+                ctx.synchronize()
+            except:
+                pass
+            _ = len(fviews)
+            _ = len(iviews)
+            raise error^
         ctx.synchronize()
         _ = fviews^  # the views the queued copies read, kept past the wait
         _ = iviews^

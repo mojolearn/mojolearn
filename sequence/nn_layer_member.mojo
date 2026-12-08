@@ -263,7 +263,8 @@ def _ln_weights_written(slot: _SlotP):
     """EVERY writer of a LayerNorm's `weight` or `bias` calls this (care-neural, 2026-12-08): the device copy the
     device-tensor calls keep is then uploaded again before its next read. Writers today (rg over the repo): the
     constructor only (`nn_layer_norm_new`: a new slot starts with the flag set, NnLayerSlot.__init__); the member has no import, set_params,
-    load_state_dict or optimizer write-back, and EXPORT copies the words out (capi `mojolearn_member_export`)."""
+    load_state_dict or optimizer write-back. EXPORT of the weight or bias block hands out a view of the slot's own words
+    (the Mojo API's `Member.export` passes it on uncopied), so `_ln_export` calls this too (reread, 2026-12-08)."""
     slot[].wb_stale = True
 
 
@@ -370,8 +371,14 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_WEIGHT:
         call[].dst = MemberMatrix(Int(slot[].weight.unsafe_ptr()), 1, slot[].d) if slot[].has_weight else none
+        # reread (2026-12-08): the block is a view of the slot's own words (the Mojo API's `Member.export` hands it
+        # out as is), so a holder may write through it: the device copy is uploaded again before its next read.
+        # Free on a training step (forward / backward export nothing of these); after a weight export, 2 x d floats
+        # go up once at the next device-tensor call.
+        _ln_weights_written(slot)
     elif block == _BLOCK_BIAS:
         call[].dst = MemberMatrix(Int(slot[].bias.unsafe_ptr()), 1, slot[].d) if slot[].has_bias else none
+        _ln_weights_written(slot)  # (the weight's rule above)
     elif block == _BLOCK_WEIGHT_GRAD:
         var given = slot[].has_grad and slot[].has_weight
         call[].dst = MemberMatrix(Int(slot[].weight_grad.unsafe_ptr()), 1, slot[].d) if given else none
