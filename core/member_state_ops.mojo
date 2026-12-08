@@ -82,7 +82,7 @@ from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
-from core.member_present import member_present_take_y_matrix, member_present_y_role
+from core.member_present import member_present_take_y_matrix, member_present_y_role, member_present_y_role_known
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
@@ -610,7 +610,13 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         # place (`classes`), so the copy below is written back once
         var classes = call.classes
         var index = entry[].record.index
-        if index >= 0:
+        if operation == MEMBER_OP_FIT and call.fit_output == 0:
+            # lane audit-move-c (CARE): the plain fit is routed by bit tests on the inputs its record read at
+            # construction; the schema lookup and the method scan below only when those cannot decide
+            classes = member_present_y_role_known(entry[].record.fit_inputs, entry[].record.y_raw, call.y.supplied())
+        if classes != MEMBER_CLASSES_GIVEN:
+            pass
+        elif index >= 0:
             member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
                                   entry[].record.y_raw, call.y.supplied(), classes)
         else:

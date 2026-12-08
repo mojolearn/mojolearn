@@ -3259,6 +3259,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)
         if method.op == MEMBER_OP_FIT and method.fit_output == 0 and (method.inputs & SCHEMA_INPUT_NO_X) != 0:
             record.fit_no_x = True  # an X-less fit: no X shape admission when none is given (lane W2-CORE)
+        if method.op == MEMBER_OP_FIT and method.fit_output == 0 and record.fit_inputs < 0:
+            # lane audit-move-c: the plain fit's inputs (the first such method, as `member_present_y_role` picks it),
+            # so a fit given y as held is routed by bit tests (core/member_state_ops.mojo `member_state_fit`)
+            record.fit_inputs = method.inputs
         if (method.inputs & SCHEMA_INPUT_NO_X) != 0 and method.op != MEMBER_OP_FIT:
             # a method without X (spec 2.6: sample, log_marginal_likelihood, a forecaster's predict(h)): its call
             # skips X's cast and admission (`member_host_call`)
