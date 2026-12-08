@@ -7125,6 +7125,9 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         return {m.get("name") for m in cls.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
 
     methods = served(t)
+    if isinstance(t.get("constructs"), str) and by_class and by_class.get(t["constructs"]) is not None:
+        # a maker (UNet "constructs": "Sequential") runs its calls on the class it makes: that class's served methods
+        methods = methods | served(by_class[t["constructs"]])
     seen, digests, tampers = set(), 0, 0
     as_index = {}
     also_names = set()  # lane parity-wiring: the "$name"s an "also" picks (coverage W2)

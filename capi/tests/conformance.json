@@ -17340,7 +17340,52 @@
     {
       "name": "UNet",
       "fixture": "shared",
-      "verify_none": "UNet builds a Sequential that must be compiled before it can fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a builds one and reads its layers.",
+      "verify": {
+        "estimator": "UNet",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "in_channels",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "out_channels",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "size",
+            "kind": "int",
+            "value": 8
+          },
+          {
+            "param": "depth",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "base_channels",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "layers",
+            "digest": true
+          }
+        ]
+      },
       "skip": "own_smoke"
     },
     {
@@ -39322,6 +39367,216 @@
           }
         ],
         "calls_first": true
+      }
+    },
+    {
+      "name": "seed.mlp_unseeded",
+      "verify": {
+        "estimator": "MLPClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "random_state",
+            "kind": "None",
+            "value": null
+          },
+          {
+            "param": "hidden_layer_sizes",
+            "kind": "numbers",
+            "value": [
+              4
+            ]
+          },
+          {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "seed.mlp_unseeded_again",
+      "verify": {
+        "estimator": "MLPClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "random_state",
+            "kind": "None",
+            "value": null
+          },
+          {
+            "param": "hidden_layer_sizes",
+            "kind": "numbers",
+            "value": [
+              4
+            ]
+          },
+          {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "same_as": "seed.mlp_unseeded"
+      }
+    },
+    {
+      "name": "Embedding.forward",
+      "verify": {
+        "estimator": "Embedding",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_embeddings",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "embedding_dim",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "weight",
+            "kind": "array",
+            "value": [
+              [
+                0.5,
+                -1.0,
+                0.25
+              ],
+              [
+                1.5,
+                0.0,
+                -0.5
+              ],
+              [
+                -0.75,
+                2.0,
+                1.0
+              ],
+              [
+                0.125,
+                -0.25,
+                0.75
+              ]
+            ],
+            "cols": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "forward",
+            "arrays": [
+              {
+                "name": "ids",
+                "dtype": "I64",
+                "shape": [
+                  5
+                ],
+                "values": [
+                  0,
+                  2,
+                  2,
+                  3,
+                  1
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "ParallelQueries.radius_self",
+      "verify": {
+        "estimator": "ParallelQueries",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "rows_per_shard",
+            "kind": "int",
+            "value": 5
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "NearestNeighbors",
+            "construct": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": [],
+            "fit": true
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "query",
+            "keywords": {
+              "method": "radius_neighbors",
+              "radius": 1.0
+            },
+            "digest": true
+          }
+        ]
       }
     }
   ]
